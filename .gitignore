@@ -1,0 +1,14 @@
+.env
+.env.*
+!.env.example
+/server/config/config.yaml
+node_modules/
+dist/
+.tmp/
+.DS_Store
+data/attachments/
+data/
+design-plans/
+/docs/docs
+
+/agent/

@@ -1,0 +1,70 @@
+package middleware
+
+import (
+	"strings"
+
+	"learnify/server/internal/model"
+	"learnify/server/internal/pkg/dto"
+	"learnify/server/internal/pkg/enums"
+	"learnify/server/internal/pkg/httpx"
+	"learnify/server/internal/services"
+	"learnify/server/internal/tenant"
+
+	"github.com/gin-gonic/gin"
+)
+
+const (
+	currentUserKey    = "auth.currentUser"
+	currentSessionKey = "auth.currentSession"
+)
+
+func AuthenticateOrg(c *gin.Context) {
+	authenticateType(c, enums.UserTypeUser)
+}
+
+func AuthenticateAdmin(c *gin.Context) {
+	authenticateType(c, enums.UserTypeAdmin)
+}
+
+func authenticateType(c *gin.Context, userType enums.UserType) {
+	parts := strings.Fields(c.GetHeader("Authorization"))
+	if len(parts) != 2 || !strings.EqualFold(parts[0], "Bearer") || parts[1] == "" {
+		httpx.Abort(c, httpx.NewError(httpx.CodeUnauthorized, "未登录或登录已过期"))
+		return
+	}
+	user, session, err := services.UserService.CurrentUserForType(parts[1], userType)
+	if err != nil {
+		httpx.Abort(c, httpx.NewError(httpx.CodeUnauthorized, "未登录或登录已过期"))
+		return
+	}
+	if (userType == enums.UserTypeAdmin && user.UserType != enums.UserTypeAdmin) ||
+		(userType == enums.UserTypeUser && user.OrganizationID == nil) {
+		httpx.Abort(c, httpx.NewError(httpx.CodeForbidden, "账号类型无权访问此入口"))
+		return
+	}
+	if userType == enums.UserTypeUser {
+		ctx := tenant.WithOrganization(c.Request.Context(), *user.OrganizationID)
+		c.Request = c.Request.WithContext(ctx)
+	}
+	c.Set(currentUserKey, user)
+	c.Set(currentSessionKey, *session)
+}
+
+func RequireOrgAdmin(c *gin.Context) {
+	user, ok := CurrentUser(c)
+	if !ok || !user.IsOrgAdmin {
+		httpx.Abort(c, httpx.NewError(httpx.CodeForbidden, "没有管理员权限"))
+	}
+}
+
+func CurrentUser(c *gin.Context) (dto.UserResponse, bool) {
+	value, _ := c.Get(currentUserKey)
+	user, ok := value.(dto.UserResponse)
+	return user, ok
+}
+
+func CurrentSessionID(c *gin.Context) (uint64, bool) {
+	value, _ := c.Get(currentSessionKey)
+	session, ok := value.(model.LoginSession)
+	return session.ID, ok
+}

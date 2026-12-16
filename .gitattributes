@@ -1,0 +1,6 @@
+# git archive is the public source snapshot. Keep internal submodules out.
+/agent export-ignore
+/.gitmodules export-ignore
+/docs/docs export-ignore
+/.codex export-ignore
+/.vscode export-ignore

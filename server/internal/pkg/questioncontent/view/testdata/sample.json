@@ -1,0 +1,12 @@
+{
+  "schemaVersion": 2,
+  "doc": {
+    "type": "doc",
+    "content": [
+      {"type":"heading","attrs":{"level":2},"content":[{"type":"text","text":"分式计算"}]},
+      {"type":"paragraph","content":[{"type":"text","text":"已知 "},{"type":"inlineMath","attrs":{"latex":"x=6"}},{"type":"text","text":"，求下式的值。"}]},
+      {"type":"blockMath","attrs":{"latex":"\\frac{x}{2}"}},
+      {"type":"paragraph","content":[{"type":"text","text":"结果为 "},{"type":"blank","attrs":{"id":"private_answer_slot","widthCh":8}}]}
+    ]
+  }
+}

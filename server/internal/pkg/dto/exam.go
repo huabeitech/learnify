@@ -1,0 +1,225 @@
+package dto
+
+import (
+	"time"
+
+	"learnify/server/internal/pkg/enums"
+	questioncontent "learnify/shared/question/content"
+	qkind "learnify/shared/question/enums"
+)
+
+type ExamPhase string
+
+const (
+	ExamDraft     ExamPhase = "draft"
+	ExamScheduled ExamPhase = "scheduled"
+	ExamOpen      ExamPhase = "open"
+	ExamClosed    ExamPhase = "closed"
+	ExamClosing   ExamPhase = "closing" // List filter only.
+)
+
+type ExamAudience struct {
+	Audience
+	IncludeDescendants bool `json:"includeDescendants"`
+}
+
+type ExamRuleGroup struct {
+	ID                 int                `json:"id"`
+	QuestionKind       qkind.QuestionKind `json:"questionKind,omitempty"`
+	KnowledgePointID   uint64             `json:"knowledgePointId,omitempty"`
+	KnowledgePointName string             `json:"knowledgePointName,omitempty"`
+	IncludeDescendants bool               `json:"includeDescendants"`
+	QuestionCount      int                `json:"questionCount"`
+	PointsPerQuestion  int                `json:"pointsPerQuestion"`
+}
+
+type ExamRuleConfig struct {
+	PaperID        uint64          `json:"paperId,omitempty"`
+	PaperVersionID uint64          `json:"paperVersionId,omitempty"`
+	PaperVersionNo int             `json:"paperVersionNo,omitempty"`
+	PaperTitle     string          `json:"paperTitle,omitempty"`
+	Groups         []ExamRuleGroup `json:"groups,omitempty"`
+}
+
+type ExamRuleInput struct {
+	RuleType *enums.ExamRuleType `json:"ruleType"`
+	Config   ExamRuleConfig      `json:"config"`
+}
+
+type ExamInput struct {
+	Title           string        `json:"title"`
+	Description     string        `json:"description"`
+	StartAt         *time.Time    `json:"startAt"`
+	EndAt           *time.Time    `json:"endAt"`
+	DurationSeconds *int          `json:"durationSeconds"`
+	MaxAttempts     int           `json:"maxAttempts"`
+	PassScore       *int          `json:"passScore"`
+	Audience        ExamAudience  `json:"audience"`
+	Rule            ExamRuleInput `json:"rule"`
+	UpdatedAt       *time.Time    `json:"updatedAt"`
+	Publish         bool          `json:"publish"`
+}
+
+type ExamCounts struct {
+	Participants int64 `json:"participants"`
+	Started      int64 `json:"started"`
+	Submitted    int64 `json:"submitted"`
+}
+
+type ExamSummary struct {
+	ID          string              `json:"id"`
+	Title       string              `json:"title"`
+	StartAt     *time.Time          `json:"startAt"`
+	EndAt       *time.Time          `json:"endAt"`
+	PublishedAt *time.Time          `json:"publishedAt"`
+	UpdatedAt   time.Time           `json:"updatedAt"`
+	Phase       ExamPhase           `json:"phase"`
+	Enabled     bool                `json:"enabled"`
+	RuleType    *enums.ExamRuleType `json:"ruleType"`
+	Counts      *ExamCounts         `json:"counts"`
+}
+
+type ExamDetail struct {
+	ExamSummary
+	Description     string        `json:"description"`
+	DurationSeconds *int          `json:"durationSeconds"`
+	MaxAttempts     int           `json:"maxAttempts"`
+	PassScore       *int          `json:"passScore"`
+	TotalScore      *int          `json:"totalScore"`
+	Audience        ExamAudience  `json:"audience"`
+	Rule            ExamRuleInput `json:"rule"`
+}
+
+type ExamGroupCheck struct {
+	ID         int `json:"id"`
+	Candidates int `json:"candidates"`
+	Matched    int `json:"matched"`
+}
+
+type ExamRuleCheck struct {
+	QuestionCount int              `json:"questionCount"`
+	TotalScore    int              `json:"totalScore"`
+	Matched       int              `json:"matched"`
+	Groups        []ExamGroupCheck `json:"groups"`
+	Config        ExamRuleConfig   `json:"config"`
+}
+
+type ExamAudienceMatch struct {
+	AudienceID uint64                       `json:"audienceId"`
+	Type       enums.ExamAudienceTargetType `json:"type"`
+	TargetID   any                          `json:"targetId"`
+	Name       string                       `json:"name"`
+}
+
+type ExamQuestionContent struct {
+	AnswerKey    AnswerKey                `json:"answerKey"`
+	GradingNotes questioncontent.Document `json:"gradingNotes,omitempty"`
+
+	BlankIDs    []string                 `json:"blankIds,omitempty"`
+	Kind        qkind.QuestionKind       `json:"kind"`
+	Stem        questioncontent.Document `json:"stem"`
+	Explanation questioncontent.Document `json:"explanation"`
+	Options     []Choice                 `json:"options"`
+}
+
+type ExamRuleMatch struct {
+	GroupID                  int      `json:"groupId"`
+	MatchedKnowledgePointIDs []uint64 `json:"matchedKnowledgePointIds"`
+}
+
+type ExamPaperOption struct {
+	Material
+	VersionNo int `json:"versionNo"`
+}
+
+type ExamMember struct {
+	UserID         string               `json:"userId"`
+	Name           string               `json:"name"`
+	DepartmentName *string              `json:"departmentName"`
+	Status         string               `json:"status"`
+	HighestScore   *int                 `json:"highestScore"`
+	Passed         *bool                `json:"passed"`
+	Attempts       []ExamAttemptSummary `json:"attempts"`
+}
+
+type ExamRoster struct {
+	PageResult[ExamMember]
+	ExamCounts
+	Title      string    `json:"title"`
+	Phase      ExamPhase `json:"phase"`
+	TotalScore *int      `json:"totalScore"`
+}
+
+type ExamAttemptSummary struct {
+	PendingReview bool                    `json:"pendingReview"`
+	ID            string                  `json:"id"`
+	AttemptNo     int                     `json:"attemptNo"`
+	Status        enums.ExamAttemptStatus `json:"status"`
+	StartedAt     time.Time               `json:"startedAt"`
+	DeadlineAt    time.Time               `json:"deadlineAt"`
+	SubmittedAt   *time.Time              `json:"submittedAt"`
+	SubmitType    *enums.ExamSubmitType   `json:"submitType"`
+	Score         *int                    `json:"score"`
+	Passed        *bool                   `json:"passed"`
+}
+
+type ExamAttemptItem struct {
+	Answer        *Answer `json:"answer"`
+	ReviewComment string  `json:"reviewComment,omitempty"`
+
+	ID       uint64              `json:"id"`
+	Position int                 `json:"position"`
+	Points   int                 `json:"points"`
+	Content  ExamQuestionContent `json:"content"`
+
+	AwardedPoints     *int   `json:"awardedPoints"`
+	QuestionID        string `json:"questionId"`
+	RuleGroupID       *int   `json:"ruleGroupId"`
+	PaperItemPosition *int   `json:"paperItemPosition"`
+}
+
+type ExamAttemptDetail struct {
+	ReviewRevision int        `json:"reviewRevision"`
+	ReviewedBy     *string    `json:"reviewedBy,omitempty"`
+	ReviewedAt     *time.Time `json:"reviewedAt,omitempty"`
+	ExamAttemptSummary
+	Title      string            `json:"title"`
+	Name       string            `json:"name"`
+	TotalScore int               `json:"totalScore"`
+	Rule       ExamRuleInput     `json:"rule"`
+	Items      []ExamAttemptItem `json:"items"`
+}
+
+type ExamAudiencePerson struct {
+	PracticeAudiencePerson
+	Username string `json:"username"`
+}
+
+type ExamReviewItem struct {
+	ID            uint64 `json:"id"`
+	AwardedPoints *int   `json:"awardedPoints"`
+	ReviewComment string `json:"reviewComment"`
+}
+
+type ExamReviewInput struct {
+	Revision int              `json:"revision"`
+	Complete bool             `json:"complete"`
+	Items    []ExamReviewItem `json:"items"`
+}
+
+type ExamRecordFilter struct {
+	PendingReview *bool
+	Learner       string
+	Title         string
+	Status        enums.ExamAttemptStatus
+	Passed        *bool
+	From, Until   time.Time
+}
+
+type ManagedExamRecord struct {
+	ExamAttemptSummary
+	ExamID         string  `json:"examId"`
+	Title          string  `json:"title"`
+	Name           string  `json:"name"`
+	DepartmentName *string `json:"departmentName"`
+}

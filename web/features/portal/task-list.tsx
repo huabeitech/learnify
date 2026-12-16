@@ -1,0 +1,317 @@
+"use client"
+
+import { useEffect, useId, useRef, useState, type ReactNode } from "react"
+import Link from "next/link"
+import { ChevronRight, FileText, LoaderCircle } from "lucide-react"
+import { errorMessage, request } from "@/api/client"
+import { EmptyState } from "@/components/empty-state"
+import { Badge } from "@/components/ui/badge"
+import { Button } from "@/components/ui/button"
+import { Separator } from "@/components/ui/separator"
+import { useResource, type PageResult } from "@/hooks/use-dashboard-paged-list"
+import { cn } from "@/lib/utils"
+import { PortalTaskError, PortalTaskLoading } from "./task-access"
+
+const pageSize = 10
+type TaskIdentity = { id: string | number }
+
+function useTaskGroup<T extends TaskIdentity>(
+  path: string,
+  group: "active" | "other"
+) {
+  const url = `${path}?group=${group}&pageSize=${pageSize}`
+  const first = useResource<PageResult<T>>(`${url}&page=1`)
+  const controller = useRef<AbortController | null>(null)
+  const [next, setNext] = useState<{
+    rows: T[]
+    page: number
+    hasMore: boolean
+  }>()
+  const [loadingMore, setLoadingMore] = useState(false)
+  const [error, setError] = useState("")
+  const rows = next?.rows ?? first.data?.items ?? []
+  const hasMore = next?.hasMore ?? (first.data?.total ?? 0) > pageSize
+
+  useEffect(() => () => controller.current?.abort(), [])
+
+  async function loadMore() {
+    if (controller.current || !hasMore) return
+    const requestController = new AbortController()
+    controller.current = requestController
+    const page = (next?.page ?? 1) + 1
+    setLoadingMore(true)
+    setError("")
+    try {
+      const result = await request<PageResult<T>>(`${url}&page=${page}`, {
+        signal: requestController.signal,
+        cache: "no-store",
+      })
+      if (requestController.signal.aborted) return
+      const ids = new Set(rows.map(({ id }) => id))
+      setNext({
+        rows: [...rows, ...result.items.filter(({ id }) => !ids.has(id))],
+        page,
+        hasMore: result.items.length > 0 && page * pageSize < result.total,
+      })
+    } catch (cause) {
+      if (!requestController.signal.aborted)
+        setError(errorMessage(cause, "加载失败，请重试"))
+    } finally {
+      controller.current = null
+      if (!requestController.signal.aborted) setLoadingMore(false)
+    }
+  }
+
+  return {
+    first,
+    rows,
+    hasMore,
+    loadedMore: Boolean(next),
+    loadingMore,
+    error,
+    loadMore,
+  }
+}
+
+function TaskGroup<T extends TaskIdentity>({
+  title,
+  list,
+  renderRow,
+}: {
+  title: string
+  list: ReturnType<typeof useTaskGroup<T>>
+  renderRow: (row: T) => ReactNode
+}) {
+  const titleId = useId()
+  if (!list.first.loading && !list.first.error && !list.rows.length) return null
+
+  return (
+    <section
+      className="rounded-md border border-(--learner-border) bg-card"
+      aria-labelledby={titleId}
+    >
+      <h2
+        id={titleId}
+        className="flex items-center gap-2 px-3.5 py-3 text-base font-semibold md:px-[22px] md:text-lg md:leading-6"
+      >
+        <span
+          aria-hidden="true"
+          className="h-4 w-0.75 rounded-sm bg-(--learner-accent)"
+        />
+        {title}
+      </h2>
+      <Separator className="bg-(--learner-border)" />
+      {list.first.loading ? (
+        <PortalTaskLoading label={title} />
+      ) : list.first.error ? (
+        <div className="p-4">
+          <PortalTaskError error={list.first.error} retry={list.first.reload} />
+        </div>
+      ) : (
+        <ul
+          className="divide-y divide-(--learner-border) px-3.5 md:px-[21px]"
+          aria-busy={list.loadingMore}
+        >
+          {list.rows.map((row) => (
+            <li key={row.id}>{renderRow(row)}</li>
+          ))}
+        </ul>
+      )}
+      {(list.hasMore || list.loadedMore) && !list.first.error && (
+        <>
+          <Separator className="bg-(--learner-border)" />
+          <div className="flex min-h-18 flex-wrap items-center justify-center gap-3 px-3.5 py-3">
+            {list.error && (
+              <p role="alert" className="text-sm text-destructive">
+                {list.error}
+              </p>
+            )}
+            {list.hasMore ? (
+              <Button
+                variant="outline"
+                aria-disabled={list.loadingMore || undefined}
+                onClick={list.loadMore}
+                className={cn(
+                  "h-11 w-full border-(--learner-control-border) text-(--learner-accent) md:w-36",
+                  list.loadingMore &&
+                    "bg-(--answer-feedback) text-(--learner-muted)"
+                )}
+              >
+                {list.loadingMore && (
+                  <LoaderCircle
+                    data-icon="inline-start"
+                    className="motion-safe:animate-spin"
+                  />
+                )}
+                {list.loadingMore
+                  ? "加载中…"
+                  : list.error
+                    ? "重试"
+                    : "加载更多"}
+              </Button>
+            ) : (
+              <p role="status" className="text-sm text-(--learner-muted)">
+                已加载全部
+              </p>
+            )}
+          </div>
+        </>
+      )}
+    </section>
+  )
+}
+
+export function LearnerTaskList<T extends TaskIdentity>({
+  path,
+  label,
+  activeTitle,
+  action,
+  description,
+  renderRow,
+}: {
+  path: string
+  label: "练习" | "考试"
+  activeTitle: string
+  action?: ReactNode
+  description?: string
+  renderRow: (row: T) => ReactNode
+}) {
+  const active = useTaskGroup<T>(path, "active")
+  const other = useTaskGroup<T>(path, "other")
+  const empty = [active, other].every(
+    ({ first }) => first.data && !first.error && !first.data.total
+  )
+
+  return (
+    <div className="flex flex-col gap-[18px] md:gap-6 md:pt-2">
+      <header className="-mb-2.5 flex min-h-11 items-center justify-between gap-3 md:-mb-2">
+        <h1 className="text-2xl leading-8 font-semibold">我的{label}</h1>
+        {action}
+      </header>
+      {empty ? (
+        <EmptyState
+          text={label === "考试" ? "暂无可参加的考试" : "暂无可查看的练习"}
+          description={description}
+          icon={<FileText aria-hidden="true" className="size-5" />}
+          className="min-h-50 border border-(--learner-border) bg-card md:min-h-56 [&>div:first-child]:border-0 [&>div:first-child]:bg-(--learner-tint) [&>div:first-child]:text-(--learner-accent) [&>p:first-of-type]:text-lg [&>p:first-of-type]:font-semibold"
+        />
+      ) : (
+        <>
+          <TaskGroup title={activeTitle} list={active} renderRow={renderRow} />
+          <TaskGroup
+            title={`其他${label}`}
+            list={other}
+            renderRow={renderRow}
+          />
+        </>
+      )}
+    </div>
+  )
+}
+
+export function learnerDate(value?: string | null) {
+  if (!value) return { date: "长期有效", time: undefined }
+  const date = new Date(value)
+  return {
+    date: `${date.getMonth() + 1} 月 ${date.getDate()} 日`,
+    time: new Intl.DateTimeFormat("zh-CN", {
+      hour: "2-digit",
+      minute: "2-digit",
+      hourCycle: "h23",
+    }).format(date),
+  }
+}
+
+export function LearnerTaskRow({
+  href,
+  newTab,
+  title,
+  status,
+  tone,
+  date,
+  time,
+  meta,
+  progress,
+  action,
+}: {
+  href?: string
+  newTab?: boolean
+  title: string
+  status: string
+  tone?: "active" | "warning" | "success"
+  date: string
+  time?: string
+  meta: string
+  progress?: { value: number; total: number }
+  action: string
+}) {
+  return (
+    <div className="relative grid min-h-[118px] grid-cols-[minmax(0,1fr)_auto] items-start gap-x-2 gap-y-1 py-3 md:min-h-24 md:grid-cols-[7.75rem_minmax(0,1fr)_auto_auto] md:items-center md:gap-x-[22px]">
+      <div className="col-start-1 row-start-3 self-end text-xs text-(--learner-muted) md:row-span-2 md:row-start-1 md:self-center md:border-r md:border-(--learner-border) md:pr-3">
+        <span className="md:block md:text-base md:font-medium md:text-foreground">
+          {date}
+        </span>
+        {time && (
+          <span className="ml-1.5 md:mt-1 md:ml-0 md:block md:text-[13px]">
+            {time}
+          </span>
+        )}
+      </div>
+      <div className="col-start-1 row-span-2 row-start-1 flex min-w-0 flex-col gap-1.5 md:col-start-2 md:gap-2">
+        <h3 className="text-[17px] leading-snug font-semibold wrap-anywhere md:text-[19px]">
+          {title}
+        </h3>
+        <div className="flex min-w-0 flex-wrap items-center gap-x-5 gap-y-1.5 text-[13px] text-(--learner-muted) max-md:flex-col max-md:items-start">
+          {meta}
+          {progress && (
+            <progress
+              aria-label="作答进度"
+              value={progress.value}
+              max={Math.max(1, progress.total)}
+              className="h-1 w-26 appearance-none overflow-hidden rounded-md bg-(--learner-tint) [&::-moz-progress-bar]:bg-(--learner-accent) [&::-webkit-progress-bar]:bg-transparent [&::-webkit-progress-value]:rounded-md [&::-webkit-progress-value]:bg-(--learner-accent)"
+            />
+          )}
+        </div>
+      </div>
+      <Badge
+        variant="secondary"
+        className={cn(
+          "col-start-2 row-start-1 min-h-6 justify-self-end px-2 md:col-start-3 md:row-span-2",
+          tone === "active" && "bg-(--learner-tint) text-(--learner-accent)",
+          tone === "warning" &&
+            "bg-(--warning-background) text-(--warning-foreground)",
+          tone === "success" && "bg-success/10 text-success"
+        )}
+      >
+        {status}
+      </Badge>
+      {href && (
+        <Button
+          variant={tone === "active" ? "secondary" : "outline"}
+          nativeButton={false}
+          render={
+            <Link
+              href={href}
+              target={newTab ? "_blank" : undefined}
+              rel={newTab ? "noopener noreferrer" : undefined}
+            />
+          }
+          aria-label={`${action} · ${title}`}
+          className={cn(
+            "col-start-2 row-span-2 row-start-2 h-11 min-w-24 self-end px-3 text-(--learner-accent) after:absolute after:inset-0 md:col-start-4 md:row-start-1 md:w-32 md:self-center",
+            tone === "active"
+              ? "bg-(--learner-tint) hover:bg-(--learner-tint)/80"
+              : "border-(--learner-control-border)"
+          )}
+        >
+          {action}
+          <ChevronRight
+            aria-hidden="true"
+            data-icon="inline-end"
+            className="max-md:hidden"
+          />
+        </Button>
+      )}
+    </div>
+  )
+}

@@ -1,0 +1,8 @@
+*
+!shared/
+!server/cmd/
+!server/internal/
+!server/go.mod
+!server/go.sum
+**/.env*
+**/config.yaml

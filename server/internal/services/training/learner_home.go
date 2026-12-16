@@ -1,0 +1,151 @@
+package training
+
+import (
+	"slices"
+	"strconv"
+	"time"
+
+	"gorm.io/gen"
+
+	"learnify/server/internal/pkg/dto"
+	"learnify/server/internal/pkg/enums"
+	"learnify/server/internal/repositories"
+)
+
+// Four visible items plus one per source to identify which lists have more.
+const homeLimit = 5
+const homePracticeGroup dto.LearnerTaskGroup = "home"
+
+func (s *Service) HomeSchedule() (dto.HomeSchedule, error) {
+	now := time.Now()
+	out := dto.HomeSchedule{ServerNow: now, Tasks: []dto.HomeTask{}}
+	add := func(t dto.HomeTask) {
+		out.Tasks = append(out.Tasks, t)
+		if t.At != nil && (out.RefreshAt == nil || t.At.Before(*out.RefreshAt)) {
+			out.RefreshAt = t.At
+		}
+	}
+	e, a, g := s.Q.Exam, s.Q.ExamAttempt, s.Q.PracticeProgress
+	attempts := a.Where(a.UserID.Eq(s.User), a.Columns(a.ExamID).In(s.learnerExams().Select(e.ID)))
+	n, err := attempts.Count()
+	if err != nil {
+		return out, err
+	}
+	if n == 0 {
+		n, err = g.Where(g.UserID.Eq(s.User)).Count()
+		if err != nil {
+			return out, err
+		}
+	}
+	out.Records = n > 0
+	var live []dto.LearnerExamRecord
+	err = attempts.Join(e, e.ID.EqCol(a.ExamID), e.OrganizationID.EqCol(a.OrganizationID)).
+		Where(a.Status.Eq(string(enums.ExamAttemptStatusInProgress)), a.DeadlineAt.Gt(now)).
+		Order(a.DeadlineAt, a.ID).Limit(homeLimit).
+		Select(a.ID, a.ExamID, a.AttemptNo, a.DeadlineAt, e.Title).Scan(&live)
+	if err != nil {
+		return out, err
+	}
+	for _, r := range live {
+		add(
+			dto.HomeTask{
+				Kind:      "exam",
+				ID:        r.ExamID,
+				Title:     r.Title,
+				At:        &r.DeadlineAt,
+				AttemptID: r.ID,
+				AttemptNo: r.AttemptNo,
+			},
+		)
+	}
+	// Build independent queries so the open time filter cannot affect upcoming exams.
+	unseen := func() repositories.IExamDo {
+		history := a.Where(
+			a.ExamID.EqCol(e.ID),
+			a.UserID.Eq(s.User),
+			a.OrganizationID.EqCol(e.OrganizationID),
+		)
+		return s.learnerExams().Not(gen.Exists(history)).
+			Where(e.Where(e.EndAt.IsNull()).Or(e.EndAt.Gt(now)))
+	}
+	open, err := unseen().Where(e.Where(e.StartAt.IsNull()).Or(e.StartAt.Lte(now))).
+		Order(e.EndAt.IsNull(), e.EndAt, e.ID).Limit(homeLimit).Find()
+	if err != nil {
+		return out, err
+	}
+	start := len(out.Tasks)
+	for _, x := range open {
+		add(
+			dto.HomeTask{
+				Kind:     "exam",
+				ID:       x.ID,
+				Title:    x.Title,
+				At:       x.EndAt,
+				Duration: x.DurationSeconds,
+			},
+		)
+	}
+	practices, err := s.LearnerPractices(
+		dto.PageQuery{Page: 1, PageSize: homeLimit},
+		homePracticeGroup,
+	)
+	if err != nil {
+		return out, err
+	}
+	for _, p := range practices.Items {
+		if !p.Completed && p.CanAnswer {
+			add(
+				dto.HomeTask{
+					Kind:       "practice",
+					ID:         strconv.FormatUint(p.ID, 10),
+					Title:      p.Title,
+					At:         p.DeadlineAt,
+					Started:    p.Started,
+					AllowStudy: p.AllowStudy,
+					Count:      p.Count,
+					Answered:   p.Answered,
+				},
+			)
+		}
+	}
+	// Preserve exam precedence and each query's stable ID order on ties.
+	slices.SortStableFunc(out.Tasks[start:], func(x, y dto.HomeTask) int {
+		if x.At == nil && y.At == nil {
+			return 0
+		}
+		if x.At == nil {
+			return 1
+		}
+		if y.At == nil {
+			return -1
+		}
+		return x.At.Compare(*y.At)
+	})
+	future, err := unseen().Where(e.StartAt.Gt(now)).Order(e.StartAt, e.ID).Limit(homeLimit).Find()
+	if err != nil {
+		return out, err
+	}
+	for _, x := range future {
+		add(
+			dto.HomeTask{
+				Kind:      "exam",
+				ID:        x.ID,
+				Title:     x.Title,
+				At:        x.StartAt,
+				Duration:  x.DurationSeconds,
+				Scheduled: true,
+			},
+		)
+	}
+	return out, nil
+}
+
+func (s *Service) HomeCourses() (dto.HomeCourses, error) {
+	page := dto.PageQuery{Page: 1, PageSize: 4}
+	rows, err := s.learningList("mine", "", 0, page, true)
+	mine := len(rows.Items) > 0
+	if err == nil && !mine {
+		rows, err = s.learningList("library", "", 0, page, true)
+	}
+	return dto.HomeCourses{Mine: mine, Items: rows.Items}, err
+}

@@ -1,0 +1,91 @@
+import { request } from "@/api/client"
+import type { LessonKind } from "@/src/generated/enums"
+
+export const coursesURL = "/training/courses"
+export const courseCategoriesURL = "/training/course-categories"
+export const courseDraftURL = (id: number) => `${coursesURL}/${id}/draft`
+
+export function setCourseListed(courseId: number, listed: boolean) {
+  return request<void>(`${coursesURL}/${courseId}/listed`, {
+    method: "PUT",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ listed }),
+  })
+}
+
+export type CourseStats = {
+  viewCount: number
+  learnerCount: number
+}
+
+export function formatCourseStats(course: CourseStats) {
+  return `${course.viewCount} 次查看 · ${course.learnerCount} 人学习`
+}
+
+export const courseStatusLabels = {
+  draft: "草稿",
+  listed: "已上架",
+  unlisted: "已下架",
+} as const
+type CourseStatus = keyof typeof courseStatusLabels
+
+export type Course = CourseStats & {
+  status: CourseStatus
+  hasChanges: boolean
+  id: number
+  categoryId: number | null
+  title: string
+  coverUrl: string
+  summary: string
+  lessonCount: number
+  updatedBy: string
+  updatedAt: string
+}
+
+export type CourseCategory = {
+  id: number
+  name: string
+  sortOrder: number
+  count: number
+}
+
+export type CourseCategoryOverview = {
+  categories: CourseCategory[]
+  total: number
+  uncategorized: number
+}
+
+export type ReadingPosition = {
+  attachmentId: number
+  page: number
+  offset: number
+}
+export type Lesson = {
+  convertStatus?: "processing" | "ready" | "failed"
+  convertError?: string
+  position?: ReadingPosition
+  id: number
+  title: string
+  kind: LessonKind
+  content: string | null
+  attachmentId: number | null
+  attachmentName: string
+}
+
+export type CourseDetail = {
+  title: string
+  coverUrl: string
+  summary: string
+  introduction: string
+  lessonCount: number
+  lessons: Lesson[]
+}
+
+export type SavedCourseDraft = CourseDetail & {
+  publishIssue: string
+  status: CourseStatus
+  hasChanges: boolean
+  updatedAt: string
+  courseId: number
+  categoryId: number | null
+}

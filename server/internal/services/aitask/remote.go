@@ -1,0 +1,222 @@
+package aitask
+
+import (
+	"encoding/json"
+	"errors"
+	"slices"
+	"time"
+
+	"github.com/google/uuid"
+	"gorm.io/gorm"
+
+	"learnify/server/internal/config"
+	"learnify/server/internal/model"
+	"learnify/server/internal/repositories"
+	"learnify/server/internal/tenant"
+	"learnify/shared/agentapi"
+)
+
+func (reg Registry) worker(id string, keys []Key, caps []string) Worker {
+	w := Worker{ID: id, Registry: Registry{}, Capabilities: caps}
+	for _, key := range keys {
+		if def, ok := reg[key]; ok {
+			w.Registry[key] = def
+		}
+	}
+	return w
+}
+
+func (reg Registry) Report(db *gorm.DB, info agentapi.Worker, register bool) error {
+	if uuid.Validate(info.ID) != nil || len(info.Name) > 200 || len(info.Version) > 128 ||
+		info.Capacity < 1 ||
+		info.Capacity > 1024 ||
+		info.RunningCount < 0 ||
+		info.RunningCount > info.Capacity ||
+		!slices.Contains(
+			[]string{"starting", "ready", "degraded", "draining", "stopped"},
+			info.Status,
+		) {
+		return ErrConflict
+	}
+	w := reg.worker(info.ID, info.Agents, info.Capabilities)
+	if len(w.Registry) == 0 {
+		return ErrConflict
+	}
+	row := model.AIWorker{
+		ID:           w.ID,
+		Name:         info.Name,
+		Version:      info.Version,
+		StartedAt:    info.StartedAt,
+		Status:       info.Status,
+		Capacity:     info.Capacity,
+		RunningCount: info.RunningCount,
+	}
+	if register {
+		return w.Report(db, row)
+	}
+	a := repositories.Use(db).AIWorker
+	result, e := a.Where(a.ID.Eq(info.ID)).
+		UpdateSimple(
+			a.Status.Value(info.Status),
+			a.Capabilities.Value(JSONList(info.Capabilities)),
+			a.HeartbeatAt.Value(time.Now()),
+			a.RunningCount.Value(info.RunningCount),
+		)
+	if e != nil {
+		return e
+	}
+	if result.RowsAffected != 1 {
+		return ErrConflict
+	}
+	return nil
+}
+
+// Serialize only requests for the same worker. A lost claim response must
+// return the original lease, even if this worker now has no free slot.
+func (reg Registry) Claim(db *gorm.DB, workerID, claimID string) (*agentapi.Task, error) {
+	if uuid.Validate(workerID) != nil || uuid.Validate(claimID) != nil {
+		return nil, ErrConflict
+	}
+	var reply *agentapi.Task
+	err := db.Transaction(func(tx *gorm.DB) error {
+		q := repositories.Use(tx)
+		a := q.AIWorker
+		row, e := a.Clauses(lock).
+			Where(a.ID.Eq(workerID), a.Status.In("ready", "degraded"), a.HeartbeatAt.Gt(time.Now().Add(-4*HeartbeatInterval))).
+			First()
+		if errors.Is(e, gorm.ErrRecordNotFound) {
+			return ErrLease
+		}
+		if e != nil {
+			return e
+		}
+		runs := q.AITaskRun
+		run, e := runs.Where(runs.ClaimID.Eq(claimID)).First()
+		if errors.Is(e, gorm.ErrRecordNotFound) {
+			tasks := q.AITask
+			count, e := runs.Where(runs.WorkerID.Eq(workerID), runs.Status.Eq("running")).
+				Join(tasks, tasks.ID.EqCol(runs.TaskID)).
+				Where(tasks.NextRunAt.Gt(time.Now())).
+				Count()
+			if e != nil || count >= int64(row.Capacity) {
+				return e
+			}
+			var keys []Key
+			var caps []string
+			if json.Unmarshal([]byte(row.Agents), &keys) != nil ||
+				json.Unmarshal([]byte(row.Capabilities), &caps) != nil {
+				return ErrConflict
+			}
+			rt, e := reg.worker(workerID, keys, caps).claim(tx.Statement.Context, tx, claimID)
+			if e != nil || rt == nil {
+				return e
+			}
+			run, e = runs.Where(runs.ClaimID.Eq(claimID)).First()
+			if e != nil {
+				return e
+			}
+		} else if e != nil {
+			return e
+		}
+		if run.WorkerID != workerID || run.Status != "running" {
+			return ErrLease
+		}
+		scoped := tenant.DB(tx, tenant.WithOrganization(tx.Statement.Context, run.OrganizationID))
+		task := repositories.Use(scoped).AITask
+		t, e := task.Clauses(lock).Where(task.ID.Eq(run.TaskID)).First()
+		if e != nil {
+			return e
+		}
+		if !active(t, run.Attempt) {
+			return ErrLease
+		}
+		key := Key{Kind: t.Kind, Version: t.Version}
+		def, ok := reg[key]
+		if !ok {
+			return ErrConflict
+		}
+		if def.Authorize != nil && def.Authorize(scoped, t) != nil {
+			return ErrForbidden
+		}
+		input := json.RawMessage(t.Input)
+		if def.Input != nil {
+			input, e = def.Input(scoped, t)
+			if e != nil {
+				return e
+			}
+		}
+		limits := config.Current().Agent.Limits()
+		reply = &agentapi.Task{
+			Key:        key,
+			ID:         t.ID,
+			Attempt:    t.Attempt,
+			LeaseToken: run.LeaseToken,
+			Deadline: minDeadline(
+				t.Deadline,
+				run.StartedAt.Add(time.Duration(limits.MaxMinutes)*time.Minute),
+			),
+			Limits: agentapi.Limits{MaxPages: limits.MaxPages},
+			Input:  input,
+		}
+		return nil
+	})
+	return reply, err
+}
+
+func minDeadline(a, b time.Time) time.Time {
+	if a.Before(b) {
+		return a
+	}
+	return b
+}
+
+func active(t *model.AITask, attempt int) bool {
+	now := time.Now()
+	return t.Status == "running" && t.Attempt == attempt && t.NextRunAt.After(now) &&
+		t.Deadline.After(now)
+}
+
+// Resolve tenant and owner exclusively from the issued lease. Every
+// operation rechecks ownership inside its own task lock.
+func (reg Registry) Resolve(db *gorm.DB, id uint64, worker, token string) (*Runtime, error) {
+	if id == 0 || uuid.Validate(token) != nil || uuid.Validate(worker) != nil {
+		return nil, ErrLease
+	}
+	a := repositories.Use(db).AITaskRun
+	run, e := a.Where(a.TaskID.Eq(id), a.WorkerID.Eq(worker), a.LeaseToken.Eq(token)).First()
+	if errors.Is(e, gorm.ErrRecordNotFound) {
+		return nil, ErrLease
+	}
+	if e != nil {
+		return nil, e
+	}
+	db = tenant.DB(db, tenant.WithOrganization(db.Statement.Context, run.OrganizationID))
+	q := repositories.Use(db).AITask
+	t, e := q.Where(q.ID.Eq(id), q.Attempt.Eq(run.Attempt)).First()
+	if errors.Is(e, gorm.ErrRecordNotFound) {
+		return nil, ErrLease
+	}
+	if e != nil {
+		return nil, e
+	}
+	d, ok := reg[Key{Kind: t.Kind, Version: t.Version}]
+	if !ok {
+		return nil, ErrConflict
+	}
+	return &Runtime{db: db, Task: *t, definition: d}, nil
+}
+
+func (r *Runtime) Renew() error {
+	return r.Write(func(tx *gorm.DB) error {
+		a := repositories.Use(tx).AITask
+		_, e := a.Where(a.ID.Eq(r.Task.ID)).UpdateSimple(a.NextRunAt.Value(time.Now().Add(lease)))
+		return e
+	})
+}
+
+func (r *Runtime) Checkpoint() (agentapi.Checkpoint, error) {
+	var cp agentapi.Checkpoint
+	rev, e := r.Load("agent", "checkpoint", &cp.State)
+	cp.Revision = rev
+	return cp, e
+}

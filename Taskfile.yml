@@ -1,0 +1,148 @@
+version: "3"
+
+tasks:
+  # 环境
+  default:
+    desc: 查看全部开发命令
+    silent: true
+    cmds: [task --list --sort none]
+
+  setup:
+    desc: 安装 Go 和 Web 依赖
+    cmds:
+      - go mod download
+      - cmd: go -C agent mod download
+        if: &has_agent test -f agent/go.mod
+      - pnpm --dir web install --frozen-lockfile
+
+  doctor:
+    desc: 离线检查开发工具、依赖和本地配置
+    cmds: [node scripts/doctor.mjs]
+
+  clean:
+    desc: 清理 Web 依赖和构建产物，保留配置与数据
+    cmds:
+      - rm -rf web/node_modules web/content-editor/node_modules web/question-editor/node_modules
+      - rm -rf web/.next web/public/pdfjs web/tsconfig.tsbuildinfo web/next-env.d.ts
+      - rm -f dist/learnify-server dist/learnify-agent
+
+  # 本地开发
+  dev:
+    desc: 启动 Server、Web 和已检出的本地 Agent
+    cmds: [node scripts/dev.mjs]
+
+  dev:server:
+    desc: 启动 Server
+    cmds: [go -C server run ./cmd/server]
+
+  dev:agent:
+    desc: 从本地源码启动 Agent
+    preconditions: &require_agent
+      - sh: *has_agent
+        msg: 缺少 agent/go.mod，此命令需要本地 Agent 源码。镜像部署见 docs/deployment.md。
+    cmds: [go -C agent run ./cmd/agent]
+
+  dev:web:
+    desc: 启动 Web 开发服务器
+    cmds: [pnpm --dir web dev]
+
+  # 代码生成
+  gen:
+    desc: 生成 ORM、枚举和权限目录
+    cmds:
+      - task: gen:orm
+      - task: gen:enums
+
+  gen:orm:
+    desc: 生成 GORM 查询代码
+    cmds: [go -C server generate ./internal/repositories]
+
+  gen:enums:
+    desc: 将枚举和权限目录同步到 Web
+    cmds:
+      - go -C server run ./cmd/enums
+      - go -C server run ./internal/pkg/constant/generate
+
+  # 格式化
+  fmt:
+    desc: 格式化 Go 和 Web 源码
+    cmds:
+      - task: fmt:go
+      - task: fmt:web
+
+  fmt:go:
+    desc: 整理 Go 导入、格式和换行
+    cmds: [sh scripts/format-go.sh write]
+
+  fmt:web:
+    desc: 使用 Prettier 格式化 Web 源码
+    cmds: [pnpm --dir web run format]
+
+  # 静态检查与独立的运行环境自检
+  check:
+    desc: 检查 Go 和 Web 源码，无需启动服务
+    deps: [check:go, check:web]
+
+  check:go:
+    desc: 运行 go vet 并检查 Go 格式
+    cmds:
+      - go vet ./server/... ./shared/...
+      - cmd: go -C agent vet ./...
+        if: *has_agent
+      - sh scripts/format-go.sh check
+
+  check:web:
+    desc: 运行 TypeScript、ESLint 和 Prettier 检查
+    cmds:
+      - pnpm --dir web run typecheck --incremental false
+      - pnpm --dir web run lint
+      - pnpm --dir web exec prettier --check "**/*.{ts,tsx}"
+
+  check:agent:
+    desc: 自检 Agent 鉴权和文档工具，需 Server 在线
+    preconditions: *require_agent
+    cmds: [go -C agent run ./cmd/agent -check]
+
+  # 测试
+  test:
+    desc: 测试所有已检出的 Go 模块
+    cmds:
+      - task: test:server
+      - task: test:shared
+      - task: test:agent
+        if: *has_agent
+
+  test:server:
+    desc: 测试 Server
+    cmds: [go test ./server/...]
+
+  test:shared:
+    desc: 测试共享模块
+    cmds: [go test ./shared/...]
+
+  test:agent:
+    desc: 测试本地 Agent
+    preconditions: *require_agent
+    cmds: [go -C agent test ./...]
+
+  # 构建
+  build:
+    desc: 构建 Server、Web 和已检出的本地 Agent
+    cmds:
+      - task: build:server
+      - task: build:agent
+        if: *has_agent
+      - task: build:web
+
+  build:server:
+    desc: 编译 Server 到 dist/learnify-server
+    cmds: [go -C server build -o ../dist/learnify-server ./cmd/server]
+
+  build:agent:
+    desc: 编译本地 Agent 到 dist/learnify-agent
+    preconditions: *require_agent
+    cmds: [go -C agent build -o ../dist/learnify-agent ./cmd/agent]
+
+  build:web:
+    desc: 构建 Web 生产版本到 web/.next
+    cmds: [pnpm --dir web build]

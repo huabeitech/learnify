@@ -1,0 +1,181 @@
+package training
+
+import (
+	"context"
+	"slices"
+	"testing"
+
+	"github.com/glebarez/sqlite"
+	"gorm.io/gorm"
+
+	"learnify/server/internal/model"
+	"learnify/server/internal/pkg/dto"
+	"learnify/server/internal/pkg/sqls"
+	"learnify/server/internal/tenant"
+	questioncontent "learnify/shared/question/content"
+	qkind "learnify/shared/question/enums"
+)
+
+func TestQuestionKnowledgePoints(t *testing.T) {
+	db, err := gorm.Open(sqlite.Open(":memory:"), sqls.DefaultGormConfig())
+	check := func(err error) {
+		t.Helper()
+		if err != nil {
+			t.Fatal(err)
+		}
+	}
+	check(err)
+	conn, err := db.DB()
+	check(err)
+	t.Cleanup(func() { conn.Close() })
+	check(db.AutoMigrate(model.Models...))
+	tenant.Register(db)
+
+	org := func(code string) uint64 {
+		row := model.Organization{Code: code, Name: code}
+		check(db.Create(&row).Error)
+		return row.ID
+	}
+	organizationID := org("owner")
+	scoped := func(id uint64, user string) *Service {
+		return New(tenant.DB(db, tenant.WithOrganization(context.Background(), id)), user)
+	}
+	author := scoped(organizationID, "author")
+	editor := scoped(organizationID, "editor")
+	foreign := scoped(org("foreign"), "other")
+	add := func(s *Service, name string, parent *uint64) uint64 {
+		t.Helper()
+		check(s.SaveKnowledgePoint(0, dto.KnowledgePointInput{Name: name, ParentID: parent}))
+		q := s.Q.KnowledgePoint
+		row, err := q.Where(q.Name.Eq(name)).First()
+		check(err)
+		return row.ID
+	}
+	root := add(author, "账号安全", nil)
+	child := add(author, "多因素认证", &root)
+	other := add(foreign, "其他单位", nil)
+
+	if err := author.SaveKnowledgePoint(0, dto.KnowledgePointInput{Name: " 账号安全 "}); err == nil {
+		t.Fatal("accepted duplicate root name")
+	}
+	if err := author.SaveKnowledgePoint(root, dto.KnowledgePointInput{Name: "账号安全", ParentID: &child}); err == nil {
+		t.Fatal("accepted a cycle")
+	}
+	if err := author.DeleteKnowledgePoint(root); err == nil {
+		t.Fatal("deleted a parent")
+	}
+
+	question := dto.Question{
+		Kind: qkind.QuestionKindSingleChoice, Stem: questioncontent.FromText("如何处理异常请求？"), Explanation: questioncontent.FromText("上报"),
+		AnswerKey: dto.AnswerKey{
+			OptionIDs: []uint64{1},
+		}, Options: []dto.Choice{{Content: questioncontent.FromText("上报"), ClientID: 1}, {Content: questioncontent.FromText("批准")}},
+		KnowledgePointIDs: []uint64{child, other},
+	}
+	if err := author.SaveQuestions([]dto.Question{question}); err == nil {
+		t.Fatal("accepted a point from another tenant")
+	}
+	rows, err := author.Questions()
+	check(err)
+	if len(rows) != 0 {
+		t.Fatal("invalid classification left a partially created question")
+	}
+
+	question.KnowledgePointIDs = []uint64{child, root, child}
+	check(author.SaveQuestions([]dto.Question{question}))
+	rows, err = author.FilterQuestions(qkind.QuestionKindSingleChoice, root)
+	check(err)
+	if len(rows) != 1 || !slices.Equal(rows[0].KnowledgePointIDs, []uint64{root, child}) {
+		t.Fatalf("unexpected subtree result: %+v", rows)
+	}
+	if err := author.DeleteKnowledgePoint(child); err == nil {
+		t.Fatal("deleted a referenced point")
+	}
+	question = rows[0]
+	question.KnowledgePointIDs = []uint64{child}
+	check(editor.SaveQuestions([]dto.Question{question}))
+	q := editor.Q.QuestionKnowledgePoint
+	link, err := q.Where(q.QuestionID.Eq(question.ID)).First()
+	check(err)
+	if link.CreatedBy != "author" || link.UpdatedBy != "author" ||
+		!link.CreatedAt.Equal(link.UpdatedAt) {
+		t.Fatalf("retained link audit was modified: %+v", link)
+	}
+	rows, err = author.FilterQuestions("", root)
+	check(err)
+	if len(rows) != 1 || !slices.Equal(rows[0].KnowledgePointIDs, []uint64{child}) {
+		t.Fatalf("parent filter did not include descendant: %+v", rows)
+	}
+
+	check(
+		editor.SaveKnowledgePoint(
+			child,
+			dto.KnowledgePointInput{Name: "登录验证", SortOrder: ptr(int32(2))},
+		),
+	)
+	points, err := author.KnowledgePoints()
+	check(err)
+	if len(points) != 2 || points[1].ID != child || points[1].ParentID != nil ||
+		points[1].CreatedBy != "author" || points[1].UpdatedBy != "editor" {
+		t.Fatalf("unexpected knowledge point after move: %+v", points)
+	}
+	question = rows[0]
+	question.KnowledgePointIDs = nil
+	check(editor.SaveQuestions([]dto.Question{question}))
+	rows, err = author.Questions()
+	check(err)
+	if len(rows) != 1 || !slices.Equal(rows[0].KnowledgePointIDs, []uint64{child}) {
+		t.Fatalf("legacy save lost classification: %+v", rows)
+	}
+	question = rows[0]
+	question.KnowledgePointIDs = []uint64{}
+	check(editor.SaveQuestions([]dto.Question{question}))
+	check(author.DeleteKnowledgePoint(child))
+
+	third := add(author, "台账", nil)
+	fourth := add(author, "回访", nil)
+	check(editor.SaveKnowledgePoint(third, dto.KnowledgePointInput{
+		Name: "台账", Description: ptr("  登记与留档  "),
+	}))
+	check(editor.MoveKnowledgePoint(fourth, dto.TreeMove{TargetID: root, Placement: "before"}))
+	check(editor.MoveKnowledgePoint(third, dto.TreeMove{TargetID: root, Placement: "inside"}))
+	points, err = author.KnowledgePoints()
+	check(err)
+	var rootIDs []uint64
+	var moved dto.KnowledgePoint
+	for _, point := range points {
+		if point.ParentID == nil {
+			rootIDs = append(rootIDs, point.ID)
+		}
+		if point.ID == third {
+			moved = point
+		}
+	}
+	if !slices.Equal(rootIDs, []uint64{fourth, root}) || moved.ParentID == nil ||
+		*moved.ParentID != root ||
+		moved.Description != "登记与留档" ||
+		moved.CreatedBy != "author" ||
+		moved.UpdatedBy != "editor" {
+		t.Fatalf("unexpected order or metadata after moves: %+v", points)
+	}
+	if err := editor.MoveKnowledgePoint(root, dto.TreeMove{TargetID: third, Placement: "inside"}); err == nil {
+		t.Fatal("dragging a parent into its descendant succeeded")
+	}
+	if err := editor.MoveKnowledgePoint(third, dto.TreeMove{TargetID: other, Placement: "after"}); err == nil {
+		t.Fatal("dragging to another tenant succeeded")
+	}
+	add(author, "台账", nil)
+	if err := editor.MoveKnowledgePoint(third, dto.TreeMove{TargetID: root, Placement: "after"}); err == nil {
+		t.Fatal("dragging into a duplicate sibling name succeeded")
+	}
+	check(editor.SaveKnowledgePoint(third, dto.KnowledgePointInput{
+		Name: "台账明细", ParentID: &root,
+	}))
+	check(editor.MoveKnowledgePoint(third, dto.TreeMove{TargetID: root, Placement: "after"}))
+	points, err = author.KnowledgePoints()
+	check(err)
+	if points[2].ID != third || points[2].ParentID != nil || points[2].Description != "登记与留档" {
+		t.Fatalf("unexpected promotion after move: %+v", points)
+	}
+
+}

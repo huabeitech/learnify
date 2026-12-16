@@ -1,0 +1,7 @@
+packages:
+  - content-editor
+  - question-editor
+
+onlyBuiltDependencies:
+  - '@parcel/watcher'
+  - esbuild

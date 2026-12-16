@@ -1,0 +1,320 @@
+package training
+
+import (
+	"encoding/json"
+	"errors"
+	"strconv"
+	"time"
+
+	"gorm.io/gorm"
+
+	"learnify/server/internal/config"
+	"learnify/server/internal/model"
+	"learnify/server/internal/pkg/dto"
+	"learnify/server/internal/services"
+	"learnify/server/internal/services/aitask"
+	"learnify/shared/paperimport"
+	questioncontent "learnify/shared/question/content"
+)
+
+// The association is immutable. Always take the task lock before the business lock.
+func (s *Service) lockImportAndTask(id uint64) (*model.PaperImport, *model.AITask, error) {
+	row, e := s.ownedImport(id, false)
+	if e != nil {
+		return nil, nil, e
+	}
+	task, e := aitask.LockTask(s.DB, row.AITaskID, s.User)
+	if e != nil {
+		return nil, nil, e
+	}
+	row, e = s.ownedImport(id, true)
+	return row, task, e
+}
+
+func (s *Service) agentImport(t *model.AITask) (*model.PaperImport, error) {
+	id, e := strconv.ParseUint(t.BusinessID, 10, 64)
+	if e != nil {
+		return nil, e
+	}
+	row, e := s.ownedImport(id, true)
+	if e != nil {
+		return nil, e
+	}
+	if row.AITaskID != t.ID ||
+		(row.Status != "running" && row.Status != "queued") {
+		return nil, aitask.ErrLease
+	}
+	return row, nil
+}
+
+func projectPaperTask(tx *gorm.DB, t *model.AITask, o aitask.Outcome) (time.Time, error) {
+	s := New(tx, t.CreatedBy)
+	row, e := s.agentImport(t)
+	if e != nil {
+		return time.Time{}, e
+	}
+	q := s.Q.PaperImport
+	switch t.Status {
+	case "queued":
+		_, e = q.Where(q.ID.Eq(row.ID)).
+			UpdateSimple(q.Status.Value("queued"), q.Activity.Value("等待恢复识别"), q.CanIgnoreUnreadable.Value(false))
+	case "running":
+		_, e = q.Where(q.ID.Eq(row.ID)).
+			UpdateSimple(q.Status.Value("running"), q.Activity.Value("整理资料"), q.CanIgnoreUnreadable.Value(false), q.ErrorMessage.Value(""))
+	case "succeeded":
+		d, err := s.loadPaperDraft(row)
+		if err != nil {
+			return time.Time{}, err
+		}
+		if len(d.Items) == 0 || row.Revision != 0 || row.TotalPages == 0 ||
+			row.PagesRead != row.TotalPages {
+			return time.Time{}, aitask.ErrConflict
+		}
+		if err = s.handoff(row, d); err != nil {
+			return time.Time{}, err
+		}
+		summary, _ := json.Marshal(struct {
+			Revision  int `json:"revision"`
+			ItemCount int `json:"itemCount"`
+		}{1, len(d.Items)})
+		t.Result = string(summary)
+	default:
+		_, e = q.Where(q.ID.Eq(row.ID)).
+			UpdateSimple(q.Status.Value("failed"), q.ErrorMessage.Value(o.Message))
+	}
+	return row.ExpiresAt, e
+}
+
+// saveAgentBatch shares a transaction with the checkpoint and receipt. A corrected page may remove
+// its own obsolete records before revision 1, never after handoff.
+func (s *Service) saveAgentBatch(
+	t *model.AITask,
+	progress dto.PaperImportProgress,
+	blocks []dto.PaperSourceBlock,
+	d *dto.PaperImportDraft,
+) error {
+	row, e := s.agentImport(t)
+	if e != nil {
+		return e
+	}
+	if row.Status != "running" || row.Revision != 0 {
+		return aitask.ErrLease
+	}
+	if e = available(row); e != nil {
+		return e
+	}
+	if len(blocks) > 0 {
+		sources := s.Q.PaperImportSource
+		count, e := sources.Where(sources.ImportID.Eq(row.ID)).Count()
+		if e != nil {
+			return e
+		}
+		for i, block := range blocks {
+			n, err := strconv.Atoi(block.MaterialKey)
+			if block.ID != i+1 || err != nil || n < 1 || int64(n) > count ||
+				strconv.Itoa(n) != block.MaterialKey {
+				return aitask.ErrConflict
+			}
+		}
+	}
+	q := s.Q.PaperImport
+	if d != nil {
+		if len(d.Items) > 2000 {
+			return aitask.ErrLimit
+		}
+		old, e := s.loadPaperDraft(row)
+		if e != nil {
+			return e
+		}
+		reviewImportDraft(d)
+		header, e := s.writeImportRows(row.ID, old.Items, *d, true)
+		if e != nil {
+			return e
+		}
+		keep := map[string]bool{}
+		for _, it := range d.Items {
+			keep[it.Key] = true
+		}
+		a := s.Q.PaperImportItem
+		for _, it := range old.Items {
+			if !keep[it.Key] {
+				if _, e = a.Where(a.ImportID.Eq(row.ID), a.ItemKey.Eq(it.Key)).Delete(); e != nil {
+					return e
+				}
+			}
+		}
+		if _, e = q.Where(q.ID.Eq(row.ID)).UpdateSimple(q.Draft.Value(header), q.ItemCount.Value(len(d.Items))); e != nil {
+			return e
+		}
+	}
+	src, e := json.Marshal(blocks)
+	if e != nil {
+		return e
+	}
+	_, e = q.Where(q.ID.Eq(row.ID)).
+		UpdateSimple(q.Activity.Value(progress.Activity), q.Sources.Value(string(src)),
+			q.ProgressEvents.Value(batchEvents(row, progress, d)),
+			q.PagesRead.Value(progress.PagesRead), q.TotalPages.Value(progress.TotalPages),
+			q.CanIgnoreUnreadable.Value(progress.CanIgnoreUnreadable))
+	return e
+}
+
+func PaperAssetRefs(d dto.PaperImportDraft, includeExcluded bool) []string {
+	var refs []string
+	seen := map[string]bool{}
+	for _, it := range d.Items {
+		if it.Excluded && !includeExcluded {
+			continue
+		}
+		q := it.Question
+		docs := []questioncontent.Document{
+			q.Stem,
+			q.Explanation,
+			q.GradingNotes,
+			q.AnswerKey.Reference,
+		}
+		for _, opt := range q.Options {
+			docs = append(docs, opt.Content)
+		}
+		for _, doc := range docs {
+			if doc == "" {
+				continue
+			}
+			for _, id := range doc.ImageIDs() {
+				if !seen[id] {
+					seen[id] = true
+					refs = append(refs, id)
+				}
+			}
+		}
+	}
+	return refs
+}
+
+func (s *Service) adoptPaperAssets(task, paper uint64, d dto.PaperImportDraft) error {
+	ids, e := aitask.Adopt(s.DB, task, PaperAssetRefs(d, false))
+	if errors.Is(e, aitask.ErrConflict) {
+		return invalid("试卷素材不属于本次导入或已失效，请检查题目")
+	}
+	if e != nil {
+		return e
+	}
+	for ref, id := range ids {
+		if e = s.Q.QuestionAsset.Create(&model.QuestionAsset{ID: ref, AttachmentID: id, PaperID: paper}); e != nil {
+			return e
+		}
+	}
+	return nil
+}
+
+// PaperTask is the only bridge between the scheduler and training records.
+func PaperTask() aitask.Definition {
+	return aitask.Definition{
+		Authorize: func(tx *gorm.DB, t *model.AITask) error {
+			return services.CheckImportPermission(tx, t.CreatedBy, "training:content")
+		},
+		Project: projectPaperTask,
+		Input:   paperInput,
+		Commit:  commitPaper,
+	}
+}
+
+func paperInput(tx *gorm.DB, t *model.AITask) (json.RawMessage, error) {
+	s := New(tx, t.CreatedBy)
+	row, e := s.agentImport(t)
+	if e != nil {
+		return nil, e
+	}
+	inputs, e := s.ImportMaterials(row.ID)
+	if e != nil {
+		return nil, e
+	}
+	var input paperimport.Input
+	if e = json.Unmarshal([]byte(t.Input), &input); e != nil {
+		return nil, e
+	}
+	input.Materials = inputs[row.ID]
+	return json.Marshal(input)
+}
+
+func validSources(blocks []dto.PaperSourceBlock, refs ...[]int) bool {
+	for _, ids := range refs {
+		for _, id := range ids {
+			if id < 1 || id > len(blocks) || blocks[id-1].Unreadable {
+				return false
+			}
+		}
+	}
+	return true
+}
+
+func commitPaper(tx *gorm.DB, t *model.AITask, payload json.RawMessage) error {
+	var batch paperimport.Batch
+	if json.Unmarshal(payload, &batch) != nil {
+		return aitask.ErrConflict
+	}
+	p := batch.Progress
+	if p.PagesRead < 0 || p.TotalPages < p.PagesRead ||
+		p.TotalPages > config.Current().Agent.Limits().MaxPages ||
+		len(p.Activity) > 256 {
+		return aitask.ErrLimit
+	}
+	progress := dto.PaperImportProgress{
+		Activity:            p.Activity,
+		PagesRead:           p.PagesRead,
+		TotalPages:          p.TotalPages,
+		CanIgnoreUnreadable: p.CanIgnoreUnreadable,
+	}
+	svc := New(tx, t.CreatedBy)
+	var draft *dto.PaperImportDraft
+	if batch.Draft != nil {
+		draft = &dto.PaperImportDraft{Title: batch.Draft.Title}
+		seen := map[string]bool{}
+		for _, item := range batch.Draft.Items {
+			if item.Key == "" || seen[item.Key] || len(item.Sources) == 0 ||
+				!validSources(
+					batch.Blocks,
+					item.Sources,
+					item.AnswerSources,
+					item.ExplanationSources,
+					item.GradingSources,
+				) {
+				return aitask.ErrConflict
+			}
+			seen[item.Key] = true
+			q := item.Question
+			question := dto.Question{
+				Kind:         q.Kind,
+				Stem:         q.Stem,
+				AnswerKey:    q.AnswerKey,
+				GradingNotes: q.GradingNotes,
+				BlankIDs:     q.BlankIDs,
+				Explanation:  q.Explanation,
+			}
+			for _, opt := range q.Options {
+				question.Options = append(
+					question.Options,
+					dto.Choice{ID: opt.ID, Content: opt.Content},
+				)
+			}
+			draft.Items = append(
+				draft.Items,
+				dto.PaperImportItem{
+					Key:                item.Key,
+					Label:              item.Label,
+					Points:             item.Points,
+					Excluded:           item.Excluded,
+					Question:           question,
+					Sources:            item.Sources,
+					ExplanationSources: item.ExplanationSources,
+					GradingSources:     item.GradingSources,
+					AnswerSources:      item.AnswerSources,
+				},
+			)
+		}
+		if err := aitask.ValidateAssets(tx, t.ID, PaperAssetRefs(*draft, true)); err != nil {
+			return err
+		}
+	}
+	return svc.saveAgentBatch(t, progress, batch.Blocks, draft)
+}

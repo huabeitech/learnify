@@ -1,0 +1,15 @@
+export const labels = {
+  bold: "加粗",
+  underline: "下划线",
+  italic: "斜体",
+  strike: "删除线",
+  heading1: "一级标题",
+  heading2: "二级标题",
+  quote: "引用",
+  bulletList: "无序列表",
+  orderedList: "有序列表",
+  inlineCode: "行内代码",
+  codeBlock: "代码块",
+  link: "链接",
+  image: "上传图片",
+};

@@ -1,0 +1,44 @@
+package training
+
+import (
+	"strings"
+	"time"
+
+	"github.com/gin-gonic/gin"
+
+	"learnify/server/internal/pkg/dto"
+	"learnify/server/internal/pkg/httpx"
+	"learnify/server/internal/pkg/httpx/params"
+)
+
+func CourseEnrollments(c *gin.Context) error {
+	q := params.NewQueryParams(c)
+	page, err := q.Page()
+	if err != nil {
+		return err
+	}
+	filter := dto.CourseEnrollmentFilter{
+		Learner:    strings.TrimSpace(q.Get("learner")),
+		Title:      strings.TrimSpace(q.Get("title")),
+		Department: strings.TrimSpace(q.Get("department")),
+	}
+	timestamp := func(raw string) (time.Time, error) {
+		value, err := time.Parse(time.RFC3339, raw)
+		if err != nil {
+			return value, httpx.NewError(httpx.CodeInvalidParam, "报名日期范围无效")
+		}
+		return value, nil
+	}
+	if err := q.ReadFilters(params.Filter("from", &filter.From, timestamp), params.Filter("until", &filter.Until, timestamp)); err != nil {
+		return err
+	}
+	if !filter.From.IsZero() && !filter.Until.IsZero() && !filter.From.Before(filter.Until) {
+		return httpx.NewError(httpx.CodeInvalidParam, "报名日期范围无效")
+	}
+	result, err := newTrainingService(c).CourseEnrollments(page, filter)
+	if err != nil {
+		return err
+	}
+	c.Header("Cache-Control", "private, no-store")
+	return httpx.WriteJSON(c, result)
+}

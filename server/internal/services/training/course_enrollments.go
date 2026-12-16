@@ -1,0 +1,44 @@
+package training
+
+import (
+	"learnify/server/internal/pkg/dto"
+	"learnify/server/internal/repositories"
+)
+
+func (s *Service) CourseEnrollments(
+	page dto.PageQuery,
+	filter dto.CourseEnrollmentFilter,
+) (dto.PageResult[dto.CourseEnrollmentRecord], error) {
+	e, u, d, c := s.Q.CourseEnrollment, s.Q.User, s.Q.Department, s.Q.Course
+	query := e.LeftJoin(u, u.ID.EqCol(e.UserID), u.OrganizationID.EqCol(e.OrganizationID)).
+		LeftJoin(d, d.ID.EqCol(u.DepartmentID), d.OrganizationID.EqCol(e.OrganizationID)).
+		LeftJoin(c, c.ID.EqCol(e.CourseID), c.OrganizationID.EqCol(e.OrganizationID))
+	if filter.Learner != "" {
+		query = query.Where(
+			e.Where(repositories.SearchContains(u.DisplayName, filter.Learner)).
+				Or(repositories.SearchContains(u.Username, filter.Learner)),
+		)
+	}
+	if filter.Title != "" {
+		query = query.Where(repositories.SearchContains(c.Title, filter.Title))
+	}
+	if filter.Department != "" {
+		query = query.Where(repositories.SearchContains(d.Name, filter.Department))
+	}
+	if !filter.From.IsZero() {
+		query = query.Where(e.CreatedAt.Gte(filter.From))
+	}
+	if !filter.Until.IsZero() {
+		query = query.Where(e.CreatedAt.Lt(filter.Until))
+	}
+	total, err := query.Count()
+	result := dto.NewPageResult[dto.CourseEnrollmentRecord](nil, total)
+	if err != nil || int64(page.Offset()) >= total {
+		return result, err
+	}
+	err = query.Select(e.ID, u.AvatarURL.As("avatar"), u.DisplayName.As("name"),
+		d.Name.As("department_name"), c.Title, e.CreatedAt.As("enrolled_at")).
+		Order(e.CreatedAt.Desc(), e.ID.Desc()).
+		Offset(page.Offset()).Limit(page.PageSize).Scan(&result.Items)
+	return result, err
+}

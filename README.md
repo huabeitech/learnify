@@ -1,0 +1,71 @@
+<div align="center">
+  <img src="web/public/brand/logo.svg" width="68" alt="">
+  <h1>青禾学院 · Learnify</h1>
+  <p>可自部署的企业培训与在线考试系统</p>
+  <p>
+    <a href="#本机体验">本机体验</a> ·
+    <a href="#产品截图">产品截图</a> ·
+    <a href="docs/deployment.md">开发与部署</a> ·
+    <a href="docs/services.md">商业服务</a> ·
+    <a href="https://github.com/huabeitech/learnify/issues/new?template=service.yml">咨询私有部署与定制</a>
+  </p>
+</div>
+
+培训负责人可以把入职手册做成分章课程，用现有题库发布练习，再组织限时考试、阅卷和查成绩。学员用同一个账号读课件、做题、查记录。课程、题库和学员数据可以保存在自己的服务器上。
+
+![单位管理工作台展示近期练习、参与进度、课程和常用操作](docs/images/admin.png)
+
+## 本机体验
+
+准备好 Git、Docker Compose v2 或更高版本、OpenSSL 和 POSIX Shell。Windows 可在 WSL 中运行。首次启动需要联网下载依赖、字体并构建镜像。
+
+```sh
+git clone https://github.com/huabeitech/learnify.git
+cd learnify
+sh deploy/demo/start.sh
+```
+
+使用源码压缩包时，解压并进入根目录，直接运行最后一行。启动完成后，终端会显示两个账号的随机密码。
+
+1. 用 `learner@example.com` 打开[学员端](http://127.0.0.1:3100/learn)，加入「新员工入职指南」，读完第一章后做「项目会议三问」。
+2. 用另一个浏览器或无痕窗口，以 `admin@example.com` 登录[管理后台](http://127.0.0.1:3100/dashboard)，查看练习参与情况，再去「考试管理 → 题库管理」看看这三道题。
+3. 试着换成自己的内容。新建一门图文课程，发布后回到学员端查看。
+
+演示仅监听本机，使用独立的 PostgreSQL 和附件卷，无需 AI 密钥。再次运行保留已有数据。[查看日志与重置方法](deploy/demo/README.md)。端口被占用时用 `DEMO_PORT=3101 sh deploy/demo/start.sh`。停止服务可运行 `docker compose -f deploy/demo/compose.yaml down`。请保管好 `deploy/demo/.env`，不要把演示环境对外开放。
+
+## 能做什么
+
+| 场景 | 学员 | 培训负责人 |
+| --- | --- | --- |
+| 新员工入职 | 自主加入课程，按章节读图文、PDF | 编辑课程草稿、发布新版、查看学习记录 |
+| 岗位练习 | 逐题练习或背题，查看答案和解析 | 维护知识点，录入含公式的试题，批量导入 Excel 题库 |
+| 制度考核 | 限时作答、继续未完成的考试、查成绩 | 组卷、指定人员、发布考试、人工阅卷 |
+| 多单位培训 | 查看本人的课程与任务 | 按单位管理人员、部门、角色和权限 |
+
+**有现成试卷？** 可以直接批量导入 Excel 题库。Word、PDF 试卷的 AI 导入和课程 DOCX 转 PDF 依赖可选的闭源 Agent。官方镜像目前仅限获授权的账号下载，普通部署可直接使用 PDF 课件。AI 导入会向所选模型服务发送原文或页面图片，请先确认资料允许发送。[查看 Agent 配置](docs/deployment.md#agent-配置)
+
+## 产品截图
+
+以下截图来自上面的体验环境，使用虚构的单位、学员和课程。
+
+| 学员首页 | 课程阅读 |
+| --- | --- |
+| [![学员首页展示待练习和开放课程](docs/images/learner.png)](docs/images/learner.png) | [![课程阅读页展示章节、正文和本章目录](docs/images/reader.png)](docs/images/reader.png) |
+
+<details>
+<summary>查看管理端题库</summary>
+
+![题库中的选项和标准答案](docs/images/questions.png)
+
+</details>
+
+## 自行部署与商业服务
+
+- **自行部署**　Go + PostgreSQL 提供业务服务，Next.js 提供官网、学员端和管理后台。附件可使用本地目录或阿里云 OSS。[开发与部署指南](docs/deployment.md)包含首个单位的开通方法、存储配置和 Agent 自检。
+- **需要协助**　可咨询内网部署、数据迁移、定制开发和持续维护。[了解服务范围](docs/services.md) · [提交公开咨询](https://github.com/huabeitech/learnify/issues/new?template=service.yml)。请只描述大致需求，勿上传内部资料或个人联系方式。
+
+## 参与项目
+
+欢迎提交可复现的问题和改进建议。请先阅读[贡献指南](CONTRIBUTING.md)及[安全问题报告方式](SECURITY.md)。
+
+官方 Agent 以闭源 Docker 镜像提供，可免费自部署和商用，具体条款见镜像中的 `/app/LICENSE.txt`。本仓库的 Server、Web 和 shared 采用 [GNU AGPL v3.0](LICENSE)（`AGPL-3.0-only`）。允许商用。如果修改后通过网络向用户提供服务，须按第 13 条向与该版本远程交互的用户显著提供免费获取对应源代码的途径。另有许可声明的组件保留各自的许可，见[组件与许可说明](THIRD_PARTY_NOTICES.md)。

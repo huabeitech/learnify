@@ -1,0 +1,326 @@
+package training
+
+import (
+	"archive/zip"
+	"bytes"
+	"context"
+	"encoding/json"
+	"encoding/xml"
+	"errors"
+	"fmt"
+	"io"
+	"net/http"
+	"path/filepath"
+	"strconv"
+	"strings"
+	"time"
+
+	"learnify/server/internal/model"
+	"learnify/server/internal/pkg/dto"
+	"learnify/server/internal/services"
+	"learnify/server/internal/services/aitask"
+	"learnify/server/internal/services/attachments"
+	"learnify/server/internal/storage"
+	"learnify/server/internal/tenant"
+	"learnify/shared/agentapi"
+
+	"github.com/google/uuid"
+	"gorm.io/gorm"
+	"gorm.io/gorm/clause"
+)
+
+const courseDocumentBusiness = "course.material"
+
+type conversionResult struct {
+	PreviewID uint64 `json:"previewId,omitempty"`
+	Error     string `json:"error,omitempty"`
+}
+
+func validateDocument(name string, data []byte) error {
+	if len(data) == 0 || len(data) > agentapi.MaxInput {
+		return invalid("请选择非空文件，大小不超过 10 MiB")
+	}
+	switch strings.ToLower(filepath.Ext(name)) {
+	case ".pdf":
+		if http.DetectContentType(data) == "application/pdf" {
+			return nil
+		}
+	case ".docx":
+		if validWord(data) {
+			return nil
+		}
+	}
+	return invalid("请选择有效、未加密的 PDF 或 DOCX 文件")
+}
+
+func validWord(data []byte) bool {
+	z, err := zip.NewReader(bytes.NewReader(data), int64(len(data)))
+	if err != nil || len(z.File) > 4096 {
+		return false
+	}
+	var total uint64
+	var document, types bool
+	for _, f := range z.File {
+		if f.Flags&1 != 0 || f.UncompressedSize64 > 64<<20 ||
+			strings.HasSuffix(strings.ToLower(f.Name), "vbaproject.bin") {
+			return false
+		}
+		total += f.UncompressedSize64
+		if total > 128<<20 {
+			return false
+		}
+		switch f.Name {
+		case "word/document.xml":
+			if document || f.UncompressedSize64 == 0 || f.UncompressedSize64 > 16<<20 {
+				return false
+			}
+			document = true
+		case "[Content_Types].xml":
+			if types || f.UncompressedSize64 > 1<<20 {
+				return false
+			}
+			r, e := f.Open()
+			if e != nil {
+				return false
+			}
+			var content struct {
+				Parts []struct {
+					Name string `xml:"PartName,attr"`
+					Type string `xml:"ContentType,attr"`
+				} `xml:"Override"`
+			}
+			e = xml.NewDecoder(io.LimitReader(r, 1<<20)).Decode(&content)
+			r.Close()
+			if e != nil {
+				return false
+			}
+			for _, part := range content.Parts {
+				if part.Name == "/word/document.xml" &&
+					part.Type == attachments.WordContentType+".main+xml" {
+					types = true
+				}
+			}
+		}
+	}
+	return types && document
+}
+
+func (s *Service) UploadCourseDocument(name string, data []byte) (dto.CourseDocument, error) {
+	var out dto.CourseDocument
+	if e := validateDocument(name, data); e != nil {
+		return out, e
+	}
+	var source *model.Attachment
+	err := s.Tx(func(tx *Service) error {
+		var e error
+		source, e = attachments.Upload(
+			tx.DB.Statement.Context,
+			tx.Q,
+			storage.CourseMaterial,
+			name,
+			data,
+			s.User,
+		)
+		if e != nil {
+			return e
+		}
+		out = dto.CourseDocument{ID: source.ID, Name: source.Name, Status: "ready"}
+		if source.ContentType == attachments.WordContentType {
+			out.Status = "processing"
+			return tx.queueDocument(source.ID)
+		}
+		return nil
+	})
+	if err != nil && source != nil {
+		loc := storage.Location{Provider: source.StorageType, ObjectKey: source.ObjectKey}
+		err = errors.Join(err, loc.Delete(context.WithoutCancel(s.DB.Statement.Context)))
+	}
+	return out, err
+}
+
+func (s *Service) queueDocument(id uint64) error {
+	key := agentapi.DocumentConvert
+	input := strconv.FormatUint(id, 10)
+	task := model.AITask{
+		Kind:                 key.Kind,
+		Version:              key.Version,
+		CreatedBy:            s.User,
+		BusinessID:           input,
+		BusinessType:         courseDocumentBusiness,
+		RequestKey:           uuid.NewString(),
+		RequestHash:          input,
+		RequiredCapabilities: `["docx"]`,
+		Deadline:             time.Now().Add(30 * time.Minute),
+	}
+	if e := aitask.Create(s.DB, &task, 2*agentapi.MaxPreview); e != nil {
+		return e
+	}
+	space, e := aitask.Space(s.DB, task.ID)
+	if e != nil {
+		return e
+	}
+	if e = aitask.Reference(s.DB, space.ID, id, "inputs/1"); e != nil {
+		return e
+	}
+	l := s.Q.CourseChapter
+	_, e = l.Where(l.AttachmentID.Eq(id)).
+		UpdateSimple(l.ConvertStatus.Value("processing"), l.ConvertError.Value(""))
+	return e
+}
+
+// The upload can be previewed before there is a course or chapter. Serialize the
+// draft's snapshot of the result and worker completion on the source attachment.
+func (s *Service) courseSource(id uint64, exclusive bool) (*model.Attachment, error) {
+	prefix, err := storage.CourseMaterial.Prefix(tenant.ID(s.DB))
+	if err != nil {
+		return nil, err
+	}
+	a := s.Q.Attachment
+	strength := "SHARE"
+	if exclusive {
+		strength = "UPDATE"
+	}
+	return a.Clauses(clause.Locking{Strength: strength}).
+		Where(a.ID.Eq(id), a.ObjectKey.Like(prefix+"%"), a.ContentType.In("application/pdf", attachments.WordContentType)).
+		First()
+}
+
+func (s *Service) documentState(source *model.Attachment) (dto.CourseDocument, uint64, error) {
+	out := dto.CourseDocument{ID: source.ID, Name: source.Name, Status: "ready"}
+	if source.ContentType == "application/pdf" {
+		return out, source.ID, nil
+	}
+	a := s.Q.AITask
+	t, e := a.Where(a.BusinessType.Eq(courseDocumentBusiness), a.BusinessID.Eq(strconv.FormatUint(source.ID, 10)), a.Kind.Eq(agentapi.DocumentConvert.Kind)).
+		Order(a.ID.Desc()).
+		First()
+	if e != nil {
+		return out, 0, e
+	}
+	var result conversionResult
+	if e = json.Unmarshal([]byte(t.Result), &result); e != nil {
+		return out, 0, e
+	}
+	switch {
+	case t.Status == "succeeded" && result.PreviewID != 0:
+		return out, result.PreviewID, nil
+	case (t.Status == "queued" || t.Status == "running") && t.Deadline.After(time.Now()):
+		out.Status = "processing"
+	default:
+		out.Status = "failed"
+		out.Error = result.Error
+		if out.Error == "" {
+			out.Error = "预览生成超时或失败，请重试。"
+		}
+	}
+	return out, 0, nil
+}
+
+func (s *Service) CourseDocument(id uint64, retry bool) (dto.CourseDocument, error) {
+	var out dto.CourseDocument
+	err := s.Tx(func(tx *Service) error {
+		source, e := tx.courseSource(id, retry)
+		if e != nil {
+			return e
+		}
+		out, _, e = tx.documentState(source)
+		if e != nil {
+			return e
+		}
+		if !retry {
+			if out.Status == "processing" && time.Since(source.CreatedAt) > 5*time.Second {
+				workers, err := aitask.Available(tx.DB, agentapi.DocumentConvert)
+				if err == nil && !aitask.CanHandle(workers, `["docx"]`) {
+					out.Hint = "正在等待文档转换服务上线，可先保存草稿。"
+				}
+			}
+			return nil
+		}
+		if out.Status != "failed" {
+			return conflict("只有转换失败的文档可以重试")
+		}
+		out.Status = "processing"
+		out.Error = ""
+		return tx.queueDocument(id)
+	})
+	return out, err
+}
+
+func (s *Service) CourseDocumentFile(id uint64, original bool) (*model.Attachment, error) {
+	source, e := s.courseSource(id, false)
+	if e != nil || original || source.ContentType == "application/pdf" {
+		return source, e
+	}
+	_, preview, e := s.documentState(source)
+	if e != nil {
+		return nil, e
+	}
+	if preview == 0 {
+		return nil, conflict("预览尚未生成")
+	}
+	a := s.Q.Attachment
+	return a.Where(a.ID.Eq(preview), a.ContentType.Eq("application/pdf")).First()
+}
+
+func CoursePreviewPath(attempt int) string { return fmt.Sprintf("assets/preview-%d.pdf", attempt) }
+
+func CourseDocumentTask() aitask.Definition {
+	return aitask.Definition{
+		Authorize: func(tx *gorm.DB, t *model.AITask) error {
+			return services.CheckImportPermission(tx, t.CreatedBy, "course:manage")
+		},
+		Project: projectDocument,
+	}
+}
+
+func projectDocument(tx *gorm.DB, t *model.AITask, o aitask.Outcome) (time.Time, error) {
+	if t.Status == "running" || t.Status == "queued" {
+		return time.Time{}, nil
+	}
+	id, e := strconv.ParseUint(t.BusinessID, 10, 64)
+	if e != nil || t.BusinessType != courseDocumentBusiness {
+		return time.Time{}, aitask.ErrConflict
+	}
+	s := New(tx, t.CreatedBy)
+	source, e := s.courseSource(id, true)
+	if e != nil {
+		return time.Time{}, e
+	}
+	a := s.Q.AITask
+	newer, e := a.Where(a.BusinessType.Eq(t.BusinessType), a.BusinessID.Eq(t.BusinessID), a.ID.Gt(t.ID)).
+		Count()
+	if e != nil || newer != 0 {
+		return time.Time{}, e
+	}
+	result := conversionResult{Error: o.Message}
+	status := "failed"
+	if t.Status == "succeeded" {
+		space, e := aitask.Space(tx, t.ID)
+		if e != nil {
+			return time.Time{}, e
+		}
+		f := s.Q.AIWorkspaceFile
+		asset, e := f.Where(f.WorkspaceID.Eq(space.ID), f.Path.Eq(CoursePreviewPath(t.Attempt))).
+			First()
+		if e != nil {
+			return time.Time{}, e
+		}
+		ids, e := aitask.Adopt(tx, t.ID, []string{asset.Operation})
+		if e != nil {
+			return time.Time{}, e
+		}
+		result.PreviewID = ids[asset.Operation]
+		file := s.Q.Attachment
+		name := strings.TrimSuffix(source.Name, filepath.Ext(source.Name)) + ".pdf"
+		if _, e = file.Where(file.ID.Eq(result.PreviewID)).UpdateSimple(file.Name.Value(name)); e != nil {
+			return time.Time{}, e
+		}
+		status = "ready"
+	}
+	b, _ := json.Marshal(result)
+	t.Result = string(b)
+	l := s.Q.CourseChapter
+	_, e = s.Q.CourseChapter.Where(l.AttachmentID.Eq(id)).
+		UpdateSimple(l.ConvertStatus.Value(status), l.ConvertError.Value(result.Error), l.PreviewAttachmentID.Value(result.PreviewID))
+	return time.Time{}, e
+}

@@ -1,0 +1,189 @@
+/* Both platforms inherit the shared theme from the root provider. */
+.portal-layout {
+  background: var(--page-background);
+  color: var(--foreground);
+  font-family:
+    system-ui,
+    -apple-system,
+    "PingFang SC",
+    "Microsoft YaHei",
+    sans-serif;
+}
+.portal-header {
+  color: var(--foreground);
+  background: color-mix(in oklab, var(--background) 95%, transparent);
+  border-color: color-mix(in oklab, var(--border) 40%, transparent);
+  font-family: ui-sans-serif, system-ui, sans-serif;
+}
+@supports (backdrop-filter: blur(8px)) {
+  .portal-header {
+    background: color-mix(in oklab, var(--background) 60%, transparent);
+  }
+}
+.portal-header-inner {
+  min-height: 56px;
+}
+.portal-brand {
+  border-radius: var(--radius-md);
+}
+.portal-nav-link {
+  transition:
+    background-color 150ms,
+    color 150ms;
+}
+.portal-nav-link:hover {
+  background: var(--muted);
+}
+.portal-nav-link[aria-current="page"] {
+  background: var(--nav-selected-bg);
+  color: var(--nav-selected-text);
+}
+.portal-login {
+  background: var(--background);
+  border-color: var(--border);
+  color: var(--foreground);
+}
+.portal-login:hover {
+  background: var(--muted);
+}
+.portal-layout a:focus-visible {
+  outline: 2px solid var(--ring);
+  outline-offset: 3px;
+}
+.portal-main {
+  min-height: 320px;
+}
+.portal-skip-link {
+  position: fixed;
+  top: 8px;
+  left: 16px;
+  z-index: 50;
+  transform: translateY(-200%);
+  padding: 12px;
+  border-radius: var(--radius-md);
+  background: var(--background);
+}
+.portal-skip-link:focus {
+  transform: translateY(0);
+}
+#portal-content {
+  scroll-margin-top: 112px;
+}
+@media (max-width: 767px) {
+  .portal-header-inner {
+    column-gap: 16px;
+  }
+  .portal-navigation {
+    order: 3;
+    flex: 0 0 100%;
+    padding-bottom: 8px;
+  }
+  .portal-nav-link {
+    flex: 1;
+    min-height: 44px;
+    padding-inline: 8px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .portal-layout * {
+    transition: none !important;
+  }
+}
+
+.portal-header .portal-nav-link:focus-visible,
+.portal-account-trigger:focus-visible {
+  outline: none;
+  border-color: var(--ring);
+  box-shadow: 0 0 0 3px color-mix(in oklab, var(--ring) 50%, transparent);
+}
+
+.portal-profile-nav a:hover {
+  background: var(--accent);
+}
+.portal-profile-nav a[aria-current="page"] {
+  background: var(--primary);
+  color: var(--primary-foreground);
+  font-weight: 600;
+  box-shadow: 0 4px 6px -1px #0000001a;
+}
+.portal-profile-form input {
+  min-height: 40px;
+  background: var(--background);
+  border-color: var(--border);
+  font-size: 14px;
+}
+.portal-profile-form input[readonly] {
+  background: var(--muted);
+  color: var(--muted-foreground);
+}
+.portal-profile-form .portal-profile-submit {
+  background: var(--primary);
+  color: var(--primary-foreground);
+  min-height: 36px;
+}
+.portal-profile-form .portal-profile-submit:hover {
+  background: color-mix(in oklab, var(--primary) 80%, transparent);
+}
+@media (max-width: 767px) {
+  .portal-profile-form {
+    margin: 16px 4px;
+  }
+  .portal-profile-form input {
+    font-size: 16px;
+    min-height: 44px;
+  }
+  .portal-profile-form button {
+    min-height: 44px;
+  }
+}
+
+.portal-profile-shell {
+  --portal-record-active-text: color-mix(
+    in srgb,
+    var(--nav-selected-text) 88%,
+    var(--foreground)
+  );
+}
+.portal-user-nav a:hover {
+  background: var(--nav-hover-bg);
+}
+.portal-user-nav a[aria-current="page"] {
+  background: var(--nav-selected-bg);
+  color: var(--portal-record-active-text, var(--nav-selected-text));
+  font-weight: 500;
+}
+
+.portal-profile-tabs[data-slot="tabs-list"] {
+  height: 44px;
+  padding: 0;
+}
+.portal-profile-tabs [data-slot="tabs-trigger"] {
+  height: 44px;
+  border: 0;
+  border-radius: 0;
+}
+.portal-profile-tabs [data-slot="tabs-trigger"][data-active] {
+  color: var(--primary);
+}
+.portal-profile-tabs [data-slot="tabs-trigger"]::after {
+  bottom: -1px;
+  background: var(--primary);
+}
+
+.course-outline-scroll [data-slot="scroll-area-scrollbar"] {
+  width: 12px;
+  border: 0;
+  padding-inline: 4px;
+  opacity: 0;
+}
+
+.course-outline-scroll [data-slot="scroll-area-thumb"] {
+  background: var(--muted-foreground);
+}
+
+.course-outline-scroll [data-slot="scroll-area-scrollbar"][data-hovering],
+.course-outline-scroll:focus-within [data-slot="scroll-area-scrollbar"],
+.course-outline-scroll[data-user-scroll]
+  [data-slot="scroll-area-scrollbar"][data-scrolling] {
+  opacity: 1;
+}

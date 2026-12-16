@@ -1,0 +1,24 @@
+@media (prefers-reduced-motion: no-preference) and (forced-colors: none) {
+  .active {
+    background: linear-gradient(
+        105deg,
+        var(--foreground) 40%,
+        var(--nav-selected-text) 50%,
+        var(--foreground) 60%
+      )
+      100% 0 / 300% 100%;
+    background-clip: text;
+    color: transparent;
+    animation: shine 4s ease-in-out infinite;
+  }
+}
+
+@keyframes shine {
+  0% {
+    background-position: 100% 0;
+  }
+  55%,
+  100% {
+    background-position: 0 0;
+  }
+}

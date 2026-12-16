@@ -1,0 +1,61 @@
+# Supply DB_DSN for an existing PostgreSQL instance reachable from Server.
+services:
+  server:
+    build:
+      context: ../..
+      dockerfile: deploy/docker/server.Dockerfile
+    restart: unless-stopped
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+    ports: ["127.0.0.1:${SERVER_PORT:-8080}:8080"]
+    environment:
+      DB_DSN: ${DB_DSN:?required}
+      APP_ENV: ${APP_ENV:-production}
+      STORAGE_PROVIDER: ${STORAGE_PROVIDER:-local}
+      STORAGE_LOCAL_DIR: /app/data/attachments
+      STORAGE_OSS_ACCESS_ID: ${STORAGE_OSS_ACCESS_ID:-}
+      STORAGE_OSS_ACCESS_SECRET: ${STORAGE_OSS_ACCESS_SECRET:-}
+      STORAGE_OSS_REGION: ${STORAGE_OSS_REGION:-}
+      STORAGE_OSS_BUCKET: ${STORAGE_OSS_BUCKET:-}
+      STORAGE_OSS_ENDPOINT: ${STORAGE_OSS_ENDPOINT:-}
+      STORAGE_OSS_CNAME: ${STORAGE_OSS_CNAME:-false}
+      AI_AGENT_WORKSPACE_MIB: ${AI_AGENT_WORKSPACE_MIB:-128}
+      AGENT_TOKEN: ${AGENT_TOKEN:?required}
+      AUTH_INITIAL_ADMIN_USERNAME: ${AUTH_INITIAL_ADMIN_USERNAME:-}
+      AUTH_INITIAL_ADMIN_PASSWORD: ${AUTH_INITIAL_ADMIN_PASSWORD:-}
+      AUTH_INITIAL_ADMIN_EMAIL: ${AUTH_INITIAL_ADMIN_EMAIL:-}
+      AUTH_EXTERNAL_LOGIN_ORIGIN: ${AUTH_EXTERNAL_LOGIN_ORIGIN:-}
+      AUTH_EXTERNAL_LOGIN_KEY: ${AUTH_EXTERNAL_LOGIN_KEY:-}
+      AI_AGENT_MAX_CONCURRENT: ${AI_AGENT_MAX_CONCURRENT:-1}
+      AI_AGENT_MAX_MINUTES: ${AI_AGENT_MAX_MINUTES:-45}
+      AI_AGENT_MAX_MODEL_CALLS: ${AI_AGENT_MAX_MODEL_CALLS:-240}
+      AI_AGENT_MAX_TOOL_CALLS: ${AI_AGENT_MAX_TOOL_CALLS:-360}
+      AI_AGENT_MAX_TOKENS: ${AI_AGENT_MAX_TOKENS:-1500000}
+      AI_AGENT_MAX_PAGES: ${AI_AGENT_MAX_PAGES:-200}
+    volumes: [attachments:/app/data/attachments]
+  agent:
+    profiles: [agent]
+    image: ${AGENT_IMAGE:-ghcr.io/huabeitech/learnify-agent:1.0.0}
+    depends_on: [server]
+    restart: unless-stopped
+    stop_grace_period: 30s
+    cap_drop: [ALL]
+    security_opt:
+      - no-new-privileges:true
+      - seccomp=./agent-seccomp.json
+    read_only: true
+    tmpfs: ["/tmp:rw,nosuid,nodev,size=512m"]
+    mem_limit: 3g
+    cpus: 2
+    pids_limit: 256
+    environment:
+      AGENT_TOKEN: ${AGENT_TOKEN:?required}
+      LEARNIFY_SERVER_URL: http://server:8080
+      AI_ENDPOINT: ${AI_ENDPOINT:-}
+      AI_API_KEY: ${AI_API_KEY:-}
+      AI_MODEL: ${AI_MODEL:-}
+      AI_TIMEOUT_SECONDS: ${AI_TIMEOUT_SECONDS:-90}
+      AGENT_NAME: ${AGENT_NAME:-}
+      AGENT_CONCURRENCY: ${AGENT_CONCURRENCY:-1}
+volumes:
+  attachments:

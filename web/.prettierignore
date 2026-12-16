@@ -1,0 +1,10 @@
+content-editor/
+dist/
+node_modules/
+.next/
+.turbo/
+coverage/
+pnpm-lock.yaml
+.pnpm-store/
+src/generated/
+next-env.d.ts

@@ -1,0 +1,289 @@
+package training
+
+import (
+	"context"
+	"errors"
+	"net/http"
+	"strings"
+	"time"
+	"unicode/utf8"
+
+	"gorm.io/gen/field"
+	"gorm.io/gorm/clause"
+
+	"learnify/server/internal/model"
+	"learnify/server/internal/pkg/dto"
+	"learnify/server/internal/pkg/enums"
+	"learnify/server/internal/storage"
+)
+
+type CoursePDFUpload struct {
+	Name string
+	Data []byte
+}
+
+func validateCourseLessons(
+	nodes []dto.CourseLessonInput,
+	uploads map[string]CoursePDFUpload,
+	used map[string]bool,
+) error {
+	for _, node := range nodes {
+		if title := strings.TrimSpace(node.Title); title == "" ||
+			utf8.RuneCountInString(title) > 200 {
+			return invalid("章节标题须为 1 至 200 个字符")
+		}
+		if node.Kind != enums.LessonKindPDF && (node.AttachmentID != 0 || node.UploadKey != "") {
+			return invalid("只有文档章节可以包含附件")
+		}
+		switch node.Kind {
+		case enums.LessonKindText:
+		case enums.LessonKindPDF:
+			if node.Content != "" || (node.AttachmentID != 0 && node.UploadKey != "") {
+				return invalid("文档章节最多指定一个附件")
+			}
+			if node.UploadKey != "" {
+				file, ok := uploads[node.UploadKey]
+				if !ok || used[node.UploadKey] || len(file.Data) > 10<<20 ||
+					http.DetectContentType(file.Data) != "application/pdf" {
+					return invalid("请选择有效的 PDF 文件，单个文件不超过 10 MiB")
+				}
+				used[node.UploadKey] = true
+			}
+		default:
+			return invalid("章节类型无效")
+		}
+	}
+	return nil
+}
+
+func prepareCourseDraft(
+	courseID uint64,
+	in *dto.CourseDraftInput,
+	uploads map[string]CoursePDFUpload,
+	cover []byte,
+) ([]byte, error) {
+	in.Title = strings.TrimSpace(in.Title)
+	if in.Title == "" || utf8.RuneCountInString(in.Title) > 200 {
+		return nil, invalid("课程标题须为 1 至 200 个字符")
+	}
+	in.Summary = strings.TrimSpace(in.Summary)
+	if issue := courseSummaryIssue(in.Summary); issue != "" {
+		return nil, invalid(issue)
+	}
+	if in.Introduction != nil {
+		hasText, err := hasIntroductionText(*in.Introduction)
+		if err != nil {
+			return nil, err
+		}
+		if !hasText {
+			in.Introduction = ptr("")
+		}
+	}
+	if cover != nil && in.RemoveCover {
+		return nil, invalid("无法同时更换和移除封面")
+	}
+	var coverData []byte
+	if cover != nil {
+		var err error
+		coverData, err = prepareCourseCover(cover)
+		if err != nil {
+			return nil, err
+		}
+	}
+	used := make(map[string]bool)
+	if err := validateCourseLessons(in.Lessons, uploads, used); err != nil {
+		return nil, err
+	}
+	if len(used) != len(uploads) || (courseID == 0 && !in.BaseUpdatedAt.IsZero()) {
+		return nil, invalid("课程保存参数无效")
+	}
+
+	return coverData, nil
+}
+
+func (s *Service) SaveCourseDraft(
+	courseID uint64,
+	in dto.CourseDraftInput,
+	uploads map[string]CoursePDFUpload,
+	cover []byte,
+) (dto.SavedCourseDraft, error) {
+	var saved dto.SavedCourseDraft
+	coverData, err := prepareCourseDraft(courseID, &in, uploads, cover)
+	if err != nil {
+		return saved, err
+	}
+	var newCover *storage.Location
+	var obsolete, content model.CourseContent
+	var stored []*model.Attachment
+	err = s.Tx(func(tx *Service) error {
+		var categoryID *uint64
+		if in.CategoryID != nil && *in.CategoryID != 0 {
+			if err := tx.lockCourseCategory(*in.CategoryID); err != nil {
+				return err
+			}
+			categoryID = in.CategoryID
+		}
+		row := &model.Course{
+			Status:     model.CourseStatusDraft,
+			CategoryID: categoryID,
+			CreatedBy:  tx.User,
+			UpdatedBy:  tx.User,
+		}
+		var draft *model.CourseDraft
+		var err error
+		if courseID != 0 {
+			row, err = tx.lockCourseEdit(courseID, in.BaseUpdatedAt)
+			if err != nil {
+				return err
+			}
+			draft, err = tx.pendingCourseDraft(row)
+			if err != nil {
+				return err
+			}
+		}
+		content = row.CourseContent
+		if draft != nil {
+			content = draft.CourseContent
+		}
+		previous := content
+		newCover, err = tx.prepareDraftOverview(&content, in, coverData)
+		if err != nil {
+			return err
+		}
+		pending := row.Status != model.CourseStatusDraft
+		if !pending || previous.CoverURL != row.CoverURL {
+			obsolete = previous
+		}
+		if err = tx.saveCourseContent(row, content, in.CategoryID); err != nil {
+			return err
+		}
+		if err = tx.saveCourseChapters(row.ID, pending, draft != nil, in.Lessons, uploads, &stored); err != nil {
+			return err
+		}
+		saved, err = tx.editableCourse(row.ID)
+		return err
+	})
+	if err != nil {
+		cleanupCtx := context.WithoutCancel(s.DB.Statement.Context)
+		if newCover != nil {
+			err = errors.Join(err, newCover.Delete(cleanupCtx))
+		}
+		for _, attachment := range stored {
+			location := storage.Location{
+				Provider:  attachment.StorageType,
+				ObjectKey: attachment.ObjectKey,
+			}
+			err = errors.Join(err, location.Delete(cleanupCtx))
+		}
+	} else {
+		cleanupCourseCover(s.DB.Statement.Context, obsolete, content)
+	}
+	return saved, err
+}
+
+func (s *Service) saveCourseContent(
+	row *model.Course,
+	content model.CourseContent,
+	categoryID *uint64,
+) error {
+	c, d := s.Q.Course, s.Q.CourseDraft
+	if row.ID == 0 {
+		row.CourseContent = content
+		return c.Create(row)
+	}
+	updates := []field.AssignExpr{c.UpdatedBy.Value(s.User)}
+	if categoryID != nil {
+		value := c.CategoryID.Null()
+		if *categoryID != 0 {
+			value = c.CategoryID.Value(*categoryID)
+		}
+		updates = append(updates, value)
+	}
+	if row.Status == model.CourseStatusDraft {
+		updates = append(updates, s.courseContentFields(content)...)
+	} else {
+		if err := s.clearCourseDraft(row.ID); err != nil {
+			return err
+		}
+		if err := d.Create(&model.CourseDraft{CourseID: row.ID, CourseContent: content}); err != nil {
+			return err
+		}
+	}
+	_, err := c.Where(c.ID.Eq(row.ID)).UpdateSimple(updates...)
+	return err
+}
+
+func (s *Service) courseContentFields(content model.CourseContent) []field.AssignExpr {
+	c := s.Q.Course
+	return []field.AssignExpr{
+		c.Title.Value(content.Title),
+		c.Summary.Value(content.Summary),
+		c.Introduction.Value(content.Introduction),
+		c.CoverURL.Value(content.CoverURL),
+		c.CoverStorageType.Value(content.CoverStorageType),
+		c.CoverObjectKey.Value(content.CoverObjectKey),
+	}
+}
+
+func (s *Service) lockCourseEdit(id uint64, updated time.Time) (*model.Course, error) {
+	c := s.Q.Course
+	row, err := c.Clauses(lock).Where(c.ID.Eq(id)).First()
+	if err != nil {
+		return nil, err
+	}
+	if !row.UpdatedAt.Equal(updated) {
+		return nil, conflict("课程已更新，请重新打开编辑")
+	}
+	return row, nil
+}
+
+func (s *Service) pendingCourseDraft(row *model.Course) (*model.CourseDraft, error) {
+	if row.Status == model.CourseStatusDraft {
+		return nil, nil
+	}
+	d := s.Q.CourseDraft
+	draft, err := d.Where(d.CourseID.Eq(row.ID)).First()
+	if missing(err) {
+		return nil, nil
+	}
+	return draft, err
+}
+
+func (s *Service) EditableCourse(id uint64) (dto.SavedCourseDraft, error) {
+	var out dto.SavedCourseDraft
+	err := s.Tx(func(tx *Service) error {
+		var err error
+		out, err = tx.editableCourse(id)
+		return err
+	})
+	return out, err
+}
+
+func (s *Service) editableCourse(id uint64) (dto.SavedCourseDraft, error) {
+	var out dto.SavedCourseDraft
+	c := s.Q.Course
+	row, err := c.Clauses(clause.Locking{Strength: "SHARE"}).Where(c.ID.Eq(id)).First()
+	if err != nil {
+		return out, err
+	}
+	draft, err := s.pendingCourseDraft(row)
+	if err != nil {
+		return out, err
+	}
+	content := row.CourseContent
+	if draft != nil {
+		content = draft.CourseContent
+	}
+	out = dto.SavedCourseDraft{
+		CourseID:   id,
+		CategoryID: row.CategoryID,
+		Status:     row.Status,
+		UpdatedAt:  row.UpdatedAt,
+		HasChanges: draft != nil,
+	}
+	out.CourseDetail, err = s.courseDetail(id, content, draft != nil)
+	if err == nil {
+		out.PublishIssue = coursePublishIssue(out.CourseDetail)
+	}
+	return out, err
+}

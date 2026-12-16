@@ -1,0 +1,44 @@
+name: 私有部署与定制咨询
+description: 讨论付费部署、迁移、集成开发或长期支持
+title: "[服务咨询] "
+body:
+  - type: markdown
+    attributes:
+      value: |
+        **这是公开页面。** 仅需概述需求，后续通过 GitHub 通知跟进。
+        请勿填写联系方式、单位全名、真实人员信息、内网地址或凭据，不要上传文件。
+  - type: dropdown
+    id: service
+    attributes:
+      label: 希望获得哪些协助？
+      multiple: true
+      options:
+        - 私有部署与培训
+        - 题库或人员迁移
+        - 定制开发与系统对接
+        - 升级维护与技术支持
+        - 暂时不确定
+    validations:
+      required: true
+  - type: input
+    id: scenario
+    attributes:
+      label: 希望解决什么问题？
+      placeholder: 例如，已有 Excel 题库，希望在内网组织新员工入职考试
+    validations:
+      required: true
+  - type: dropdown
+    id: scale
+    attributes:
+      label: 预计使用人数（可选）
+      options:
+        - 100 人以内
+        - 101 至 500 人
+        - 501 至 2000 人
+        - 2000 人以上
+        - 尚未确定
+  - type: input
+    id: plan
+    attributes:
+      label: 对试点和上线时间有什么期望？（可选）
+      placeholder: 例如，先验证一门课程，希望下季度推广

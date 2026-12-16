@@ -1,0 +1,46 @@
+{
+  "name": "@learnify/content-editor",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "license": "Apache-2.0",
+  "exports": {
+    ".": "./src/index.tsx"
+  },
+  "scripts": {
+    "dev": "vite",
+    "build": "pnpm typecheck && vite build",
+    "typecheck": "tsc --noEmit",
+    "test": "playwright test"
+  },
+  "dependencies": {
+    "@floating-ui/dom": "1.8.0",
+    "@tiptap/extension-highlight": "3.35.0",
+    "@tiptap/extension-image": "^3.30.4",
+    "@tiptap/extension-link": "^3.30.4",
+    "@tiptap/extension-placeholder": "^3.30.4",
+    "@tiptap/extension-subscript": "3.35.0",
+    "@tiptap/extension-superscript": "3.35.0",
+    "@tiptap/extension-table": "3.35.0",
+    "@tiptap/extension-text-align": "3.35.0",
+    "@tiptap/extension-underline": "3.30.4",
+    "@tiptap/pm": "3.35.0",
+    "@tiptap/react": "^3.30.4",
+    "@tiptap/starter-kit": "^3.30.4",
+    "lucide-react": "^1.40.0",
+    "dompurify": "^3.4.0"
+  },
+  "peerDependencies": {
+    "react": "^19.0.0",
+    "react-dom": "^19.0.0"
+  },
+  "devDependencies": {
+    "@types/react": "^19.2.18",
+    "@types/react-dom": "^19.2.5",
+    "@vitejs/plugin-react": "^4.3.4",
+    "prettier": "^3.9.6",
+    "typescript": "^5.7.3",
+    "vite": "^6.0.7",
+    "@playwright/test": "^1.60.0"
+  }
+}

@@ -1,0 +1,124 @@
+/* Shared frontend palette: bbs-go/web/styles/{globals,variables}.css. */
+:root {
+  --background: oklch(1 0 0);
+  --foreground: oklch(0.145 0 0);
+  --card: oklch(1 0 0);
+  --card-foreground: oklch(0.145 0 0);
+  --popover: oklch(1 0 0);
+  --popover-foreground: oklch(0.145 0 0);
+  --primary: oklch(0.488 0.243 264.376);
+  --primary-foreground: oklch(0.97 0.014 254.604);
+  --secondary: oklch(0.967 0.001 286.375);
+  --secondary-foreground: oklch(0.21 0.006 285.885);
+  --muted: oklch(0.97 0 0);
+  --muted-foreground: oklch(0.556 0 0);
+  --accent: oklch(0.97 0 0);
+  --accent-foreground: oklch(0.205 0 0);
+  --destructive: oklch(0.577 0.245 27.325);
+  --success: #17664d;
+  --warning-background: #fff4e4;
+  --warning-foreground: #8b4a10;
+  --message-overlay: rgb(11 21 46 / 38%);
+  --message-danger: #c62832;
+  --message-danger-text: var(--message-danger);
+  --message-warning: #be6707;
+  --answer-incorrect: #a9263b;
+  --answer-feedback: #f3f6fa;
+  --answer-feedback-foreground: #535d6f;
+  --border: oklch(0.922 0 0);
+  --input: oklch(0.922 0 0);
+  --ring: oklch(0.708 0 0);
+  --chart-1: oklch(0.87 0 0);
+  --chart-2: oklch(0.556 0 0);
+  --chart-3: oklch(0.439 0 0);
+  --chart-4: oklch(0.371 0 0);
+  --chart-5: oklch(0.269 0 0);
+  --radius: 0.5rem;
+  --sidebar: var(--background);
+  --sidebar-foreground: oklch(0.145 0 0);
+  --sidebar-primary: oklch(0.546 0.245 262.881);
+  --sidebar-primary-foreground: oklch(0.97 0.014 254.604);
+  --sidebar-accent: oklch(0.97 0 0);
+  --sidebar-accent-foreground: oklch(0.205 0 0);
+  --sidebar-border: oklch(0.922 0 0);
+  --sidebar-ring: oklch(0.708 0 0);
+  --page-background: linear-gradient(136deg, #edf0ff99, #e7f6fa99), #fff;
+  --nav-hover-bg: color-mix(in srgb, var(--sidebar-primary) 7%, var(--background));
+  --nav-selected-bg: color-mix(in srgb, var(--sidebar-primary) 11%, var(--background));
+  --nav-selected-text: var(--sidebar-primary);
+}
+
+.dark {
+  --background: oklch(0.145 0 0);
+  --foreground: oklch(0.985 0 0);
+  --card: oklch(0.205 0 0);
+  --card-foreground: oklch(0.985 0 0);
+  --popover: oklch(0.205 0 0);
+  --popover-foreground: oklch(0.985 0 0);
+  --primary: oklch(0.424 0.199 265.638);
+  --primary-foreground: oklch(0.97 0.014 254.604);
+  --secondary: oklch(0.274 0.006 286.033);
+  --secondary-foreground: oklch(0.985 0 0);
+  --muted: oklch(0.269 0 0);
+  --muted-foreground: oklch(0.708 0 0);
+  --accent: oklch(0.269 0 0);
+  --accent-foreground: oklch(0.985 0 0);
+  --destructive: oklch(0.704 0.191 22.216);
+  --success: #79d4ac;
+  --warning-background: #3b2a1c;
+  --warning-foreground: #f9c795;
+  --message-overlay: rgb(0 0 0 / 55%);
+  --message-danger: #bd2b36;
+  --message-danger-text: var(--destructive);
+  --message-warning: #ffba61;
+  --answer-incorrect: #f392a0;
+  --answer-feedback: #1e222b;
+  --answer-feedback-foreground: #adb5c2;
+  --border: oklch(1 0 0 / 10%);
+  --input: oklch(1 0 0 / 15%);
+  --ring: oklch(0.556 0 0);
+  --chart-1: oklch(0.87 0 0);
+  --chart-2: oklch(0.556 0 0);
+  --chart-3: oklch(0.439 0 0);
+  --chart-4: oklch(0.371 0 0);
+  --chart-5: oklch(0.269 0 0);
+  --sidebar: var(--background);
+  --sidebar-foreground: oklch(0.985 0 0);
+  --sidebar-primary: oklch(0.623 0.214 259.815);
+  --sidebar-primary-foreground: oklch(0.97 0.014 254.604);
+  --sidebar-accent: oklch(0.269 0 0);
+  --sidebar-accent-foreground: oklch(0.985 0 0);
+  --sidebar-border: oklch(1 0 0 / 10%);
+  --sidebar-ring: oklch(0.556 0 0);
+  --page-background: linear-gradient(136deg, #181818, #121212);
+  --nav-hover-bg: color-mix(in srgb, var(--sidebar-primary) 18%, var(--background));
+  --nav-selected-bg: color-mix(in srgb, var(--sidebar-primary) 24%, var(--background));
+  --nav-selected-text: var(--sidebar-primary);
+}
+
+:root, .dark {
+  --system-primary: var(--primary);
+}
+
+/* Colors scoped to the learner practice and exam screens. */
+.learner-ui {
+  --foreground: #17263c;
+  --card-foreground: var(--foreground);
+  --learner-muted: #52647c;
+  --muted-foreground: var(--learner-muted);
+  --learner-border: #e3eaf3;
+  --border: var(--learner-border);
+  --learner-accent: #164dc4;
+  --primary: var(--learner-accent);
+  --learner-tint: #eaf2ff;
+  --learner-control-border: #c5d5f2;
+}
+.dark .learner-ui {
+  --foreground: oklch(0.985 0 0);
+  --learner-muted: #adb5c2;
+  --learner-border: #343a46;
+  --learner-accent: #99baff;
+  --primary: #1d4ed8;
+  --learner-tint: #192e52;
+  --learner-control-border: #3d5275;
+}

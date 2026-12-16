@@ -1,0 +1,148 @@
+body {
+  margin: 0;
+  font:
+    14px/1.55 -apple-system,
+    BlinkMacSystemFont,
+    "PingFang SC",
+    "Microsoft YaHei",
+    sans-serif;
+}
+.demo {
+  --page: #f5f6f8;
+  --ink: #272b35;
+  --muted: #646c79;
+  --surface: white;
+  --line: #dfe3e9;
+  background: var(--page);
+  color: var(--ink);
+  min-height: 100dvh;
+}
+.demo[data-theme="dark"] {
+  --page: #111315;
+  --ink: #eeeef1;
+  --muted: #a6abb5;
+  --surface: #202023;
+  --line: #373a40;
+  color-scheme: dark;
+}
+.demo section {
+  max-width: 1040px;
+  margin: auto;
+  padding: clamp(18px, 4vw, 54px) 16px 30px;
+}
+.demo header,
+.demo-brand,
+.demo-controls,
+.demo header button,
+.demo summary {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.demo header {
+  justify-content: space-between;
+  margin-bottom: 18px;
+}
+.demo-brand {
+  gap: 10px;
+}
+.demo-brand > span {
+  display: grid;
+  place-items: center;
+  width: 33px;
+  height: 33px;
+  border-radius: 7px;
+  background: #233c58;
+  color: white;
+}
+.demo-brand h1 {
+  margin: 0;
+  font-size: 19px;
+  letter-spacing: -0.035em;
+  font-weight: 650;
+}
+.demo header button,
+.demo summary {
+  cursor: pointer;
+  background: transparent;
+  color: var(--muted);
+  border: 0;
+  border-radius: 6px;
+  font: inherit;
+  padding: 6px 9px;
+}
+.demo summary::-webkit-details-marker {
+  display: none;
+}
+.demo header button:hover,
+.demo summary:hover {
+  background: var(--surface);
+  color: var(--ink);
+}
+.demo-settings {
+  position: relative;
+}
+.demo-options {
+  position: absolute;
+  z-index: 3;
+  right: 0;
+  top: calc(100% + 6px);
+  box-sizing: border-box;
+  min-width: 170px;
+  display: grid;
+  gap: 12px;
+  background: var(--surface);
+  padding: 14px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  box-shadow: 0 6px 22px #161d2918;
+}
+.demo-options label {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.demo-options select {
+  margin-left: auto;
+}
+.demo-settings:not([open]) .demo-options {
+  display: none;
+}
+.demo-foot {
+  padding: 12px 2px;
+  color: var(--muted);
+  font-size: 13px;
+}
+.demo-output {
+  margin-top: 12px;
+  border-top: 1px solid var(--line);
+  padding-top: 6px;
+}
+.demo-output > summary {
+  width: fit-content;
+  padding-inline: 2px;
+}
+.demo-output pre {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  color: var(--muted);
+  font-size: 12px;
+}
+@media (max-width: 480px) {
+  .demo section {
+    padding: 16px 8px;
+  }
+  .demo header {
+    margin-bottom: 12px;
+  }
+  .demo-brand h1 {
+    font-size: 16px;
+  }
+  .demo-controls {
+    gap: 0;
+  }
+  .demo header button,
+  .demo summary {
+    padding-inline: 6px;
+  }
+}

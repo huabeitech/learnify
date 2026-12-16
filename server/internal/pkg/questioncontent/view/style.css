@@ -1,0 +1,40 @@
+.question-view { line-height: 1.65; overflow-wrap: anywhere; }
+.question-view p { margin: .5em 0; min-height: 1em; }
+.question-view pre { white-space: pre-wrap; }
+.question-view img, .question-view video, .question-view audio { max-width: 100%; }
+.question-view figure { max-width: 100%; margin: .75em 0; break-inside: avoid; }
+.question-view figure img { width: 100%; display: block; height: auto; max-height: 28rem; object-fit: contain; }
+.question-view figcaption { font-size: .86em; text-align: center; margin-top: .25em; }
+.question-view p img { display: inline-block; vertical-align: middle; max-height: 2em; width: auto; }
+.question-view figure.qv-center { margin-inline: auto; }
+.question-view figure.qv-right { margin-inline-start: auto; }
+.question-view .qv-table { overflow-x: auto; margin-block: .75em; }
+.question-view table { border-collapse: collapse; width: 100%; }
+.question-view td, .question-view th { border: 1px solid var(--border, currentColor); padding: .5em; vertical-align: top; }
+.question-view .qv-blank { display: inline-block; max-width: 100%; border-bottom: 1px solid; }
+.question-view .qv-blank:empty { vertical-align: text-bottom; }
+/* Allow for KaTeX scripts outside the line box and the -2px margin on .vlist-t2. */
+.question-view div.qv-math, .question-view span.qv-math > .katex { overflow: auto hidden; padding: .5em 2px; }
+.question-view div.qv-math { margin-block: .1em; max-width: 100%; }
+.question-view .katex-display { margin: 0; min-width: max-content; }
+.question-view span.qv-math { display: inline-grid; grid-template-columns: minmax(0, 1fr); max-width: 100%; vertical-align: baseline; }
+.question-view span.qv-math > .katex { margin-block: -.4em; white-space: nowrap; }
+.question-view .qv-columns > * { min-width: 0; }
+.question-view .qv-columns { display: grid; margin-block: .75em; gap: 1em; grid-template-columns: var(--qv-columns); }
+@media screen and (max-width: 560px) { .question-view .qv-columns:has(figure, table, > :nth-child(3)) { grid-template-columns: 1fr; } }
+@media print { .question-view audio, .question-view video { display: none; } }
+.question-view > :first-child { margin-block-start: 0; }
+.question-view > :last-child { margin-block-end: 0; }
+.question-view h1, .question-view h2, .question-view h3 { font-weight: 600; }
+.question-view h1 { font-size: 1.5em; }
+.question-view h2 { font-size: 1.25em; }
+.question-view h3 { font-size: 1.125em; }
+.question-view ul, .question-view ol { padding-inline-start: 1.5em; }
+.question-view ul { list-style-type: disc; }
+.question-view ol:not([type]), .question-view ol[type="1"] { list-style-type: decimal; }
+.question-view ol[type="i"] { list-style-type: lower-roman; }
+.question-view ol[type="I"] { list-style-type: upper-roman; }
+.question-view ol[type="a"] { list-style-type: lower-alpha; }
+.question-view ol[type="A"] { list-style-type: upper-alpha; }
+.question-view blockquote { padding-inline-start: 1em; border-inline-start: 2px solid currentColor; }
+.question-view a { text-decoration: underline; }

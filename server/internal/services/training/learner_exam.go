@@ -1,0 +1,268 @@
+package training
+
+import (
+	"encoding/json"
+	"errors"
+	"time"
+
+	"gorm.io/gen"
+	"gorm.io/gorm/clause"
+
+	"learnify/server/internal/model"
+	"learnify/server/internal/pkg/dto"
+	"learnify/server/internal/pkg/enums"
+	"learnify/server/internal/repositories"
+	qkind "learnify/shared/question/enums"
+)
+
+func learnerExamSummary(exam *model.Exam, now time.Time) dto.LearnerExam {
+	return dto.LearnerExam{
+		ID: exam.ID, Title: exam.Title, Description: exam.Description, Phase: examPhase(exam, now),
+		StartAt: exam.StartAt, EndAt: exam.EndAt, DurationSeconds: exam.DurationSeconds,
+		TotalScore: exam.TotalScore, PassScore: exam.PassScore, MaxAttempts: exam.MaxAttempts,
+	}
+}
+
+func (s *Service) learnerExams() repositories.IExamDo {
+	e, p := s.Q.Exam, s.Q.ExamParticipant
+	member := p.Where(
+		p.OrganizationID.EqCol(e.OrganizationID),
+		p.ExamID.EqCol(e.ID),
+		p.UserID.Eq(s.User),
+	)
+	return e.Where(e.PublishedAt.IsNotNull(), e.Enabled.Is(true), gen.Exists(member))
+}
+
+func (s *Service) LearnerExams(page dto.PageQuery) (dto.PageResult[dto.LearnerExam], error) {
+	return s.LearnerExamList(page, "")
+}
+
+func (s *Service) LearnerExamList(
+	page dto.PageQuery,
+	group dto.LearnerTaskGroup,
+) (dto.PageResult[dto.LearnerExam], error) {
+	e := s.Q.Exam
+	now := time.Now()
+	query := s.learnerExams()
+	open := e.Where(e.Where(e.StartAt.IsNull()).Or(e.StartAt.Lte(now)),
+		e.Where(e.EndAt.IsNull()).Or(e.EndAt.Gt(now)))
+	switch group {
+	case dto.LearnerTaskActive:
+		query = query.Where(open).Order(e.EndAt.Asc())
+	case dto.LearnerTaskOther:
+		query = query.Not(open)
+	}
+	total, err := query.Count()
+	out := dto.NewPageResult[dto.LearnerExam](nil, total)
+	if err != nil || int64(page.Offset()) >= total {
+		return out, err
+	}
+	rows, err := query.Order(e.StartAt.Desc(), e.ID.Desc()).
+		Limit(page.PageSize).Offset(page.Offset()).Find()
+	if err != nil {
+		return out, err
+	}
+	for _, row := range rows {
+		out.Items = append(out.Items, learnerExamSummary(row, now))
+	}
+	return out, nil
+}
+
+func (s *Service) LearnerExam(id string) (dto.LearnerExamDetail, error) {
+	var out dto.LearnerExamDetail
+	err := s.Tx(func(tx *Service) error {
+		e, a := tx.Q.Exam, tx.Q.ExamAttempt
+		exam, err := tx.learnerExams().Where(e.ID.Eq(id)).First()
+		if err != nil {
+			return err
+		}
+		rows, err := a.Where(a.ExamID.Eq(id), a.UserID.Eq(tx.User)).Order(a.AttemptNo.Desc()).Find()
+		if err != nil {
+			return err
+		}
+		// Lock the attempt while reading its answers so a simultaneous save or
+		// submission cannot produce a mixed snapshot.
+		if len(rows) > 0 && rows[0].Status == enums.ExamAttemptStatusInProgress {
+			rows[0], err = tx.lockLearnerAttempt(id, rows[0].ID)
+			if err != nil {
+				return err
+			}
+		}
+		now := time.Now()
+		out = dto.LearnerExamDetail{
+			LearnerExam: learnerExamSummary(exam, now), Attempts: []dto.ExamAttemptSummary{},
+		}
+		next := 1
+		if len(rows) > 0 {
+			next = rows[0].AttemptNo + 1
+			if err := tx.settleExpiredExam(exam, rows[0], now); err != nil {
+				return err
+			}
+			if rows[0].Status == enums.ExamAttemptStatusInProgress {
+				out.Active, err = tx.learnerExamPaper(rows[0])
+				if err != nil {
+					return err
+				}
+			}
+		}
+		for _, row := range rows {
+			summary := examAttemptSummary(row)
+			if out.Phase != dto.ExamClosed {
+				summary.Score, summary.Passed = nil, nil
+			}
+			out.Attempts = append(out.Attempts, summary)
+		}
+		if out.Active == nil && out.Phase == dto.ExamOpen && next <= exam.MaxAttempts {
+			out.NextAttempt = next
+		}
+		return nil
+	})
+	return out, err
+}
+
+func (s *Service) StartLearnerExam(id string, number int) error {
+	if number < 1 {
+		return invalid("考试次数序号无效")
+	}
+	return s.Tx(func(tx *Service) error {
+		e, p, a := tx.Q.Exam, tx.Q.ExamParticipant, tx.Q.ExamAttempt
+		exam, err := tx.learnerExams().
+			Clauses(clause.Locking{Strength: "SHARE"}).
+			Where(e.ID.Eq(id)).
+			First()
+		if err != nil {
+			return err
+		}
+		if _, err := p.Clauses(lock).Where(p.ExamID.Eq(id), p.UserID.Eq(tx.User)).First(); err != nil {
+			return err
+		}
+		latest, err := a.Clauses(lock).Where(a.ExamID.Eq(id), a.UserID.Eq(tx.User)).
+			Order(a.AttemptNo.Desc()).First()
+		if err != nil && !missing(err) {
+			return err
+		}
+		now := time.Now()
+		next := 1
+		if err == nil {
+			if err := tx.settleExpiredExam(exam, latest, now); err != nil {
+				return err
+			}
+			// An old start request is a retry, even after the attempt ended.
+			if number <= latest.AttemptNo {
+				return nil
+			}
+			if latest.Status == enums.ExamAttemptStatusInProgress {
+				return conflict("已有进行中的考试，请继续作答")
+			}
+			next = latest.AttemptNo + 1
+		}
+		if number != next || number > exam.MaxAttempts {
+			return conflict("当前考试次数不可用，请刷新后重试")
+		}
+		if examPhase(exam, now) != dto.ExamOpen || exam.EndAt == nil ||
+			exam.DurationSeconds == nil || exam.TotalScore == nil || exam.PassScore == nil {
+			return conflict("考试当前无法开考")
+		}
+		return tx.createLearnerExamPaper(exam, number)
+	})
+}
+
+func (s *Service) lockLearnerAttempt(examID, attemptID string) (*model.ExamAttempt, error) {
+	a := s.Q.ExamAttempt
+	return a.Clauses(lock).
+		Where(a.ID.Eq(attemptID), a.ExamID.Eq(examID), a.UserID.Eq(s.User)).
+		First()
+}
+
+func (s *Service) learnerExamPaper(attempt *model.ExamAttempt) (*dto.LearnerExamPaper, error) {
+	q := s.Q.ExamPaperItem
+	items, err := q.Where(q.ExamPaperID.Eq(attempt.ExamPaperID)).Order(q.Position).Find()
+	if err != nil {
+		return nil, err
+	}
+	out := &dto.LearnerExamPaper{ID: attempt.ID, AttemptNo: attempt.AttemptNo,
+		CurrentPaperItemID: attempt.CurrentPaperItemID,
+		DeadlineAt:         attempt.DeadlineAt, ServerNow: time.Now(), Items: make([]dto.LearnerExamItem, 0, len(items))}
+	for _, item := range items {
+		var question dto.ExamQuestionContent
+		if err := json.Unmarshal([]byte(item.QuestionContent), &question); err != nil {
+			return nil, err
+		}
+		answer := dto.LearnerExamItem{
+			ID:       item.ID,
+			BlankIDs: question.BlankIDs,
+			Kind:     question.Kind,
+			Stem:     question.Stem,
+			Points:   item.Points,
+			Options:  make([]dto.LearnerExamChoice, 0, len(question.Options)),
+		}
+		for _, option := range question.Options {
+			answer.Options = append(
+				answer.Options,
+				dto.LearnerExamChoice{ID: option.ID, Content: option.Content},
+			)
+		}
+		answer.Answer = item.Answer
+		answer.Revision = item.AnswerRevision
+		out.Items = append(out.Items, answer)
+	}
+	return out, nil
+}
+
+var errExamPaper = errors.New("invalid frozen exam paper")
+
+// Read only the learner's own finalized attempt after the entire exam closes.
+func (s *Service) LearnerExamResults(examID, attemptID string) (dto.LearnerExamResults, error) {
+	results := dto.LearnerExamResults{
+		Blanks: []dto.LearnerBlankResult{},
+		Essays: []dto.LearnerEssayResult{},
+	}
+	rows, err := s.releasedExamItems(examID, attemptID)
+	if err != nil {
+		return results, err
+	}
+	for _, item := range rows {
+		var question dto.ExamQuestionContent
+		if err := json.Unmarshal([]byte(item.QuestionContent), &question); err != nil {
+			return results, err
+		}
+		if item.AwardedPoints == nil {
+			return results, errExamPaper
+		}
+		switch question.Kind {
+		case qkind.QuestionKindFillBlank:
+			result := dto.LearnerBlankResult{
+				Position: item.Position, Points: item.Points, AwardedPoints: *item.AwardedPoints,
+				Stem: question.Stem, BlankIDs: question.BlankIDs, AnswerKey: question.AnswerKey, Answer: item.Answer,
+			}
+			results.Blanks = append(results.Blanks, result)
+		case qkind.QuestionKindEssay:
+			results.Essays = append(results.Essays, dto.LearnerEssayResult{
+				Position: item.Position, Points: item.Points, AwardedPoints: *item.AwardedPoints,
+				Stem: question.Stem, Answer: item.Answer, ReviewComment: item.ReviewComment,
+			})
+		}
+	}
+	return results, nil
+}
+
+// Retains the existing fill-in feedback response shape for older clients.
+func (s *Service) LearnerBlankResults(examID, attemptID string) ([]dto.LearnerBlankResult, error) {
+	results, err := s.LearnerExamResults(examID, attemptID)
+	return results.Blanks, err
+}
+
+func (s *Service) releasedExamItems(examID, attemptID string) ([]*model.ExamPaperItem, error) {
+	e, a, q := s.Q.Exam, s.Q.ExamAttempt, s.Q.ExamPaperItem
+	if _, err := s.learnerExams().Where(e.ID.Eq(examID), e.EndAt.Lte(time.Now())).First(); err != nil {
+		return nil, err
+	}
+	attempt, err := a.Where(
+		a.ExamID.Eq(examID), a.ID.Eq(attemptID), a.UserID.Eq(s.User),
+		a.Status.Eq(string(enums.ExamAttemptStatusSubmitted)), a.Score.IsNotNull(),
+	).First()
+	if err != nil {
+		return nil, err
+	}
+	return q.Where(q.ExamPaperID.Eq(attempt.ExamPaperID)).Order(q.Position).Find()
+}

@@ -1,0 +1,377 @@
+package services
+
+import (
+	"context"
+	"errors"
+	"learnify/server/internal/pkg/enums"
+
+	"learnify/server/internal/config"
+	"learnify/server/internal/model"
+	"learnify/server/internal/pkg/constant"
+	"learnify/server/internal/pkg/dto"
+	"learnify/server/internal/pkg/sqls"
+
+	"testing"
+	"time"
+
+	"learnify/server/internal/tenant"
+
+	"github.com/glebarez/sqlite"
+	"golang.org/x/crypto/bcrypt"
+	"gorm.io/gorm"
+)
+
+func TestLoginAndPasswordChangeRevokesSession(t *testing.T) {
+	setAuthTestConfig(t)
+	db := openAuthTestDB(t)
+	sqls.SetDB(db)
+	passwordHash, err := bcrypt.GenerateFromPassword(
+		[]byte("original-password-123"),
+		bcrypt.MinCost,
+	)
+	if err != nil {
+		t.Fatal(err)
+	}
+	user := model.User{
+		Username:     "admin",
+		DisplayName:  constant.RoleSuperAdminName,
+		PasswordHash: string(passwordHash),
+		Status:       constant.UserStatusEnabled,
+	}
+	role := model.Role{RoleType: enums.RoleTypeOrgAdmin, Name: constant.RoleSuperAdminName}
+	permission := model.Permission{
+		Code:   "user:view",
+		Name:   "管理用户",
+		Module: "user",
+	}
+	if err := db.Create(&user).Error; err != nil {
+		t.Fatal(err)
+	}
+	if err := db.Create(&role).Error; err != nil {
+		t.Fatal(err)
+	}
+	if err := db.Create(&permission).Error; err != nil {
+		t.Fatal(err)
+	}
+	if err := db.Create(&model.UserRole{UserID: user.ID, RoleID: role.ID}).Error; err != nil {
+		t.Fatal(err)
+	}
+	if err := db.Create(&model.RolePermission{RoleID: role.ID, PermissionID: permission.ID}).Error; err != nil {
+		t.Fatal(err)
+	}
+
+	service := UserService
+	result, err := service.Login(
+		context.Background(),
+		"admin",
+		"original-password-123",
+		dto.RequestMeta{ClientIP: "127.0.0.1"},
+	)
+	if err != nil {
+		t.Fatalf("Login() error = %v", err)
+	}
+	if result.AccessToken == "" || result.User.Username != "admin" {
+		t.Fatalf("unexpected login result: %+v", result)
+	}
+	if len(result.User.Permissions) != len(constant.BuiltinPermissions()) {
+		t.Fatalf("permissions = %#v", result.User.Permissions)
+	}
+
+	if err := service.ChangePassword(user.ID, "original-password-123", "updated-password-123"); err != nil {
+		t.Fatalf("ChangePassword() error = %v", err)
+	}
+	if _, _, err := service.CurrentUser(result.AccessToken); !errors.Is(err, ErrUnauthorized) {
+		t.Fatalf("CurrentUser() error = %v, want ErrUnauthorized", err)
+	}
+	if _, err := service.Login(context.Background(), "admin", "updated-password-123", dto.RequestMeta{}); err != nil {
+		t.Fatalf("Login() with updated password error = %v", err)
+	}
+
+	var logs []model.LoginCredentialLog
+	if err := db.Order("id ASC").Find(&logs).Error; err != nil {
+		t.Fatal(err)
+	}
+	if len(logs) != 2 || !logs[0].Success || !logs[1].Success {
+		t.Fatalf("credential logs = %#v", logs)
+	}
+}
+
+func TestLoginFailureCreatesCredentialLog(t *testing.T) {
+	setAuthTestConfig(t)
+	db := openAuthTestDB(t)
+	sqls.SetDB(db)
+	service := UserService
+	if _, err := service.Login(context.Background(), "missing", "wrong-password", dto.RequestMeta{}); !errors.Is(
+		err,
+		ErrInvalidCredentials,
+	) {
+		t.Fatalf("Login() error = %v, want ErrInvalidCredentials", err)
+	}
+	var log model.LoginCredentialLog
+	if err := db.First(&log).Error; err != nil {
+		t.Fatal(err)
+	}
+	if log.Success || log.UserID != nil ||
+		log.FailureReason != constant.CredentialFailureInvalidCredentials {
+		t.Fatalf("credential log = %+v", log)
+	}
+}
+
+func TestUpdateUserUpdatesProfileWithoutUsername(t *testing.T) {
+	setAuthTestConfig(t)
+	db := openAuthTestDB(t)
+	sqls.SetDB(db)
+	user := createAuthTestUser(t, db, "admin", constant.UserStatusEnabled)
+
+	updated, err := UserService.UpdateUser(user.ID, user.ID, dto.UpdateUserRequest{
+		DisplayName: "系统管理员",
+		Email:       "admin@example.com",
+		Phone:       "13800000000",
+	})
+	if err != nil {
+		t.Fatalf("UpdateUser() error = %v", err)
+	}
+	if updated.Username != "admin" || updated.DisplayName != "系统管理员" ||
+		updated.Email == nil || *updated.Email != "admin@example.com" ||
+		updated.Phone != "13800000000" {
+		t.Fatalf("updated user = %+v", updated)
+	}
+
+	var stored model.User
+	if err := db.First(&stored, "id = ?", user.ID).Error; err != nil {
+		t.Fatal(err)
+	}
+	if stored.Username != "admin" || stored.DisplayName != "系统管理员" ||
+		stored.Email == nil || *stored.Email != "admin@example.com" ||
+		stored.Phone != "13800000000" {
+		t.Fatalf("stored user = %+v", stored)
+	}
+}
+
+func TestSetUserStatusProtectsCurrentAndLastAdmin(t *testing.T) {
+	setAuthTestConfig(t)
+	db := openAuthTestDB(t)
+	sqls.SetDB(db)
+	admin := createAuthTestUser(t, db, "admin", constant.UserStatusEnabled)
+
+	if err := UserService.SetUserStatus(admin.ID, admin.ID, constant.UserStatusDisabled); !errors.Is(
+		err,
+		ErrCannotDisableSelf,
+	) {
+		t.Fatalf("SetUserStatus() error = %v, want ErrCannotDisableSelf", err)
+	}
+	if err := UserService.ensureCanDisableUser(UserService.query(), admin.ID); !errors.Is(
+		err,
+		ErrLastEnabledAdmin,
+	) {
+		t.Fatalf("SetUserStatus() error = %v, want ErrLastEnabledAdmin", err)
+	}
+}
+
+func TestSetUserStatusDisablesUserAndRevokesSessions(t *testing.T) {
+	setAuthTestConfig(t)
+	db := openAuthTestDB(t)
+	sqls.SetDB(db)
+	admin := createAuthTestUser(t, db, "admin", constant.UserStatusEnabled)
+	user := createAuthTestUser(t, db, "operator", constant.UserStatusEnabled)
+	session := model.LoginSession{
+		UserID:    user.ID,
+		TokenHash: "token",
+		ExpiresAt: time.Now().Add(time.Hour),
+	}
+	if err := db.Create(&session).Error; err != nil {
+		t.Fatal(err)
+	}
+
+	if err := UserService.SetUserStatus(admin.ID, user.ID, constant.UserStatusDisabled); err != nil {
+		t.Fatalf("SetUserStatus() error = %v", err)
+	}
+
+	var stored model.User
+	if err := db.First(&stored, "id = ?", user.ID).Error; err != nil {
+		t.Fatal(err)
+	}
+	if stored.Status != constant.UserStatusDisabled {
+		t.Fatalf("status = %v, want disabled", stored.Status)
+	}
+	var storedSession model.LoginSession
+	if err := db.First(&storedSession, session.ID).Error; err != nil {
+		t.Fatal(err)
+	}
+	if storedSession.RevokedAt == nil {
+		t.Fatal("session was not revoked")
+	}
+}
+
+func TestCreateRoleListPermissionsAndUpdateRolePermissions(t *testing.T) {
+	setAuthTestConfig(t)
+	db := openAuthTestDB(t)
+	sqls.SetDB(db)
+	actor := createAuthTestUser(t, db, "actor", constant.UserStatusEnabled)
+	permissions := []model.Permission{
+		{Code: "role:view", Name: "查看角色", Module: "role"},
+		{
+			Code:   "user:view",
+			Name:   "管理用户",
+			Module: "user",
+		},
+	}
+	for i := range permissions {
+		if err := db.Create(&permissions[i]).Error; err != nil {
+			t.Fatal(err)
+		}
+	}
+
+	role, err := UserService.CreateRole(actor.ID, dto.CreateRoleRequest{
+		Name:        "运维人员",
+		Description: "维护账号",
+	})
+	if err != nil {
+		t.Fatalf("CreateRole() error = %v", err)
+	}
+	if role.RoleType != enums.RoleTypeCustom {
+		t.Fatalf("role = %+v", role)
+	}
+
+	listed, err := UserService.ListPermissions()
+	if err != nil {
+		t.Fatalf("ListPermissions() error = %v", err)
+	}
+	if len(listed) != 2 || listed[0].Code != "user:view" ||
+		listed[1].Code != "role:view" {
+		t.Fatalf("permissions = %+v", listed)
+	}
+
+	err = UserService.UpdateRolePermissions(actor.ID, role.ID, []string{
+		"role:view",
+		"role:view",
+	})
+	if err != nil {
+		t.Fatalf("UpdateRolePermissions() error = %v", err)
+	}
+	codes, err := UserService.RolePermissionCodes(role.ID)
+	if err != nil {
+		t.Fatalf("RolePermissionCodes() error = %v", err)
+	}
+	if len(codes) != 1 || codes[0] != "role:view" {
+		t.Fatalf("permission codes = %#v", codes)
+	}
+}
+
+func TestRolePermissionValidation(t *testing.T) {
+	setAuthTestConfig(t)
+	db := openAuthTestDB(t)
+	sqls.SetDB(db)
+	actor := createAuthTestUser(t, db, "actor", constant.UserStatusEnabled)
+	admin := model.Role{RoleType: enums.RoleTypeOrgAdmin, Name: constant.RoleSuperAdminName}
+	if err := db.Where("role_type = ?", enums.RoleTypeOrgAdmin).First(&admin).Error; err != nil {
+		t.Fatal(err)
+	}
+	rolePermission := model.Permission{
+		Code:   "role:view",
+		Name:   "查看角色",
+		Module: "role",
+	}
+	if err := db.Create(&rolePermission).Error; err != nil {
+		t.Fatal(err)
+	}
+
+	if _, err := UserService.CreateRole(actor.ID, dto.CreateRoleRequest{Name: " "}); err == nil {
+		t.Fatal("accepted blank role name")
+	}
+	custom, err := UserService.CreateRole(actor.ID, dto.CreateRoleRequest{Name: admin.Name})
+	if err != nil || custom.RoleType != enums.RoleTypeCustom {
+		t.Fatalf("custom role with administrator name: %+v, %v", custom, err)
+	}
+	if err := UserService.UpdateRolePermissions(actor.ID, admin.ID, []string{
+		"role:view",
+	}); !errors.Is(err, ErrAdminPermission) {
+		t.Fatalf("UpdateRolePermissions() error = %v, want ErrAdminPermission", err)
+	}
+	if err := UserService.UpdateRolePermissions(actor.ID, admin.ID, []string{
+		"unknown:permission",
+	}); !errors.Is(err, ErrInvalidPermission) {
+		t.Fatalf("UpdateRolePermissions() error = %v, want ErrInvalidPermission", err)
+	}
+}
+
+func setAuthTestConfig(t *testing.T) {
+	t.Helper()
+	config.SetCurrent(&config.Config{Auth: config.AuthConfig{SessionTTLHours: 1}})
+}
+
+func openAuthTestDB(t *testing.T) *gorm.DB {
+	t.Helper()
+	db, err := gorm.Open(sqlite.Open(":memory:"), sqls.DefaultGormConfig())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := db.AutoMigrate(model.Models...); err != nil {
+		t.Fatal(err)
+	}
+	if err := db.Create(&model.Organization{ID: 1, Code: "default", Name: "默认租户", Enabled: true}).Error; err != nil {
+		t.Fatal(err)
+	}
+	return db.WithContext(tenant.WithOrganization(context.Background(), 1))
+}
+
+func createAuthTestUser(
+	t *testing.T,
+	db *gorm.DB,
+	username string,
+	status constant.UserStatus,
+) model.User {
+	t.Helper()
+	passwordHash, err := bcrypt.GenerateFromPassword([]byte("password-123"), bcrypt.MinCost)
+	if err != nil {
+		t.Fatal(err)
+	}
+	user := model.User{
+		Username:     username,
+		DisplayName:  username,
+		PasswordHash: string(passwordHash),
+		Status:       status,
+	}
+	if err := db.Create(&user).Error; err != nil {
+		t.Fatal(err)
+	}
+	role := model.Role{RoleType: enums.RoleTypeOrgAdmin, Name: constant.RoleSuperAdminName}
+	if err := db.Where("role_type = ?", role.RoleType).FirstOrCreate(&role).Error; err != nil {
+		t.Fatal(err)
+	}
+	if err := db.Create(&model.UserRole{UserID: user.ID, RoleID: role.ID}).Error; err != nil {
+		t.Fatal(err)
+	}
+	return user
+}
+
+func TestLoginByEmail(t *testing.T) {
+	setAuthTestConfig(t)
+	db := openAuthTestDB(t)
+	sqls.SetDB(db)
+	user := createAuthTestUser(t, db, "email-user", constant.UserStatusEnabled)
+	email := "email-user@example.com"
+	if err := db.Model(&user).Update("email", email).Error; err != nil {
+		t.Fatal(err)
+	}
+	for _, account := range []string{user.Username, "missing@example.com"} {
+		if _, err := UserService.LoginByEmail(context.Background(), account, "password-123", dto.RequestMeta{}); !errors.Is(
+			err,
+			ErrInvalidCredentials,
+		) {
+			t.Fatalf("LoginByEmail(%q) error = %v", account, err)
+		}
+	}
+	result, err := UserService.LoginByEmail(
+		context.Background(),
+		" "+email+" ",
+		"password-123",
+		dto.RequestMeta{},
+	)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if result.User.ID != user.ID {
+		t.Fatalf("unexpected user: %+v", result.User)
+	}
+}
