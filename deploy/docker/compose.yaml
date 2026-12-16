@@ -1,9 +1,7 @@
 # Supply DB_DSN for an existing PostgreSQL instance reachable from Server.
 services:
   server:
-    build:
-      context: ../..
-      dockerfile: deploy/docker/server.Dockerfile
+    image: ${SERVER_IMAGE:-ghcr.io/huabeitech/learnify-server:${LEARNIFY_VERSION:-sha-02b4ef3c4fb6}}
     restart: unless-stopped
     cap_drop: [ALL]
     security_opt: [no-new-privileges:true]
@@ -33,9 +31,16 @@ services:
       AI_AGENT_MAX_TOKENS: ${AI_AGENT_MAX_TOKENS:-1500000}
       AI_AGENT_MAX_PAGES: ${AI_AGENT_MAX_PAGES:-200}
     volumes: [attachments:/app/data/attachments]
+  web:
+    image: ${WEB_IMAGE:-ghcr.io/huabeitech/learnify-web:${LEARNIFY_VERSION:-sha-02b4ef3c4fb6}}
+    depends_on: [server]
+    restart: unless-stopped
+    ports: ["127.0.0.1:${WEB_PORT:-3000}:3000"]
+    environment:
+      LEARNIFY_API_ORIGIN: ${LEARNIFY_API_ORIGIN:-http://server:8080}
   agent:
     profiles: [agent]
-    image: ${AGENT_IMAGE:-ghcr.io/huabeitech/learnify-agent:1.0.0}
+    image: ${AGENT_IMAGE:-ghcr.io/huabeitech/learnify-agent:sha-7df615ed51bf}
     depends_on: [server]
     restart: unless-stopped
     stop_grace_period: 30s

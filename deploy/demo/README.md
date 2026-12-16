@@ -1,6 +1,6 @@
 # 本机演示
 
-在仓库根目录运行 `sh deploy/demo/start.sh`。默认入口为 <http://127.0.0.1:3100>。构建需要访问 Docker 镜像仓库、Go 模块源、npm 和 Google Fonts。无需安装 Go、Node.js 或 PostgreSQL。
+在仓库根目录运行 `sh deploy/demo/start.sh`。默认入口为 <http://127.0.0.1:3100>。默认拉取指定版本的 Server、Web 镜像以及 PostgreSQL，无需登录 GHCR。若需要本地编译，运行 `sh deploy/demo/start.sh --build`，构建时还需访问 Go 模块源、npm 和 Google Fonts。本地构建使用独立的镜像名，沿用同一套演示数据。无需安装 Go、Node.js 或 PostgreSQL。
 
 首次运行会生成权限为 600 的 `deploy/demo/.env`。脚本通过真实 API 开通体验单位、添加两名用户、发布课程和练习。它只对空的演示实例填充示例，重启不会重置账号、答案或自行修改的课程。演示环境不启动 Agent，AI 导入与 DOCX 转换请参照[部署指南](../../docs/deployment.md)。
 

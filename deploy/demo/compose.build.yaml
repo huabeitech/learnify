@@ -1,0 +1,12 @@
+# Override only for start.sh --build. Never retag a local build as an official image.
+services:
+  server:
+    image: learnify-demo-server:local
+    build:
+      context: ../..
+      dockerfile: deploy/docker/server.Dockerfile
+  web:
+    image: learnify-demo-web:local
+    build:
+      context: ../../web
+      dockerfile: ../deploy/docker/web.Dockerfile

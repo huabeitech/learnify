@@ -20,7 +20,7 @@
 
 3. 如已检出 Agent，在 `server/config/.env` 和 `agent/config/.env` 中设置相同的随机 `AGENT_TOKEN`。只在 Agent 端填写模型配置，具体见下方 [Agent 配置](#agent-配置)。没有 Agent 源码可跳过此步。
 4. 运行 `task doctor` 检查工具、Web 依赖、环境变量与本地 `.env`，按提示补齐缺项。此命令不解析 YAML，不连接数据库、Server 或模型服务。Go 格式化工具的安装命令见[下文](#go-代码格式化)。
-5. 运行 `task dev`。Server 健康检查通过后，脚本会启动 Web，并在存在 `agent/go.mod` 时从源码运行 Agent。此过程无需 Docker，不拉取私有镜像。Agent 退出后 Server 与 Web 继续运行。按 Ctrl+C 停止本次启动的服务。
+5. 运行 `task dev`。Server 健康检查通过后，脚本会启动 Web，并在存在 `agent/go.mod` 时从源码运行 Agent。此过程无需 Docker，也不会下载 Agent 镜像。Agent 退出后 Server 与 Web 继续运行。按 Ctrl+C 停止本次启动的服务。
 6. 服务启动后，按下方步骤开通第一个单位。
 
 ### 常用任务
@@ -76,14 +76,28 @@ PYTHON
 
 请替换示例邮箱、单位名称和编码。编码只用小写字母、数字、下划线和短横线。创建成功后用单位管理员邮箱进入 [管理后台](http://localhost:3000/dashboard)，在人员管理中添加学员。普通学员从 [学员端](http://localhost:3000/learn) 进入。平台管理 API 应限制在可信管理网络。
 
+### 使用预构建镜像
+
+三个镜像都支持 Linux AMD64 和 ARM64。使用 [Compose 示例](../deploy/docker/compose.yaml)部署时，Server 和 Web 共用 `LEARNIFY_VERSION`，也可用 `SERVER_IMAGE` 和 `WEB_IMAGE` 指定完整地址或固定摘要。可选的 Agent 通过 `AGENT_IMAGE` 单独选版。线上部署应固定经验证的版本或摘要，升级前备份数据库和附件。
+
+| 镜像 | 用途 |
+| --- | --- |
+| `ghcr.io/huabeitech/learnify-server` | Go 业务服务，默认监听宿主机回环地址 8080 端口 |
+| `ghcr.io/huabeitech/learnify-web` | Next.js 服务，默认监听宿主机回环地址 3000 端口 |
+| `ghcr.io/huabeitech/learnify-agent` | 可选的文档转换和 AI 任务执行器，无需入站端口 |
+
+Server 和 Web 的 [Images 工作流](https://github.com/huabeitech/learnify/actions/workflows/images.yml)会在 `main` 更新后发布 `edge` 和 `sha-<12 位提交号>`。仅修改 Markdown、`docs/`、部署 YAML 或演示启动脚本时跳过发布。PR 只验证。手动运行时可选择 server、web 或 all，默认只验证，在 `main` 勾选 publish 才会推送。单独验证 Web 时也会构建测试所需的 Server。Agent 由独立工作流发布，版本和提交号与主仓库分开。
+
+维护者推送形如 `v1.2.3` 的版本标签后，工作流发布 `1.2.3` 并按版本顺序维护 `1.2`、`1` 和 `latest`。预发布版本如 `v1.2.3-rc.1` 不更新稳定别名。已发布的精确版本不可覆盖。构建过程中产生的 `build-<运行编号>-<架构>` 是单架构中间标签。自动化仅发布镜像，不更新任何已部署环境。
+
 ### Agent 配置
 
-官方 Agent 是可选的闭源服务。**镜像目前在 GHCR 上保持私有，无法匿名拉取。** 获授权用户可以免费自部署和商用。不开启它也能管理题库、导入 Excel、开展练习和考试、阅读图文及 PDF。AI 试卷导入与课程 DOCX 转换需要运行 Agent。镜像使用许可见镜像内的 `/app/LICENSE.txt`。
+官方 Agent 是可选的闭源服务。镜像可从 GHCR 匿名拉取，允许免费自部署和商用。不开启它也能管理题库、导入 Excel、开展练习和考试、阅读图文及 PDF。AI 试卷导入与课程 DOCX 转换需要运行 Agent。镜像使用许可见镜像内的 `/app/LICENSE.txt`。
 
-[部署示例](../deploy/docker/compose.yaml)使用 `ghcr.io/huabeitech/learnify-agent:1.0.0`。镜像包含 Linux AMD64 和 ARM64 两种架构。使用 `openssl rand -hex 32` 生成随机 `AGENT_TOKEN`，Server 和 Agent 必须配置相同的值。模型密钥仅注入 Agent。将下列配置填入部署环境文件，勿提交到仓库：
+[部署示例](../deploy/docker/compose.yaml)使用 `ghcr.io/huabeitech/learnify-agent:sha-7df615ed51bf`。镜像包含 Linux AMD64 和 ARM64 两种架构。使用 `openssl rand -hex 32` 生成随机 `AGENT_TOKEN`，Server 和 Agent 必须配置相同的值。模型密钥仅注入 Agent。将下列配置填入部署环境文件，勿提交到仓库：
 
 ```dotenv
-AGENT_IMAGE=ghcr.io/huabeitech/learnify-agent:1.0.0
+AGENT_IMAGE=ghcr.io/huabeitech/learnify-agent:sha-7df615ed51bf
 AGENT_TOKEN=
 AI_ENDPOINT=
 AI_MODEL=
@@ -138,15 +152,15 @@ AI_API_KEY=
 
 Server 独占 PostgreSQL 与附件存储，负责授权、任务调度、用量记录、草稿、发布和清理。Agent 主动向 `LEARNIFY_SERVER_URL` 请求任务，使用任务租约下载原件、上传素材和提交检查点。Agent 只需访问 Server 和模型服务，无需数据库、对象存储凭据、附件卷或入站端口。公网反向代理只转发 `/api/`，将 `/internal/v1/` 限制在可信网络，跨主机传输使用 HTTPS。
 
-Compose 默认只启动 Server，不拉取私有镜像。只部署 Server 时仍需生成随机的 `AGENT_TOKEN`，可省略模型配置。需要 Agent 时，在 Server 就绪后显式指定 `agent` 服务或启用 `--profile agent`。每个 Agent 可独立增减实例。停机时预留 30 秒，Agent 先停止领取，等待 10 秒后取消仍在执行的请求，尝试交还任务。异常退出由后续实例等租约过期后接管。已确认的进度和结果保存在 Server。请求超时后按相同操作标识重发，避免重复提交或重复计费。
+Compose 默认启动 Server 和 Web，跳过 Agent。即使未启用 Agent 也需生成随机的 `AGENT_TOKEN`，可省略模型配置。需要 Agent 时，在 Server 就绪后显式指定 `agent` 服务或启用 `--profile agent`。每个 Agent 可独立增减实例。停机时预留 30 秒，Agent 先停止领取，等待 10 秒后取消仍在执行的请求，尝试交还任务。异常退出由后续实例等租约过期后接管。已确认的进度和结果保存在 Server。请求超时后按相同操作标识重发，避免重复提交或重复计费。
 
 [Compose 示例](../deploy/docker/compose.yaml) 使用外部 PostgreSQL。部署环境文件中填写容器可访问的 `DB_DSN`、管理员、存储、`AGENT_TOKEN` 和模型配置。Compose 按服务注入变量，只有 Server 挂载附件卷。命令在仓库根目录执行。
 
+如果 Docker 宿主机启用了 AppArmor（例如 Ubuntu 24.04），请先在宿主机执行 `sudo apparmor_parser -r deploy/docker/learnify-agent.apparmor`，为文档转换加载[专用规则](../deploy/docker/learnify-agent.apparmor)。随后在下方涉及 Agent 的每条命令中，紧跟 `-f deploy/docker/compose.yaml` 加上 `-f deploy/docker/compose.apparmor.yaml`。宿主机重启后需重新加载该规则，或将其安装到系统的 AppArmor 配置目录以便随系统加载。
+
 ```sh
-docker compose --env-file /path/to/deploy.env -f deploy/docker/compose.yaml up -d --build server
-# 仅在需要 Agent 且有镜像读取权限时继续。先确认 /api/v1/system/health 正常。
-# 在密码提示处输入有 read:packages 权限的 GitHub 经典个人访问令牌。
-docker login ghcr.io -u YOUR_GITHUB_USERNAME
+docker compose --env-file /path/to/deploy.env -f deploy/docker/compose.yaml up -d server web
+# 仅在需要 Agent 时继续。先确认 /api/v1/system/health 正常。
 docker compose --env-file /path/to/deploy.env -f deploy/docker/compose.yaml pull agent
 docker compose --env-file /path/to/deploy.env -f deploy/docker/compose.yaml run --rm --no-deps agent -check
 docker compose --env-file /path/to/deploy.env -f deploy/docker/compose.yaml up -d agent
@@ -211,8 +225,8 @@ storage:
 
 - 变更模型后运行 `task gen:orm`。变更枚举或权限目录后运行 `task gen:enums`。
 - 后端检查运行 `task check:go` 和 `task test`。
-- Web 使用 Next.js。构建前将 `LEARNIFY_API_ORIGIN` 设为 Web 进程可访问的 Go 服务源地址，默认 `http://127.0.0.1:8080`。执行 `task build:web` 构建，再用 `pnpm --dir web start` 启动。在构建时需要访问 Google Fonts。修改代理目标后需重新构建。
-- 独立部署示例只包含 Server 与 Agent。另行部署 Web、数据库、TLS 入口与备份。Next.js 会代理 `/api/v1/`，对外入口应限制 `/api/v1/admin/`，不要把内部 Agent 接口暴露给浏览器。上线前用独立环境验证权限、附件读写、备份恢复和升级流程。
+- Web 使用 Next.js。运行时将 `LEARNIFY_API_ORIGIN` 设为 Web 进程可访问的 Go 服务源地址，默认 `http://127.0.0.1:8080`。执行 `task build:web` 构建，再用 `pnpm --dir web start` 启动。在构建时需要访问 Google Fonts。修改代理目标后重启 Web 容器或进程即可。
+- 独立部署示例包含 Server、Web 与可选的 Agent。请另行部署数据库、TLS 入口与备份。Next.js 会代理 `/api/v1/`，对外入口应限制 `/api/v1/admin/`，不要把内部 Agent 接口暴露给浏览器。上线前用独立环境验证权限、附件读写、备份恢复和升级流程。
 
 开发约定见[技术规范](技术规范.md)。
 

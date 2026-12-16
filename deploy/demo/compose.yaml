@@ -13,9 +13,7 @@ services:
       timeout: 3s
       retries: 30
   server:
-    build:
-      context: ../..
-      dockerfile: deploy/docker/server.Dockerfile
+    image: ghcr.io/huabeitech/learnify-server:${LEARNIFY_VERSION:-sha-02b4ef3c4fb6}
     depends_on:
       db:
         condition: service_healthy
@@ -27,9 +25,7 @@ services:
     volumes:
       - attachments:/app/data/attachments
   web:
-    build:
-      context: ../../web
-      dockerfile: ../deploy/docker/web.Dockerfile
+    image: ghcr.io/huabeitech/learnify-web:${LEARNIFY_VERSION:-sha-02b4ef3c4fb6}
     depends_on: [server]
     ports: ["127.0.0.1:${DEMO_PORT:-3100}:3000"]
 volumes:

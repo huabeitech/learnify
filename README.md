@@ -17,7 +17,7 @@
 
 ## 本机体验
 
-准备好 Git、Docker Compose v2 或更高版本、OpenSSL 和 POSIX Shell。Windows 可在 WSL 中运行。首次启动需要联网下载依赖、字体并构建镜像。
+准备好 Git、Docker Compose v2 或更高版本、OpenSSL 和 POSIX Shell。Windows 可在 WSL 中运行。首次启动从 GHCR 拉取 Server 和 Web，从 Docker Hub 拉取 PostgreSQL。无需登录 GitHub 或安装编译工具。
 
 ```sh
 git clone https://github.com/huabeitech/learnify.git
@@ -25,7 +25,7 @@ cd learnify
 sh deploy/demo/start.sh
 ```
 
-使用源码压缩包时，解压并进入根目录，直接运行最后一行。启动完成后，终端会显示两个账号的随机密码。
+使用源码压缩包时，解压并进入根目录，直接运行最后一行。要体验本地源码的修改，改用 `sh deploy/demo/start.sh --build`。启动完成后，终端会显示两个账号的随机密码。
 
 1. 用 `learner@example.com` 打开[学员端](http://127.0.0.1:3100/learn)，加入「新员工入职指南」，读完第一章后做「项目会议三问」。
 2. 用另一个浏览器或无痕窗口，以 `admin@example.com` 登录[管理后台](http://127.0.0.1:3100/dashboard)，查看练习参与情况，再去「考试管理 → 题库管理」看看这三道题。
@@ -42,7 +42,7 @@ sh deploy/demo/start.sh
 | 制度考核 | 限时作答、继续未完成的考试、查成绩 | 组卷、指定人员、发布考试、人工阅卷 |
 | 多单位培训 | 查看本人的课程与任务 | 按单位管理人员、部门、角色和权限 |
 
-**有现成试卷？** 可以直接批量导入 Excel 题库。Word、PDF 试卷的 AI 导入和课程 DOCX 转 PDF 依赖可选的闭源 Agent。官方镜像目前仅限获授权的账号下载，普通部署可直接使用 PDF 课件。AI 导入会向所选模型服务发送原文或页面图片，请先确认资料允许发送。[查看 Agent 配置](docs/deployment.md#agent-配置)
+**有现成试卷？** 可以直接批量导入 Excel 题库。Word、PDF 试卷的 AI 导入和课程 DOCX 转 PDF 依赖可选的闭源 Agent。官方 Agent 镜像可以匿名下载，普通部署可直接使用 PDF 课件。AI 导入会向所选模型服务发送原文或页面图片，请先确认资料允许发送。[查看 Agent 配置](docs/deployment.md#agent-配置)
 
 ## 产品截图
 
@@ -60,6 +60,8 @@ sh deploy/demo/start.sh
 </details>
 
 ## 自行部署与商业服务
+
+[Server](https://github.com/orgs/huabeitech/packages/container/package/learnify-server)、[Web](https://github.com/orgs/huabeitech/packages/container/package/learnify-web) 和可选的 [Agent](https://github.com/orgs/huabeitech/packages/container/package/learnify-agent) 均提供 Linux AMD64 和 ARM64 镜像。部署时推荐使用 [Compose 示例](deploy/docker/compose.yaml)中经过验证的版本。
 
 - **自行部署**　Go + PostgreSQL 提供业务服务，Next.js 提供官网、学员端和管理后台。附件可使用本地目录或阿里云 OSS。[开发与部署指南](docs/deployment.md)包含首个单位的开通方法、存储配置和 Agent 自检。
 - **需要协助**　可咨询内网部署、数据迁移、定制开发和持续维护。[了解服务范围](docs/services.md) · [提交公开咨询](https://github.com/huabeitech/learnify/issues/new?template=service.yml)。请只描述大致需求，勿上传内部资料或个人联系方式。

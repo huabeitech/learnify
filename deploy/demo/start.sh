@@ -1,6 +1,11 @@
 #!/bin/sh
 set -eu
 cd "$(dirname "$0")"
+case "$*" in
+  "") mode=--no-build; set -- -f compose.yaml ;;
+  --build) mode=--build; set -- -f compose.yaml -f compose.build.yaml ;;
+  *) echo '用法 sh deploy/demo/start.sh [--build]' >&2; exit 2 ;;
+esac
 umask 077
 if [ ! -e .env ]; then
     db=$(openssl rand -hex 24)
@@ -25,8 +30,8 @@ while IFS='=' read -r key value; do
 done < .env
 : "${DEMO_ADMIN_PASSWORD:?missing demo admin password}" "${DEMO_LEARNER_PASSWORD:?missing demo learner password}"
 
-docker compose up -d --build
-docker compose run --rm -T --no-deps -e DEMO_PLATFORM_PASSWORD -e DEMO_ADMIN_PASSWORD \
+docker compose "$@" up -d "$mode"
+docker compose "$@" run --rm -T --no-deps -e DEMO_PLATFORM_PASSWORD -e DEMO_ADMIN_PASSWORD \
     -e DEMO_LEARNER_PASSWORD web node --input-type=module - < seed.mjs
 printf '\n青禾学院  http://127.0.0.1:%s/login\n' "${DEMO_PORT:-3100}"
 printf '学员       learner@example.com  %s\n' "$DEMO_LEARNER_PASSWORD"
