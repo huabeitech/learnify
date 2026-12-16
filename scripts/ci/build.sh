@@ -77,7 +77,7 @@ case "$target" in
       sandbox+=(--security-opt apparmor=learnify-agent)
     fi
     docker run --rm "${sandbox[@]}" --network none --entrypoint bwrap learnify-ci:agent \
-      --unshare-all --die-with-parent --new-session --ro-bind /usr /usr \
+      --unshare-all --die-with-parent --new-session --dev /dev --ro-bind /usr /usr \
       --ro-bind-try /lib /lib --ro-bind-try /lib64 /lib64 -- /usr/bin/true
     docker run --rm "${sandbox[@]}" --network "$net" \
       -e AGENT_TOKEN -e LEARNIFY_SERVER_URL=http://backend:8080 learnify-ci:agent -check
