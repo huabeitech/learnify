@@ -1,0 +1,5 @@
+# Load learnify-agent.apparmor on the Docker host before using this override.
+services:
+  agent:
+    security_opt:
+      - apparmor=learnify-agent

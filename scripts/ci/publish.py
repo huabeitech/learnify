@@ -1,4 +1,5 @@
 """Upload tested native images and promote a complete pair of architectures."""
+import hashlib
 import json
 import os
 import re
@@ -19,6 +20,11 @@ def inspect(image):
     if "not found" in result.stderr.lower() or "manifest unknown" in result.stderr.lower():
         return None
     sys.exit(result.stderr)
+
+
+def config(ref):
+    raw = subprocess.check_output(tools + ["inspect", "--format", "{{json .Image}}", ref])
+    return json.loads(raw)
 
 
 def stable(version):
@@ -46,7 +52,8 @@ def tags(image):
             if current is None:
                 yield alias
             else:
-                previous = current.get("annotations", {}).get("org.opencontainers.image.version", "")
+                digest = current["manifests"][0]["digest"]
+                previous = config(f"{image}@{digest}")["config"]["Labels"]["org.opencontainers.image.version"]
                 if stable(previous) and stable(previous) < stable(version):
                     yield alias
 
@@ -60,12 +67,23 @@ def stage(component, image, arch):
 
 
 def publish(image, names):
-    version = env["GITHUB_REF_NAME"][1:] if env["GITHUB_REF_TYPE"] == "tag" else names[0]
-    args = tools + ["create", "--annotation", f"index:org.opencontainers.image.version={version}",
-                    "--annotation", f"index:org.opencontainers.image.revision={sha}"]
+    # docker push can emit Docker v2 manifests, which cannot carry OCI index annotations.
+    # Verify the labels on the actual native images and publish by digest.
+    sources = []
+    for arch in architectures:
+        ref = f"{image}:build-{run}-{arch}"
+        raw = subprocess.check_output(tools + ["inspect", "--raw", ref])
+        source = f"{image}@sha256:{hashlib.sha256(raw).hexdigest()}"
+        info = config(source)
+        if (info["os"], info["architecture"]) != ("linux", arch):
+            sys.exit(f"Wrong platform for {ref}")
+        if info["config"]["Labels"]["org.opencontainers.image.revision"] != sha:
+            sys.exit(f"Wrong revision for {ref}")
+        sources.append(source)
+    args = tools + ["create"]
     for name in names:
         args += ["-t", f"{image}:{name}"]
-    subprocess.run(args + [f"{image}:build-{run}-{arch}" for arch in architectures], check=True)
+    subprocess.run(args + sources, check=True)
     index = inspect(f"{image}:{names[0]}")
     platforms = {(m["platform"]["os"], m["platform"]["architecture"]) for m in index["manifests"]}
     if platforms != {("linux", arch) for arch in architectures}:

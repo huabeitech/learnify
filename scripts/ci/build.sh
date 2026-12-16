@@ -67,9 +67,19 @@ case "$target" in
     docker exec "$net-web" node -e 'fetch("http://web:3000/login").then(r => {if (!r.ok) process.exit(1)})'
     ;;
   agent)
-    docker run --rm --network "$net" --read-only --cap-drop ALL --security-opt no-new-privileges \
-      --security-opt "seccomp=$PWD/deploy/docker/agent-seccomp.json" \
-      --tmpfs /tmp:rw,nosuid,nodev,size=512m --memory 3g --pids-limit 256 \
+    sandbox=(--read-only --cap-drop ALL --security-opt no-new-privileges
+      --security-opt "seccomp=$PWD/deploy/docker/agent-seccomp.json"
+      --tmpfs /tmp:rw,nosuid,nodev,size=512m --memory 3g --pids-limit 256)
+    if docker info --format '{{json .SecurityOptions}}' | grep -q apparmor; then
+      if [[ ${GITHUB_ACTIONS:-} == true && ${RUNNER_ENVIRONMENT:-} == github-hosted ]]; then
+        sudo apparmor_parser -r deploy/docker/learnify-agent.apparmor
+      fi
+      sandbox+=(--security-opt apparmor=learnify-agent)
+    fi
+    docker run --rm "${sandbox[@]}" --network none --entrypoint bwrap learnify-ci:agent \
+      --unshare-all --die-with-parent --new-session --ro-bind /usr /usr \
+      --ro-bind-try /lib /lib --ro-bind-try /lib64 /lib64 -- /usr/bin/true
+    docker run --rm "${sandbox[@]}" --network "$net" \
       -e AGENT_TOKEN -e LEARNIFY_SERVER_URL=http://backend:8080 learnify-ci:agent -check
     ;;
 esac

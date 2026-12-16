@@ -2,6 +2,11 @@ name: Images
 on:
   push:
     branches: [main]
+    paths-ignore:
+      - '**/*.md'
+      - 'docs/**'
+      - 'deploy/**/*.yaml'
+      - 'deploy/demo/start.sh'
     tags: ['v*']
   workflow_dispatch:
     inputs:

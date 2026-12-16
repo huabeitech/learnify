@@ -1,0 +1,24 @@
+# Ubuntu 24.04+ hosts. Keep the container non-root, read-only and cap_drop ALL.
+# Bubblewrap needs a private user/mount namespace to isolate document converters.
+#include <tunables/global>
+profile learnify-agent flags=(attach_disconnected,mediate_deleted) {
+  network,
+  signal,
+  file,
+  userns,
+  capability sys_admin,
+  capability sys_chroot,
+  capability setuid,
+  capability setgid,
+  capability setpcap,
+  capability net_admin,
+  capability dac_override,
+  mount,
+  umount,
+  pivot_root,
+  deny /sys/** wklx,
+  deny /proc/sys/** wklx,
+  deny /proc/{kcore,kmem,mem,sysrq-trigger} rwklx,
+  deny /proc/*/mem rwklx,
+  deny /app/** wkl,
+}
