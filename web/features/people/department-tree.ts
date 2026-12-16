@@ -50,7 +50,9 @@ export function ancestors(departments: Map<number, Department>, id: number) {
   return result
 }
 
-export function departmentOptions(departments: DepartmentNode[]): TreeSelectOption[] {
+export function departmentOptions(
+  departments: DepartmentNode[]
+): TreeSelectOption[] {
   return departments.map((department) => ({
     value: String(department.id),
     label: department.name,

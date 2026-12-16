@@ -69,7 +69,7 @@ export function DashboardNavigation({ children }: { children: ReactNode }) {
           "--sidebar-width-icon": "5rem",
         } as CSSProperties
       }
-      className="h-dvh min-h-0 flex-col overflow-hidden [background:var(--page-background)] [--dashboard-header-height:6rem] md:[--dashboard-header-height:3.5rem]"
+      className="h-dvh min-h-0 flex-col overflow-hidden [--dashboard-header-height:6rem] [background:var(--page-background)] md:[--dashboard-header-height:3.5rem]"
     >
       <header className="sticky top-0 z-20 grid h-(--dashboard-header-height) shrink-0 grid-cols-[auto_minmax(0,1fr)_auto] grid-rows-[3.25rem_minmax(0,1fr)] items-center gap-x-3 border-b border-border/40 bg-background/95 px-3 backdrop-blur supports-[backdrop-filter]:bg-background/60 md:grid-rows-1 md:gap-x-7 md:px-4">
         <Link

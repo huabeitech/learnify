@@ -5,8 +5,7 @@ import "mathlive/fonts.css"
 
 export function createMathfield() {
   const MathfieldElement = customElements.get("math-field") as
-    | typeof Mathfield
-    | undefined
+    typeof Mathfield | undefined
   if (!MathfieldElement) throw new Error("MathLive 未注册 math-field")
 
   // Load bundled font assets through the host bundler, including under a subpath.

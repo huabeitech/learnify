@@ -57,7 +57,10 @@ func (s *Service) createLearnerExamPaper(exam *model.Exam, number int) error {
 	})
 }
 
-func buildLearnerExamItems(rule *model.ExamRule, sources []*model.ExamSourceQuestion) ([]*model.ExamPaperItem, error) {
+func buildLearnerExamItems(
+	rule *model.ExamRule,
+	sources []*model.ExamSourceQuestion,
+) ([]*model.ExamPaperItem, error) {
 	var items []*model.ExamPaperItem
 	if rule.RuleType == nil {
 		return nil, errExamPaper
@@ -65,7 +68,8 @@ func buildLearnerExamItems(rule *model.ExamRule, sources []*model.ExamSourceQues
 	switch *rule.RuleType {
 	case enums.ExamRuleTypeFixedPaper:
 		for _, source := range sources {
-			if source.PaperItemPoints == nil || *source.PaperItemPoints < 1 || source.PaperItemPosition == nil {
+			if source.PaperItemPoints == nil || *source.PaperItemPoints < 1 ||
+				source.PaperItemPosition == nil {
 				return nil, errExamPaper
 			}
 			items = append(items, &model.ExamPaperItem{SourceQuestionID: source.ID,
@@ -82,7 +86,10 @@ func buildLearnerExamItems(rule *model.ExamRule, sources []*model.ExamSourceQues
 		for i, group := range config.Groups {
 			groupIndex[group.ID], limits[i] = i, group.QuestionCount
 		}
-		rand.Shuffle(len(sources), func(i, j int) { sources[i], sources[j] = sources[j], sources[i] })
+		rand.Shuffle(
+			len(sources),
+			func(i, j int) { sources[i], sources[j] = sources[j], sources[i] },
+		)
 		for _, source := range sources {
 			var matches []dto.ExamRuleMatch
 			if err := json.Unmarshal([]byte(source.RuleMatches), &matches); err != nil {

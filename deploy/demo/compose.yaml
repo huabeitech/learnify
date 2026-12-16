@@ -29,7 +29,7 @@ services:
   web:
     build:
       context: ../../web
-      dockerfile: ../deploy/demo/web.Dockerfile
+      dockerfile: ../deploy/docker/web.Dockerfile
     depends_on: [server]
     ports: ["127.0.0.1:${DEMO_PORT:-3100}:3000"]
 volumes:

@@ -289,7 +289,10 @@ function Dashboard({
             <Link
               key={key}
               href={"/dashboard/" + path}
-              className={cn(focusRing, "flex items-center justify-center gap-4")}
+              className={cn(
+                focusRing,
+                "flex items-center justify-center gap-4"
+              )}
             >
               <span
                 className={cn(
@@ -463,7 +466,10 @@ function Dashboard({
                     <Link
                       href={"/dashboard/" + path}
                       key={key}
-                      className={cn(focusRing, "flex min-h-11 items-center gap-3")}
+                      className={cn(
+                        focusRing,
+                        "flex min-h-11 items-center gap-3"
+                      )}
                     >
                       <span className={cn(tones[tone], "bg-transparent!")}>
                         <Icon className="size-[18px]" />

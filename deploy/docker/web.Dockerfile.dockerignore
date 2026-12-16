@@ -13,6 +13,7 @@
 !*.json
 !*.yaml
 !next.config.ts
+!proxy.ts
 !postcss.config.mjs
 **/node_modules
 **/dist

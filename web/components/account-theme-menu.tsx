@@ -21,7 +21,10 @@ export function AccountThemeMenu() {
         切换主题
       </DropdownMenuSubTrigger>
       <DropdownMenuSubContent className="account-menu-popup">
-        <DropdownMenuRadioGroup value={theme ?? "system"} onValueChange={setTheme}>
+        <DropdownMenuRadioGroup
+          value={theme ?? "system"}
+          onValueChange={setTheme}
+        >
           <DropdownMenuRadioItem value="system" className="max-md:min-h-11">
             跟随系统
           </DropdownMenuRadioItem>

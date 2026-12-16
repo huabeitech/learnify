@@ -17,7 +17,10 @@ func SettleExpiredExams(ctx context.Context, db *gorm.DB) error {
 	a := repositories.Use(db.WithContext(ctx)).ExamAttempt
 	now := time.Now()
 	rows, err := a.Where(a.Status.Eq(string(enums.ExamAttemptStatusInProgress)), a.DeadlineAt.Lte(now)).
-		Select(a.ID, a.OrganizationID).Order(a.DeadlineAt, a.ID).Limit(100).Find()
+		Select(a.ID, a.OrganizationID).
+		Order(a.DeadlineAt, a.ID).
+		Limit(100).
+		Find()
 	if err != nil {
 		return err
 	}
@@ -27,7 +30,8 @@ func SettleExpiredExams(ctx context.Context, db *gorm.DB) error {
 		err := New(scoped, "").Tx(func(tx *Service) error {
 			a, e := tx.Q.ExamAttempt, tx.Q.Exam
 			attempt, err := a.Clauses(clause.Locking{Strength: "UPDATE", Options: "SKIP LOCKED"}).
-				Where(a.ID.Eq(row.ID), a.Status.Eq(string(enums.ExamAttemptStatusInProgress))).First()
+				Where(a.ID.Eq(row.ID), a.Status.Eq(string(enums.ExamAttemptStatusInProgress))).
+				First()
 			if missing(err) {
 				return nil
 			}

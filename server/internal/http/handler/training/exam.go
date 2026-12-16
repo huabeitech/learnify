@@ -244,7 +244,11 @@ func ManagedExamRecords(c *gin.Context) error {
 	if err != nil {
 		return err
 	}
-	f := dto.ExamRecordFilter{Learner: q.Get("learner"), Title: q.Get("title"), Status: enums.ExamAttemptStatus(q.Get("status"))}
+	f := dto.ExamRecordFilter{
+		Learner: q.Get("learner"),
+		Title:   q.Get("title"),
+		Status:  enums.ExamAttemptStatus(q.Get("status")),
+	}
 	switch f.Status {
 	case "", enums.ExamAttemptStatusInProgress, enums.ExamAttemptStatusSubmitted:
 	default:

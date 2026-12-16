@@ -2,7 +2,14 @@
 
 import { MessageDialog } from "@/components/dialog"
 import { useId, useState, type CSSProperties, type DragEvent } from "react"
-import { ArrowDown, ArrowUp, Check, GripVertical, Info, Trash2 } from "lucide-react"
+import {
+  ArrowDown,
+  ArrowUp,
+  Check,
+  GripVertical,
+  Info,
+  Trash2,
+} from "lucide-react"
 import { ReadError } from "@/components/dashboard/list/list-feedback"
 import { TreeSelect } from "@/components/tree-select"
 import {
@@ -78,7 +85,10 @@ function SettingChoice({
   return (
     <div className="flex flex-wrap gap-x-5 gap-y-1">
       {labels.map((label, index) => (
-        <label key={label} className="flex min-h-11 items-center gap-2 text-sm sm:min-h-8">
+        <label
+          key={label}
+          className="flex min-h-11 items-center gap-2 text-sm sm:min-h-8"
+        >
           <input
             type="radio"
             name={name}
@@ -146,7 +156,9 @@ function InviteAudienceFields({
               <TreeSelect
                 id="practice-departments"
                 multiple
-                options={departmentOptions(departmentTree(source.sources?.departments ?? []))}
+                options={departmentOptions(
+                  departmentTree(source.sources?.departments ?? [])
+                )}
                 searchPlaceholder="搜索部门"
                 emptyText="未找到部门"
                 values={value.departments.map(String)}
@@ -341,7 +353,8 @@ export function PracticeEditor({
   const query = new URLSearchParams({ keyword })
   if (kind) query.set("kind", kind)
   const bank = useDashboardPagedList<Question>(
-    `${training}/practice-questions?${query}`, 50
+    `${training}/practice-questions?${query}`,
+    50
   )
   const selected = new Set(items.map(({ id }) => id))
   const initialEnd = localDateTime(initial?.deadlineAt)
@@ -359,8 +372,12 @@ export function PracticeEditor({
     }
     const now = new Date()
     // An existing deadline may include seconds that the minute picker hides.
-    if (initial?.deadlineAt && Date.parse(initial.deadlineAt) > now.getTime()
-      && initialEnd === localDateTime(now.toISOString())) return initialEnd
+    if (
+      initial?.deadlineAt &&
+      Date.parse(initial.deadlineAt) > now.getTime() &&
+      initialEnd === localDateTime(now.toISOString())
+    )
+      return initialEnd
     now.setMinutes(now.getMinutes() + 1, 0, 0)
     return localDateTime(now.toISOString())
   }
@@ -513,12 +530,15 @@ export function PracticeEditor({
                 const active = step === index
                 const previous = step > index
                 return (
-                  <li key={index} className="flex items-center @min-[32rem]/dialog:gap-2">
+                  <li
+                    key={index}
+                    className="flex items-center @min-[32rem]/dialog:gap-2"
+                  >
                     {index > 0 && (
                       <Separator
                         aria-hidden="true"
                         className={cn(
-                          "hidden data-horizontal:w-4 @min-[32rem]/dialog:block",
+                          "hidden @min-[32rem]/dialog:block data-horizontal:w-4",
                           index <= step && "bg-primary/30"
                         )}
                       />
@@ -541,8 +561,10 @@ export function PracticeEditor({
                         aria-hidden="true"
                         className={cn(
                           "grid size-[22px] shrink-0 place-items-center rounded-md border text-xs",
-                          active && "border-primary bg-primary text-primary-foreground",
-                          previous && "border-transparent bg-[var(--nav-selected-bg)] text-[var(--nav-selected-text)]"
+                          active &&
+                            "border-primary bg-primary text-primary-foreground",
+                          previous &&
+                            "border-transparent bg-[var(--nav-selected-bg)] text-[var(--nav-selected-text)]"
                         )}
                       >
                         {previous ? <Check /> : index + 1}
@@ -572,7 +594,12 @@ export function PracticeEditor({
         if (!open && details.reason !== "outside-press") closeEditor()
       }}
       footer={
-        <div className={cn("mx-auto flex w-full flex-wrap items-center justify-between gap-2", step === 0 && "max-w-2xl")}>
+        <div
+          className={cn(
+            "mx-auto flex w-full flex-wrap items-center justify-between gap-2",
+            step === 0 && "max-w-2xl"
+          )}
+        >
           <p className="mr-auto self-center text-sm text-muted-foreground">
             已选 {items.length} 题 ·{" "}
             {audience.all
@@ -626,7 +653,7 @@ export function PracticeEditor({
     >
       <FieldError>{errors.root?.server?.message}</FieldError>
       {step === 0 && (
-        <div className="min-h-0 flex-1 overflow-y-auto bg-[color-mix(in_srgb,var(--nav-selected-bg)_45%,var(--background))] px-4 py-6 dark:bg-background sm:px-6 @min-[48rem]/dialog:py-12">
+        <div className="min-h-0 flex-1 overflow-y-auto bg-[color-mix(in_srgb,var(--nav-selected-bg)_45%,var(--background))] px-4 py-6 sm:px-6 @min-[48rem]/dialog:py-12 dark:bg-background">
           <div className="mx-auto grid max-w-270 items-start gap-6 @min-[48rem]/dialog:grid-cols-2">
             <Card className="min-w-0 ring-0 [--card-spacing:--spacing(6)]">
               <CardHeader>
@@ -655,7 +682,9 @@ export function PracticeEditor({
                     </FieldError>
                   </Field>
                   <Field>
-                    <FieldLabel htmlFor="practice-description">练习说明</FieldLabel>
+                    <FieldLabel htmlFor="practice-description">
+                      练习说明
+                    </FieldLabel>
                     <Textarea
                       id="practice-description"
                       rows={3}
@@ -668,7 +697,9 @@ export function PracticeEditor({
                   </Field>
                   <Separator />
                   <Field orientation="horizontal" className="min-h-6">
-                    <FieldLabel htmlFor="practice-allow-study">允许背题</FieldLabel>
+                    <FieldLabel htmlFor="practice-allow-study">
+                      允许背题
+                    </FieldLabel>
                     <Switch
                       id="practice-allow-study"
                       checked={allowStudy}
@@ -682,7 +713,9 @@ export function PracticeEditor({
             <div className="grid min-w-0 gap-4">
               <Card className="min-w-0 p-6 ring-0">
                 <FieldSet className="min-w-0">
-                  <FieldLegend className="mb-4 font-semibold">开放时间</FieldLegend>
+                  <FieldLegend className="mb-4 font-semibold">
+                    开放时间
+                  </FieldLegend>
                   <SettingChoice
                     labels={["长期有效", "指定截止时间"]}
                     second={hasDeadline}
@@ -704,12 +737,16 @@ export function PracticeEditor({
                         type="datetime-local"
                         className="h-9 w-full max-w-68"
                         min={minimumEnd()}
-                        onFocus={(event) => { event.currentTarget.min = minimumEnd() }}
+                        onFocus={(event) => {
+                          event.currentTarget.min = minimumEnd()
+                        }}
                         value={end}
                         disabled={busy}
                         onChange={(event) => setEnd(event.target.value)}
                       />
-                      <FieldError id="practice-end-error">{errors.end?.message}</FieldError>
+                      <FieldError id="practice-end-error">
+                        {errors.end?.message}
+                      </FieldError>
                     </Field>
                   )}
                 </FieldSet>
@@ -761,7 +798,9 @@ export function PracticeEditor({
               disabled={busy}
               target="练习"
               onAdd={(question) => insert(question, items.length, "bank")}
-              onDragStart={(event, question) => startDrag(event, question, "bank")}
+              onDragStart={(event, question) =>
+                startDrag(event, question, "bank")
+              }
               onDragEnd={endDrag}
             />
           }
@@ -853,7 +892,9 @@ export function PracticeEditor({
                           title="上移"
                           aria-label={`上移第 ${index + 1} 题`}
                           disabled={busy || !index}
-                          onClick={() => insert(question, index - 1, "selected")}
+                          onClick={() =>
+                            insert(question, index - 1, "selected")
+                          }
                         >
                           <ArrowUp />
                         </Button>
@@ -863,7 +904,9 @@ export function PracticeEditor({
                           title="下移"
                           aria-label={`下移第 ${index + 1} 题`}
                           disabled={busy || index === items.length - 1}
-                          onClick={() => insert(question, index + 2, "selected")}
+                          onClick={() =>
+                            insert(question, index + 2, "selected")
+                          }
                         >
                           <ArrowDown />
                         </Button>
@@ -904,7 +947,7 @@ export function PracticeEditor({
         </SplitPanel>
       )}
       {step === 2 && (
-        <ScrollArea className="min-h-0 flex-1 border-t bg-[color-mix(in_srgb,var(--nav-selected-bg)_45%,var(--background))] [container-type:size] dark:bg-background">
+        <ScrollArea className="[container-type:size] min-h-0 flex-1 border-t bg-[color-mix(in_srgb,var(--nav-selected-bg)_45%,var(--background))] dark:bg-background">
           <div className="mx-auto grid max-w-282 items-start gap-6 px-4 py-6 sm:px-6 @min-[48rem]/dialog:grid-cols-[minmax(0,1fr)_minmax(14rem,27.22%)] @min-[48rem]/dialog:pt-9 @min-[48rem]/dialog:pb-7">
             <Card className="min-w-0 gap-0 py-0 ring-0 @min-[48rem]/dialog:min-h-[calc(100cqh-4rem)]">
               <article aria-label="练习预览" className="@container">
@@ -921,7 +964,7 @@ export function PracticeEditor({
                     </Badge>
                   </div>
                   {description && (
-                    <p className="text-muted-foreground wrap-anywhere whitespace-pre-wrap">
+                    <p className="wrap-anywhere whitespace-pre-wrap text-muted-foreground">
                       {description}
                     </p>
                   )}
@@ -961,7 +1004,7 @@ export function PracticeEditor({
                         {index > 0 && (
                           <Separator
                             aria-hidden
-                            className="absolute inset-x-6 -top-px data-horizontal:w-auto max-[690px]:inset-x-3"
+                            className="absolute inset-x-6 -top-px max-[690px]:inset-x-3 data-horizontal:w-auto"
                           />
                         )}
                         <span className="leading-6 font-semibold tabular-nums">
@@ -997,7 +1040,9 @@ export function PracticeEditor({
                   </div>
                   <div className="flex flex-col gap-1 py-3">
                     <dt className="text-muted-foreground">背题模式</dt>
-                    <dd className="font-medium">{allowStudy ? "允许" : "关闭"}</dd>
+                    <dd className="font-medium">
+                      {allowStudy ? "允许" : "关闭"}
+                    </dd>
                   </div>
                   <div className="flex min-w-0 flex-col gap-1 pt-3">
                     <dt className="text-muted-foreground">参与范围</dt>

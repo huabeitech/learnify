@@ -182,14 +182,23 @@ func (s *Service) ExamAttemptDetail(id, attemptID string) (dto.ExamAttemptDetail
 	return out, nil
 }
 
-func (s *Service) ManagedExamRecords(page dto.PageQuery, f dto.ExamRecordFilter) (dto.PageResult[dto.ManagedExamRecord], error) {
+func (s *Service) ManagedExamRecords(
+	page dto.PageQuery,
+	f dto.ExamRecordFilter,
+) (dto.PageResult[dto.ManagedExamRecord], error) {
 	a, e, p, u := s.Q.ExamAttempt, s.Q.Exam, s.Q.ExamParticipant, s.Q.User
 	query := a.Join(e, e.ID.EqCol(a.ExamID), e.OrganizationID.EqCol(a.OrganizationID)).
 		Join(p, p.ExamID.EqCol(a.ExamID), p.OrganizationID.EqCol(a.OrganizationID), p.UserID.EqCol(a.UserID)).
 		Where(e.PublishedAt.IsNotNull())
 	if kw := strings.TrimSpace(f.Learner); kw != "" {
-		account := u.Where(u.ID.EqCol(a.UserID), u.OrganizationID.EqCol(a.OrganizationID), repositories.SearchContains(u.Username, kw))
-		query = query.Where(a.Where(repositories.SearchContains(p.DisplayName, kw)).Or(gen.Exists(account)))
+		account := u.Where(
+			u.ID.EqCol(a.UserID),
+			u.OrganizationID.EqCol(a.OrganizationID),
+			repositories.SearchContains(u.Username, kw),
+		)
+		query = query.Where(
+			a.Where(repositories.SearchContains(p.DisplayName, kw)).Or(gen.Exists(account)),
+		)
 	}
 	if kw := strings.TrimSpace(f.Title); kw != "" {
 		query = query.Where(repositories.SearchContains(e.Title, kw))
@@ -220,7 +229,10 @@ func (s *Service) ManagedExamRecords(page dto.PageQuery, f dto.ExamRecordFilter)
 		return out, err
 	}
 	err = query.Select(a.ID, a.ExamID, a.AttemptNo, a.Status, a.StartedAt, a.DeadlineAt, a.SubmittedAt, a.SubmitType, a.Score, a.Passed, e.Title, p.DisplayName.As("name"), p.DepartmentName).
-		Order(a.StartedAt.Desc(), a.ID.Desc()).Offset(page.Offset()).Limit(page.PageSize).Scan(&out.Items)
+		Order(a.StartedAt.Desc(), a.ID.Desc()).
+		Offset(page.Offset()).
+		Limit(page.PageSize).
+		Scan(&out.Items)
 	for i := range out.Items {
 		row := &out.Items[i]
 		row.PendingReview = row.Status == enums.ExamAttemptStatusSubmitted && row.Score == nil

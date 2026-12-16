@@ -1,8 +1,7 @@
 import type { NextConfig } from "next"
 
-const apiOrigin = process.env.LEARNIFY_API_ORIGIN ?? "http://127.0.0.1:8080"
-
 const nextConfig: NextConfig = {
+  output: process.env.LEARNIFY_STANDALONE === "1" ? "standalone" : undefined,
   experimental: { proxyClientMaxBodySize: 52 * 1024 * 1024 },
   async redirects() {
     return [
@@ -31,14 +30,6 @@ const nextConfig: NextConfig = {
         source: "/console/practices",
         destination: "/dashboard/practices",
         permanent: false,
-      },
-    ]
-  },
-  async rewrites() {
-    return [
-      {
-        source: "/api/v1/:path*",
-        destination: new URL("/api/v1/:path*", apiOrigin).href,
       },
     ]
   },
