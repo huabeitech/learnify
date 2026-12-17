@@ -1,0 +1,224 @@
+.page {
+  position: relative;
+  isolation: isolate;
+  display: flex;
+  min-height: 100svh;
+  overflow: clip;
+  background: var(--background);
+}
+
+.content {
+  position: relative;
+  display: flex;
+  flex: 1;
+  align-items: center;
+  justify-content: center;
+  min-width: 0;
+  padding: 44px 24px;
+}
+
+.panel {
+  --muted-foreground: color-mix(
+    in srgb,
+    var(--foreground) 64%,
+    var(--background)
+  );
+  --input: color-mix(in srgb, var(--muted-foreground) 30%, var(--background));
+  --ring: var(--sidebar-primary);
+  --destructive: var(--message-danger-text);
+  width: min(100%, 368px);
+}
+
+.art {
+  pointer-events: none;
+  background-repeat: no-repeat;
+  background-size: cover;
+}
+
+.switcher {
+  background: transparent;
+}
+
+.switcher span {
+  display: grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  border-radius: var(--radius);
+  color: var(--switcher-color, var(--muted-foreground));
+  background: var(--switcher-bg, transparent);
+}
+
+.page[data-layout="library"] .switcher {
+  --switcher-color: white;
+  --switcher-bg: rgb(0 0 0 / 46%);
+}
+
+@media (width < 960px) and (height > 560px) {
+  .page[data-layout="path"] .switcher {
+    --switcher-color: white;
+    --switcher-bg: rgb(0 0 0 / 46%);
+  }
+}
+
+.switcher:is(:hover, :focus-visible, [aria-expanded="true"]) span {
+  color: var(--foreground);
+  background: var(--muted);
+}
+
+.page[data-layout="campus"] {
+  .art {
+    position: absolute;
+    bottom: 0;
+    width: 100%;
+    aspect-ratio: 3;
+    max-height: 48%;
+    background-image: url("/login/campus.webp");
+    background-position: center bottom;
+    opacity: 0.63;
+  }
+
+  .content {
+    padding-bottom: clamp(80px, 12vw, 180px);
+  }
+}
+
+.page[data-layout="path"] .art {
+  flex: 0 0 calc(50% - 16px);
+  margin: 16px 0 16px 16px;
+  border-radius: var(--radius);
+  background-image: url("/login/qinghe-path.webp");
+  background-position: center;
+}
+
+.page[data-layout="library"] {
+  .art {
+    position: absolute;
+    inset: 0;
+    background-image: url("/login/reading-room.webp");
+    background-position: 34% center;
+    filter: brightness(0.93);
+  }
+
+  .content {
+    justify-content: flex-end;
+    padding-right: 11vw;
+  }
+
+  .panel {
+    width: min(100%, 440px);
+    padding: 40px;
+    border-radius: var(--radius);
+    background: var(--card);
+    color: var(--card-foreground);
+    box-shadow: 0 12px 32px rgb(39 26 19 / 10%);
+  }
+}
+
+:global(.dark) .page[data-layout="campus"] .art {
+  opacity: 0.7;
+  mix-blend-mode: screen;
+  filter: invert(1) hue-rotate(180deg) saturate(0.7);
+}
+
+:global(.dark) .page[data-layout="path"] .art {
+  filter: brightness(0.62) saturate(0.8);
+}
+
+:global(.dark) .page[data-layout="library"] .art {
+  filter: brightness(0.58);
+}
+
+@media (width < 960px) {
+  .page[data-layout="path"] {
+    flex-direction: column;
+
+    .art {
+      flex-basis: clamp(144px, 34vw, 268px);
+      margin: 16px 16px 0;
+      background-position: center 58%;
+    }
+
+    .content {
+      align-items: flex-start;
+      padding-block: clamp(44px, 14vw, 74px) 32px;
+    }
+  }
+
+  .page[data-layout="library"] {
+    .art {
+      background-position: 14% center;
+    }
+
+    .content {
+      justify-content: center;
+      padding-inline: 24px;
+    }
+  }
+}
+
+@media (width < 768px) {
+  .page[data-layout="campus"] .content {
+    padding-bottom: 120px;
+  }
+}
+
+@media (width < 480px) {
+  .page[data-layout="campus"] .art {
+    left: -12%;
+    width: 128%;
+  }
+
+  .page[data-layout="path"] .art {
+    flex-basis: clamp(140px, 48vw, 202px);
+    margin: 12px 12px 0;
+  }
+
+  .page[data-layout="library"] {
+    .content {
+      padding-inline: 16px;
+    }
+
+    .panel {
+      padding: 28px 20px;
+    }
+  }
+}
+
+@media (height <= 680px) {
+  .page[data-layout="campus"] {
+    .content {
+      padding-block: 76px;
+    }
+    .art {
+      max-height: 22%;
+    }
+  }
+
+  .page[data-layout="library"] .content {
+    padding-block: 76px 24px;
+  }
+
+  .page[data-layout="path"] .content {
+    align-items: center;
+    padding-block: 24px;
+  }
+}
+
+@media (width < 960px) and (height <= 680px) {
+  .page[data-layout="path"] .art {
+    flex-basis: 118px;
+  }
+}
+
+@media (height <= 560px) {
+  .page[data-layout="campus"] .art,
+  .page[data-layout="path"] .art {
+    display: none;
+  }
+
+  .page[data-layout="campus"] .content,
+  .page[data-layout="path"] .content {
+    padding-block: 76px 24px;
+  }
+}
