@@ -15,6 +15,7 @@ type RequestMeta struct {
 }
 
 type LoginRequest struct {
+	Account  string `json:"account"`
 	Email    string `json:"email"`
 	Password string `json:"password"`
 }

@@ -63,10 +63,10 @@ func newUserService() *userService {
 
 func (s *userService) Login(
 	ctx context.Context,
-	username, password string,
+	account, password string,
 	meta dto.RequestMeta,
 ) (dto.LoginResponse, error) {
-	return s.LoginForType(ctx, username, password, meta, enums.UserTypeUser)
+	return s.LoginForType(ctx, account, password, meta, enums.UserTypeUser)
 }
 
 // LoginByEmail authenticates tenant users using their bound email address.
@@ -90,16 +90,16 @@ func (s *userService) LoginByEmailForType(
 
 func (s *userService) LoginForType(
 	ctx context.Context,
-	username, password string,
+	account, password string,
 	meta dto.RequestMeta,
 	userType enums.UserType,
 ) (dto.LoginResponse, error) {
-	return s.loginWithAccount(ctx, username, password, meta, userType, false)
+	return s.loginWithAccount(ctx, account, password, meta, userType, false)
 }
 
 func (s *userService) loginWithAccount(
 	ctx context.Context,
-	username, password string,
+	account, password string,
 	meta dto.RequestMeta,
 	userType enums.UserType,
 	byEmail bool,
@@ -107,29 +107,35 @@ func (s *userService) loginWithAccount(
 	if !enums.IsValidUserType(string(userType)) {
 		return dto.LoginResponse{}, ErrInvalidCredentials
 	}
-	username = strings.TrimSpace(username)
+	account = strings.TrimSpace(account)
 	q := s.query()
-	account := q.User.Username.Eq(username)
+	entry := userEntryConditions(q, userType)
+	match := q.User.Username.Eq(account)
 	if byEmail {
-		account = q.User.Email.Eq(username)
+		match = q.User.Email.Eq(account)
 	}
-	user, err := q.User.Where(account).Where(userEntryConditions(q, userType)...).
-		First()
+	user, err := q.User.Where(match).Where(entry...).First()
+	// Resolve a username first, even when it looks like an email address.
+	// Never retry another identity after a status or password failure.
+	if !byEmail && userType == enums.UserTypeUser && strings.Contains(account, "@") &&
+		errors.Is(err, gorm.ErrRecordNotFound) {
+		user, err = q.User.Where(q.User.Email.Eq(account)).Where(entry...).First()
+	}
 	if err != nil {
-		s.logCredential(nil, username, false, constant.CredentialFailureInvalidCredentials, meta)
+		s.logCredential(nil, account, false, constant.CredentialFailureInvalidCredentials, meta)
 		if errors.Is(err, gorm.ErrRecordNotFound) {
 			return dto.LoginResponse{}, ErrInvalidCredentials
 		}
 		return dto.LoginResponse{}, err
 	}
 	if !s.accountEnabledForEntry(*user, userType) {
-		s.logCredential(&user.ID, username, false, constant.CredentialFailureAccountDisabled, meta)
+		s.logCredential(&user.ID, account, false, constant.CredentialFailureAccountDisabled, meta)
 		return dto.LoginResponse{}, ErrAccountDisabled
 	}
 	if bcrypt.CompareHashAndPassword([]byte(user.PasswordHash), []byte(password)) != nil {
 		s.logCredential(
 			&user.ID,
-			username,
+			account,
 			false,
 			constant.CredentialFailureInvalidCredentials,
 			meta,

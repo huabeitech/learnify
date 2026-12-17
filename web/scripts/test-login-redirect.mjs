@@ -23,6 +23,7 @@ for (const path of [
       new URL(path, "https://learnify.invalid").search +
       new URL(path, "https://learnify.invalid").hash
   )
+  assert.equal(resolveLoginRedirect(path, "/learn"), resolveLoginRedirect(path))
   const login = new URL(loginHref(path), "https://learnify.invalid")
   assert.equal(login.pathname, "/login")
   assert.equal(
@@ -53,6 +54,11 @@ for (const invalid of [
   "/%zz",
 ]) {
   assert.equal(resolveLoginRedirect(invalid), "/dashboard", String(invalid))
+  assert.equal(
+    resolveLoginRedirect(invalid, "/learn"),
+    "/learn",
+    String(invalid)
+  )
 }
 console.log(
   "Login redirect: valid paths, query/hash round trips, and unsafe targets passed."

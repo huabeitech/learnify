@@ -181,6 +181,41 @@ func TestPlatformAuthenticationAndTenantManagement(t *testing.T) {
 		401,
 		httpx.CodeUnauthorized,
 	)
+	const loginPath = "/api/v1/org/auth/login"
+	for _, body := range []string{
+		`{"account":"  ","password":"Tenant-123!"}`,
+		`{"account":"tenant-admin","password":""}`,
+		`{"account":"tenant-admin","email":"operator@example.test","password":"Tenant-123!"}`,
+		fmt.Sprintf(`{"account":"%s","password":"Tenant-123!"}`, strings.Repeat("a", 129)),
+	} {
+		call("POST", loginPath, "", body, 400, httpx.CodeInvalidParam)
+	}
+	for _, body := range []string{
+		`{"account":"platform-root","password":"Platform-123!"}`,
+		`{"account":"platform-root@example.com","password":"Platform-123!"}`,
+		`{"account":"tenant-admin","password":"wrong"}`,
+	} {
+		call("POST", loginPath, "", body, 401, httpx.CodeUnauthorized)
+	}
+	call(
+		"POST",
+		"/api/v1/admin/auth/login",
+		"",
+		`{"account":"platform-root","password":"Platform-123!"}`,
+		400,
+		httpx.CodeInvalidParam,
+	)
+	for _, account := range []string{" tenant-admin ", " operator@example.test "} {
+		body := fmt.Sprintf(`{"account":"%s","password":"Tenant-123!"}`, account)
+		data := call("POST", loginPath, "", body, 200, httpx.CodeOK)
+		var result dto.LoginResponse
+		if err := json.Unmarshal(data, &result); err != nil ||
+			result.User.ID != tenantLogin.User.ID ||
+			result.AccessToken == "" {
+			t.Fatalf("unexpected login for %q: user=%s err=%v", account, result.User.ID, err)
+		}
+		call("POST", "/api/v1/org/auth/logout", result.AccessToken, "", 200, httpx.CodeOK)
+	}
 	call("GET", "/api/v1/admin/organizations", "", "", 401, httpx.CodeUnauthorized)
 	call(
 		"GET",

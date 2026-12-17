@@ -10,6 +10,7 @@ import (
 	"learnify/server/internal/pkg/constant"
 	"learnify/server/internal/pkg/dto"
 	"learnify/server/internal/pkg/sqls"
+	"learnify/server/internal/repositories"
 
 	"testing"
 	"time"
@@ -373,5 +374,58 @@ func TestLoginByEmail(t *testing.T) {
 	}
 	if result.User.ID != user.ID {
 		t.Fatalf("unexpected user: %+v", result.User)
+	}
+}
+
+func TestTenantLoginAccountPrecedence(t *testing.T) {
+	setAuthTestConfig(t)
+	db := openAuthTestDB(t)
+	sqls.SetDB(db)
+	t.Cleanup(func() { sqls.SetDB(nil) })
+	ctx := context.Background()
+	q := repositories.Use(db)
+	user := createAuthTestUser(t, db, "learner", constant.UserStatusEnabled)
+	if result, err := UserService.Login(ctx, user.Username, "password-123", dto.RequestMeta{}); err != nil ||
+		result.User.ID != user.ID {
+		t.Fatalf("username without email: user=%s err=%v", result.User.ID, err)
+	}
+	const email = "learner@example.test"
+	if _, err := q.User.Where(q.User.ID.Eq(user.ID)).UpdateSimple(q.User.Email.Value(email)); err != nil {
+		t.Fatal(err)
+	}
+	for _, account := range []string{" learner ", " " + email + " "} {
+		result, err := UserService.Login(ctx, account, "password-123", dto.RequestMeta{})
+		if err != nil || result.User.ID != user.ID {
+			t.Fatalf("login %q: user=%s err=%v", account, result.User.ID, err)
+		}
+	}
+
+	// A username and another user's email can have the same value.
+	other := createAuthTestUser(t, db, email, constant.UserStatusEnabled)
+	if err := UserService.ChangePassword(other.ID, "password-123", "other-password-123"); err != nil {
+		t.Fatal(err)
+	}
+	result, err := UserService.Login(ctx, email, "other-password-123", dto.RequestMeta{})
+	if err != nil || result.User.ID != other.ID {
+		t.Fatalf("username did not take precedence: user=%s err=%v", result.User.ID, err)
+	}
+	if _, err := UserService.Login(ctx, email, "password-123", dto.RequestMeta{}); !errors.Is(
+		err,
+		ErrInvalidCredentials,
+	) {
+		t.Fatalf("wrong password fell through to email: %v", err)
+	}
+	if _, err := q.User.Where(q.User.ID.Eq(other.ID)).UpdateSimple(q.User.Status.Value(int16(constant.UserStatusDisabled))); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := UserService.Login(ctx, email, "password-123", dto.RequestMeta{}); !errors.Is(
+		err,
+		ErrAccountDisabled,
+	) {
+		t.Fatalf("disabled username fell through to email: %v", err)
+	}
+	result, err = UserService.LoginByEmail(ctx, email, "password-123", dto.RequestMeta{})
+	if err != nil || result.User.ID != user.ID {
+		t.Fatalf("explicit email: user=%s err=%v", result.User.ID, err)
 	}
 }

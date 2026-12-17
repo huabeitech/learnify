@@ -2,12 +2,14 @@
 
 import { ValidatedForm, ValidatedField } from "@/components/validated-form"
 import { z } from "zod"
-import { emailAddress } from "@/lib/account-validation"
+import { requiredText } from "@/lib/account-validation"
 import Image from "next/image"
 import { useRouter } from "next/navigation"
-import { useState } from "react"
+import { useEffect, useState } from "react"
 
 import { errorMessage, request, setAccessToken } from "@/api/client"
+import { useAccount } from "@/components/account-provider"
+import { canAccessDashboard } from "@/lib/dashboard-menu"
 import { resolveLoginRedirect } from "@/lib/login-redirect"
 import { cn } from "cn"
 
@@ -28,12 +30,20 @@ export function LoginForm({
   ...props
 }: React.ComponentProps<"div">) {
   const router = useRouter()
+  const { loading, profile, error, retry } = useAccount()
   const [pending, setPending] = useState(false)
+
+  useEffect(() => {
+    if (!profile) return
+    const target = new URLSearchParams(window.location.search).get("redirect")
+    const home = canAccessDashboard(profile) ? "/dashboard" : "/learn"
+    router.replace(resolveLoginRedirect(target, home))
+  }, [profile, router])
 
   async function submit(form: FormData) {
     if (pending) return
 
-    const email = String(form.get("email")).trim()
+    const account = String(form.get("account")).trim()
     const password = String(form.get("password"))
 
     setPending(true)
@@ -41,21 +51,34 @@ export function LoginForm({
       const session = await request<{ accessToken: string }>("/auth/login", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ email, password }),
+        body: JSON.stringify({ account, password }),
       })
       if (typeof session?.accessToken !== "string" || !session.accessToken) {
         throw new Error("Invalid login response")
       }
       setAccessToken(session.accessToken)
-      router.replace(
-        resolveLoginRedirect(
-          new URLSearchParams(window.location.search).get("redirect")
-        )
-      )
     } catch (error) {
-      setPending(false)
       throw new Error(errorMessage(error, "登录失败，请稍后重试"))
+    } finally {
+      setPending(false)
     }
+  }
+
+  if (loading || profile) {
+    return (
+      <p role="status" className="text-center text-sm text-muted-foreground">
+        {profile ? "正在进入…" : "正在验证登录状态…"}
+      </p>
+    )
+  }
+
+  if (error) {
+    return (
+      <div className="space-y-4 text-center">
+        <p role="alert">{error}</p>
+        <Button onClick={retry}>重试</Button>
+      </div>
+    )
   }
 
   return (
@@ -64,7 +87,10 @@ export function LoginForm({
         <CardContent className="grid p-0 md:grid-cols-2">
           <ValidatedForm
             schema={z.object({
-              email: emailAddress,
+              account: requiredText("请输入用户名或邮箱").max(
+                128,
+                "账号不能超过 128 个字符"
+              ),
               password: z.string().min(1, "请输入密码"),
             })}
             className="p-6 md:p-8"
@@ -77,19 +103,21 @@ export function LoginForm({
                   <BrandLogo className="w-40" />
                 </h1>
                 <p className="text-balance text-muted-foreground">
-                  登录你的账号
+                  请使用单位账号登录
                 </p>
               </div>
-              <ValidatedField name="email">
+              <ValidatedField name="account">
                 {(input) => (
                   <>
-                    <FieldLabel htmlFor="email">Email</FieldLabel>
+                    <FieldLabel htmlFor="account">用户名或邮箱</FieldLabel>
                     <Input
-                      id="email"
+                      id="account"
                       {...input}
                       autoComplete="username"
-                      type="email"
-                      placeholder="m@example.com"
+                      type="text"
+                      autoCapitalize="none"
+                      spellCheck={false}
+                      placeholder="请输入用户名或邮箱"
                       required
                     />
                   </>
@@ -99,12 +127,12 @@ export function LoginForm({
                 {(input) => (
                   <>
                     <div className="flex items-center">
-                      <FieldLabel htmlFor="password">Password</FieldLabel>
+                      <FieldLabel htmlFor="password">密码</FieldLabel>
                       <a
                         aria-disabled="true"
                         className="ml-auto text-sm underline-offset-2 hover:underline"
                       >
-                        Forgot your password?
+                        忘记密码？请联系单位管理员
                       </a>
                     </div>
                     <Input
@@ -119,12 +147,12 @@ export function LoginForm({
               </ValidatedField>
               <Field>
                 <Button type="submit" disabled={pending}>
-                  {pending ? "Signing in…" : "Login"}
+                  {pending ? "正在登录…" : "登录"}
                 </Button>
               </Field>
-              <>
+              {/* <>
                 <FieldSeparator className="*:data-[slot=field-separator-content]:bg-card">
-                  Or continue with
+                  第三方登录
                 </FieldSeparator>
                 <Field className="grid grid-cols-3 gap-4">
                   <Button variant="outline" type="button" disabled>
@@ -134,7 +162,7 @@ export function LoginForm({
                         fill="currentColor"
                       />
                     </svg>
-                    <span className="sr-only">Login with Apple</span>
+                    <span className="sr-only">使用 Apple 登录</span>
                   </Button>
                   <Button variant="outline" type="button" disabled>
                     <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24">
@@ -143,7 +171,7 @@ export function LoginForm({
                         fill="currentColor"
                       />
                     </svg>
-                    <span className="sr-only">Login with Google</span>
+                    <span className="sr-only">使用 Google 登录</span>
                   </Button>
                   <Button variant="outline" type="button" disabled>
                     <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24">
@@ -152,14 +180,13 @@ export function LoginForm({
                         fill="currentColor"
                       />
                     </svg>
-                    <span className="sr-only">Login with Meta</span>
+                    <span className="sr-only">使用 Meta 登录</span>
                   </Button>
                 </Field>
                 <FieldDescription className="text-center">
-                  Don&apos;t have an account?{" "}
-                  <a aria-disabled="true">Sign up</a>
+                  还没有账号？<a aria-disabled="true">请联系单位管理员开通</a>
                 </FieldDescription>
-              </>
+              </> */}
             </FieldGroup>
           </ValidatedForm>
           <div className="relative hidden bg-muted md:block">
@@ -175,8 +202,8 @@ export function LoginForm({
         </CardContent>
       </Card>
       <FieldDescription className="px-6 text-center">
-        青禾学院 <a aria-disabled="true">Terms of Service</a> and{" "}
-        <a aria-disabled="true">Privacy Policy</a>.
+        青禾学院 <a aria-disabled="true">&nbsp;服务条款&nbsp;</a>和
+        <a aria-disabled="true">&nbsp;隐私政策&nbsp;</a>
       </FieldDescription>
     </div>
   )

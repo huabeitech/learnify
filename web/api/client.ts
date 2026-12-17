@@ -65,7 +65,8 @@ async function requestResponse(
   init: RequestInit,
   timeout: number
 ) {
-  const token = getAccessToken()
+  // A rejected password says nothing about an existing session in another tab.
+  const token = path === "/auth/login" ? null : getAccessToken()
   const headers = new Headers(init.headers)
   if (token) {
     headers.set("Authorization", `Bearer ${token}`)
