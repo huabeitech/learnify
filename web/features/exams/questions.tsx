@@ -754,7 +754,8 @@ export function EditQuestion({
                     onEdit={(id) => editorActions.current?.editBlank(id)}
                   />
                   <p className="text-xs text-muted-foreground">
-                    所有空位都有标准答案时，全部答对才得分。缺少任一标准答案时，考试作答即得满分，练习不计正确率。
+                    所有空位都有标准答案时，全部答对才得分。缺少任一标准答案时，未启用
+                    AI 阅卷的考试中作答即得满分，练习不计正确率。
                   </p>
                 </>
               ) : (
@@ -824,7 +825,8 @@ export function EditQuestion({
                 </div>
                 {!editor.rows.some((row) => row.correct) && (
                   <p className="mb-2 text-xs text-muted-foreground">
-                    未设置正确答案时，考试作答即得满分，练习不计正确率。
+                    未设置正确答案时，未启用 AI
+                    阅卷的考试中作答即得满分，练习不计正确率。
                   </p>
                 )}
                 <div className="grid gap-2">

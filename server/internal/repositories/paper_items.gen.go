@@ -23,6 +23,7 @@ func newPaperItem(db *gorm.DB, opts ...gen.DOOption) paperItem {
 
 	tableName := _paperItem.paperItemDo.TableName()
 	_paperItem.ALL = field.NewAsterisk(tableName)
+	_paperItem.DefaultPoints = field.NewBool(tableName, "default_points")
 	_paperItem.ID = field.NewUint64(tableName, "id")
 	_paperItem.OrganizationID = field.NewUint64(tableName, "organization_id")
 	_paperItem.PaperVersionID = field.NewUint64(tableName, "paper_version_id")
@@ -41,6 +42,7 @@ type paperItem struct {
 	paperItemDo
 
 	ALL            field.Asterisk
+	DefaultPoints  field.Bool
 	ID             field.Uint64
 	OrganizationID field.Uint64
 	PaperVersionID field.Uint64
@@ -65,6 +67,7 @@ func (p paperItem) As(alias string) *paperItem {
 
 func (p *paperItem) updateTableName(table string) *paperItem {
 	p.ALL = field.NewAsterisk(table)
+	p.DefaultPoints = field.NewBool(table, "default_points")
 	p.ID = field.NewUint64(table, "id")
 	p.OrganizationID = field.NewUint64(table, "organization_id")
 	p.PaperVersionID = field.NewUint64(table, "paper_version_id")
@@ -89,7 +92,8 @@ func (p *paperItem) GetFieldByName(fieldName string) (field.OrderExpr, bool) {
 }
 
 func (p *paperItem) fillFieldMap() {
-	p.fieldMap = make(map[string]field.Expr, 8)
+	p.fieldMap = make(map[string]field.Expr, 9)
+	p.fieldMap["default_points"] = p.DefaultPoints
 	p.fieldMap["id"] = p.ID
 	p.fieldMap["organization_id"] = p.OrganizationID
 	p.fieldMap["paper_version_id"] = p.PaperVersionID

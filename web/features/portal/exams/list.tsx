@@ -32,7 +32,7 @@ export function ExamListPage() {
               }
               date={date}
               time={time && `${time} ${scheduled ? "开放" : "截止"}`}
-              meta={`单次 ${formatExamMinutes(exam.durationSeconds)} 分钟 · ${exam.passScore} 分及格`}
+              meta={`单次 ${formatExamMinutes(exam.durationSeconds)} 分钟 · ${exam.passScore == null ? "只判对错" : `${exam.passScore} 分及格`}`}
               action="查看考试"
             />
           )

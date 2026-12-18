@@ -244,6 +244,9 @@ func (s *Service) gradeLearnerExam(
 	if err != nil {
 		return err
 	}
+	if exam.AIGrading {
+		return s.submitAIExam(exam, attempt, submittedAt, kind, items)
+	}
 	if len(items) == 0 || exam.PassScore == nil {
 		return errExamPaper
 	}

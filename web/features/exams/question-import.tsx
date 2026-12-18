@@ -128,7 +128,8 @@ export function QuestionImport({ onClose }: { onClose: () => void }) {
             <section className="grid gap-2">
               <h3 className="font-medium">试题文件</h3>
               <p className="text-sm text-muted-foreground">
-                答案、解析和评分要点均可留空。未设答案的客观题在考试中作答即得满分，在练习中不计入正确率。
+                答案、解析和评分要点均可留空。未设答案的客观题在未启用 AI
+                阅卷的考试中作答即得满分，在练习中不计入正确率。
               </p>
               <Input
                 ref={input}

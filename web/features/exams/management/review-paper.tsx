@@ -22,6 +22,14 @@ const tones = {
 }
 
 function result(item: ReviewItem, submitted: boolean, score: number | null) {
+  if (
+    submitted &&
+    item.gradeSource &&
+    item.points === 0 &&
+    item.correct != null
+  )
+    return item.correct ? "答对" : "答错"
+  if (submitted && item.reviewReason && !item.gradeSource) return "待给分"
   if (item.content.kind === "essay") {
     if (!item.answer?.text?.trim()) return "未答"
     if (!submitted) return "已答"
@@ -133,7 +141,7 @@ export function ReviewPaper({
           <header className="grid gap-3 rounded-md border bg-card px-5 py-4">
             <div className="flex items-baseline justify-between gap-3">
               <h2 className="font-semibold">试卷 · 共 {items.length} 题</h2>
-              {submitted && (
+              {submitted && detail.totalScore > 0 && (
                 <span className="text-sm">
                   本次得分　
                   <strong className="text-xl tabular-nums">
@@ -186,13 +194,36 @@ export function ReviewPaper({
                     {states[index] === "待给分" && (
                       <span className="mr-2 text-primary">待给分</span>
                     )}
-                    {submitted && score(item) !== null
-                      ? `${score(item)} / ${item.points} 分`
-                      : `${item.points} 分`}
+                    {!item.points
+                      ? "只判对错"
+                      : submitted && score(item) !== null
+                        ? `${score(item)} / ${item.points} 分`
+                        : `${item.points} 分`}
                   </span>
                 }
               >
-                {submitted &&
+                {item.reviewReason && (
+                  <p className="mt-2 text-sm text-muted-foreground">
+                    {item.reviewReason}
+                  </p>
+                )}
+                {item.gradeSource && (
+                  <p className="mt-2 text-xs text-muted-foreground">
+                    {
+                      {
+                        rule: "系统判定",
+                        human: "人工阅卷",
+                        ai: "AI 阅卷",
+                        ai_key: "AI 补充答案",
+                      }[item.gradeSource]
+                    }
+                  </p>
+                )}
+                {item.content.kind !== "essay" && item.reviewComment && (
+                  <p className="mt-2 text-sm">{item.reviewComment}</p>
+                )}
+                {!detail.rule.aiGrading &&
+                  submitted &&
                   item.content.kind !== "essay" &&
                   !hasObjectiveKey(item.content) && (
                     <p className="mt-2 text-xs text-muted-foreground">
@@ -204,6 +235,7 @@ export function ReviewPaper({
                     {grading?.fields(item)}
                   </EssayReviewContent>
                 )}
+                {item.content.kind !== "essay" && grading?.fields(item)}
                 <BlankAnswers
                   ids={item.content.blankIds}
                   settings={

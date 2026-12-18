@@ -318,7 +318,8 @@ export function PaperEditor({
           versionId: paper?.versionId,
           categoryId: !paper && category.value ? category.value : undefined,
           name: name.trim(),
-          items: items.map(({ questionId, points }) => ({
+          items: items.map(({ questionId, points, defaultPoints }) => ({
+            defaultPoints,
             questionId,
             points,
           })),
@@ -596,6 +597,11 @@ export function PaperEditor({
                       </span>
                     ) : (
                       <div className="flex flex-wrap items-center justify-end gap-2 @max-[640px]:col-start-2 @max-[640px]:justify-self-end">
+                        {item.defaultPoints && (
+                          <span className="text-xs text-muted-foreground">
+                            默认
+                          </span>
+                        )}
                         <QuestionPointsInput
                           index={index}
                           value={item.points}
@@ -608,7 +614,7 @@ export function PaperEditor({
                             setItems((current) =>
                               current.map((row) =>
                                 row.questionId === item.questionId
-                                  ? { ...row, points }
+                                  ? { ...row, points, defaultPoints: false }
                                   : row
                               )
                             )

@@ -82,9 +82,11 @@ export function ExamRecordGrid({
             ? `本次截止 ${dateTime.format(new Date(r.deadlineAt))}`
             : r.pendingReview
               ? "待阅卷"
-              : r.score === null
-                ? "整场结束后公布成绩"
-                : `${r.score} / ${r.totalScore} 分 · ${r.passed ? "已通过" : "未通过"}`,
+              : r.score === null && r.gradingState === "done"
+                ? "已阅卷"
+                : r.score === null
+                  ? "整场结束后公布成绩"
+                  : `${r.score} / ${r.totalScore} 分 · ${r.passed ? "已通过" : "未通过"}`,
     },
     dataGridActionsColumn<ExamRecord>((r) => {
       const label = `${r.title}，第 ${r.attemptNo} 次考试`
@@ -97,9 +99,11 @@ export function ExamRecordGrid({
           {
             label: active
               ? "继续考试"
-              : r.score === null
-                ? "查看详情"
-                : "查看成绩",
+              : r.score === null && r.gradingState === "done"
+                ? "已阅卷"
+                : r.score === null
+                  ? "查看详情"
+                  : "查看成绩",
             onSelect: () => {
               if (active) {
                 if (!openExamWindow(href))

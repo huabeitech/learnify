@@ -72,8 +72,12 @@ function ExamOverview({
       missed ? "次数上限" : "剩余次数",
       `${missed ? exam.maxAttempts : Math.max(0, exam.maxAttempts - exam.attempts.length)} 次`,
     ],
-    ["试卷满分", `${exam.totalScore} 分`],
-    ["及格分数", `${exam.passScore} 分`],
+    ...(exam.totalScore
+      ? [
+          ["试卷满分", `${exam.totalScore} 分`],
+          ["及格分数", `${exam.passScore} 分`],
+        ]
+      : [["阅卷结果", "只判对错"]]),
   ]
 
   function resume() {
@@ -301,7 +305,7 @@ function ExamRecords({
               </div>
               {attempt.status === "submitted" && (
                 <div className="text-right">
-                  {attempt.score === null ? (
+                  {attempt.score === null && attempt.gradingState !== "done" ? (
                     <>
                       <p className="text-base font-medium">
                         {attempt.pendingReview ? "待阅卷" : "成绩待公布"}
@@ -317,7 +321,9 @@ function ExamRecords({
                   ) : (
                     <>
                       <p className="text-xl font-semibold tabular-nums">
-                        {attempt.score} / {exam.totalScore} 分
+                        {attempt.score == null
+                          ? "已阅卷"
+                          : `${attempt.score} / ${exam.totalScore} 分`}
                       </p>
                       {attempt.passed !== null && (
                         <p

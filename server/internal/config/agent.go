@@ -8,6 +8,7 @@ type AgentConfig struct {
 	Token         string `yaml:"token"`
 	MaxConcurrent int    `yaml:"maxConcurrent"`
 	MaxMinutes    int    `yaml:"maxMinutes"`
+	MaxExamCalls  int    `yaml:"maxExamCalls"`
 	MaxModelCalls int    `yaml:"maxModelCalls"`
 	MaxToolCalls  int    `yaml:"maxToolCalls"`
 	MaxTokens     int    `yaml:"maxTokens"`
@@ -21,6 +22,7 @@ func bindAgent(v *viper.Viper) {
 	for name, env := range map[string]string{
 		"maxConcurrent": "MAX_CONCURRENT",
 		"maxMinutes":    "MAX_MINUTES",
+		"maxExamCalls":  "MAX_EXAM_CALLS",
 		"maxModelCalls": "MAX_MODEL_CALLS",
 		"maxToolCalls":  "MAX_TOOL_CALLS",
 		"maxTokens":     "MAX_TOKENS",
@@ -41,6 +43,9 @@ func (c AgentConfig) Limits() AgentConfig {
 	}
 	if c.MaxMinutes <= 0 {
 		c.MaxMinutes = 45
+	}
+	if c.MaxExamCalls <= 0 {
+		c.MaxExamCalls = 5000
 	}
 	if c.MaxModelCalls <= 0 {
 		c.MaxModelCalls = 240

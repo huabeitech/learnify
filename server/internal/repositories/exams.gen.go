@@ -23,6 +23,8 @@ func newExam(db *gorm.DB, opts ...gen.DOOption) exam {
 
 	tableName := _exam.examDo.TableName()
 	_exam.ALL = field.NewAsterisk(tableName)
+	_exam.AIGrading = field.NewBool(tableName, "ai_grading")
+	_exam.GradingCalls = field.NewInt(tableName, "grading_calls")
 	_exam.Integrity = field.NewString(tableName, "integrity")
 	_exam.ID = field.NewString(tableName, "id")
 	_exam.OrganizationID = field.NewUint64(tableName, "organization_id")
@@ -51,6 +53,8 @@ type exam struct {
 	examDo
 
 	ALL             field.Asterisk
+	AIGrading       field.Bool
+	GradingCalls    field.Int
 	Integrity       field.String
 	ID              field.String
 	OrganizationID  field.Uint64
@@ -85,6 +89,8 @@ func (e exam) As(alias string) *exam {
 
 func (e *exam) updateTableName(table string) *exam {
 	e.ALL = field.NewAsterisk(table)
+	e.AIGrading = field.NewBool(table, "ai_grading")
+	e.GradingCalls = field.NewInt(table, "grading_calls")
 	e.Integrity = field.NewString(table, "integrity")
 	e.ID = field.NewString(table, "id")
 	e.OrganizationID = field.NewUint64(table, "organization_id")
@@ -119,7 +125,9 @@ func (e *exam) GetFieldByName(fieldName string) (field.OrderExpr, bool) {
 }
 
 func (e *exam) fillFieldMap() {
-	e.fieldMap = make(map[string]field.Expr, 18)
+	e.fieldMap = make(map[string]field.Expr, 20)
+	e.fieldMap["ai_grading"] = e.AIGrading
+	e.fieldMap["grading_calls"] = e.GradingCalls
 	e.fieldMap["integrity"] = e.Integrity
 	e.fieldMap["id"] = e.ID
 	e.fieldMap["organization_id"] = e.OrganizationID

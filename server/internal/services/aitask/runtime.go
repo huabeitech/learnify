@@ -36,10 +36,13 @@ var (
 type Key = agentapi.Key
 
 type Definition struct {
-	Authorize func(*gorm.DB, *model.AITask) error
-	Input     func(*gorm.DB, *model.AITask) (json.RawMessage, error)
-	Commit    func(*gorm.DB, *model.AITask, json.RawMessage) error
-	Project   func(*gorm.DB, *model.AITask, Outcome) (time.Time, error)
+	// SingleResult tasks have no workspace and publish one validated JSON result.
+	SingleResult func(*gorm.DB, *model.AITask, json.RawMessage) error
+	ReserveModel func(*gorm.DB, *model.AITask) error
+	Authorize    func(*gorm.DB, *model.AITask) error
+	Input        func(*gorm.DB, *model.AITask) (json.RawMessage, error)
+	Commit       func(*gorm.DB, *model.AITask, json.RawMessage) error
+	Project      func(*gorm.DB, *model.AITask, Outcome) (time.Time, error)
 }
 
 type Registry map[Key]Definition

@@ -111,6 +111,20 @@ func (r *Runtime) commit(tx *gorm.DB, t *model.AITask, c agentapi.Commit) (int, 
 		}
 		return 0, event(tx, t, "diagnostic", c.Diagnostic)
 	}
+	if validate := r.definition.SingleResult; validate != nil {
+		if c.ExpectedRevision != 0 || len(c.Checkpoint) != 0 || t.Result != "{}" ||
+			len(c.Payload) == 0 {
+			return 0, ErrConflict
+		}
+		if err := validate(tx, t, c.Payload); err != nil {
+			return 0, err
+		}
+		// Persist the result before acknowledging the operation. A resumed worker
+		// can then finish without paying for a second inference.
+		a := repositories.Use(tx).AITask
+		_, err := a.Where(a.ID.Eq(t.ID)).UpdateSimple(a.Result.Value(string(c.Payload)))
+		return 1, err
+	}
 	if r.definition.Commit == nil || len(c.Payload) == 0 {
 		return 0, ErrConflict
 	}
@@ -155,6 +169,9 @@ func (r *Runtime) finish(tx *gorm.DB, t *model.AITask, f agentapi.Finish) error 
 		t.Status = "queued"
 		t.NextRunAt = time.Now()
 	case "succeeded":
+		if r.definition.SingleResult != nil && t.Result == "{}" {
+			return ErrConflict
+		}
 		t.Status = f.Status
 	case "failed":
 		t.Status = f.Status

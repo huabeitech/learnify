@@ -23,6 +23,9 @@ func newExamPaperItem(db *gorm.DB, opts ...gen.DOOption) examPaperItem {
 
 	tableName := _examPaperItem.examPaperItemDo.TableName()
 	_examPaperItem.ALL = field.NewAsterisk(tableName)
+	_examPaperItem.Correct = field.NewBool(tableName, "correct")
+	_examPaperItem.GradeSource = field.NewString(tableName, "grade_source")
+	_examPaperItem.ReviewReason = field.NewString(tableName, "review_reason")
 	_examPaperItem.ID = field.NewUint64(tableName, "id")
 	_examPaperItem.OrganizationID = field.NewUint64(tableName, "organization_id")
 	_examPaperItem.ExamPaperID = field.NewString(tableName, "exam_paper_id")
@@ -47,6 +50,9 @@ type examPaperItem struct {
 	examPaperItemDo
 
 	ALL              field.Asterisk
+	Correct          field.Bool
+	GradeSource      field.String
+	ReviewReason     field.String
 	ID               field.Uint64
 	OrganizationID   field.Uint64
 	ExamPaperID      field.String
@@ -77,6 +83,9 @@ func (e examPaperItem) As(alias string) *examPaperItem {
 
 func (e *examPaperItem) updateTableName(table string) *examPaperItem {
 	e.ALL = field.NewAsterisk(table)
+	e.Correct = field.NewBool(table, "correct")
+	e.GradeSource = field.NewString(table, "grade_source")
+	e.ReviewReason = field.NewString(table, "review_reason")
 	e.ID = field.NewUint64(table, "id")
 	e.OrganizationID = field.NewUint64(table, "organization_id")
 	e.ExamPaperID = field.NewString(table, "exam_paper_id")
@@ -107,7 +116,10 @@ func (e *examPaperItem) GetFieldByName(fieldName string) (field.OrderExpr, bool)
 }
 
 func (e *examPaperItem) fillFieldMap() {
-	e.fieldMap = make(map[string]field.Expr, 14)
+	e.fieldMap = make(map[string]field.Expr, 17)
+	e.fieldMap["correct"] = e.Correct
+	e.fieldMap["grade_source"] = e.GradeSource
+	e.fieldMap["review_reason"] = e.ReviewReason
 	e.fieldMap["id"] = e.ID
 	e.fieldMap["organization_id"] = e.OrganizationID
 	e.fieldMap["exam_paper_id"] = e.ExamPaperID

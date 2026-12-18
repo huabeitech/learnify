@@ -69,3 +69,12 @@ func TestOnlyInvalidKeptItemsBlockImport(t *testing.T) {
 		t.Fatal(count, n, total)
 	}
 }
+
+func TestExplicitOnePointReplacesImportDefault(t *testing.T) {
+	old := []dto.PaperImportItem{{Key: "a", Points: 1, DefaultPoints: true}}
+	changed := []dto.PaperImportItem{{Key: "a", Points: 1}}
+	items, err := mergeDraftItems(old, changed, nil)
+	if err != nil || items[0].DefaultPoints || !items[0].Modified {
+		t.Fatal(items, err)
+	}
+}

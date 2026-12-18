@@ -76,7 +76,19 @@ type LearnerExamRecord struct {
 	EndAt              *time.Time `json:"-"`
 }
 
+type GradedQuestion struct {
+	BlankIDs      []string                 `json:"blankIds,omitempty"`
+	Position      int                      `json:"position"`
+	Stem          questioncontent.Document `json:"stem"`
+	Points        int                      `json:"points,omitempty"`
+	AwardedPoints *int                     `json:"awardedPoints,omitempty"`
+	Correct       *bool                    `json:"correct"`
+	ReviewComment string                   `json:"reviewComment"`
+	Answer        *Answer                  `json:"answer"`
+	Options       []Choice                 `json:"options,omitempty"`
+}
 type LearnerExamResults struct {
+	Graded []GradedQuestion     `json:"graded,omitempty"`
 	Blanks []LearnerBlankResult `json:"blanks"`
 	Essays []LearnerEssayResult `json:"essays"`
 }

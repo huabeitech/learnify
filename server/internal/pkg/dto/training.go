@@ -94,11 +94,12 @@ type Material struct {
 }
 
 type MaterialItem struct {
-	AnswerKey  AnswerKey                `json:"answerKey,omitzero"`
-	BlankIDs   []string                 `json:"blankIds,omitempty"`
-	QuestionID string                   `json:"questionId"`
-	Title      questioncontent.Document `json:"title"`
-	Points     int                      `json:"points"`
-	Kind       qkind.QuestionKind       `json:"kind,omitempty"`
-	Options    []Choice                 `json:"options,omitempty"`
+	DefaultPoints bool                     `json:"defaultPoints,omitempty"`
+	AnswerKey     AnswerKey                `json:"answerKey,omitzero"`
+	BlankIDs      []string                 `json:"blankIds,omitempty"`
+	QuestionID    string                   `json:"questionId"`
+	Title         questioncontent.Document `json:"title"`
+	Points        int                      `json:"points"`
+	Kind          qkind.QuestionKind       `json:"kind,omitempty"`
+	Options       []Choice                 `json:"options,omitempty"`
 }

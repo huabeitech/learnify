@@ -516,7 +516,14 @@ func (s *Service) PublishPaperImport(id uint64, rev int) (uint64, error) {
 			if err = tx.writeQuestion(newImportQuestion(it.Question), &qid); err != nil {
 				return err
 			}
-			m.Items = append(m.Items, dto.MaterialItem{QuestionID: qid, Points: int(it.Points)})
+			m.Items = append(
+				m.Items,
+				dto.MaterialItem{
+					QuestionID:    qid,
+					Points:        int(it.Points),
+					DefaultPoints: it.DefaultPoints,
+				},
+			)
 		}
 		if err = tx.writePaper(m, &paperID); err != nil {
 			return err

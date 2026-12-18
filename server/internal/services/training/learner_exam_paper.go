@@ -48,6 +48,9 @@ func (s *Service) createLearnerExamPaper(exam *model.Exam, number int) error {
 	}
 	total := 0
 	for _, item := range items {
+		if !exam.AIGrading && item.Points < 1 {
+			return errExamPaper
+		}
 		total += item.Points
 	}
 	if len(items) == 0 || total != *exam.TotalScore {
@@ -112,7 +115,7 @@ func buildLearnerExamItems(
 	switch *rule.RuleType {
 	case enums.ExamRuleTypeFixedPaper:
 		for _, source := range sources {
-			if source.PaperItemPoints == nil || *source.PaperItemPoints < 1 ||
+			if source.PaperItemPoints == nil || *source.PaperItemPoints < 0 ||
 				source.PaperItemPosition == nil {
 				return nil, errExamPaper
 			}

@@ -68,9 +68,9 @@ func (s *Service) buildExamSources(
 		return out, nil, invalid("请选择出题方式")
 	}
 	if *in.RuleType == enums.ExamRuleTypeFixedPaper {
-		return s.fixedExamSources(examID, out)
+		return s.fixedExamSources(examID, out, in.AIGrading)
 	}
-	return s.randomExamSources(examID, out)
+	return s.randomExamSources(examID, out, in.AIGrading)
 }
 
 func (s *Service) examPaperVersion(id uint64) (*model.PaperVersion, error) {
@@ -112,7 +112,7 @@ func awardsCreditForResponse(question *model.Question) bool {
 
 func (s *Service) fixedExamSources(
 	examID string,
-	out dto.ExamRuleCheck,
+	out dto.ExamRuleCheck, ai bool,
 ) (dto.ExamRuleCheck, []*model.ExamSourceQuestion, error) {
 	version, err := s.examPaperVersion(out.Config.PaperID)
 	if err != nil {
@@ -140,6 +140,10 @@ func (s *Service) fixedExamSources(
 		}
 		ids = append(ids, item.QuestionID)
 		itemByQuestion[item.QuestionID] = item
+		if ai && item.DefaultPoints {
+			item.Points = 0
+			out.UnscoredCount++
+		}
 		out.TotalScore += item.Points
 	}
 	out.QuestionCount, out.Matched = len(ids), len(ids)
@@ -154,6 +158,9 @@ func (s *Service) fixedExamSources(
 	for _, row := range rows {
 		if row.AllowShuffle {
 			out.ShuffleEligible++
+		}
+		if row.Kind == qkind.QuestionKindEssay {
+			out.EssayCount++
 		}
 		if awardsCreditForResponse(row) {
 			out.UnkeyedObjectiveCount++
@@ -207,7 +214,7 @@ func (s *Service) examQuestionPoints(ids []string) (map[string][]uint64, error) 
 
 func (s *Service) randomExamSources(
 	examID string,
-	out dto.ExamRuleCheck,
+	out dto.ExamRuleCheck, ai bool,
 ) (dto.ExamRuleCheck, []*model.ExamSourceQuestion, error) {
 	groups := out.Config.Groups
 	if len(groups) == 0 {
@@ -228,11 +235,14 @@ func (s *Service) randomExamSources(
 	for i := range groups {
 		group := &groups[i]
 		if (group.QuestionKind == "" && group.KnowledgePointID == 0) || group.QuestionCount < 1 ||
-			group.PointsPerQuestion < 1 {
+			(!ai && group.PointsPerQuestion < 1) {
 			return out, nil, invalid(fmt.Sprintf("请完善第 %d 组的筛选条件、题数和每题分值", i+1))
 		}
 		limits[i] = group.QuestionCount
 		out.QuestionCount += group.QuestionCount
+		if group.PointsPerQuestion == 0 {
+			out.UnscoredCount += group.QuestionCount
+		}
 		out.TotalScore += group.QuestionCount * group.PointsPerQuestion
 		if group.KnowledgePointID == 0 {
 			continue
@@ -313,6 +323,9 @@ func (s *Service) randomExamSources(
 			matchedRows = append(matchedRows, row)
 			if row.AllowShuffle {
 				out.ShuffleEligible++
+			}
+			if row.Kind == qkind.QuestionKindEssay {
+				out.EssayCount++
 			}
 			if awardsCreditForResponse(row) {
 				out.UnkeyedObjectiveCount++

@@ -405,6 +405,19 @@ func TestImportReviewPublishLifecycle(t *testing.T) {
 	}
 	visible, e := svc.Paper(paper, false)
 	must(e)
+	fixed := enums.ExamRuleTypeFixedPaper
+	rule := dto.ExamRuleInput{RuleType: &fixed, Config: dto.ExamRuleConfig{PaperID: paper}}
+	legacy, e := svc.CheckExamRule(rule)
+	must(e)
+	rule.AIGrading = true
+	ai, e := svc.CheckExamRule(rule)
+	must(e)
+	if !visible.Items[0].DefaultPoints || visible.Items[1].DefaultPoints ||
+		legacy.TotalScore != 6 ||
+		ai.TotalScore != 5 ||
+		ai.UnscoredCount != 1 {
+		t.Fatal("imported points", legacy, ai)
+	}
 	pdf, e := training.RenderPaperPDFContext(ctx, visible, false)
 	must(e)
 	if !bytes.Contains(pdf, []byte("/Image")) {

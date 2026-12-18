@@ -179,11 +179,13 @@ func mergeDraftItems(
 			return nil, invalid("草稿题目标识重复")
 		}
 		seen[it.Key] = true
-		it.DefaultPoints = prior.DefaultPoints && it.Points == prior.Points
+		it.DefaultPoints = prior.DefaultPoints && it.DefaultPoints && it.Points == prior.Points
 		it.ExplanationSources, it.GradingSources = prior.ExplanationSources, prior.GradingSources
 		it.Sources, it.AnswerSources, it.Label = prior.Sources, prior.AnswerSources, prior.Label
 		it.Modified = prior.Modified || it.Points != prior.Points ||
-			it.Excluded != prior.Excluded || !reflect.DeepEqual(it.Question, prior.Question)
+			it.DefaultPoints != prior.DefaultPoints ||
+			it.Excluded != prior.Excluded ||
+			!reflect.DeepEqual(it.Question, prior.Question)
 		byKey[it.Key] = it
 	}
 	items := make([]dto.PaperImportItem, 0, len(order))

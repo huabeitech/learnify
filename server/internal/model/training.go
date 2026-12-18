@@ -77,6 +77,7 @@ type PaperVersion struct {
 }
 
 type PaperItem struct {
+	DefaultPoints  bool      `gorm:"not null;default:false"`
 	ID             uint64    `gorm:"primaryKey"`
 	OrganizationID uint64    `gorm:"not null;index"`
 	PaperVersionID uint64    `gorm:"not null;index;uniqueIndex:uk_paper_item"`

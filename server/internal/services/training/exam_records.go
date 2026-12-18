@@ -37,7 +37,7 @@ func (s *Service) ExamRecords(
 	if err != nil || int64(page.Offset()) >= total {
 		return out, err
 	}
-	err = query.Select(a.ID, a.ExamID, a.AttemptNo, a.Status, a.StartedAt, a.DeadlineAt, a.SubmittedAt, a.SubmitType, a.IntegrityStatus, a.LeaveCount, a.Score, a.Passed, e.Title, e.TotalScore, e.EndAt).
+	err = query.Select(a.ID, a.ExamID, a.AttemptNo, a.Status, a.StartedAt, a.DeadlineAt, a.SubmittedAt, a.SubmitType, a.IntegrityStatus, a.LeaveCount, a.GradingState, a.Score, a.Passed, e.Title, e.TotalScore, e.EndAt).
 		Order(a.StartedAt.Desc(), a.ID.Desc()).
 		Limit(page.PageSize).
 		Offset(page.Offset()).
@@ -50,11 +50,13 @@ func (s *Service) ExamRecords(
 		if r.Status != enums.ExamAttemptStatusSubmitted {
 			r.IntegrityStatus = ""
 		}
-		r.PendingReview = r.Status == enums.ExamAttemptStatusSubmitted && r.Score == nil
+		r.PendingReview = r.Status == enums.ExamAttemptStatusSubmitted && r.Score == nil &&
+			r.GradingState != gradeDone
 		r.AwaitingAutoSubmit = r.Status == enums.ExamAttemptStatusInProgress &&
 			!r.DeadlineAt.After(now)
 		if r.EndAt == nil || r.EndAt.After(now) {
 			r.Score, r.Passed = nil, nil
+			r.GradingState = ""
 		}
 	}
 	return out, nil

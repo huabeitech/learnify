@@ -27,6 +27,7 @@ import (
 )
 
 var registry = aitask.Registry{
+	training.ExamGradeKey:    training.ExamGradeTask(),
 	training.PaperAgentKey:   training.PaperTask(),
 	agentapi.DocumentConvert: training.CourseDocumentTask(),
 }

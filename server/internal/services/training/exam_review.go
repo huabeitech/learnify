@@ -32,7 +32,8 @@ func (s *Service) SaveExamReview(examID, attemptID string, in dto.ExamReviewInpu
 		if err != nil {
 			return err
 		}
-		if attempt.Status != enums.ExamAttemptStatusSubmitted || attempt.Score != nil {
+		if attempt.Status != enums.ExamAttemptStatusSubmitted || attempt.Score != nil ||
+			attempt.GradingState == gradeDone {
 			return conflict("当前答卷不在待阅卷状态")
 		}
 		if in.Revision != attempt.ReviewRevision {
@@ -41,6 +42,9 @@ func (s *Service) SaveExamReview(examID, attemptID string, in dto.ExamReviewInpu
 		rows, err := q.Where(q.ExamPaperID.Eq(attempt.ExamPaperID)).Find()
 		if err != nil {
 			return err
+		}
+		if exam.AIGrading {
+			return tx.reviewAIExam(exam, attempt, rows, in)
 		}
 		if err := tx.applyExamReviewEdits(rows, in.Items); err != nil {
 			return err

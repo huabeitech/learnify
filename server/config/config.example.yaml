@@ -46,6 +46,7 @@ agent:
   maxConcurrent: 1
   maxMinutes: 45
   maxModelCalls: 240
+  maxExamCalls: 5000
   maxToolCalls: 360
   maxTokens: 1500000
   maxPages: 200

@@ -164,7 +164,7 @@ func (s *Service) Exam(id string) (dto.ExamDetail, error) {
 	}
 	out := dto.ExamDetail{ExamSummary: examSummary(exam, time.Now()), Description: exam.Description,
 		DurationSeconds: exam.DurationSeconds, MaxAttempts: exam.MaxAttempts, PassScore: exam.PassScore,
-		TotalScore: exam.TotalScore, Audience: examAudienceInput(audience), Rule: dto.ExamRuleInput{RuleType: rule.RuleType}}
+		TotalScore: exam.TotalScore, Audience: examAudienceInput(audience), Rule: dto.ExamRuleInput{AIGrading: exam.AIGrading, RuleType: rule.RuleType}}
 	out.Integrity, err = examIntegrity(exam)
 	if err != nil {
 		return dto.ExamDetail{}, err
@@ -225,7 +225,7 @@ func (s *Service) SaveExam(id string, in dto.ExamInput) (string, error) {
 		if in.Publish {
 			if in.Title == "" || in.StartAt == nil || in.EndAt == nil ||
 				in.DurationSeconds == nil ||
-				in.PassScore == nil {
+				(in.PassScore == nil && !in.Rule.AIGrading) {
 				return invalid("请填写考试名称、开放时段、单次时限与及格分")
 			}
 			if !in.EndAt.After(*in.StartAt) || !in.EndAt.After(now) {
@@ -235,6 +235,7 @@ func (s *Service) SaveExam(id string, in dto.ExamInput) (string, error) {
 				return conflict("请先启用考试再发布")
 			}
 		}
+		exam.AIGrading = in.Rule.AIGrading
 		exam.Integrity = ptr(examJSON(in.Integrity))
 		exam.Title, exam.Description = in.Title, in.Description
 		exam.StartAt, exam.EndAt, exam.DurationSeconds = in.StartAt, in.EndAt, in.DurationSeconds
@@ -283,7 +284,11 @@ func (s *Service) SaveExam(id string, in dto.ExamInput) (string, error) {
 					fmt.Sprintf("整份试卷还缺 %d 道不同题目，请修改抽题规则", check.QuestionCount-check.Matched),
 				)
 			}
-			if *in.PassScore > check.TotalScore {
+			if exam.AIGrading && check.TotalScore == 0 {
+				exam.PassScore = nil
+			} else if in.PassScore == nil {
+				return invalid("请填写及格分")
+			} else if *in.PassScore > check.TotalScore {
 				return invalid("及格分不能超过满分")
 			}
 			config = check.Config
@@ -315,7 +320,7 @@ func (s *Service) SaveExam(id string, in dto.ExamInput) (string, error) {
 		if !newExam || in.Publish {
 			_, err = e.Where(e.ID.Eq(id)).Select(e.Title, e.Description, e.StartAt, e.EndAt,
 				e.DurationSeconds, e.MaxAttempts, e.PassScore, e.TotalScore, e.UpdatedBy,
-				e.PublishedAt, e.PublishedBy, e.Integrity).Updates(exam)
+				e.PublishedAt, e.PublishedBy, e.AIGrading, e.Integrity).Updates(exam)
 			if err != nil {
 				return err
 			}

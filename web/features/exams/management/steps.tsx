@@ -6,6 +6,7 @@ import { Alert, AlertDescription } from "@/components/ui/alert"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
+import { Switch } from "@/components/ui/switch"
 import { Checkbox } from "@/components/ui/checkbox"
 import { FieldGroup, FieldLabel } from "@/components/ui/field"
 import { Input } from "@/components/ui/input"
@@ -37,7 +38,7 @@ import {
   type ExamRuleCheck,
 } from "./api"
 import { ExamSelect } from "./controls"
-import { PaperPicker, PaperPreview } from "./paper-picker"
+import { PaperPicker, PaperPreview, paperScore } from "./paper-picker"
 
 export function ExamChoice({
   title,
@@ -269,7 +270,9 @@ function FixedRule({
                 <div>
                   <dt className="text-muted-foreground">满分</dt>
                   <dd>
-                    {paper.items.reduce((sum, item) => sum + item.points, 0)} 分
+                    {paperScore(paper, rule.aiGrading)
+                      ? `${paperScore(paper, rule.aiGrading)} 分`
+                      : "只判对错"}
                   </dd>
                 </div>
               </dl>
@@ -287,6 +290,7 @@ function FixedRule({
       </Card>
       {picker && (
         <PaperPicker
+          aiGrading={rule.aiGrading}
           selected={config.paperId}
           close={() => setPicker(false)}
           confirm={(paper) => {
@@ -304,7 +308,11 @@ function FixedRule({
         />
       )}
       {preview && paper && (
-        <PaperPreview paper={paper} close={() => setPreview(false)} />
+        <PaperPreview
+          aiGrading={rule.aiGrading}
+          paper={paper}
+          close={() => setPreview(false)}
+        />
       )}
     </>
   )
@@ -313,12 +321,14 @@ function FixedRule({
 const kinds = { any: "不限题型", ...QuestionKindLabels }
 
 function RuleGroups({
+  aiGrading,
   groups,
   change,
   check,
   checkRule,
   disabled,
 }: {
+  aiGrading?: boolean
   groups: ExamGroup[]
   change: (groups: ExamGroup[]) => void
   check?: ExamRuleCheck
@@ -510,6 +520,7 @@ function RuleGroups({
                     max={100000}
                     aria-label={`第 ${index + 1} 组每题分值`}
                     disabled={disabled}
+                    placeholder={aiGrading ? "不计分" : undefined}
                     value={group.pointsPerQuestion || ""}
                     onChange={(e) =>
                       update(index, {
@@ -519,7 +530,9 @@ function RuleGroups({
                   />
                 </TableCell>
                 <TableCell>
-                  {group.questionCount * group.pointsPerQuestion} 分
+                  {aiGrading && !group.pointsPerQuestion
+                    ? "只判对错"
+                    : `${group.questionCount * group.pointsPerQuestion} 分`}
                 </TableCell>
                 <TableCell>
                   {check?.groups.find((item) => item.id === group.id)
@@ -554,7 +567,8 @@ function RuleGroups({
         </Table>
         <div className="flex flex-wrap items-center justify-between gap-2">
           <p className="text-sm font-medium">
-            合计 {questionCount} 题 · 满分 {totalScore} 分
+            合计 {questionCount} 题 ·{" "}
+            {aiGrading && !totalScore ? "只判对错" : `满分 ${totalScore} 分`}
           </p>
           <Button
             type="button"
@@ -610,7 +624,7 @@ export function ExamRuleStep({
             selected={rule.ruleType === ExamRuleType.FixedPaper}
             disabled={disabled}
             change={() =>
-              change({ ruleType: ExamRuleType.FixedPaper, config: {} })
+              change({ ...rule, ruleType: ExamRuleType.FixedPaper, config: {} })
             }
           />
           <ExamChoice
@@ -621,10 +635,37 @@ export function ExamRuleStep({
             disabled={disabled}
             change={() =>
               change({
+                ...rule,
                 ruleType: ExamRuleType.RandomRules,
                 config: { groups: [] },
               })
             }
+          />
+        </CardContent>
+      </Card>
+      <Card>
+        <CardContent className="flex items-center justify-between gap-4">
+          <div>
+            <FieldLabel htmlFor="ai-grading">启用 AI 阅卷</FieldLabel>
+            <p
+              className="mt-1 text-sm text-muted-foreground"
+              id="ai-grading-note"
+            >
+              优先按规则判卷。开启后，AI
+              可补充缺失答案、评阅问答题，可能产生费用。
+            </p>
+            {rule.aiGrading && (
+              <p className="mt-1 text-sm text-muted-foreground">
+                导入时默认赋分的题目和未填分值的抽题组只判对错，不计入总分。
+              </p>
+            )}
+          </div>
+          <Switch
+            id="ai-grading"
+            aria-describedby="ai-grading-note"
+            checked={!!rule.aiGrading}
+            disabled={disabled}
+            onCheckedChange={(aiGrading) => change({ ...rule, aiGrading })}
           />
         </CardContent>
       </Card>
@@ -633,6 +674,7 @@ export function ExamRuleStep({
       )}
       {rule.ruleType === ExamRuleType.RandomRules && (
         <RuleGroups
+          aiGrading={rule.aiGrading}
           groups={rule.config.groups ?? []}
           change={(groups) => change({ ...rule, config: { groups } })}
           check={check}

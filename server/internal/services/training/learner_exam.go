@@ -122,6 +122,7 @@ func (s *Service) LearnerExam(id string) (dto.LearnerExamDetail, error) {
 			}
 			if out.Phase != dto.ExamClosed {
 				summary.Score, summary.Passed = nil, nil
+				summary.GradingState = ""
 			}
 			out.Attempts = append(out.Attempts, summary)
 		}
@@ -173,7 +174,7 @@ func (s *Service) StartLearnerExam(id string, number int) error {
 			return conflict("当前考试次数不可用，请刷新后重试")
 		}
 		if examPhase(exam, now) != dto.ExamOpen || exam.EndAt == nil ||
-			exam.DurationSeconds == nil || exam.TotalScore == nil || exam.PassScore == nil {
+			exam.DurationSeconds == nil || exam.TotalScore == nil || (exam.PassScore == nil && (!exam.AIGrading || *exam.TotalScore != 0)) {
 			return conflict("考试当前无法开考")
 		}
 		return tx.createLearnerExamPaper(exam, number)
@@ -294,6 +295,23 @@ func (s *Service) LearnerExamResults(examID, attemptID string) (dto.LearnerExamR
 		if err := json.Unmarshal([]byte(item.QuestionContent), &question); err != nil {
 			return results, err
 		}
+		if item.GradeSource != "" {
+			results.Graded = append(
+				results.Graded,
+				dto.GradedQuestion{
+					BlankIDs:      question.BlankIDs,
+					Position:      item.Position,
+					Stem:          question.Stem,
+					Points:        item.Points,
+					AwardedPoints: item.AwardedPoints,
+					Correct:       item.Correct,
+					ReviewComment: item.ReviewComment,
+					Answer:        item.Answer,
+					Options:       question.Options,
+				},
+			)
+			continue
+		}
 		if item.AwardedPoints == nil {
 			return results, errExamPaper
 		}
@@ -326,8 +344,13 @@ func (s *Service) releasedExamItems(examID, attemptID string) ([]*model.ExamPape
 		return nil, err
 	}
 	attempt, err := a.Where(
-		a.ExamID.Eq(examID), a.ID.Eq(attemptID), a.UserID.Eq(s.User),
-		a.Status.Eq(string(enums.ExamAttemptStatusSubmitted)), a.Score.IsNotNull(),
+		a.ExamID.Eq(examID),
+		a.ID.Eq(attemptID),
+		a.UserID.Eq(s.User),
+		a.Status.Eq(
+			string(enums.ExamAttemptStatusSubmitted),
+		),
+		a.Where(a.Score.IsNotNull()).Or(a.GradingState.Eq(gradeDone)),
 	).First()
 	if err != nil {
 		return nil, err

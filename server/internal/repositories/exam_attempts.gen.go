@@ -23,6 +23,8 @@ func newExamAttempt(db *gorm.DB, opts ...gen.DOOption) examAttempt {
 
 	tableName := _examAttempt.examAttemptDo.TableName()
 	_examAttempt.ALL = field.NewAsterisk(tableName)
+	_examAttempt.GradingState = field.NewString(tableName, "grading_state")
+	_examAttempt.GradingNextAt = field.NewTime(tableName, "grading_next_at")
 	_examAttempt.WindowKey = field.NewString(tableName, "window_key")
 	_examAttempt.WindowVersion = field.NewInt(tableName, "window_version")
 	_examAttempt.TraceCode = field.NewString(tableName, "trace_code")
@@ -59,6 +61,8 @@ type examAttempt struct {
 	examAttemptDo
 
 	ALL                field.Asterisk
+	GradingState       field.String
+	GradingNextAt      field.Time
 	WindowKey          field.String
 	WindowVersion      field.Int
 	TraceCode          field.String
@@ -101,6 +105,8 @@ func (e examAttempt) As(alias string) *examAttempt {
 
 func (e *examAttempt) updateTableName(table string) *examAttempt {
 	e.ALL = field.NewAsterisk(table)
+	e.GradingState = field.NewString(table, "grading_state")
+	e.GradingNextAt = field.NewTime(table, "grading_next_at")
 	e.WindowKey = field.NewString(table, "window_key")
 	e.WindowVersion = field.NewInt(table, "window_version")
 	e.TraceCode = field.NewString(table, "trace_code")
@@ -143,7 +149,9 @@ func (e *examAttempt) GetFieldByName(fieldName string) (field.OrderExpr, bool) {
 }
 
 func (e *examAttempt) fillFieldMap() {
-	e.fieldMap = make(map[string]field.Expr, 26)
+	e.fieldMap = make(map[string]field.Expr, 28)
+	e.fieldMap["grading_state"] = e.GradingState
+	e.fieldMap["grading_next_at"] = e.GradingNextAt
 	e.fieldMap["window_key"] = e.WindowKey
 	e.fieldMap["window_version"] = e.WindowVersion
 	e.fieldMap["trace_code"] = e.TraceCode
