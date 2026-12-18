@@ -6,8 +6,7 @@ import { Button } from "@/components/ui/button"
 import { cn } from "@/lib/utils"
 import { AnsweringWorkspace } from "../answering/workspace"
 import type { LearnerAnswer } from "@/api/questions"
-import { answerProgress } from "../answering/types"
-import type { AnsweringItem } from "../answering/types"
+import { answerProgress, type AnsweringItem } from "../answering/types"
 import {
   saveExamAnswer,
   saveExamCurrentQuestion,
@@ -70,9 +69,14 @@ export function ActiveExam({
     saving: false,
   })
   const submitTrigger = useRef<HTMLButtonElement>(null)
-  const answered = items.filter(
-    (item) => answerProgress(item) === "已答"
-  ).length
+  const readOnly = stale || submitting || remaining === 0
+  const busy = saving || readOnly
+  const progress = { 已答: 0, 部分填写: 0, 未答: 0 }
+  for (const item of items) progress[answerProgress(item)]++
+  const incomplete: string[] = []
+  if (progress.未答) incomplete.push(`${progress.未答} 道题未作答`)
+  if (progress.部分填写)
+    incomplete.push(`${progress.部分填写} 道填空题只填写了部分空位`)
   const attemptPath = `${path}/attempts/${paper.id}`
 
   useEffect(() => {
@@ -215,16 +219,16 @@ export function ActiveExam({
         )}
       <AnsweringWorkspace
         mode="exam"
-        readOnly={stale || submitting || remaining === 0}
+        readOnly={readOnly}
         items={items}
         activeId={activeId}
         onSelect={(itemId) => {
           setActiveId(itemId)
           void savePosition(itemId)
         }}
-        answered={answered}
+        answered={progress.已答}
         total={items.length}
-        busy={saving || submitting || stale || remaining === 0}
+        busy={busy}
         onAnswer={save}
         title={
           <div className="flex min-w-0 flex-col gap-1">
@@ -237,37 +241,25 @@ export function ActiveExam({
           </div>
         }
         timer={<ExamTimer seconds={remaining} />}
-        submit={(drafts, hasFailedDrafts) => (
-          <div className="flex items-center gap-2">
-            {hasFailedDrafts && (
-              <span
-                className="text-xs text-muted-foreground lg:text-sm"
-                role="status"
-              >
-                有答案待保存
-              </span>
-            )}
-            <Button
-              className="h-11 min-w-[115px] lg:w-30"
-              disabled={
-                drafts > 0 || saving || submitting || stale || remaining === 0
-              }
-              onClick={(event) => {
-                submitTrigger.current = event.currentTarget
-                setSubmitError("")
-                setConfirm(true)
-              }}
-            >
-              交卷
-            </Button>
-          </div>
+        submit={(hasDrafts) => (
+          <Button
+            className="h-11 min-w-[115px] max-[360px]:min-w-20 lg:w-30"
+            disabled={hasDrafts || busy}
+            onClick={(event) => {
+              submitTrigger.current = event.currentTarget
+              setSubmitError("")
+              setConfirm(true)
+            }}
+          >
+            交卷
+          </Button>
         )}
       />
       {confirm && (
         <MessageDialog
           title="确认交卷？"
-          type={answered < items.length ? "warning" : "info"}
-          content={`${answered < items.length ? `还有 ${items.length - answered} 道题未作答。` : ""}交卷后无法修改答案。`}
+          type={incomplete.length ? "warning" : "info"}
+          content={`${incomplete.length ? `还有 ${incomplete.join("，")}。` : ""}交卷后无法修改答案。`}
           cancelText="继续答题"
           confirmText="确认交卷"
           loadingText="正在交卷…"

@@ -66,6 +66,8 @@ export type ExamDetail = ExamSummary & {
   rule: ExamRule
 }
 export type ExamRuleCheck = {
+  unkeyedObjectiveCount: number
+  unkeyedObjectivePoints?: number
   questionCount: number
   totalScore: number
   matched: number

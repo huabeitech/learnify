@@ -105,6 +105,11 @@ func (s *Service) ExamPaperOption(id uint64) (dto.ExamPaperOption, error) {
 	return dto.ExamPaperOption{Material: paper, VersionNo: version.VersionNo}, err
 }
 
+func awardsCreditForResponse(question *model.Question) bool {
+	return question.Kind != qkind.QuestionKindEssay &&
+		!hasObjectiveKey(question.Kind, question.AnswerKey)
+}
+
 func (s *Service) fixedExamSources(
 	examID string,
 	out dto.ExamRuleCheck,
@@ -128,11 +133,13 @@ func (s *Service) fixedExamSources(
 		return out, nil, invalid("试卷须包含 1 至 1000 道题")
 	}
 	ids := make([]string, 0, len(items))
+	itemByQuestion := make(map[string]*model.PaperItem, len(items))
 	for _, item := range items {
 		if item.Points < 1 || item.Points > examPointsLimit {
 			return out, nil, invalid("来源试卷的题目分值超出范围")
 		}
 		ids = append(ids, item.QuestionID)
+		itemByQuestion[item.QuestionID] = item
 		out.TotalScore += item.Points
 	}
 	out.QuestionCount, out.Matched = len(ids), len(ids)
@@ -143,6 +150,12 @@ func (s *Service) fixedExamSources(
 	}
 	if len(rows) != len(items) {
 		return out, nil, invalid("来源试卷包含重复或已不存在的题目")
+	}
+	for _, row := range rows {
+		if awardsCreditForResponse(row) {
+			out.UnkeyedObjectiveCount++
+			out.UnkeyedObjectivePoints += itemByQuestion[row.ID].Points
+		}
 	}
 	if examID == "" {
 		return out, nil, nil
@@ -159,12 +172,8 @@ func (s *Service) fixedExamSources(
 	if err != nil {
 		return out, nil, err
 	}
-	byQuestion := make(map[string]*model.ExamSourceQuestion, len(frozen))
 	for _, row := range frozen {
-		byQuestion[row.QuestionID] = row
-	}
-	for _, item := range items {
-		row := byQuestion[item.QuestionID]
+		item := itemByQuestion[row.QuestionID]
 		row.PaperItemID, row.PaperItemPosition, row.PaperItemPoints = &item.ID, &item.Position, &item.Points
 	}
 	return out, frozen, nil
@@ -258,7 +267,7 @@ func (s *Service) randomExamSources(
 		),
 	)
 	if examID == "" {
-		query = query.Select(q.ID, q.Kind)
+		query = query.Select(q.ID, q.Kind, q.AnswerKey)
 	}
 	rows, err := query.Order(q.ID).Find()
 	if err != nil {
@@ -299,6 +308,9 @@ func (s *Service) randomExamSources(
 		}
 		if len(matches[row.ID]) > 0 {
 			matchedRows = append(matchedRows, row)
+			if awardsCreditForResponse(row) {
+				out.UnkeyedObjectiveCount++
+			}
 		}
 	}
 	_, matched := matchExamGroups(candidates, limits)

@@ -59,7 +59,11 @@ func TestOptionalAnswerScoring(t *testing.T) {
 	var items []dto.MaterialItem
 	for _, q := range bank {
 		ids = append(ids, q.ID)
-		items = append(items, dto.MaterialItem{QuestionID: q.ID, Points: 5})
+		points := 5
+		if q.Kind == qkind.QuestionKindTrueFalse {
+			points = 2
+		}
+		items = append(items, dto.MaterialItem{QuestionID: q.ID, Points: points})
 	}
 	page := dto.PageQuery{Page: 1, PageSize: 10}
 	id, err := svc.SavePractice(
@@ -117,6 +121,29 @@ func TestOptionalAnswerScoring(t *testing.T) {
 	papers, err := svc.Papers(page, "")
 	must(err)
 	paper := papers.Items[0]
+	fixed := dto.ExamRuleInput{
+		RuleType: ptr(enums.ExamRuleTypeFixedPaper),
+		Config:   dto.ExamRuleConfig{PaperID: paper.ID, PaperVersionID: paper.VersionID},
+	}
+	check, err := svc.CheckExamRule(fixed)
+	must(err)
+	if check.UnkeyedObjectiveCount != 4 || check.UnkeyedObjectivePoints != 17 {
+		t.Fatalf("unexpected fixed paper credit: %+v", check)
+	}
+	group := dto.ExamRuleGroup{
+		ID: 1, QuestionKind: qkind.QuestionKindSingleChoice, QuestionCount: 1, PointsPerQuestion: 2,
+	}
+	overlap := group
+	overlap.ID, overlap.PointsPerQuestion = 2, 3
+	check, err = svc.CheckExamRule(dto.ExamRuleInput{
+		RuleType: ptr(enums.ExamRuleTypeRandomRules),
+		Config:   dto.ExamRuleConfig{Groups: []dto.ExamRuleGroup{group, overlap}},
+	})
+	must(err)
+	if check.UnkeyedObjectiveCount != 1 || check.UnkeyedObjectivePoints != 0 {
+		t.Fatalf("expected one distinct unkeyed candidate without a fixed score: %+v", check)
+	}
+
 	now := time.Now()
 	exam, err := svc.SaveExam(
 		"",
@@ -129,10 +156,7 @@ func TestOptionalAnswerScoring(t *testing.T) {
 			MaxAttempts:     1,
 			PassScore:       ptr(10),
 			Audience:        dto.ExamAudience{Audience: dto.Audience{Users: []string{svc.User}}},
-			Rule: dto.ExamRuleInput{
-				RuleType: ptr(enums.ExamRuleTypeFixedPaper),
-				Config:   dto.ExamRuleConfig{PaperID: paper.ID, PaperVersionID: paper.VersionID},
-			},
+			Rule:            fixed,
 		},
 	)
 	must(err)

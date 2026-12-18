@@ -62,19 +62,13 @@ export function AnswerCard({
         <div className="grid grid-cols-5 gap-2 p-0.5 lg:gap-y-2.5 [[data-has-overflow-y]_&]:pr-3">
           {items.map((item, i) => {
             const current = item.id === activeId
-            const done =
-              !studying &&
-              Boolean(
-                answerProgress(item) !== "未答" ||
-                item.answer?.correct !== undefined
-              )
-            const state = done
-              ? item.answer?.correct === undefined
+            const state =
+              item.answer?.correct === undefined
                 ? answerProgress(item)
                 : item.answer.correct
                   ? "回答正确"
                   : "回答错误"
-              : "未答"
+            const done = !studying && state !== "未答"
             return (
               <Button
                 key={item.id}
@@ -83,7 +77,8 @@ export function AnswerCard({
                   "h-11 w-full border border-(--learner-border) bg-card px-0 text-(--learner-muted) tabular-nums lg:h-9",
                   done &&
                     "border-transparent bg-(--learner-tint) text-(--learner-accent)",
-                  state === "部分填写" &&
+                  done &&
+                    state === "部分填写" &&
                     !current &&
                     "border-dashed border-primary",
                   current &&

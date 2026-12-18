@@ -44,7 +44,7 @@ type AnsweringWorkspaceProps = {
       readOnly?: boolean
       title: ReactNode
       timer: ReactNode
-      submit: (pending: number, hasFailedDrafts: boolean) => ReactNode
+      submit: (hasDrafts: boolean) => ReactNode
       onAnswer: SaveAnswer
     }
   | { mode: "practice"; onAnswer: SaveAnswer }
@@ -81,10 +81,12 @@ export function AnsweringWorkspace(props: AnsweringWorkspaceProps) {
   const draft = item ? drafts[item.id] : undefined
   const essay = item?.question.kind === QuestionKind.Essay
   const essayValue = draft?.text ?? item?.answer?.text ?? ""
+  const currentSaveFailed = !!item && failedDrafts.has(item.id)
   const savingText =
     !!exam &&
     (draft?.text !== undefined ||
-      (draft?.blanks !== undefined && !failedDrafts.has(item.id)))
+      (draft?.blanks !== undefined && !currentSaveFailed))
+  const navigationDisabled = busy || savingText
   const studying = mode === "study"
   const cardTitle = studying ? "题号" : "答题卡"
   const retrying = Boolean(item && retryItems[item.id])
@@ -164,7 +166,25 @@ export function AnsweringWorkspace(props: AnsweringWorkspaceProps) {
     }
   }
 
-  const submit = exam?.submit(Object.keys(drafts).length, failedDrafts.size > 0)
+  const firstFailedIndex = failedDrafts.size
+    ? items.findIndex((entry) => failedDrafts.has(entry.id))
+    : -1
+  const submit = exam && (
+    <div className="flex items-center gap-2">
+      {firstFailedIndex >= 0 && firstFailedIndex !== index && (
+        <Button
+          variant="link"
+          className="h-11 gap-0 px-0 text-xs lg:text-sm"
+          disabled={navigationDisabled}
+          onClick={() => select(items[firstFailedIndex].id)}
+        >
+          第 {firstFailedIndex + 1} 题未保存
+          <span className="hidden lg:inline">，返回重试</span>
+        </Button>
+      )}
+      {exam.submit(Object.keys(drafts).length > 0)}
+    </div>
+  )
   const cardProps = {
     items,
     activeId: item?.id,
@@ -172,7 +192,7 @@ export function AnsweringWorkspace(props: AnsweringWorkspaceProps) {
     answered,
     total,
     mode,
-    busy: busy || savingText,
+    busy: navigationDisabled,
     summary,
   }
 
@@ -225,7 +245,7 @@ export function AnsweringWorkspace(props: AnsweringWorkspaceProps) {
                     exam={!!exam}
                     busy={busy}
                     dirty={draft?.text !== undefined}
-                    failed={failedDrafts.has(item.id)}
+                    failed={currentSaveFailed}
                     readOnly={locked || !!exam?.readOnly}
                     value={essayValue}
                     hasAnswer={Boolean(essayValue.trim())}
@@ -262,7 +282,7 @@ export function AnsweringWorkspace(props: AnsweringWorkspaceProps) {
                   exam={!!exam}
                   busy={busy}
                   dirty={draft?.blanks !== undefined}
-                  failed={failedDrafts.has(item.id)}
+                  failed={currentSaveFailed}
                   readOnly={locked || !!exam?.readOnly || (!exam && busy)}
                   value={
                     draft?.blanks ??
@@ -298,7 +318,7 @@ export function AnsweringWorkspace(props: AnsweringWorkspaceProps) {
                         (retrying ? [] : (item.answer?.optionIds ?? [])))
                   }
                   busy={busy}
-                  failedDraft={failedDrafts.has(item.id)}
+                  failedDraft={currentSaveFailed}
                   onDraft={(selected) =>
                     saveDraft(item.id, { optionIds: selected })
                   }
@@ -359,7 +379,7 @@ export function AnsweringWorkspace(props: AnsweringWorkspaceProps) {
                 <Button
                   className="h-11 min-w-22 border-(--learner-control-border) text-(--learner-accent) md:min-w-28"
                   variant="outline"
-                  disabled={busy || savingText || index === 0}
+                  disabled={navigationDisabled || index === 0}
                   onClick={() => select(items[index - 1].id)}
                 >
                   上一题
@@ -400,7 +420,7 @@ export function AnsweringWorkspace(props: AnsweringWorkspaceProps) {
                           "border-(--learner-control-border) text-(--learner-accent)"
                       )}
                       variant={exam ? "outline" : "default"}
-                      disabled={busy || savingText || index >= items.length - 1}
+                      disabled={navigationDisabled || index >= items.length - 1}
                       onClick={() => select(items[index + 1].id)}
                     >
                       下一题
