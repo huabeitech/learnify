@@ -27,6 +27,8 @@ func newCourseEnrollment(db *gorm.DB, opts ...gen.DOOption) courseEnrollment {
 	_courseEnrollment.OrganizationID = field.NewUint64(tableName, "organization_id")
 	_courseEnrollment.UserID = field.NewString(tableName, "user_id")
 	_courseEnrollment.CourseID = field.NewUint64(tableName, "course_id")
+	_courseEnrollment.LastOpenedChapterID = field.NewUint64(tableName, "last_opened_chapter_id")
+	_courseEnrollment.LastOpenedAt = field.NewTime(tableName, "last_opened_at")
 	_courseEnrollment.CreatedAt = field.NewTime(tableName, "created_at")
 	_courseEnrollment.UpdatedAt = field.NewTime(tableName, "updated_at")
 
@@ -38,13 +40,15 @@ func newCourseEnrollment(db *gorm.DB, opts ...gen.DOOption) courseEnrollment {
 type courseEnrollment struct {
 	courseEnrollmentDo
 
-	ALL            field.Asterisk
-	ID             field.Uint64
-	OrganizationID field.Uint64
-	UserID         field.String
-	CourseID       field.Uint64
-	CreatedAt      field.Time
-	UpdatedAt      field.Time
+	ALL                 field.Asterisk
+	ID                  field.Uint64
+	OrganizationID      field.Uint64
+	UserID              field.String
+	CourseID            field.Uint64
+	LastOpenedChapterID field.Uint64
+	LastOpenedAt        field.Time
+	CreatedAt           field.Time
+	UpdatedAt           field.Time
 
 	fieldMap map[string]field.Expr
 }
@@ -65,6 +69,8 @@ func (c *courseEnrollment) updateTableName(table string) *courseEnrollment {
 	c.OrganizationID = field.NewUint64(table, "organization_id")
 	c.UserID = field.NewString(table, "user_id")
 	c.CourseID = field.NewUint64(table, "course_id")
+	c.LastOpenedChapterID = field.NewUint64(table, "last_opened_chapter_id")
+	c.LastOpenedAt = field.NewTime(table, "last_opened_at")
 	c.CreatedAt = field.NewTime(table, "created_at")
 	c.UpdatedAt = field.NewTime(table, "updated_at")
 
@@ -83,11 +89,13 @@ func (c *courseEnrollment) GetFieldByName(fieldName string) (field.OrderExpr, bo
 }
 
 func (c *courseEnrollment) fillFieldMap() {
-	c.fieldMap = make(map[string]field.Expr, 6)
+	c.fieldMap = make(map[string]field.Expr, 8)
 	c.fieldMap["id"] = c.ID
 	c.fieldMap["organization_id"] = c.OrganizationID
 	c.fieldMap["user_id"] = c.UserID
 	c.fieldMap["course_id"] = c.CourseID
+	c.fieldMap["last_opened_chapter_id"] = c.LastOpenedChapterID
+	c.fieldMap["last_opened_at"] = c.LastOpenedAt
 	c.fieldMap["created_at"] = c.CreatedAt
 	c.fieldMap["updated_at"] = c.UpdatedAt
 }

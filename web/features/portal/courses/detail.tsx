@@ -130,7 +130,15 @@ function Loaded({ path, preview, reading }: Props) {
       title={res.data.title}
       initialLessonId={res.data.lastChapterId}
       lessons={res.data.lessons}
-      pdfUrl={(id) => path + "/chapters/" + id + "/pdf"}
+      pdfUrl={(id) => `${path}/chapters/${id}/pdf`}
+      onLessonOpen={(id) => {
+        void request(`${path}/chapters/${id}/open`, {
+          method: "POST",
+          keepalive: true,
+        }).catch(() => {
+          // Reading remains available if the last-opened update fails.
+        })
+      }}
       headerAction={<PortalAccountMenu showName />}
     />
   ) : (

@@ -6,7 +6,6 @@ import (
 
 	"learnify/server/internal/model"
 	"learnify/server/internal/pkg/dto"
-	"learnify/server/internal/pkg/enums"
 	"learnify/server/internal/pkg/httpx"
 )
 
@@ -25,12 +24,7 @@ func TestWorkbenchScope(t *testing.T) {
 	if err = f.svc.Q.Practice.Create(&p); err != nil {
 		t.Fatal(err)
 	}
-	draft, err := f.svc.SaveCourseDraft(0, dto.CourseDraftInput{
-		Title: "课程", Summary: "课程摘要", Lessons: []dto.CourseLessonInput{{Kind: enums.LessonKindText, Title: "第一章", Content: "内容"}},
-	}, nil, nil)
-	if err != nil {
-		t.Fatal(err)
-	}
+	draft := f.courseDraft(t, "课程")
 	if err = f.svc.PublishCourse(draft.CourseID, draft.UpdatedAt); err != nil {
 		t.Fatal(err)
 	}
@@ -81,13 +75,7 @@ func TestWorkbenchScope(t *testing.T) {
 func TestWorkbenchRecentCourses(t *testing.T) {
 	f := newExamTestSetup(t)
 	for _, title := range []string{"一", "二", "三", "四", "五", "六", "七", "草稿"} {
-		draft, err := f.svc.SaveCourseDraft(0, dto.CourseDraftInput{
-			Title: title, Summary: "课程摘要",
-			Lessons: []dto.CourseLessonInput{{Kind: enums.LessonKindText, Title: "第一章", Content: "内容"}},
-		}, nil, nil)
-		if err != nil {
-			t.Fatal(err)
-		}
+		draft := f.courseDraft(t, title)
 		if title != "草稿" {
 			if err := f.svc.PublishCourse(draft.CourseID, draft.UpdatedAt); err != nil {
 				t.Fatal(err)

@@ -431,7 +431,7 @@ function Dashboard({
                           {formatCourseStats(c)}
                         </span>
                         <span className="xl:hidden">
-                          {c.learnerCount} 人学习
+                          {c.learnerCount} 人报名
                         </span>
                       </span>
                     </span>

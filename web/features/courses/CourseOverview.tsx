@@ -124,7 +124,7 @@ export function CourseOverview({
               <div className="flex items-center gap-2">
                 <dt className="flex items-center gap-2 text-muted-foreground">
                   <Users className="size-4" aria-hidden />
-                  学习人数
+                  报名人数
                 </dt>
                 <dd className="font-medium tabular-nums">
                   {stats.learnerCount} 人

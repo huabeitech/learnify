@@ -190,6 +190,7 @@ func TestCoursePDFAccessAndReplacement(t *testing.T) {
 		Summary: "阅读课程手册",
 		Lessons: []dto.CourseLessonInput{
 			{Title: "手册", Kind: enums.LessonKindPDF, UploadKey: "pdf-1"},
+			{Title: "图文", Kind: enums.LessonKindText, Content: "章节内容"},
 		},
 	}
 	author := scoped(1)
@@ -218,6 +219,26 @@ func TestCoursePDFAccessAndReplacement(t *testing.T) {
 	if _, err = learner.LearningPDF(enrollment, old.ID); err != nil {
 		t.Fatal(err)
 	}
+	must := mustSucceed(t)
+	textChapter := first.Lessons[1].ID
+	pos := dto.ReadingPosition{AttachmentID: *old.AttachmentID, Page: 1}
+	must(learner.SaveReadingPosition(enrollment, old.ID, pos))
+	legacy, err := learner.LearningDetail("learning", enrollment)
+	must(err)
+	if legacy.LastChapterID != old.ID {
+		t.Fatal("expected previous document for enrollment without chapter history")
+	}
+	must(learner.OpenChapter(enrollment, textChapter))
+	pos.Page, pos.Offset = 2, .5
+	must(learner.SaveReadingPosition(enrollment, old.ID, pos))
+	detail, err := learner.LearningDetail("learning", enrollment)
+	must(err)
+	if detail.LastChapterID != textChapter || detail.Lessons[0].Position == nil ||
+		*detail.Lessons[0].Position != pos {
+		t.Fatal("late PDF position save changed the last opened chapter")
+	}
+
+	course.Lessons = course.Lessons[:1]
 	course.Lessons[0].UploadKey = ""
 	course.Lessons[0].AttachmentID = *old.AttachmentID
 	if _, err = scoped(2).SaveCourseDraft(0, course, nil, nil); err == nil {
@@ -249,6 +270,9 @@ func TestCoursePDFAccessAndReplacement(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	if err := learner.OpenChapter(enrollment, next.Lessons[0].ID); !missing(err) {
+		t.Fatal("learner opened a draft chapter", err)
+	}
 	if _, err = learner.LearningPDF(enrollment, next.Lessons[0].ID); !missing(err) {
 		t.Fatal("learner downloaded a draft PDF", err)
 	}
@@ -257,6 +281,9 @@ func TestCoursePDFAccessAndReplacement(t *testing.T) {
 	}
 	if err = author.SetCourseListed(first.CourseID, false); err != nil {
 		t.Fatal(err)
+	}
+	if err := learner.OpenChapter(enrollment, old.ID); err == nil {
+		t.Fatal("learner opened an unlisted chapter")
 	}
 	if _, err = learner.LearningPDF(enrollment, old.ID); err == nil {
 		t.Fatal("downloaded an unlisted PDF")
@@ -271,6 +298,13 @@ func TestCoursePDFAccessAndReplacement(t *testing.T) {
 	if _, err = learner.JoinCourse(first.CourseID); err == nil {
 		t.Fatal("publishing a revision listed the course")
 	}
+	must(author.SetCourseListed(first.CourseID, true))
+	detail, err = learner.LearningDetail("learning", enrollment)
+	must(err)
+	if detail.LastChapterID != 0 || detail.Lessons[0].Position != nil {
+		t.Fatal("deleted chapter or replaced attachment was restored")
+	}
+	must(author.SetCourseListed(first.CourseID, false))
 	file, err := author.CoursePDF(old.ID)
 	if err != nil || file.Name != "第二版.pdf" {
 		t.Fatal("PDF replacement lost", err)

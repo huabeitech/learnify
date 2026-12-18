@@ -19,7 +19,7 @@ export type CourseStats = {
 }
 
 export function formatCourseStats(course: CourseStats) {
-  return `${course.viewCount} 次查看 · ${course.learnerCount} 人学习`
+  return `${course.viewCount} 次查看 · ${course.learnerCount} 人报名`
 }
 
 export const courseStatusLabels = {

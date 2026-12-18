@@ -11,6 +11,7 @@ export function LessonPreview({
   pdfUrl,
   position,
   onPosition,
+  onOpen,
   reading = false,
   frameRef,
   onOutlineChange,
@@ -19,6 +20,7 @@ export function LessonPreview({
   pdfUrl?: string
   position?: ReadingPosition
   onPosition?: (next: ReadingPosition) => void
+  onOpen?: (id: number) => void
   reading?: boolean
   frameRef?: RefObject<HTMLIFrameElement | null>
   onOutlineChange?: (headings: LessonHeading[]) => void
@@ -26,6 +28,14 @@ export function LessonPreview({
   const resizeObserver = useRef<ResizeObserver>(null)
   useEffect(() => () => resizeObserver.current?.disconnect(), [])
   const resolvedMode = useTheme().resolvedTheme === "dark" ? "dark" : "light"
+  // A theme change can reload the same iframe without a chapter change.
+  const opened = useRef(false)
+  function reportOpen() {
+    if (opened.current) return
+    opened.current = true
+    onOpen?.(lesson.id)
+  }
+
   if (lesson.kind === LessonKind.PDF) {
     if (lesson.convertStatus === "processing")
       return (
@@ -49,6 +59,7 @@ export function LessonPreview({
         }
         position={position}
         onPosition={onPosition}
+        onLoaded={reportOpen}
         positionURL={pdfUrl?.replace(/\/pdf$/, "/position")}
         attachmentId={lesson.attachmentId}
         filename={lesson.attachmentName}
@@ -94,6 +105,7 @@ img{height:auto;border-radius:6px}hr{margin:2em 0;border:0;border-top:1px solid 
         resizeObserver.current?.disconnect()
         const body = frame.contentDocument?.body
         if (!body) return
+        reportOpen()
         if (reading) {
           // Inherit the same semantic theme inside the sandboxed document.
           const theme = getComputedStyle(frame)
