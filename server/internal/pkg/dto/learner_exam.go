@@ -21,6 +21,7 @@ type LearnerExam struct {
 }
 
 type LearnerExamDetail struct {
+	Integrity *ExamIntegrity `json:"integrity"`
 	LearnerExam
 	Attempts    []ExamAttemptSummary `json:"attempts"`
 	NextAttempt int                  `json:"nextAttempt"`
@@ -28,6 +29,7 @@ type LearnerExamDetail struct {
 }
 
 type LearnerExamPaper struct {
+	Watermark          string            `json:"watermark,omitempty"`
 	ID                 string            `json:"id"`
 	AttemptNo          int               `json:"attemptNo"`
 	DeadlineAt         time.Time         `json:"deadlineAt"`

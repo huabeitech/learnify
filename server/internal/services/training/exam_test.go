@@ -196,6 +196,7 @@ func TestExamPublishFreezesSourcesAndDeduplicatesAudience(t *testing.T) {
 	if len(home.Tasks) != 1 || home.Tasks[0].Scheduled {
 		t.Fatal(home)
 	}
+	s.ExamWindow = "85f8081b-a66e-4e04-bfeb-d3bd36fdd5a8"
 	must(s.StartLearnerExam(id, 1))
 	home, err = s.HomeSchedule()
 	must(err)
@@ -214,5 +215,31 @@ func TestExamMatchingReallocatesSharedCandidates(t *testing.T) {
 	_, matched := matchExamGroups([][]uint64{{1, 2, 3}, {1, 2}, {3, 4}}, []int{1, 2, 1})
 	if matched[0] != 1 || matched[1] != 2 || matched[2] != 1 {
 		t.Fatalf("expected all four seats to be filled: %v", matched)
+	}
+}
+
+func TestExamIntegrityValidation(t *testing.T) {
+	fixed, random := enums.ExamRuleTypeFixedPaper, enums.ExamRuleTypeRandomRules
+	policy := dto.ExamIntegrity{ShuffleQuestions: true}
+	if validateIntegrity(policy, &fixed) != nil || validateIntegrity(policy, &random) == nil {
+		t.Fatal("only fixed papers may shuffle question order")
+	}
+	for _, tc := range []struct {
+		seconds, limit int
+		action         string
+		valid          bool
+	}{
+		{1, 1, "force", true}, {300, 20, "warn", true},
+		{0, 1, "warn", false}, {301, 1, "warn", false}, {5, 0, "warn", false},
+		{5, 21, "force", false}, {5, 3, "", false},
+	} {
+		policy.Switching = &dto.SwitchPolicy{
+			Seconds: tc.seconds,
+			Limit:   tc.limit,
+			Action:  tc.action,
+		}
+		if err := validateIntegrity(policy, &fixed); (err == nil) != tc.valid {
+			t.Errorf("policy %+v: %v", tc, err)
+		}
 	}
 }

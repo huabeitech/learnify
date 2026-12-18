@@ -31,11 +31,13 @@ export const ExamRuleTypeLabels: Record<ExamRuleType, string> = {
 
 export enum ExamSubmitType {
   Manual = 'manual',
+  Forced = 'forced',
   Timeout = 'timeout',
 }
 export const ExamSubmitTypeLabels: Record<ExamSubmitType, string> = {
   [ExamSubmitType.Manual]: '主动交卷',
-  [ExamSubmitType.Timeout]: '超时交卷',
+  [ExamSubmitType.Forced]: '切屏强制交卷',
+  [ExamSubmitType.Timeout]: '到期自动交卷',
 };
 
 export enum LessonKind {

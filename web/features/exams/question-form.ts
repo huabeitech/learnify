@@ -20,7 +20,12 @@ type ChoiceKind = Exclude<
   QuestionKind,
   QuestionKind.FillBlank | QuestionKind.Essay
 >
-export type ChoiceEditor = { type: ChoiceKind; rows: Row[]; other?: Row[] }
+export type ChoiceEditor = {
+  allowShuffle?: boolean
+  type: ChoiceKind
+  rows: Row[]
+  other?: Row[]
+}
 export type Editor =
   ChoiceEditor | { type: QuestionKind.FillBlank } | { type: QuestionKind.Essay }
 export const letter = (i: number) => String.fromCharCode(65 + i)
@@ -35,6 +40,7 @@ export function questionEditor(q?: EditableQuestion): Editor {
   if (q?.kind === QuestionKind.FillBlank || q?.kind === QuestionKind.Essay)
     return { type: q.kind }
   return {
+    allowShuffle: q?.allowShuffle,
     type: q?.kind || QuestionKind.SingleChoice,
     rows: q
       ? q.options.map((o) => ({
@@ -105,6 +111,7 @@ export function encodeEditor(
   )
   return {
     kind: editor.type,
+    allowShuffle: !!editor.allowShuffle,
     options,
     answerKey: {
       optionIds: options.flatMap((o, i) =>

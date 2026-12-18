@@ -1,3 +1,4 @@
+import { windowHeaders } from "./window-api"
 import { request } from "@/api/client"
 import type { Question, LearnerAnswer } from "@/api/questions"
 
@@ -18,7 +19,10 @@ export type ExamAttempt = {
   id: string
   attemptNo: number
   status: "in_progress" | "submitted"
-  submitType: "manual" | "timeout" | null
+  submitType: "manual" | "timeout" | "forced" | null
+  integrityStatus?: import("@/features/exams/integrity").IntegrityStatus
+  leaveCount?: number
+  savedCount?: number
   score: number | null
   pendingReview: boolean
   passed: boolean | null
@@ -30,6 +34,7 @@ export type ExamAnswer = {
 }
 
 export type ExamPaper = {
+  watermark?: string
   id: string
   attemptNo: number
   currentPaperItemId: number | null
@@ -40,6 +45,7 @@ export type ExamPaper = {
 }
 
 export type LearnerExamDetail = LearnerExam & {
+  integrity: import("@/features/exams/integrity").ExamIntegrity | null
   attempts: ExamAttempt[]
   nextAttempt: number
   active: ExamPaper | null
@@ -59,10 +65,14 @@ export function startExam(path: string, attemptNo: number) {
   })
 }
 
-export function saveExamCurrentQuestion(path: string, itemId: number) {
+export function saveExamCurrentQuestion(
+  path: string,
+  itemId: number,
+  key: string
+) {
   return request<null>(`${path}/current-question`, {
     method: "PUT",
-    headers: { "Content-Type": "application/json" },
+    headers: windowHeaders(key),
     body: JSON.stringify({ currentPaperItemId: itemId }),
     keepalive: true,
   })
@@ -71,17 +81,21 @@ export function saveExamCurrentQuestion(path: string, itemId: number) {
 export function saveExamAnswer(
   path: string,
   itemId: number,
-  answer: ExamAnswer
+  answer: ExamAnswer,
+  key: string
 ) {
   return request<ExamAnswer | null>(`${path}/answers/${itemId}`, {
     method: "PUT",
-    headers: { "Content-Type": "application/json" },
+    headers: windowHeaders(key),
     body: JSON.stringify(answer),
   })
 }
 
-export function submitExam(path: string) {
-  return request<null>(`${path}/submit`, { method: "POST" })
+export function submitExam(path: string, key: string) {
+  return request<null>(`${path}/submit`, {
+    method: "POST",
+    headers: windowHeaders(key),
+  })
 }
 
 export function formatExamMinutes(seconds: number) {

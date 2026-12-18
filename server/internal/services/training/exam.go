@@ -165,6 +165,10 @@ func (s *Service) Exam(id string) (dto.ExamDetail, error) {
 	out := dto.ExamDetail{ExamSummary: examSummary(exam, time.Now()), Description: exam.Description,
 		DurationSeconds: exam.DurationSeconds, MaxAttempts: exam.MaxAttempts, PassScore: exam.PassScore,
 		TotalScore: exam.TotalScore, Audience: examAudienceInput(audience), Rule: dto.ExamRuleInput{RuleType: rule.RuleType}}
+	out.Integrity, err = examIntegrity(exam)
+	if err != nil {
+		return dto.ExamDetail{}, err
+	}
 	out.RuleType = rule.RuleType
 	if err := json.Unmarshal([]byte(rule.Config), &out.Rule.Config); err != nil {
 		return dto.ExamDetail{}, err
@@ -191,6 +195,9 @@ func (s *Service) SaveExam(id string, in dto.ExamInput) (string, error) {
 		(in.DurationSeconds != nil && (*in.DurationSeconds < 1 || *in.DurationSeconds > 2147483647)) ||
 		(in.PassScore != nil && (*in.PassScore < 1 || *in.PassScore > examQuestionLimit*examPointsLimit)) {
 		return "", invalid("考试时限、次数或及格分超出范围")
+	}
+	if err := validateIntegrity(in.Integrity, in.Rule.RuleType); err != nil {
+		return "", err
 	}
 	config, err := examDraftRule(in.Rule)
 	if err != nil {
@@ -228,6 +235,7 @@ func (s *Service) SaveExam(id string, in dto.ExamInput) (string, error) {
 				return conflict("请先启用考试再发布")
 			}
 		}
+		exam.Integrity = ptr(examJSON(in.Integrity))
 		exam.Title, exam.Description = in.Title, in.Description
 		exam.StartAt, exam.EndAt, exam.DurationSeconds = in.StartAt, in.EndAt, in.DurationSeconds
 		exam.MaxAttempts, exam.PassScore, exam.UpdatedBy = in.MaxAttempts, in.PassScore, s.User
@@ -307,7 +315,7 @@ func (s *Service) SaveExam(id string, in dto.ExamInput) (string, error) {
 		if !newExam || in.Publish {
 			_, err = e.Where(e.ID.Eq(id)).Select(e.Title, e.Description, e.StartAt, e.EndAt,
 				e.DurationSeconds, e.MaxAttempts, e.PassScore, e.TotalScore, e.UpdatedBy,
-				e.PublishedAt, e.PublishedBy).Updates(exam)
+				e.PublishedAt, e.PublishedBy, e.Integrity).Updates(exam)
 			if err != nil {
 				return err
 			}

@@ -12,14 +12,21 @@ import (
 )
 
 type Service struct {
-	Q    *repositories.Query
-	DB   *gorm.DB
-	User string
+	Q          *repositories.Query
+	DB         *gorm.DB
+	User       string
+	ExamWindow string
 }
 
-func New(db *gorm.DB, user string) *Service { return &Service{repositories.Use(db), db, user} }
+func New(db *gorm.DB, user string) *Service {
+	return &Service{Q: repositories.Use(db), DB: db, User: user}
+}
 func (s *Service) Tx(fn func(*Service) error) error {
-	return s.DB.Transaction(func(tx *gorm.DB) error { return fn(New(tx, s.User)) })
+	return s.DB.Transaction(func(tx *gorm.DB) error {
+		child := New(tx, s.User)
+		child.ExamWindow = s.ExamWindow
+		return fn(child)
+	})
 }
 func invalid(msg string) error  { return httpx.NewError(httpx.CodeInvalidParam, msg) }
 func conflict(msg string) error { return httpx.NewError(httpx.CodeConflict, msg) }

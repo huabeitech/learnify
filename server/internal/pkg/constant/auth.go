@@ -137,6 +137,15 @@ var builtinPermissions = []PermissionDefinition{
 		Delegable:   true,
 	},
 	{
+		Code:         "exam:integrity",
+		Name:         "复核考试异常",
+		Module:       "exam",
+		ModuleName:   "考试管理",
+		Description:  "核实本单位已交卷的异常记录并填写复核意见",
+		Dependencies: []string{"exam:results"},
+		Delegable:    true,
+	},
+	{
 		Code:        "exam:grade",
 		Name:        "阅卷评分",
 		Module:      "exam",

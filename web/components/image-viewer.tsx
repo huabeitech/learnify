@@ -1,5 +1,6 @@
 "use client"
 
+import { Watermark } from "./watermark"
 import { useCallback, useRef, useState } from "react"
 import { Maximize, Minus, Plus, RotateCw, X } from "lucide-react"
 import {
@@ -83,6 +84,7 @@ export function ImageViewer({
           action()
         }}
       >
+        <Watermark />
         <DialogTitle className="sr-only">图片查看器</DialogTitle>
         <div className="[container-type:size] min-h-0 min-w-0 overflow-hidden rounded-md bg-muted">
           {failed ? (

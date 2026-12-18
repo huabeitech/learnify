@@ -10,10 +10,11 @@ import (
 )
 
 type Exam struct {
-	ID              string `gorm:"type:uuid;primaryKey"`
-	OrganizationID  uint64 `gorm:"not null;index:idx_exam_org_published"`
-	Title           string `gorm:"not null"`
-	Description     string `gorm:"not null"`
+	Integrity       *string `gorm:"type:jsonb"`
+	ID              string  `gorm:"type:uuid;primaryKey"`
+	OrganizationID  uint64  `gorm:"not null;index:idx_exam_org_published"`
+	Title           string  `gorm:"not null"`
+	Description     string  `gorm:"not null"`
 	StartAt         *time.Time
 	EndAt           *time.Time
 	DurationSeconds *int       `gorm:"type:integer"`
@@ -103,6 +104,16 @@ type ExamPaperItem struct {
 }
 
 type ExamAttempt struct {
+	WindowKey         string  `gorm:"not null;default:''"`
+	WindowVersion     int     `gorm:"not null;default:0"`
+	TraceCode         *string `gorm:"uniqueIndex"`
+	LeaveCount        int     `gorm:"not null;default:0"`
+	LeaveMillis       int64   `gorm:"not null;default:0"`
+	LongestMillis     int64   `gorm:"not null;default:0"`
+	IntegrityStatus   string  `gorm:"not null;default:''"`
+	IntegrityRevision int     `gorm:"not null;default:0"`
+	EventsCleared     bool    `gorm:"not null;default:false"`
+
 	ID                 string `gorm:"type:uuid;primaryKey"`
 	OrganizationID     uint64 `gorm:"not null"`
 	ExamID             string `gorm:"type:uuid;not null;uniqueIndex:uk_exam_attempt_no;uniqueIndex:uk_exam_attempt_in_progress,where:status = 'in_progress'"`
@@ -114,7 +125,7 @@ type ExamAttempt struct {
 	StartedAt          time.Time               `gorm:"not null"`
 	DeadlineAt         time.Time               `gorm:"not null;index:idx_exam_attempt_deadline,where:status = 'in_progress'"`
 	SubmittedAt        *time.Time
-	SubmitType         *enums.ExamSubmitType `gorm:"check:ck_exam_attempt_submit_type,submit_type = 'manual' OR submit_type = 'timeout'"`
+	SubmitType         *enums.ExamSubmitType `gorm:"check:ck_exam_attempt_submit_method,submit_type = 'manual' OR submit_type = 'timeout' OR submit_type = 'forced'"`
 	Score              *int                  `gorm:"type:integer"`
 	Passed             *bool
 	ReviewRevision     int     `gorm:"type:integer;not null;default:0"`

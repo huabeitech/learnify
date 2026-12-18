@@ -61,6 +61,7 @@ type AnswerKey = answers.Key
 type Answer = answers.Response
 
 type Question struct {
+	AllowShuffle bool                     `json:"allowShuffle"`
 	AnswerKey    AnswerKey                `json:"answerKey,omitzero"`
 	GradingNotes questioncontent.Document `json:"gradingNotes,omitempty"`
 	BlankIDs     []string                 `json:"blankIds,omitempty"`

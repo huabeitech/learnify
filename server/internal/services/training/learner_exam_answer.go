@@ -210,6 +210,9 @@ func (s *Service) withLearnerAttempt(
 		if err != nil {
 			return err
 		}
+		if exam.Integrity != nil && (s.ExamWindow == "" || s.ExamWindow != attempt.WindowKey) {
+			return conflict("请在有效作答窗口继续考试")
+		}
 		now := time.Now()
 		if err := tx.settleExpiredExam(exam, attempt, now); err != nil {
 			return err

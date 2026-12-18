@@ -25,6 +25,9 @@ func (s *Service) SaveExamReview(examID, attemptID string, in dto.ExamReviewInpu
 		if err != nil {
 			return err
 		}
+		if err := tx.checkExamRecusal(exam); err != nil {
+			return err
+		}
 		attempt, err := a.Clauses(lock).Where(a.ID.Eq(attemptID), a.ExamID.Eq(examID)).First()
 		if err != nil {
 			return err

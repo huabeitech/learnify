@@ -57,6 +57,7 @@ export type ExamSummary = {
   counts: ExamCounts | null
 }
 export type ExamDetail = ExamSummary & {
+  integrity: import("../integrity").ExamIntegrity | null
   description: string
   durationSeconds: number | null
   maxAttempts: number
@@ -66,6 +67,7 @@ export type ExamDetail = ExamSummary & {
   rule: ExamRule
 }
 export type ExamRuleCheck = {
+  shuffleEligible: number
   questionCount: number
   totalScore: number
   matched: number

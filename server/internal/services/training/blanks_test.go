@@ -161,6 +161,7 @@ func TestFillBlankLifecycle(t *testing.T) {
 		must(err)
 		q.AnswerKey.Blanks["area"] = dto.BlankSetting{Answer: "新答案"}
 		must(svc.SaveQuestions([]dto.Question{q}))
+		svc.ExamWindow = "85f8081b-a66e-4e04-bfeb-d3bd36fdd5a8"
 		must(svc.StartLearnerExam(id, 1))
 		detail, err := svc.LearnerExam(id)
 		must(err)
@@ -211,7 +212,7 @@ func TestFillBlankLifecycle(t *testing.T) {
 		_, err = save(2, inputs)
 		must(err)
 		must(svc.SubmitLearnerExam(id, paper.ID))
-		review, err := svc.ExamAttemptDetail(id, paper.ID)
+		review, err := New(svc.DB, "author").ExamAttemptDetail(id, paper.ID)
 		must(err)
 		if *review.Score != 5 || !maps.Equal(review.Items[0].Answer.Blanks, inputs) {
 			t.Fatal("grading did not use the frozen key")
@@ -237,7 +238,7 @@ func TestFillBlankLifecycle(t *testing.T) {
 		if detail.Active != nil {
 			t.Fatal("expired paper still open")
 		}
-		expired, err := svc.ExamAttemptDetail(id, second.ID)
+		expired, err := New(svc.DB, "author").ExamAttemptDetail(id, second.ID)
 		must(err)
 		if *expired.Score != 0 || *expired.SubmitType != enums.ExamSubmitTypeTimeout {
 			t.Fatal("partial answer on timeout received credit")

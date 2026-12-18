@@ -36,6 +36,7 @@ var (
 	Exam                      *exam
 	ExamAttempt               *examAttempt
 	ExamAudience              *examAudience
+	ExamEvent                 *examEvent
 	ExamPaper                 *examPaper
 	ExamPaperItem             *examPaperItem
 	ExamParticipant           *examParticipant
@@ -95,6 +96,7 @@ func SetDefault(db *gorm.DB, opts ...gen.DOOption) {
 	Exam = &Q.Exam
 	ExamAttempt = &Q.ExamAttempt
 	ExamAudience = &Q.ExamAudience
+	ExamEvent = &Q.ExamEvent
 	ExamPaper = &Q.ExamPaper
 	ExamPaperItem = &Q.ExamPaperItem
 	ExamParticipant = &Q.ExamParticipant
@@ -155,6 +157,7 @@ func Use(db *gorm.DB, opts ...gen.DOOption) *Query {
 		Exam:                      newExam(db, opts...),
 		ExamAttempt:               newExamAttempt(db, opts...),
 		ExamAudience:              newExamAudience(db, opts...),
+		ExamEvent:                 newExamEvent(db, opts...),
 		ExamPaper:                 newExamPaper(db, opts...),
 		ExamPaperItem:             newExamPaperItem(db, opts...),
 		ExamParticipant:           newExamParticipant(db, opts...),
@@ -216,6 +219,7 @@ type Query struct {
 	Exam                      exam
 	ExamAttempt               examAttempt
 	ExamAudience              examAudience
+	ExamEvent                 examEvent
 	ExamPaper                 examPaper
 	ExamPaperItem             examPaperItem
 	ExamParticipant           examParticipant
@@ -280,6 +284,7 @@ func (q *Query) clone(db *gorm.DB) *Query {
 		Exam:                      q.Exam.clone(db),
 		ExamAttempt:               q.ExamAttempt.clone(db),
 		ExamAudience:              q.ExamAudience.clone(db),
+		ExamEvent:                 q.ExamEvent.clone(db),
 		ExamPaper:                 q.ExamPaper.clone(db),
 		ExamPaperItem:             q.ExamPaperItem.clone(db),
 		ExamParticipant:           q.ExamParticipant.clone(db),
@@ -349,6 +354,7 @@ func (q *Query) ReplaceDB(db *gorm.DB) *Query {
 		Exam:                      q.Exam.replaceDB(db),
 		ExamAttempt:               q.ExamAttempt.replaceDB(db),
 		ExamAudience:              q.ExamAudience.replaceDB(db),
+		ExamEvent:                 q.ExamEvent.replaceDB(db),
 		ExamPaper:                 q.ExamPaper.replaceDB(db),
 		ExamPaperItem:             q.ExamPaperItem.replaceDB(db),
 		ExamParticipant:           q.ExamParticipant.replaceDB(db),
@@ -408,6 +414,7 @@ type queryCtx struct {
 	Exam                      IExamDo
 	ExamAttempt               IExamAttemptDo
 	ExamAudience              IExamAudienceDo
+	ExamEvent                 IExamEventDo
 	ExamPaper                 IExamPaperDo
 	ExamPaperItem             IExamPaperItemDo
 	ExamParticipant           IExamParticipantDo
@@ -467,6 +474,7 @@ func (q *Query) WithContext(ctx context.Context) *queryCtx {
 		Exam:                      q.Exam.WithContext(ctx),
 		ExamAttempt:               q.ExamAttempt.WithContext(ctx),
 		ExamAudience:              q.ExamAudience.WithContext(ctx),
+		ExamEvent:                 q.ExamEvent.WithContext(ctx),
 		ExamPaper:                 q.ExamPaper.WithContext(ctx),
 		ExamPaperItem:             q.ExamPaperItem.WithContext(ctx),
 		ExamParticipant:           q.ExamParticipant.WithContext(ctx),

@@ -136,6 +136,7 @@ func TestOptionalAnswerScoring(t *testing.T) {
 		},
 	)
 	must(err)
+	svc.ExamWindow = "85f8081b-a66e-4e04-bfeb-d3bd36fdd5a8"
 	must(svc.StartLearnerExam(exam, 1))
 	view, err := svc.LearnerExam(exam)
 	must(err)
@@ -161,7 +162,7 @@ func TestOptionalAnswerScoring(t *testing.T) {
 		must(err)
 	}
 	must(svc.SubmitLearnerExam(exam, attempt.ID))
-	review, err := svc.ExamAttemptDetail(exam, attempt.ID)
+	review, err := New(svc.DB, "author").ExamAttemptDetail(exam, attempt.ID)
 	must(err)
 	if review.Score != nil {
 		t.Fatal("answered essay must wait for manual grading")
@@ -183,12 +184,12 @@ func TestOptionalAnswerScoring(t *testing.T) {
 			t.Fatalf("wrong award for %s: %+v", item.Content.Stem.Text(), item)
 		}
 	}
-	must(svc.SaveExamReview(exam, attempt.ID, dto.ExamReviewInput{
+	must(New(svc.DB, "author").SaveExamReview(exam, attempt.ID, dto.ExamReviewInput{
 		Revision: review.ReviewRevision,
 		Complete: true,
 		Items:    []dto.ExamReviewItem{{ID: essayID, AwardedPoints: ptr(3)}},
 	}))
-	final, err := svc.ExamAttemptDetail(exam, attempt.ID)
+	final, err := New(svc.DB, "author").ExamAttemptDetail(exam, attempt.ID)
 	must(err)
 	if final.Score == nil || *final.Score != 18 {
 		t.Fatalf("expected three full-credit answers and three manual points: %+v", final.Score)

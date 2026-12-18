@@ -1,5 +1,6 @@
 "use client"
 
+import { integrityLabels, integritySummary } from "@/features/exams/integrity"
 import { MessageDialog } from "@/components/dialog"
 import Link from "next/link"
 import { useRef, useState } from "react"
@@ -55,7 +56,7 @@ function ExamOverview({
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState("")
   const starting = useRef(false)
-  const attemptPath = `/learn${path}/attempt`
+  const attemptPath = `/learn${path}/attempt?from=detail`
   const startLabel = exam.attempts.length ? "再次开考" : "开始考试"
   const duration = formatExamMinutes(exam.durationSeconds)
   const times = [
@@ -182,6 +183,12 @@ function ExamOverview({
             <div className="flex flex-col gap-1 text-sm leading-6 text-(--learner-muted)">
               <p>开考后开始计时，离开页面仍会计时。</p>
               <p>到达个人时限或考试截止时间时自动交卷。</p>
+              {exam.integrity && <p>{integritySummary(exam.integrity)}</p>}
+              {exam.integrity?.switching && (
+                <p>
+                  切换标签、锁屏或接听来电可能计次。系统记录离开时长、题号和窗口接管情况。
+                </p>
+              )}
             </div>
             {exam.active ? (
               <Button className="mt-auto h-11" onClick={resume}>
@@ -223,7 +230,7 @@ function ExamOverview({
       {confirm && (
         <MessageDialog
           title={startLabel + "？"}
-          content={`开考后开始计时，离开页面仍会计时。单次最多 ${duration} 分钟，到个人时限或考试截止时自动交卷。`}
+          content={`开考后开始计时，离开页面仍会计时。单次最多 ${duration} 分钟，到个人时限或考试截止时自动交卷。${exam.integrity ? integritySummary(exam.integrity) : ""}`}
           confirmText="确认开考"
           loadingText="正在开考…"
           busy={busy}
@@ -279,10 +286,18 @@ function ExamRecords({
                 <p className="mt-1 text-(--learner-muted)">
                   {attempt.status === "in_progress"
                     ? "考试进行中"
-                    : attempt.submitType === "timeout"
-                      ? "已自动交卷"
-                      : "已交卷"}
+                    : attempt.submitType === "forced"
+                      ? "切屏强制交卷"
+                      : attempt.submitType === "timeout"
+                        ? "已自动交卷"
+                        : "已交卷"}
                 </p>
+                {attempt.integrityStatus && (
+                  <span className="text-sm text-muted-foreground">
+                    切屏 {attempt.leaveCount} 次 ·{" "}
+                    {integrityLabels[attempt.integrityStatus]}
+                  </span>
+                )}
               </div>
               {attempt.status === "submitted" && (
                 <div className="text-right">

@@ -41,6 +41,14 @@ export function ExamPage({ path, editId }: { path: string; editId?: number }) {
     />
   ) : path.endsWith("/records") ? (
     <ManagedExamRecords
+      canResults={
+        profile.isOrgAdmin ||
+        Boolean(profile.permissions?.includes("exam:results"))
+      }
+      canDecide={
+        profile.isOrgAdmin ||
+        Boolean(profile.permissions?.includes("exam:integrity"))
+      }
       canGrade={
         profile.isOrgAdmin ||
         Boolean(profile.permissions?.includes("exam:grade"))

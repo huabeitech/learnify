@@ -144,6 +144,11 @@ func (s *Service) fixedExamSources(
 	if len(rows) != len(items) {
 		return out, nil, invalid("来源试卷包含重复或已不存在的题目")
 	}
+	for _, row := range rows {
+		if row.AllowShuffle {
+			out.ShuffleEligible++
+		}
+	}
 	if examID == "" {
 		return out, nil, nil
 	}
@@ -299,6 +304,9 @@ func (s *Service) randomExamSources(
 		}
 		if len(matches[row.ID]) > 0 {
 			matchedRows = append(matchedRows, row)
+			if row.AllowShuffle {
+				out.ShuffleEligible++
+			}
 		}
 	}
 	_, matched := matchExamGroups(candidates, limits)
@@ -366,11 +374,12 @@ func (s *Service) freezeExamQuestions(
 	result := make([]*model.ExamSourceQuestion, 0, len(rows))
 	for _, row := range rows {
 		content := dto.ExamQuestionContent{
-			Kind:        row.Kind,
-			Stem:        questioncontent.Document(row.Stem),
-			Explanation: questioncontent.Document(row.Explanation),
-			Options:     []dto.Choice{},
-			AnswerKey:   row.AnswerKey,
+			AllowShuffle: row.AllowShuffle,
+			Kind:         row.Kind,
+			Stem:         questioncontent.Document(row.Stem),
+			Explanation:  questioncontent.Document(row.Explanation),
+			Options:      []dto.Choice{},
+			AnswerKey:    row.AnswerKey,
 		}
 		for _, option := range options[row.ID] {
 			content.Options = append(

@@ -131,13 +131,42 @@ func TestMixedExamReview(t *testing.T) {
 			points,
 		)
 	}
-	call("PUT", review, token, score(0, 5, false, essays[1].ID), httpx.CodeInvalidParam, nil)
-	call("PUT", review, token, score(0, 1, false, objective.ID), httpx.CodeInvalidParam, nil)
-	call("PUT", review, token, score(0, 11, false, essays[0].ID), httpx.CodeInvalidParam, nil)
-	call("PUT", review, token, `{"revision":0,"complete":true}`, httpx.CodeInvalidParam, nil)
-	call("PUT", review, token, score(0, 0, false, essays[0].ID), httpx.CodeOK, nil)
-	call("PUT", review, token, score(0, 6, true, essays[0].ID), httpx.CodeConflict, nil)
-	saved, err := svc.ExamAttemptDetail(id, active.ID)
+	call("PUT", review, token, score(0, 5, false, essays[0].ID), httpx.CodeForbidden, nil)
+	call(
+		"PUT",
+		review,
+		setup.graderToken,
+		score(0, 5, false, essays[1].ID),
+		httpx.CodeInvalidParam,
+		nil,
+	)
+	call(
+		"PUT",
+		review,
+		setup.graderToken,
+		score(0, 1, false, objective.ID),
+		httpx.CodeInvalidParam,
+		nil,
+	)
+	call(
+		"PUT",
+		review,
+		setup.graderToken,
+		score(0, 11, false, essays[0].ID),
+		httpx.CodeInvalidParam,
+		nil,
+	)
+	call(
+		"PUT",
+		review,
+		setup.graderToken,
+		`{"revision":0,"complete":true}`,
+		httpx.CodeInvalidParam,
+		nil,
+	)
+	call("PUT", review, setup.graderToken, score(0, 0, false, essays[0].ID), httpx.CodeOK, nil)
+	call("PUT", review, setup.graderToken, score(0, 6, true, essays[0].ID), httpx.CodeConflict, nil)
+	saved, err := setup.grader.ExamAttemptDetail(id, active.ID)
 	must(err)
 	if !saved.PendingReview || saved.ReviewRevision != 1 || saved.Score != nil {
 		t.Fatalf("unexpected draft review: %+v", saved)
@@ -148,8 +177,8 @@ func TestMixedExamReview(t *testing.T) {
 			t.Fatalf("draft item: %+v", row)
 		}
 	}
-	call("PUT", review, token, score(1, 6, true, essays[0].ID), httpx.CodeOK, nil)
-	call("PUT", review, token, score(2, 9, true, essays[0].ID), httpx.CodeConflict, nil)
+	call("PUT", review, setup.graderToken, score(1, 6, true, essays[0].ID), httpx.CodeOK, nil)
+	call("PUT", review, setup.graderToken, score(2, 9, true, essays[0].ID), httpx.CodeConflict, nil)
 	detail, err = svc.LearnerExam(id)
 	must(err)
 	if detail.Attempts[0].Score != nil || detail.Attempts[0].PendingReview {

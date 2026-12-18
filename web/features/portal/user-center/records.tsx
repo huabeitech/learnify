@@ -39,6 +39,7 @@ const examStatuses = [
   { value: "all", label: "全部状态" },
   { value: "in_progress", label: "考试中" },
   { value: "manual", label: "已交卷" },
+  { value: "forced", label: "切屏强制交卷" },
   { value: "timeout", label: "已自动交卷" },
 ]
 const clockFormat = new Intl.DateTimeFormat("zh-CN", {

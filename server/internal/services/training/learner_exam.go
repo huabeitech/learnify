@@ -92,6 +92,10 @@ func (s *Service) LearnerExam(id string) (dto.LearnerExamDetail, error) {
 		out = dto.LearnerExamDetail{
 			LearnerExam: learnerExamSummary(exam, now), Attempts: []dto.ExamAttemptSummary{},
 		}
+		out.Integrity, err = examIntegrity(exam)
+		if err != nil {
+			return err
+		}
 		next := 1
 		if len(rows) > 0 {
 			next = rows[0].AttemptNo + 1
@@ -99,14 +103,23 @@ func (s *Service) LearnerExam(id string) (dto.LearnerExamDetail, error) {
 				return err
 			}
 			if rows[0].Status == enums.ExamAttemptStatusInProgress {
-				out.Active, err = tx.learnerExamPaper(rows[0])
+				out.Active, err = tx.visibleExamPaper(rows[0], out.Integrity, now)
 				if err != nil {
 					return err
 				}
 			}
 		}
+		saved, err := tx.forcedAnswerCounts(rows)
+		if err != nil {
+			return err
+		}
 		for _, row := range rows {
 			summary := examAttemptSummary(row)
+			summary.LeaveCount = row.LeaveCount
+			summary.SavedCount = saved[row.ExamPaperID]
+			if row.Status == enums.ExamAttemptStatusSubmitted {
+				summary.IntegrityStatus = row.IntegrityStatus
+			}
 			if out.Phase != dto.ExamClosed {
 				summary.Score, summary.Passed = nil, nil
 			}
@@ -172,6 +185,61 @@ func (s *Service) lockLearnerAttempt(examID, attemptID string) (*model.ExamAttem
 	return a.Clauses(lock).
 		Where(a.ID.Eq(attemptID), a.ExamID.Eq(examID), a.UserID.Eq(s.User)).
 		First()
+}
+
+func (s *Service) visibleExamPaper(
+	a *model.ExamAttempt,
+	policy *dto.ExamIntegrity,
+	now time.Time,
+) (*dto.LearnerExamPaper, error) {
+	if policy != nil && (s.ExamWindow == "" || a.WindowKey != s.ExamWindow) {
+		return &dto.LearnerExamPaper{
+			ID:         a.ID,
+			AttemptNo:  a.AttemptNo,
+			DeadlineAt: a.DeadlineAt,
+			ServerNow:  now,
+		}, nil
+	}
+	paper, err := s.learnerExamPaper(a)
+	if err != nil || policy == nil || !policy.Watermark {
+		return paper, err
+	}
+	p := s.Q.ExamParticipant
+	member, err := p.Where(p.ExamID.Eq(a.ExamID), p.UserID.Eq(s.User)).First()
+	if err != nil {
+		return nil, err
+	}
+	paper.Watermark = examWatermark(member.DisplayName, text(a.TraceCode))
+	return paper, nil
+}
+
+func (s *Service) forcedAnswerCounts(rows []*model.ExamAttempt) (map[string]int64, error) {
+	var ids []string
+	for _, row := range rows {
+		if row.SubmitType != nil && *row.SubmitType == enums.ExamSubmitTypeForced {
+			ids = append(ids, row.ExamPaperID)
+		}
+	}
+	if len(ids) == 0 {
+		return nil, nil
+	}
+	var counts []struct {
+		ExamPaperID string
+		Total       int64
+	}
+	i := s.Q.ExamPaperItem
+	err := i.Where(i.ExamPaperID.In(ids...), i.Answer.IsNotNull()).
+		Select(i.ExamPaperID, i.ID.Count().As("total")).
+		Group(i.ExamPaperID).
+		Scan(&counts)
+	if err != nil {
+		return nil, err
+	}
+	out := make(map[string]int64, len(counts))
+	for _, item := range counts {
+		out[item.ExamPaperID] = item.Total
+	}
+	return out, nil
 }
 
 func (s *Service) learnerExamPaper(attempt *model.ExamAttempt) (*dto.LearnerExamPaper, error) {

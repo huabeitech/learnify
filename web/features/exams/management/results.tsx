@@ -46,6 +46,7 @@ function DisplayFields({ rows }: { rows: [string, React.ReactNode][] }) {
   )
 }
 
+import { integritySummary } from "../integrity"
 export function ExamOverview({
   id,
   results,
@@ -64,6 +65,7 @@ export function ExamOverview({
           <DisplayFields
             rows={[
               ["考试阶段", phaseLabels[value.phase]],
+              ["防作弊设置", integritySummary(value.integrity)],
               ...(value.phase !== "draft" && !value.enabled
                 ? [["启用状态", "停用"] as [string, string]]
                 : []),

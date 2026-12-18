@@ -936,6 +936,18 @@ export function EditQuestion({
                   添加选项
                 </Button>
               </section>
+              {!onDraft && editor.type !== QuestionKind.TrueFalse && (
+                <FieldLabel>
+                  <Checkbox
+                    checked={!!editor.allowShuffle}
+                    disabled={busy}
+                    onCheckedChange={(allowShuffle) =>
+                      update({ ...editor, allowShuffle })
+                    }
+                  />
+                  允许考试时打乱选项
+                </FieldLabel>
+              )}
               {errors.editor && (
                 <FieldError id="exam-options-error">
                   {errors.editor.message}

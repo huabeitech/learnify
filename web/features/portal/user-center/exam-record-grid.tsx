@@ -65,9 +65,11 @@ export function ExamRecordGrid({
           ? "考试已截止"
           : r.status === "in_progress"
             ? "考试中"
-            : r.submitType === "timeout"
-              ? "已自动交卷"
-              : "已交卷",
+            : r.submitType === "forced"
+              ? "切屏强制交卷"
+              : r.submitType === "timeout"
+                ? "已自动交卷"
+                : "已交卷",
     },
     {
       id: "result",

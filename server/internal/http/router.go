@@ -128,6 +128,14 @@ func NewRouter() http.Handler {
 		orgProtected.GET("/training/workbench", handle(training.Workbench))
 		orgProtected.GET("/training/exam-records", handle(training.ManagedExamRecords))
 		orgProtected.GET("/training/exams/:id/roster", handle(training.ExamRoster))
+		orgProtected.GET(
+			"/training/exams/:id/attempts/:attemptId/integrity",
+			handle(training.ExamIntegrity),
+		)
+		orgProtected.POST(
+			"/training/exams/:id/attempts/:attemptId/integrity",
+			handle(training.DecideExamIntegrity),
+		)
 		orgProtected.GET("/training/exams/:id/attempts/:attemptId", handle(training.ExamAttempt))
 		orgProtected.PUT(
 			"/training/exams/:id/attempts/:attemptId/review",
@@ -171,6 +179,7 @@ func NewRouter() http.Handler {
 			"/:id/attempts/:attemptId/results",
 			handle(training.LearnerExamResults(false)),
 		)
+		learnerExams.POST("/:id/attempts/:attemptId/window", handle(training.SyncExamWindow))
 		learnerExams.POST("/:id/start", handle(training.StartLearnerExam))
 		learnerExams.PUT(
 			"/:id/attempts/:attemptId/current-question",

@@ -142,6 +142,7 @@ func (s *Service) renderQuestions(rows []*model.Question) ([]dto.Question, error
 			out,
 			dto.Question{
 				AnswerKey:         r.AnswerKey,
+				AllowShuffle:      r.AllowShuffle,
 				GradingNotes:      questioncontent.Document(r.GradingNotes),
 				BlankIDs:          ids,
 				ID:                r.ID,
@@ -276,6 +277,8 @@ func (s *Service) writeQuestion(in dto.Question, savedID *string) error {
 		in.AnswerKey.Reference = ""
 	}
 	item := &model.Question{
+		AllowShuffle: in.AllowShuffle &&
+			(in.Kind == qkind.QuestionKindSingleChoice || in.Kind == qkind.QuestionKindMultipleChoice),
 		AnswerKey:    in.AnswerKey,
 		GradingNotes: string(in.GradingNotes),
 		CreatedBy:    s.User,
@@ -303,7 +306,7 @@ func (s *Service) writeQuestion(in dto.Question, savedID *string) error {
 		}
 		item.ID = row.ID
 		if _, err = q.Question.Where(q.Question.ID.Eq(row.ID)).UpdateSimple(
-			q.Question.Kind.Value(string(in.Kind)),
+			q.Question.Kind.Value(string(in.Kind)), q.Question.AllowShuffle.Value(item.AllowShuffle),
 			q.Question.Stem.Value(string(in.Stem)), q.Question.Explanation.Value(string(in.Explanation)),
 			nullableDocument(q.Question.GradingNotes, in.GradingNotes),
 			q.Question.EditedBy.Value(s.User),

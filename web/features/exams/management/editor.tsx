@@ -44,6 +44,8 @@ import {
 } from "./api"
 import { ExamAudienceStep, ExamRuleStep } from "./steps"
 
+import { IntegritySettings } from "./integrity-settings"
+import { integritySummary } from "../integrity"
 const numeric = (max: number) =>
   z
     .string()
@@ -54,6 +56,28 @@ const numeric = (max: number) =>
       "请输入范围内的正整数"
     )
 const examSchema = z.object({
+  integrity: z.object({
+    shuffleQuestions: z.boolean(),
+    shuffleOptions: z.boolean(),
+    watermark: z.boolean(),
+    switching: z
+      .object({
+        seconds: z
+          .number()
+          .refine(
+            (v) => Number.isInteger(v) && v >= 1 && v <= 300,
+            "请输入 1 至 300 的整数"
+          ),
+        limit: z
+          .number()
+          .refine(
+            (v) => Number.isInteger(v) && v >= 1 && v <= 20,
+            "请输入 1 至 20 的整数"
+          ),
+        action: z.enum(["warn", "force"]),
+      })
+      .nullable(),
+  }),
   title: z.string().max(200, "考试名称最多 200 字"),
   description: z.string().max(5000, "考试说明最多 5000 字"),
   startAt: z.string(),
@@ -91,7 +115,7 @@ const examSchema = z.object({
     }),
   }),
 })
-type ExamForm = z.infer<typeof examSchema>
+export type ExamForm = z.infer<typeof examSchema>
 type BasicName =
   | "title"
   | "description"
@@ -106,6 +130,12 @@ function inputDate(value?: string | null) {
 }
 function initialForm(initial?: ExamDetail): ExamForm {
   return {
+    integrity: initial?.integrity ?? {
+      shuffleQuestions: false,
+      shuffleOptions: false,
+      watermark: false,
+      switching: null,
+    },
     title: initial?.title ?? "",
     description: initial?.description ?? "",
     startAt: inputDate(initial?.startAt),
@@ -242,7 +272,9 @@ export function ExamEditor({
       setCheck(result)
       if (result.matched < result.questionCount) return false
       if (!advance) return true
-      const valid = await trigger("passScore", { shouldFocus: true })
+      const valid = await trigger(["passScore", "integrity"], {
+        shouldFocus: true,
+      })
       if (!valid) return false
       const score = Number(getValues("passScore"))
       if (score < 1 || score > result.totalScore) {
@@ -378,6 +410,7 @@ export function ExamEditor({
     ) {
       setStep(0)
     } else if (
+      form.getFieldState("integrity").invalid ||
       form.getFieldState("rule").invalid ||
       form.getFieldState("passScore").invalid
     ) {
@@ -602,6 +635,8 @@ export function ExamEditor({
                       })
                     }
                     change={(value) => {
+                      if (value.ruleType !== ExamRuleType.FixedPaper)
+                        form.setValue("integrity.shuffleQuestions", false)
                       field.onChange(value)
                       setCheck(undefined)
                       setRuleError("")
@@ -626,6 +661,7 @@ export function ExamEditor({
                   </FieldGroup>
                 </CardContent>
               </Card>
+              <IntegritySettings control={control} disabled={busy} />
             </>
           )}
           {step === 3 && (
@@ -653,7 +689,7 @@ export function ExamEditor({
         {confirmation === "publish" && (
           <MessageDialog
             title="发布考试？"
-            content={`「${getValues("title")}」发布后，应考名单、考试时间和出题配置将固定。`}
+            content={`「${getValues("title")}」发布后，应考名单、考试时间、出题和防作弊设置将固定。${integritySummary(getValues("integrity"))}`}
             cancelText="返回检查"
             confirmText="确认发布"
             busy={busy}
@@ -744,6 +780,10 @@ function ExamPreview({
                 : []),
             ]
           : []),
+        [
+          "考试回避",
+          "应考人员在整场考试结束前不能查看管理端答卷或参与阅卷、异常复核。",
+        ],
         ["预计应考", count == null ? "—" : `${count} 人`],
       ],
     },
@@ -770,6 +810,17 @@ function ExamPreview({
                 .filter(Boolean)
                 .join(" · "),
             ])),
+        ["防作弊设置", integritySummary(values.integrity)],
+        ...(values.integrity.shuffleOptions
+          ? [
+              [
+                "可乱序选项",
+                check?.shuffleEligible
+                  ? `题源中有 ${check.shuffleEligible} 道题允许乱序`
+                  : "当前没有允许乱序的题目，选项将保持原序",
+              ],
+            ]
+          : []),
         [
           "满分和及格线",
           `${check?.questionCount ?? 0} 题 · 满分 ${check?.totalScore ?? 0} 分 · 及格 ${values.passScore} 分`,

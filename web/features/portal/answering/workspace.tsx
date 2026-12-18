@@ -3,6 +3,7 @@ import { Textarea } from "@/components/ui/textarea"
 import { TextAnswerForm } from "./text-answer-form"
 import { BlankQuestion } from "./blank-question"
 import { BlankAnswers } from "@/components/blank-answers"
+import { Watermark } from "@/components/watermark"
 import { QuestionHTML } from "@/components/question-html"
 import { useEffect, useId, useRef, useState, type ReactNode } from "react"
 import { List } from "lucide-react"
@@ -187,9 +188,10 @@ export function AnsweringWorkspace(props: AnsweringWorkspaceProps) {
       )}
       <div className="container mx-auto grid items-start gap-6 px-3 pt-4 md:px-4 lg:grid-cols-[minmax(0,1fr)_312px] lg:pt-[35px]">
         <section
-          className="flex min-w-0 flex-col gap-4 rounded-md border border-(--learner-border) bg-card px-[15px] pt-4 pb-5 md:gap-5 lg:px-[29px] lg:pt-3.5 lg:pb-8"
+          className="relative flex min-w-0 flex-col gap-4 rounded-md border border-(--learner-border) bg-card px-[15px] pt-4 pb-5 md:gap-5 lg:px-[29px] lg:pt-3.5 lg:pb-8"
           aria-label={studying ? "背题区域" : "答题区域"}
         >
+          {exam && <Watermark />}
           {item ? (
             <>
               <div
