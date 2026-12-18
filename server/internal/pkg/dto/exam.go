@@ -99,12 +99,14 @@ type ExamGroupCheck struct {
 }
 
 type ExamRuleCheck struct {
-	ShuffleEligible int              `json:"shuffleEligible"`
-	QuestionCount   int              `json:"questionCount"`
-	TotalScore      int              `json:"totalScore"`
-	Matched         int              `json:"matched"`
-	Groups          []ExamGroupCheck `json:"groups"`
-	Config          ExamRuleConfig   `json:"config"`
+	ShuffleEligible        int              `json:"shuffleEligible"`
+	UnkeyedObjectiveCount  int              `json:"unkeyedObjectiveCount"`
+	UnkeyedObjectivePoints int              `json:"unkeyedObjectivePoints,omitempty"`
+	QuestionCount          int              `json:"questionCount"`
+	TotalScore             int              `json:"totalScore"`
+	Matched                int              `json:"matched"`
+	Groups                 []ExamGroupCheck `json:"groups"`
+	Config                 ExamRuleConfig   `json:"config"`
 }
 
 type ExamAudienceMatch struct {

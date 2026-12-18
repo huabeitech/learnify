@@ -68,6 +68,8 @@ export type ExamDetail = ExamSummary & {
 }
 export type ExamRuleCheck = {
   shuffleEligible: number
+  unkeyedObjectiveCount: number
+  unkeyedObjectivePoints?: number
   questionCount: number
   totalScore: number
   matched: number

@@ -721,6 +721,14 @@ function ExamPreview({
 }) {
   const rule: ExamRule = values.rule
   const config = check?.config ?? rule.config
+  const fixedPaper = rule.ruleType === ExamRuleType.FixedPaper
+  let scoringNote = ""
+  if (check && check.unkeyedObjectiveCount > 0) {
+    const scope = fixedPaper
+      ? `${check.unkeyedObjectiveCount} 道客观题共 ${check.unkeyedObjectivePoints} 分未设完整标准答案。`
+      : `候选题中有 ${check.unkeyedObjectiveCount} 道客观题未设完整标准答案。若抽中，`
+    scoringNote = `${scope}每题有效作答即得该题满分，未答得 0 分。`
+  }
   const blocks = [
     {
       title: "基础信息",
@@ -790,11 +798,8 @@ function ExamPreview({
     {
       title: "出题设置",
       rows: [
-        [
-          "出题方式",
-          rule.ruleType === ExamRuleType.FixedPaper ? "指定试卷" : "按规则抽题",
-        ],
-        ...(rule.ruleType === ExamRuleType.FixedPaper
+        ["出题方式", fixedPaper ? "指定试卷" : "按规则抽题"],
+        ...(fixedPaper
           ? [["试卷", `${config.paperTitle} · 第 ${config.paperVersionNo} 版`]]
           : (config.groups ?? []).map((group, index) => [
               `第 ${index + 1} 组`,
@@ -825,6 +830,7 @@ function ExamPreview({
           "满分和及格线",
           `${check?.questionCount ?? 0} 题 · 满分 ${check?.totalScore ?? 0} 分 · 及格 ${values.passScore} 分`,
         ],
+        ...(scoringNote ? [["计分提醒", scoringNote]] : []),
       ],
     },
   ]
@@ -857,7 +863,9 @@ function ExamPreview({
       ))}
       <Alert>
         <AlertDescription>
-          发布时确认最终名单和出题内容，发布后这些配置将固定。
+          {fixedPaper
+            ? "发布考试时固定应考名单、题面和标准答案。"
+            : "发布考试时固定应考名单和候选题，每次开考时按规则抽题。"}
         </AlertDescription>
       </Alert>
     </>
