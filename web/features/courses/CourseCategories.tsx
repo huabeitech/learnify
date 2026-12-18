@@ -160,7 +160,7 @@ export function CourseCategorySidebar({
                 className={cn(
                   "flex min-w-0 items-center rounded-md hover:bg-muted",
                   active &&
-                    "bg-(--nav-selected-bg) text-(--nav-selected-text) hover:bg-(--nav-selected-bg)"
+                    "bg-muted font-medium text-foreground hover:bg-muted"
                 )}
               >
                 <button

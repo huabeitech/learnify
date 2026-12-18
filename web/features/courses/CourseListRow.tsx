@@ -75,12 +75,15 @@ export function CourseListRow({
 
   return (
     <li className="grid grid-cols-[6rem_minmax(0,1fr)] items-center gap-x-3 gap-y-2.5 border-b py-4 last:border-0 md:grid-cols-[8rem_minmax(0,1fr)_auto] md:gap-x-4 md:gap-y-0">
-      <CourseCover source={course.coverUrl} className="w-full" />
+      <CourseCover
+        source={course.coverUrl}
+        className="w-full bg-muted text-muted-foreground"
+      />
       <div className="contents md:block md:min-w-0 md:space-y-1.5">
         <div className="flex min-w-0 flex-col items-start gap-1.5 md:flex-row md:flex-wrap md:items-center md:gap-x-2">
           <button
             type="button"
-            className="max-w-full cursor-pointer rounded-sm text-left text-base leading-snug font-semibold wrap-anywhere hover:text-primary focus-visible:outline-2 focus-visible:outline-ring"
+            className="max-w-full cursor-pointer rounded-sm text-left text-base leading-snug font-semibold wrap-anywhere hover:text-(--nav-selected-text) focus-visible:outline-2 focus-visible:outline-ring"
             onClick={() => open("detail")}
           >
             {course.title}
@@ -88,7 +91,7 @@ export function CourseListRow({
           <div className="flex flex-wrap items-center gap-1.5">
             <Badge
               variant="secondary"
-              className={listed ? "bg-primary/10 text-primary" : undefined}
+              className={listed ? "bg-success/10 text-success" : undefined}
             >
               {courseStatusLabels[course.status]}
             </Badge>

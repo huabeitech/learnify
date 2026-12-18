@@ -831,7 +831,7 @@ function DataGridHeaderImpl<TData extends RowData>({
                       data-column-id={header.column.id}
                       tabIndex={-1}
                       onMouseDown={onHeaderCellMouseDown}
-                      className={cn("group/header relative", {
+                      className={cn("group/header relative bg-background", {
                         grow: stretchColumns && header.column.id !== "select",
                         "border-e":
                           showEndBorder && header.column.id !== "select",

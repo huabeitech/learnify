@@ -147,7 +147,7 @@ export function ExamManagement({
               options={enabledOptions}
               change={setEnabled}
             />
-            <Button type="submit" disabled={list.loading}>
+            <Button type="submit" variant="outline" disabled={list.loading}>
               查询
             </Button>
             <Button
@@ -174,7 +174,7 @@ export function ExamManagement({
             id: "title",
             header: "考试名称",
             accessorFn: (row) => row.title || "未命名考试",
-            size: 220,
+            size: 270,
             minSize: 120,
             enableHiding: false,
             cell: ({ getValue }) => {
@@ -234,19 +234,19 @@ export function ExamManagement({
             id: "participants",
             header: "应考",
             accessorFn: (row) => row.counts?.participants ?? "—",
-            size: 76,
+            size: 68,
           },
           {
             id: "started",
             header: "参考",
             accessorFn: (row) => row.counts?.started ?? "—",
-            size: 76,
+            size: 68,
           },
           {
             id: "submitted",
             header: "交卷",
             accessorFn: (row) => row.counts?.submitted ?? "—",
-            size: 76,
+            size: 68,
           },
           dataGridActionsColumn<ExamSummary>(
             (row) => ({

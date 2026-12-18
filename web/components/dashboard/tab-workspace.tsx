@@ -1,5 +1,6 @@
 "use client"
 
+import { cn } from "@/lib/utils"
 import { dialog } from "@/components/dialog"
 import {
   Activity,
@@ -204,27 +205,28 @@ export function TabWorkspace({
           aria-label="已打开页面"
           className="flex shrink-0 items-center gap-2 border-b bg-background px-3 py-1 md:px-4"
         >
-          <div className="flex min-w-0 flex-1 gap-1 overflow-x-auto">
+          <div className="flex min-w-0 flex-1 gap-1.5 overflow-x-auto">
             {visible.map((t) => (
               <ContextMenu.Root key={t.path}>
                 <ContextMenu.Trigger
-                  className={
+                  className={cn(
+                    "flex shrink-0 items-center rounded-sm border transition-colors motion-reduce:transition-none",
                     t.path === pathname
-                      ? "flex shrink-0 items-center rounded-md bg-[var(--nav-selected-bg)] text-[var(--nav-selected-text)]"
-                      : "flex shrink-0 items-center rounded-md bg-muted text-muted-foreground hover:text-foreground"
-                  }
+                      ? "border-(--nav-selected-text)/30 bg-(--nav-selected-bg) font-medium text-(--nav-selected-text)"
+                      : "border-border bg-background text-muted-foreground hover:bg-muted hover:text-foreground"
+                  )}
                 >
                   <Link
                     ref={t.path === pathname ? activeLink : undefined}
                     aria-current={t.path === pathname ? "page" : undefined}
-                    className="px-2 py-1.5 text-sm focus-visible:outline-offset-[-2px]"
+                    className="py-[5px] pr-1.5 pl-2.5 text-sm focus-visible:outline-offset-[-2px]"
                     href={t.href}
                   >
                     {title(t.path, profile)}
                   </Link>
                   <button
                     aria-label={"关闭" + title(t.path, profile)}
-                    className="mr-1 rounded-sm p-1 hover:bg-accent"
+                    className="mr-1 rounded-sm p-1 hover:bg-foreground/10"
                     onClick={() => close([t.path])}
                   >
                     <X size={14} />

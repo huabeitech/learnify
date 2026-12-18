@@ -63,7 +63,10 @@ export function NavUser() {
 
   const name = profile.displayName.trim() || profile.username || "用户"
   const email = profile.email
-  const initials = Array.from(name).slice(0, 2).join("").toUpperCase()
+  const initials = Array.from(name)
+    .slice(0, /[\p{Script=Han}]/u.test(name) ? 1 : 2)
+    .join("")
+    .toUpperCase()
 
   return (
     <DropdownMenu>

@@ -76,6 +76,7 @@ function PassResultBadge({ passed }: Pick<ExamAttempt, "passed">) {
 }
 
 export function ManagedExamRecords({ canGrade }: { canGrade: boolean }) {
+  const [expanded, setExpanded] = useState(false)
   const [learner, setLearner] = useState(""),
     [title, setTitle] = useState("")
   const [status, setStatus] = useState<keyof typeof statuses>("any")
@@ -86,6 +87,7 @@ export function ManagedExamRecords({ canGrade }: { canGrade: boolean }) {
     if (action === "pending" && canGrade) {
       setLearner("")
       setTitle("")
+      setExpanded(true)
       setStatus("pending_review")
       setPassed("any")
       setRange(undefined)
@@ -215,49 +217,63 @@ export function ManagedExamRecords({ canGrade }: { canGrade: boolean }) {
             <Input
               aria-label="学员姓名或账号"
               placeholder="学员姓名或账号"
-              className="w-40"
+              className="w-40 max-sm:w-[calc(50%-0.25rem)]"
               value={learner}
               onChange={(e) => setLearner(e.target.value)}
             />
             <Input
               aria-label="考试名称"
               placeholder="考试名称"
-              className="w-40"
+              className="w-40 max-sm:w-[calc(50%-0.25rem)]"
               value={title}
               onChange={(e) => setTitle(e.target.value)}
             />
-            <ExamSelect
-              value={status}
-              options={statuses}
-              label="作答状态"
-              change={setStatus}
-            />
-            <ExamSelect
-              value={passed}
-              options={outcomes}
-              label="通过结果"
-              change={setPassed}
-            />
-            <Popover>
-              <PopoverTrigger
-                render={<Button variant="outline" type="button" />}
-                aria-label="开考日期范围"
-              >
-                <CalendarDays />
-                {range?.from
-                  ? format(range.from, "yyyy-MM-dd") +
-                    (range.to ? " 至 " + format(range.to, "yyyy-MM-dd") : "")
-                  : "开考日期范围"}
-              </PopoverTrigger>
-              <PopoverContent className="w-auto" align="start">
-                <Calendar
-                  mode="range"
-                  locale={zhCN}
-                  selected={range}
-                  onSelect={setRange}
-                />
-              </PopoverContent>
-            </Popover>
+            <Button
+              type="button"
+              variant="outline"
+              className="sm:hidden"
+              aria-expanded={expanded}
+              onClick={() => setExpanded(!expanded)}
+            >
+              {expanded ? "收起筛选" : "更多筛选"}
+              {!expanded &&
+                (status !== "any" || passed !== "any" || range?.from) &&
+                " · 已选"}
+            </Button>
+            <div className={expanded ? "contents" : "hidden sm:contents"}>
+              <ExamSelect
+                value={status}
+                options={statuses}
+                label="作答状态"
+                change={setStatus}
+              />
+              <ExamSelect
+                value={passed}
+                options={outcomes}
+                label="通过结果"
+                change={setPassed}
+              />
+              <Popover>
+                <PopoverTrigger
+                  render={<Button variant="outline" type="button" />}
+                  aria-label="开考日期范围"
+                >
+                  <CalendarDays />
+                  {range?.from
+                    ? format(range.from, "yyyy-MM-dd") +
+                      (range.to ? " 至 " + format(range.to, "yyyy-MM-dd") : "")
+                    : "开考日期范围"}
+                </PopoverTrigger>
+                <PopoverContent className="w-auto" align="start">
+                  <Calendar
+                    mode="range"
+                    locale={zhCN}
+                    selected={range}
+                    onSelect={setRange}
+                  />
+                </PopoverContent>
+              </Popover>
+            </div>
             <Button type="submit">查询</Button>
             <Button type="button" variant="outline" onClick={reset}>
               重置

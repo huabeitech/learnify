@@ -519,7 +519,7 @@ export function ExamEditor({
           )}
           {step === 0 && (
             <Card>
-              <CardHeader>
+              <CardHeader className="sr-only">
                 <CardTitle>基础信息</CardTitle>
               </CardHeader>
               <CardContent>

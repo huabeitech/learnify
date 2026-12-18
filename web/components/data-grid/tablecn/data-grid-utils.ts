@@ -599,7 +599,6 @@ export function getColumnPinningStyle<TData extends RowData>(
     insetInlineEnd:
       isPinned === "end" ? `${column.getAfter("end")}px` : undefined,
     position: isPinned ? "sticky" : "relative",
-    background: "var(--background)",
     width: column.getSize(),
     zIndex: isPinned ? 20 : undefined,
   }

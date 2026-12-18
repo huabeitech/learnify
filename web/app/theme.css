@@ -122,3 +122,28 @@
   --learner-tint: #192e52;
   --learner-control-border: #3d5275;
 }
+
+/* Keep workspace contrast independent of the learner portal. */
+.dashboard-shell {
+  --page-background: #f5f6f8;
+  --foreground: #202630;
+  --card-foreground: var(--foreground);
+  --muted: #f3f5f8;
+  --muted-foreground: #606b7b;
+  --border: #e4e8ef;
+  --nav-selected-text: #224fc2;
+  --nav-selected-bg: #edf3ff;
+}
+
+.dark .dashboard-shell {
+  --foreground: #f1f3f6;
+  --muted-foreground: #adb6c4;
+  --page-background: #111316;
+  --background: #1a1d21;
+  --card: var(--background);
+  --sidebar: var(--background);
+  --muted: #262a31;
+  --border: #343941;
+  --nav-selected-text: #9cbcff;
+  --nav-selected-bg: #213353;
+}

@@ -1,6 +1,5 @@
 "use client"
 
-import Image from "next/image"
 import Link from "next/link"
 import { useState, type ReactNode } from "react"
 import {
@@ -24,7 +23,7 @@ import {
   ListChecks,
   Network,
   ShieldCheck,
-  Sparkles,
+  FileUp,
   SquarePen,
   UsersRound,
   type LucideIcon,
@@ -38,7 +37,11 @@ import {
   canAccessDashboardPath,
   type DashboardUser,
 } from "@/lib/dashboard-menu"
-import { coursesURL, type Course } from "@/features/courses/api"
+import {
+  coursesURL,
+  formatCourseStats,
+  type Course,
+} from "@/features/courses/api"
 import { CourseCover } from "@/features/courses/media"
 import { Reader } from "@/features/courses/page"
 import { ExamOverview, ExamResults } from "@/features/exams/management/results"
@@ -67,50 +70,37 @@ type Summary = {
   schedule: Schedule[]
   events: Activity[]
 }
-const tones = {
-  blue: "bg-blue-50 text-blue-700 dark:bg-blue-950 dark:text-blue-300",
-  teal: "bg-teal-50 text-teal-700 dark:bg-teal-950 dark:text-teal-300",
-  violet:
-    "bg-violet-50 text-violet-700 dark:bg-violet-950 dark:text-violet-300",
-  orange:
-    "bg-orange-50 text-orange-800 dark:bg-orange-950 dark:text-orange-300",
-  sky: "bg-sky-50 text-sky-700 dark:bg-sky-950 dark:text-sky-300",
-}
 const eventStyles = {
-  exam: { tone: tones.blue, verb: "提交了" },
-  practice: { tone: tones.teal, verb: "完成了" },
-  course: { tone: tones.violet, verb: "报名了" },
+  exam: { icon: ClipboardCheck, verb: "提交了" },
+  practice: { icon: ListChecks, verb: "完成了" },
+  course: { icon: BookOpen, verb: "报名了" },
 }
-type Entry = [string, string, LucideIcon, keyof typeof tones]
+type Entry = [string, string, LucideIcon]
 const metrics: Record<string, Entry> = {
-  users: ["单位人员", "settings/departments", UsersRound, "blue"],
-  courses: ["课程总数", "courses", BookOpen, "teal"],
-  questions: ["题库试题", "exams/questions", LibraryBig, "violet"],
-  papers: ["试卷总数", "exams/papers", Files, "sky"],
-  practices: ["练习总数", "practices", ListChecks, "orange"],
-  exams: ["考试总数", "exams/list", ClipboardCheck, "blue"],
+  users: ["单位人员", "settings/departments", UsersRound],
+  courses: ["课程总数", "courses", BookOpen],
+  questions: ["题库试题", "exams/questions", LibraryBig],
+  papers: ["试卷总数", "exams/papers", Files],
+  practices: ["练习总数", "practices", ListChecks],
+  exams: ["考试总数", "exams/list", ClipboardCheck],
 }
 const shortcuts: Entry[] = [
-  ["新建课程", "courses?workbench=new", BookPlus, "blue"],
-  ["新建考试", "exams/list?workbench=new", ClipboardPenLine, "sky"],
-  ["新建练习", "practices?workbench=new", ListChecks, "teal"],
-  ["新建试卷", "exams/papers?workbench=new", FilePenLine, "orange"],
-  ["录入试题", "exams/questions?workbench=new", SquarePen, "sky"],
-  ["AI 导入试卷", "exams/paper-imports", Sparkles, "violet"],
-  ["组织架构", "settings/departments", Network, "blue"],
-  ["权限管理", "settings/permissions", ShieldCheck, "teal"],
+  ["新建课程", "courses?workbench=new", BookPlus],
+  ["新建考试", "exams/list?workbench=new", ClipboardPenLine],
+  ["新建练习", "practices?workbench=new", ListChecks],
+  ["新建试卷", "exams/papers?workbench=new", FilePenLine],
+  ["录入试题", "exams/questions?workbench=new", SquarePen],
+  ["AI 导入试卷", "exams/paper-imports", FileUp],
+  ["组织架构", "settings/departments", Network],
+  ["权限管理", "settings/permissions", ShieldCheck],
 ]
 const todos: Record<string, Entry> = {
-  pending: [
-    "待阅卷答卷",
-    "exams/records?workbench=pending",
-    ClipboardCheck,
-    "blue",
-  ],
-  closing: ["即将截止的考试", "exams/list?workbench=closing", Clock3, "orange"],
+  pending: ["待阅卷答卷", "exams/records?workbench=pending", ClipboardCheck],
+  closing: ["即将截止的考试", "exams/list?workbench=closing", Clock3],
 }
-const panel = "rounded-md bg-card text-card-foreground p-4 md:p-6"
-const focusRing = "focus-visible:outline-2 focus-visible:outline-ring"
+const panel = "rounded-md bg-card text-card-foreground p-4 md:p-5"
+const interactive =
+  "transition-colors hover:bg-muted/70 active:bg-muted focus-visible:outline-2 focus-visible:outline-ring motion-reduce:transition-none"
 
 function Block({
   title,
@@ -155,6 +145,11 @@ function timeLabel(at: string | null) {
   return format(date, isToday(date) ? "今天 HH:mm" : "M 月 d 日 HH:mm")
 }
 
+function ActivityIcon({ kind }: Pick<Activity, "kind">) {
+  const Icon = eventStyles[kind].icon
+  return <Icon aria-hidden className="size-4 shrink-0 text-muted-foreground" />
+}
+
 function eventTime(at: string) {
   const date = new Date(at)
   if (Math.abs(Date.now() - date.getTime()) < 60000) return "刚刚"
@@ -173,7 +168,9 @@ function ScheduleRow({
   open: () => void
 }) {
   const exam = row.kind === "exam"
-  const tone = exam ? tones.blue : tones.teal
+  const tone = exam
+    ? "bg-(--nav-selected-bg) text-(--nav-selected-text)"
+    : "bg-success/10 text-success"
   const percent = row.total ? Math.round((row.done * 100) / row.total) : 0
   const label = exam ? (results ? "查看成绩" : "查看详情") : "参与情况"
   return (
@@ -181,13 +178,13 @@ function ScheduleRow({
       type="button"
       onClick={open}
       className={cn(
-        focusRing,
+        interactive,
         "grid min-h-[88px] w-full cursor-pointer grid-cols-[48px_1fr_auto] items-center gap-x-4 gap-y-3 py-4 text-left md:grid-cols-[48px_minmax(0,1fr)_30%_auto]"
       )}
     >
       <span
         className={cn(
-          tone,
+          "bg-muted text-muted-foreground",
           "grid size-12 place-items-center rounded-md font-medium"
         )}
       >
@@ -198,7 +195,12 @@ function ScheduleRow({
           <span className="font-semibold wrap-anywhere md:text-base">
             {row.title}
           </span>
-          <span className={cn(tone, "rounded-sm px-2 py-0.5 text-xs")}>
+          <span
+            className={cn(
+              row.scheduled ? "bg-muted text-muted-foreground" : tone,
+              "rounded-sm px-2 py-0.5 text-xs"
+            )}
+          >
             {row.scheduled ? "待开放" : exam ? "开放中" : "进行中"}
           </span>
         </span>
@@ -230,7 +232,7 @@ function ScheduleRow({
               <span
                 className={cn(
                   "block h-full rounded-sm",
-                  exam ? "bg-blue-600" : "bg-teal-600"
+                  exam ? "bg-(--nav-selected-text)" : "bg-success"
                 )}
                 style={{ width: percent + "%" }}
               />
@@ -238,7 +240,7 @@ function ScheduleRow({
           </>
         )}
       </span>
-      <span className="col-start-3 row-start-1 md:col-start-4 md:ml-4 xl:ml-14">
+      <span className="col-start-3 row-start-1 md:col-start-4 md:ml-4 xl:ml-6">
         <ChevronRight className="size-4 md:hidden" />
         <span className="max-md:sr-only md:rounded-md md:border md:px-4 md:py-2">
           {label}
@@ -282,31 +284,28 @@ function Dashboard({
         <div
           className={cn(
             panel,
-            "grid grid-cols-3 gap-y-4 px-0 md:grid-cols-[repeat(auto-fit,minmax(110px,1fr))] md:divide-x md:px-0"
+            "grid grid-cols-3 gap-y-4 px-0 md:grid-cols-[repeat(auto-fit,minmax(110px,1fr))] md:px-2",
+            counts.length < 3 &&
+              "flex justify-start gap-8 px-5 py-3 md:px-5 md:py-3"
           )}
         >
-          {counts.map(([key, [label, path, Icon, tone]]) => (
+          {counts.map(([key, [label, path, Icon]]) => (
             <Link
               key={key}
               href={"/dashboard/" + path}
               className={cn(
-                focusRing,
-                "flex items-center justify-center gap-4"
+                interactive,
+                "flex items-center justify-center gap-3 rounded-sm"
               )}
             >
-              <span
-                className={cn(
-                  tones[tone],
-                  "hidden size-11 place-items-center rounded-md lg:grid"
-                )}
-              >
-                <Icon className="size-[22px]" />
+              <span className="hidden text-muted-foreground xl:block">
+                <Icon className="size-5" />
               </span>
-              <span className="text-center lg:min-w-20 lg:text-left">
+              <span className="text-center xl:min-w-20 xl:text-left">
                 <span className="text-[13px] text-muted-foreground md:text-sm">
                   {label}
                 </span>
-                <strong className="mt-1 block text-2xl leading-9 tabular-nums xl:text-3xl">
+                <strong className="mt-1 block text-xl leading-7 font-semibold tabular-nums xl:text-2xl">
                   {totals[key]?.toLocaleString()}
                 </strong>
               </span>
@@ -324,7 +323,10 @@ function Dashboard({
         {showSchedule && (
           <Block
             title="近期安排"
-            className="order-2 flex flex-col pb-2 md:pb-2 lg:order-1"
+            className={cn(
+              "order-2 flex flex-col pb-2 md:pb-2 lg:order-1",
+              !schedule.length && "lg:self-start"
+            )}
             extra={
               <span className="flex items-center gap-2 text-[13px] text-muted-foreground">
                 <CalendarDays className="size-4" />
@@ -352,29 +354,30 @@ function Dashboard({
           <Block
             title="快捷操作"
             className={cn(
-              "order-4 px-2 md:px-3 lg:order-2",
+              "order-4 lg:order-2",
+              actions.length < 4 && "lg:self-start",
               showSchedule ? "lg:col-start-2" : "lg:row-start-1",
               showCourses && !showSchedule && "lg:col-start-2"
             )}
           >
-            <nav aria-label="快捷操作" className="grid grid-cols-4 gap-y-3">
-              {actions.map(([label, path, Icon, tone]) => (
+            <nav
+              aria-label="快捷操作"
+              className={cn(
+                "grid grid-cols-4 gap-y-3",
+                actions.length < 4 && "grid-cols-1 gap-y-1"
+              )}
+            >
+              {actions.map(([label, path, Icon]) => (
                 <Link
                   key={path}
                   href={"/dashboard/" + path}
                   className={cn(
-                    focusRing,
-                    "flex flex-col items-center gap-2 py-1 text-xs xl:text-sm"
+                    interactive,
+                    "flex flex-col items-center gap-2 rounded-sm py-2 text-xs hover:text-(--nav-selected-text) xl:text-sm",
+                    actions.length < 4 && "flex-row px-2 text-sm"
                   )}
                 >
-                  <span
-                    className={cn(
-                      "grid size-10 place-items-center rounded-md",
-                      tones[tone]
-                    )}
-                  >
-                    <Icon className="size-5" />
-                  </span>
+                  <Icon className="size-5" strokeWidth={1.65} />
                   {label}
                 </Link>
               ))}
@@ -386,12 +389,13 @@ function Dashboard({
             title="最近课程"
             className={cn(
               "order-3 flex flex-col lg:col-start-1",
+              !courses.length && "lg:self-start",
               !showSchedule && "lg:row-start-1"
             )}
             extra={
               <Link
                 href="/dashboard/courses"
-                className="flex items-center gap-1 text-[13px] text-muted-foreground hover:text-primary"
+                className="flex items-center gap-1 text-[13px] text-muted-foreground hover:text-(--nav-selected-text)"
               >
                 全部课程
                 <ChevronRight className="size-4" />
@@ -400,45 +404,27 @@ function Dashboard({
           >
             {courses.length ? (
               <div className="grid gap-5 md:grid-cols-2">
-                {courses.map((c, index) => (
+                {courses.map((c) => (
                   <button
                     type="button"
                     key={c.id}
                     onClick={() => setCourse(c)}
                     className={cn(
-                      focusRing,
-                      "grid cursor-pointer grid-cols-[35%_1fr] items-center gap-3 text-left md:block"
+                      interactive,
+                      "grid min-w-0 cursor-pointer grid-cols-[28%_1fr] items-center gap-3 rounded-sm p-1 text-left md:block"
                     )}
                   >
-                    {c.coverUrl ? (
-                      <CourseCover
-                        source={c.coverUrl}
-                        className="aspect-[2/1] w-full"
-                      />
-                    ) : (
-                      <Image
-                        alt=""
-                        unoptimized
-                        width={440}
-                        height={220}
-                        src={
-                          index === 0
-                            ? "/workbench/mountain.svg"
-                            : "/workbench/coast.svg"
-                        }
-                        className="aspect-[2/1] w-full rounded-md"
-                      />
-                    )}
+                    <CourseCover
+                      source={c.coverUrl}
+                      className="aspect-[2/1] w-full bg-muted text-muted-foreground"
+                    />
                     <span className="flex items-center justify-between gap-1 md:mt-4">
                       <span>
                         <strong className="block font-semibold wrap-anywhere md:text-base">
                           {c.title}
                         </strong>
                         <span className="mt-1 block text-[13px] text-muted-foreground md:mt-2 md:text-sm">
-                          {c.lessonCount} 章　·　{c.learnerCount} 人学习
-                          <span className="hidden xl:inline">
-                            　·　{c.viewCount} 次查看
-                          </span>
+                          {c.lessonCount} 节 · {formatCourseStats(c)}
                         </span>
                       </span>
                       <ChevronRight className="size-4 shrink-0 text-muted-foreground" />
@@ -456,29 +442,33 @@ function Dashboard({
             className={cn(
               "contents lg:order-4 lg:flex lg:flex-col lg:gap-4",
               showSchedule && showCourses && "lg:col-start-2",
-              !showCourses && "lg:col-span-full"
+              (!showCourses || !showSchedule) && "lg:col-span-full"
             )}
           >
             {tasks.length > 0 && (
               <Block title="待办事项" className="order-1 pb-3 md:pb-3">
                 <div className="divide-y">
-                  {tasks.map(([key, [label, path, Icon, tone]]) => (
+                  {tasks.map(([key, [label, path, Icon]]) => (
                     <Link
                       href={"/dashboard/" + path}
                       key={key}
                       className={cn(
-                        focusRing,
+                        interactive,
                         "flex min-h-11 items-center gap-3"
                       )}
                     >
-                      <span className={cn(tones[tone], "bg-transparent!")}>
+                      <span className="text-muted-foreground">
                         <Icon className="size-[18px]" />
                       </span>
                       {label}
                       <strong
                         className={cn(
-                          tones[tone],
-                          "ml-auto bg-transparent! text-base"
+                          "ml-auto text-base tabular-nums",
+                          !totals[key]
+                            ? "text-muted-foreground"
+                            : key === "closing"
+                              ? "text-(--warning-foreground)"
+                              : "text-(--nav-selected-text)"
                         )}
                       >
                         {totals[key]}
@@ -500,14 +490,7 @@ function Dashboard({
                       key={i}
                       className="flex min-h-11 items-center gap-2 py-1.5"
                     >
-                      <span
-                        className={cn(
-                          "grid size-8 shrink-0 place-items-center rounded-md",
-                          eventStyles[event.kind].tone
-                        )}
-                      >
-                        {event.name.slice(-1) || "学"}
-                      </span>
+                      <ActivityIcon kind={event.kind} />
                       <div className="flex min-w-0 flex-1 flex-wrap items-center justify-between gap-1 text-[13px]">
                         <span className="wrap-anywhere">
                           {event.name || "学员"}{" "}

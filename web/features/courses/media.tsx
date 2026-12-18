@@ -104,7 +104,7 @@ export function CourseCover({
           src={url}
         />
       ) : (
-        <BookOpen aria-hidden />
+        <BookOpen aria-hidden className="course-cover-placeholder" />
       )}
     </span>
   )
