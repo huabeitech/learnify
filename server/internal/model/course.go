@@ -75,12 +75,14 @@ type CourseChapter struct {
 
 // CourseEnrollment records a learner's enrollment in a course.
 type CourseEnrollment struct {
-	ID             uint64 `gorm:"primaryKey"`
-	OrganizationID uint64 `gorm:"not null;index:idx_course_learning_owner"`
-	UserID         string `gorm:"type:uuid;not null;index:idx_course_learning_owner;uniqueIndex:uk_course_enrollment_user_course"`
-	CourseID       uint64 `gorm:"not null;uniqueIndex:uk_course_enrollment_user_course"`
-	CreatedAt      time.Time
-	UpdatedAt      time.Time
+	ID                  uint64 `gorm:"primaryKey"`
+	OrganizationID      uint64 `gorm:"not null;index:idx_course_learning_owner"`
+	UserID              string `gorm:"type:uuid;not null;index:idx_course_learning_owner;uniqueIndex:uk_course_enrollment_user_course"`
+	CourseID            uint64 `gorm:"not null;uniqueIndex:uk_course_enrollment_user_course"`
+	LastOpenedChapterID *uint64
+	LastOpenedAt        *time.Time
+	CreatedAt           time.Time
+	UpdatedAt           time.Time
 }
 
 // CourseReadingPosition is scoped to the learner's enrollment and source revision.

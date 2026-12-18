@@ -153,6 +153,7 @@ func NewRouter() http.Handler {
 			courseLearning.GET("/"+scope+"/:id/cover", handle(training.LearningCover(scope)))
 		}
 		courseLearning.POST("/library/:id/join", handle(training.JoinCourse))
+		courseLearning.POST("/learning/:id/chapters/:chapter/open", handle(training.OpenChapter))
 		courseLearning.PUT(
 			"/learning/:id/chapters/:chapter/position",
 			handle(training.SaveReadingPosition),

@@ -143,6 +143,7 @@ export function CourseReader({
   navigationHost,
   initialLessonId,
   onLessonChange,
+  onLessonOpen,
 }: {
   title: string
   lessons: Lesson[]
@@ -152,6 +153,7 @@ export function CourseReader({
   navigationHost?: HTMLElement | null
   initialLessonId?: number
   onLessonChange?: (id: number) => void
+  onLessonOpen?: (id: number) => void
 }) {
   const viewportRef = useRef<HTMLDivElement>(null)
   const header = useRef<HTMLElement>(null)
@@ -410,12 +412,12 @@ export function CourseReader({
               <LessonPreview
                 key={`lesson-${id}`}
                 lesson={lesson}
+                onOpen={onLessonOpen}
                 pdfUrl={pdfUrl?.(lesson.id)}
                 position={positions[lesson.id] ?? lesson.position}
                 onPosition={(next) =>
                   setPositions((old) => ({ ...old, [lesson.id]: next }))
                 }
-
                 reading
                 frameRef={contentFrame}
                 onOutlineChange={setOutline}

@@ -65,7 +65,7 @@ func (s *Service) learningList(
 			course = course.Where(c.Status.Eq(model.CourseStatusListed))
 		}
 		enrollments, total, err = e.Where(e.UserID.Eq(s.User), gen.Exists(course)).
-			Order(e.CreatedAt.Desc(), e.ID.Desc()).
+			Order(e.LastOpenedAt.IsNull(), e.LastOpenedAt.Desc(), e.CreatedAt.Desc(), e.ID.Desc()).
 			FindByPage(page.Offset(), page.PageSize)
 		for _, row := range enrollments {
 			ids = append(ids, row.CourseID)
@@ -195,7 +195,7 @@ func (s *Service) learningDetail(scope string, id uint64) (dto.LearningDetail, e
 		}
 	}
 	if scope == "learning" && row != nil {
-		if err := s.readingPositions(&out, row.ID); err != nil {
+		if err := s.readingPositions(&out, row); err != nil {
 			return out, err
 		}
 	}
@@ -240,13 +240,21 @@ func (s *Service) LearningCover(scope string, id uint64) (io.ReadCloser, error) 
 	return loc.Open(s.DB.Statement.Context)
 }
 
-func (s *Service) LearningPDF(id, chapter uint64) (*model.Attachment, error) {
+func (s *Service) learningChapterQuery(id, chapter uint64) (repositories.ICourseChapterDo, error) {
 	course, _, err := s.learningCourse("learning", id)
 	if err != nil {
 		return nil, err
 	}
 	l := s.Q.CourseChapter
-	return s.coursePDF(l.Where(l.CourseID.Eq(course.ID), l.ID.Eq(chapter), l.IsDraft.Is(false)))
+	return l.Where(l.CourseID.Eq(course.ID), l.ID.Eq(chapter), l.IsDraft.Is(false)), nil
+}
+
+func (s *Service) LearningPDF(id, chapter uint64) (*model.Attachment, error) {
+	query, err := s.learningChapterQuery(id, chapter)
+	if err != nil {
+		return nil, err
+	}
+	return s.coursePDF(query)
 }
 
 func (s *Service) JoinCourse(courseID uint64) (uint64, error) {

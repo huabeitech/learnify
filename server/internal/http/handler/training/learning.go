@@ -35,6 +35,7 @@ func LearningList(c *gin.Context) error {
 	}
 	return httpx.WriteJSON(c, result)
 }
+
 func LearningDetail(scope string) func(c *gin.Context) error {
 	return func(c *gin.Context) error {
 		id, _ := httpx.GetPathUint64(c, "id")
@@ -45,6 +46,7 @@ func LearningDetail(scope string) func(c *gin.Context) error {
 		return httpx.WriteJSON(c, result)
 	}
 }
+
 func RecordCourseView(scope string) func(c *gin.Context) error {
 	return func(c *gin.Context) error {
 		id, err := httpx.GetPathUint64(c, "id")
@@ -72,15 +74,31 @@ func LearningCover(scope string) func(c *gin.Context) error {
 		return httpx.Stream(c, 200, "image/jpeg", file)
 	}
 }
+
+func chapterIDs(c *gin.Context) (uint64, uint64, error) {
+	id, err := httpx.GetPathUint64(c, "id")
+	if err != nil || id == 0 {
+		return 0, 0, httpx.NewError(httpx.CodeInvalidParam, "报名记录参数无效")
+	}
+	chapter, err := httpx.GetPathUint64(c, "chapter")
+	if err != nil || chapter == 0 {
+		return 0, 0, httpx.NewError(httpx.CodeInvalidParam, "章节参数无效")
+	}
+	return id, chapter, nil
+}
+
 func LearningPDF(c *gin.Context) error {
-	id, _ := httpx.GetPathUint64(c, "id")
-	chapter, _ := httpx.GetPathUint64(c, "chapter")
+	id, chapter, err := chapterIDs(c)
+	if err != nil {
+		return err
+	}
 	file, err := newTrainingService(c).LearningPDF(id, chapter)
 	if err != nil {
 		return err
 	}
 	return streamCourseFile(c, file)
 }
+
 func JoinCourse(c *gin.Context) error {
 	id, _ := httpx.GetPathUint64(c, "id")
 	result, err := newTrainingService(c).JoinCourse(id)
@@ -89,6 +107,7 @@ func JoinCourse(c *gin.Context) error {
 	}
 	return httpx.WriteJSON(c, result)
 }
+
 func HomeSchedule(c *gin.Context) error {
 	data, err := newTrainingService(c).HomeSchedule()
 	if err != nil {
@@ -96,6 +115,7 @@ func HomeSchedule(c *gin.Context) error {
 	}
 	return httpx.WriteJSON(c, data)
 }
+
 func HomeCourses(c *gin.Context) error {
 	data, err := newTrainingService(c).HomeCourses()
 	if err != nil {
@@ -104,18 +124,28 @@ func HomeCourses(c *gin.Context) error {
 	return httpx.WriteJSON(c, data)
 }
 
+func OpenChapter(c *gin.Context) error {
+	id, chapter, err := chapterIDs(c)
+	if err != nil {
+		return err
+	}
+	if err := newTrainingService(c).OpenChapter(id, chapter); err != nil {
+		return err
+	}
+	return httpx.WriteJSON(c, nil)
+}
+
 func SaveReadingPosition(c *gin.Context) error {
-	id, _ := httpx.GetPathUint64(c, "id")
-	chapter, _ := httpx.GetPathUint64(c, "chapter")
-	if id == 0 || chapter == 0 {
-		return httpx.NewError(httpx.CodeInvalidParam, "课程参数无效")
+	id, chapter, err := chapterIDs(c)
+	if err != nil {
+		return err
 	}
 	var in dto.ReadingPosition
-	if e := params.ReadJSON(c, &in); e != nil {
-		return e
+	if err := params.ReadJSON(c, &in); err != nil {
+		return err
 	}
-	if e := newTrainingService(c).SaveReadingPosition(id, chapter, in); e != nil {
-		return e
+	if err := newTrainingService(c).SaveReadingPosition(id, chapter, in); err != nil {
+		return err
 	}
 	return httpx.WriteJSON(c, nil)
 }

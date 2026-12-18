@@ -24,9 +24,15 @@ type Enrollment = {
   departmentName: string
   title: string
   enrolledAt: string
+  lastOpenedChapterTitle?: string
+  lastOpenedAt?: string
 }
 
 const recordsURL = "/training/course-enrollments"
+function formatTime(value?: string) {
+  return value ? format(new Date(value), "yyyy-MM-dd HH:mm") : "—"
+}
+
 const columns: DataGridColumn<Enrollment>[] = [
   {
     id: "avatar",
@@ -59,8 +65,21 @@ const columns: DataGridColumn<Enrollment>[] = [
     id: "enrolledAt",
     header: "报名时间",
     size: 170,
+    accessorFn: (record) => formatTime(record.enrolledAt),
+  },
+  {
+    id: "lastOpenedChapterTitle",
+    header: "最近打开章节",
+    size: 220,
     accessorFn: (record) =>
-      format(new Date(record.enrolledAt), "yyyy-MM-dd HH:mm"),
+      record.lastOpenedChapterTitle ||
+      (record.lastOpenedAt ? "章节已删除" : "暂无记录"),
+  },
+  {
+    id: "lastOpenedAt",
+    header: "最近打开时间",
+    size: 170,
+    accessorFn: (record) => formatTime(record.lastOpenedAt),
   },
 ]
 

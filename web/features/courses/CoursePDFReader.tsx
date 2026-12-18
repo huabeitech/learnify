@@ -140,6 +140,7 @@ export default function CoursePDFReader({
   positionURL,
   attachmentId,
   onPosition,
+  onLoaded,
 }: {
   url: string
   retry: () => void
@@ -147,6 +148,7 @@ export default function CoursePDFReader({
   focusPage?: number
   position?: ReadingPosition
   onPosition?: (next: ReadingPosition) => void
+  onLoaded?: () => void
   positionURL?: string
   attachmentId?: number
 }) {
@@ -409,6 +411,7 @@ export default function CoursePDFReader({
                 }
                 pending.current = true
                 setPdf(doc)
+                onLoaded?.()
               }}
               onPassword={() => setLocked(true)}
               loading={<CoursePDFLoading />}

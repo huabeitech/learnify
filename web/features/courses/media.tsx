@@ -114,6 +114,7 @@ export function CoursePDFAttachment({
   filename,
   editing = false,
   onPosition,
+  onLoaded,
   position,
   positionURL,
   attachmentId,
@@ -122,6 +123,7 @@ export function CoursePDFAttachment({
   filename?: string
   editing?: boolean
   onPosition?: (next: ReadingPosition) => void
+  onLoaded?: () => void
   position?: ReadingPosition
   positionURL?: string
   attachmentId?: number
@@ -154,6 +156,7 @@ export function CoursePDFAttachment({
     <CoursePDFReader
       key={url}
       onPosition={onPosition}
+      onLoaded={onLoaded}
       position={position}
       positionURL={positionURL}
       attachmentId={attachmentId}

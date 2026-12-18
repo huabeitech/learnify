@@ -26,12 +26,14 @@ type CourseListItem struct {
 }
 
 type CourseEnrollmentRecord struct {
-	ID             uint64    `json:"id"`
-	Avatar         string    `json:"avatar"`
-	Name           string    `json:"name"`
-	DepartmentName string    `json:"departmentName"`
-	Title          string    `json:"title"`
-	EnrolledAt     time.Time `json:"enrolledAt"`
+	ID                     uint64     `json:"id"`
+	Avatar                 string     `json:"avatar"`
+	Name                   string     `json:"name"`
+	DepartmentName         string     `json:"departmentName"`
+	Title                  string     `json:"title"`
+	EnrolledAt             time.Time  `json:"enrolledAt"`
+	LastOpenedAt           *time.Time `json:"lastOpenedAt,omitempty"`
+	LastOpenedChapterTitle string     `json:"lastOpenedChapterTitle,omitempty"`
 }
 
 type CourseEnrollmentFilter struct {

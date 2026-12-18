@@ -36,8 +36,17 @@ func (s *Service) CourseEnrollments(
 	if err != nil || int64(page.Offset()) >= total {
 		return result, err
 	}
-	err = query.Select(e.ID, u.AvatarURL.As("avatar"), u.DisplayName.As("name"),
-		d.Name.As("department_name"), c.Title, e.CreatedAt.As("enrolled_at")).
+	chapter := s.Q.CourseChapter
+	err = query.LeftJoin(chapter,
+		chapter.ID.EqCol(e.LastOpenedChapterID),
+		chapter.CourseID.EqCol(e.CourseID),
+		chapter.OrganizationID.EqCol(e.OrganizationID),
+		chapter.IsDraft.Is(false),
+	).Select(
+		e.ID, u.AvatarURL.As("avatar"), u.DisplayName.As("name"),
+		d.Name.As("department_name"), c.Title, e.CreatedAt.As("enrolled_at"),
+		chapter.Title.As("last_opened_chapter_title"), e.LastOpenedAt,
+	).
 		Order(e.CreatedAt.Desc(), e.ID.Desc()).
 		Offset(page.Offset()).Limit(page.PageSize).Scan(&result.Items)
 	return result, err
