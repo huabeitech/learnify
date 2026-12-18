@@ -46,7 +46,7 @@ func (s *Service) Workbench(can func(string) bool) (dto.Workbench, error) {
 		}
 		rows, err := c.Where(c.Status.Eq(model.CourseStatusListed)).
 			Order(c.PublishedAt.Desc(), c.ID.Desc()).
-			Limit(2).
+			Limit(6).
 			Find()
 		if err != nil {
 			return out, err

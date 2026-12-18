@@ -389,7 +389,7 @@ function Dashboard({
             title="最近课程"
             className={cn(
               "order-3 flex flex-col lg:col-start-1",
-              !courses.length && "lg:self-start",
+              courses.length <= 3 && "lg:self-start",
               !showSchedule && "lg:row-start-1"
             )}
             extra={
@@ -403,7 +403,7 @@ function Dashboard({
             }
           >
             {courses.length ? (
-              <div className="grid gap-5 md:grid-cols-2">
+              <div className="grid grid-cols-2 gap-x-3 gap-y-4 md:grid-cols-3 md:gap-x-4">
                 {courses.map((c) => (
                   <button
                     type="button"
@@ -411,23 +411,29 @@ function Dashboard({
                     onClick={() => setCourse(c)}
                     className={cn(
                       interactive,
-                      "grid min-w-0 cursor-pointer grid-cols-[28%_1fr] items-center gap-3 rounded-sm p-1 text-left md:block"
+                      "group flex min-w-0 cursor-pointer flex-col rounded-md text-left"
                     )}
                   >
                     <CourseCover
                       source={c.coverUrl}
-                      className="aspect-[2/1] w-full bg-muted text-muted-foreground"
+                      className="aspect-[2/1] max-h-32 w-full bg-muted text-muted-foreground md:aspect-[5/2]"
                     />
-                    <span className="flex items-center justify-between gap-1 md:mt-4">
-                      <span>
-                        <strong className="block font-semibold wrap-anywhere md:text-base">
-                          {c.title}
-                        </strong>
-                        <span className="mt-1 block text-[13px] text-muted-foreground md:mt-2 md:text-sm">
-                          {c.lessonCount} 节 · {formatCourseStats(c)}
+                    <span className="mt-2 block w-full">
+                      <strong
+                        title={c.title}
+                        className="block truncate font-medium group-hover:text-(--nav-selected-text)"
+                      >
+                        {c.title}
+                      </strong>
+                      <span className="mt-1 block text-xs text-muted-foreground tabular-nums">
+                        {c.lessonCount} 节 ·{" "}
+                        <span className="hidden xl:inline">
+                          {formatCourseStats(c)}
+                        </span>
+                        <span className="xl:hidden">
+                          {c.learnerCount} 人学习
                         </span>
                       </span>
-                      <ChevronRight className="size-4 shrink-0 text-muted-foreground" />
                     </span>
                   </button>
                 ))}

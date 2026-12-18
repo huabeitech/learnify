@@ -77,3 +77,26 @@ func TestWorkbenchScope(t *testing.T) {
 		t.Fatal(restricted, err)
 	}
 }
+
+func TestWorkbenchRecentCourses(t *testing.T) {
+	f := newExamTestSetup(t)
+	for _, title := range []string{"一", "二", "三", "四", "五", "六", "七", "草稿"} {
+		draft, err := f.svc.SaveCourseDraft(0, dto.CourseDraftInput{
+			Title: title, Summary: "课程摘要",
+			Lessons: []dto.CourseLessonInput{{Kind: enums.LessonKindText, Title: "第一章", Content: "内容"}},
+		}, nil, nil)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if title != "草稿" {
+			if err := f.svc.PublishCourse(draft.CourseID, draft.UpdatedAt); err != nil {
+				t.Fatal(err)
+			}
+		}
+	}
+	var out dto.Workbench
+	f.call("GET", "/api/v1/org/training/workbench", f.token, "", httpx.CodeOK, &out)
+	if len(out.Courses) != 6 || out.Courses[0].Title != "七" || out.Courses[5].Title != "二" {
+		t.Fatal(out.Courses)
+	}
+}
