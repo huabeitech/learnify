@@ -57,7 +57,6 @@ export function QuestionAnswer({
   })
   const multiple = item.question.kind === QuestionKind.MultipleChoice
   const exam = mode === "exam"
-  const instant = exam
   const disabled = busy || locked || formState.isSubmitting
 
   async function save(selected: number[]) {
@@ -78,7 +77,7 @@ export function QuestionAnswer({
       id={formId}
       className="flex flex-col gap-3"
       onSubmit={(event) => {
-        if (instant) {
+        if (exam) {
           event.preventDefault()
           return
         }
@@ -146,7 +145,7 @@ export function QuestionAnswer({
                     field.onChange(selected)
                     onDraft(selected)
                     setError("")
-                    if (instant) void save(selected)
+                    if (exam) void save(selected)
                   }
 
                   const optionClass = cn(
@@ -235,11 +234,6 @@ export function QuestionAnswer({
               </FieldGroup>
               <FieldError id={`${prefix}-error`} errors={[fieldState.error]} />
             </FieldSet>
-            {busy && instant && !exam && (
-              <p role="status" className="text-sm text-muted-foreground">
-                正在保存答案…
-              </p>
-            )}
             {error && (
               <Alert variant="destructive">
                 <AlertDescription>{error}</AlertDescription>
@@ -251,14 +245,13 @@ export function QuestionAnswer({
                   role="status"
                   className="flex items-center gap-1.5 text-sm text-muted-foreground"
                 >
-                  {failedDraft && "答案待保存"}
+                  答案待保存
                 </div>
-                {failedDraft && !locked && !busy && (
+                {!disabled && (
                   <Button
                     className="min-h-11"
                     variant="outline"
                     type="button"
-                    disabled={disabled}
                     onClick={() => void save(field.value)}
                   >
                     重试保存
