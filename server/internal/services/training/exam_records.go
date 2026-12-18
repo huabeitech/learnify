@@ -28,10 +28,7 @@ func (s *Service) ExamRecords(
 	case "manual":
 		query = query.Where(a.SubmitType.Eq(string(enums.ExamSubmitTypeManual)))
 	case "timeout":
-		query = query.Where(
-			a.Where(a.SubmitType.Eq(string(enums.ExamSubmitTypeTimeout))).
-				Or(active, a.DeadlineAt.Lte(now)),
-		)
+		query = query.Where(a.SubmitType.Eq(string(enums.ExamSubmitTypeTimeout)))
 	}
 	total, err := query.Count()
 	out := dto.NewPageResult[dto.LearnerExamRecord](nil, total)
@@ -49,11 +46,8 @@ func (s *Service) ExamRecords(
 	for i := range out.Items {
 		r := &out.Items[i]
 		r.PendingReview = r.Status == enums.ExamAttemptStatusSubmitted && r.Score == nil
-		// An expired attempt cannot resume while the scheduled settlement is pending.
-		if r.Status == enums.ExamAttemptStatusInProgress && !r.DeadlineAt.After(now) {
-			timeout := enums.ExamSubmitTypeTimeout
-			r.Status, r.SubmitType = enums.ExamAttemptStatusSubmitted, &timeout
-		}
+		r.AwaitingAutoSubmit = r.Status == enums.ExamAttemptStatusInProgress &&
+			!r.DeadlineAt.After(now)
 		if r.EndAt == nil || r.EndAt.After(now) {
 			r.Score, r.Passed = nil, nil
 		}

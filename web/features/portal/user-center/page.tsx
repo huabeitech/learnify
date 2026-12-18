@@ -4,15 +4,7 @@ import { dialog } from "@/components/dialog"
 import { Suspense, useEffect, useState, type ReactNode } from "react"
 import Link from "next/link"
 import { useRouter } from "next/navigation"
-import {
-  BookOpenCheck,
-  Building2,
-  History,
-  FileCheck2,
-  House,
-  Star,
-  UserRound,
-} from "lucide-react"
+import { Building2, History, FileCheck2, House, UserRound } from "lucide-react"
 import { useAccount } from "@/components/account-provider"
 import { Button } from "@/components/ui/button"
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar"
@@ -22,12 +14,6 @@ import {
   CardTitle,
   CardDescription,
 } from "@/components/ui/card"
-import {
-  Empty,
-  EmptyHeader,
-  EmptyTitle,
-  EmptyMedia,
-} from "@/components/ui/empty"
 import { Skeleton } from "@/components/ui/skeleton"
 import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/ui/tabs"
 import { cn } from "@/lib/utils"
@@ -54,18 +40,6 @@ const pages = [
     label: "考试记录",
     icon: FileCheck2,
     section: "exam-records",
-  },
-  {
-    href: "/learn/user/mistakes",
-    label: "错题本",
-    icon: BookOpenCheck,
-    section: "mistakes",
-  },
-  {
-    href: "/learn/user/favorites",
-    label: "试题收藏",
-    icon: Star,
-    section: "favorites",
   },
   {
     href: "/learn/user/profile",
@@ -160,7 +134,6 @@ export function PortalUserCenterPage({
   const activeSection = isProfile ? "profile" : section
   const current = pages.find((page) => page.section === activeSection)!
   const name = profile?.displayName.trim() || profile?.username || "用户"
-  const Icon = current.icon
 
   return (
     <div
@@ -211,7 +184,7 @@ export function PortalUserCenterPage({
         </Card>
         <nav
           aria-label="个人中心"
-          className="portal-user-nav flex justify-between gap-0 overflow-x-auto rounded-md bg-background px-1 py-1.5 min-[390px]:gap-1 min-[390px]:px-2 md:grid md:grid-cols-3 md:gap-1 md:p-2.5 xl:grid-cols-1"
+          className="portal-user-nav flex justify-between gap-0 overflow-x-auto rounded-md bg-background px-1 py-1.5 min-[390px]:gap-1 min-[390px]:px-2 md:grid md:grid-cols-4 md:gap-1 md:p-2.5 xl:grid-cols-1"
         >
           {pages.map(({ href, label, icon: Icon, section: target }) => (
             <Link
@@ -328,16 +301,7 @@ export function PortalUserCenterPage({
                   setBusy={setBusy}
                   setDirty={setDirty}
                 />
-              ) : (
-                <Empty className="min-h-64">
-                  <EmptyHeader>
-                    <EmptyMedia variant="icon">
-                      <Icon aria-hidden="true" />
-                    </EmptyMedia>
-                    <EmptyTitle>暂未开放</EmptyTitle>
-                  </EmptyHeader>
-                </Empty>
-              )}
+              ) : null}
             </UserCenterContent>
           </Tabs>
         )}

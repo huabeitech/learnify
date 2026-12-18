@@ -14,6 +14,7 @@ export type ExamRecord = ExamAttempt & {
   startedAt: string
   deadlineAt: string
   totalScore: number
+  awaitingAutoSubmit: boolean
 }
 
 const dateTime = new Intl.DateTimeFormat("zh-CN", {
@@ -60,30 +61,36 @@ export function ExamRecordGrid({
       header: "状态",
       size: 100,
       accessorFn: (r) =>
-        r.status === "in_progress"
-          ? "考试中"
-          : r.submitType === "timeout"
-            ? "已自动交卷"
-            : "已交卷",
+        r.awaitingAutoSubmit
+          ? "考试已截止"
+          : r.status === "in_progress"
+            ? "考试中"
+            : r.submitType === "timeout"
+              ? "已自动交卷"
+              : "已交卷",
     },
     {
       id: "result",
       header: "考试结果",
       size: 220,
       accessorFn: (r) =>
-        r.status === "in_progress"
-          ? `本次截止 ${dateTime.format(new Date(r.deadlineAt))}`
-          : r.pendingReview
-            ? "待阅卷"
-            : r.score === null
-              ? "整场结束后公布成绩"
-              : `${r.score} / ${r.totalScore} 分 · ${r.passed ? "已通过" : "未通过"}`,
+        r.awaitingAutoSubmit
+          ? "等待自动交卷"
+          : r.status === "in_progress"
+            ? `本次截止 ${dateTime.format(new Date(r.deadlineAt))}`
+            : r.pendingReview
+              ? "待阅卷"
+              : r.score === null
+                ? "整场结束后公布成绩"
+                : `${r.score} / ${r.totalScore} 分 · ${r.passed ? "已通过" : "未通过"}`,
     },
     dataGridActionsColumn<ExamRecord>((r) => {
+      const label = `${r.title}，第 ${r.attemptNo} 次考试`
+      if (r.awaitingAutoSubmit) return { label, items: [] }
       const active = r.status === "in_progress"
       const href = `/learn/exams/${r.examId}/attempt?attemptId=${r.id}`
       return {
-        label: `${r.title}，第 ${r.attemptNo} 次考试`,
+        label,
         items: [
           {
             label: active

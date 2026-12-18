@@ -224,7 +224,7 @@ function ScheduleRow({
           <>
             <span className="flex justify-between gap-1 tabular-nums">
               <span className="text-muted-foreground">
-                {exam ? "已交卷" : "已完成"} {row.done} / {row.total} 人
+                {exam ? "已交卷" : "已完成一次"} {row.done} / {row.total} 人
               </span>
               <span>{row.total ? percent + "%" : "—"}</span>
             </span>
@@ -527,7 +527,6 @@ function Dashboard({
           row={{
             id: Number(item.id),
             title: item.title,
-            count: item.questions,
           }}
           close={() => setItem(undefined)}
         />

@@ -350,6 +350,19 @@ func TestLearnerExamAPI(t *testing.T) {
 	closed := time.Now().Add(-time.Second)
 	_, err = a.Where(a.ID.Eq(detail.Active.ID)).UpdateSimple(a.DeadlineAt.Value(closed))
 	check(err)
+	waiting := readRecords(token, "?pageSize=1")
+	if waiting.Total != 2 || len(waiting.Items) != 1 ||
+		waiting.Items[0].ID != detail.Active.ID || !waiting.Items[0].AwaitingAutoSubmit ||
+		waiting.Items[0].Status != enums.ExamAttemptStatusInProgress ||
+		waiting.Items[0].SubmitType != nil || waiting.Items[0].SubmittedAt != nil ||
+		waiting.Items[0].PendingReview {
+		t.Fatalf("expected a record awaiting automatic submission: %+v", waiting)
+	}
+	for _, status := range []string{"in_progress", "timeout"} {
+		if filtered := readRecords(token, "?status="+status); filtered.Total != 0 {
+			t.Fatalf("unsettled attempt included in %s: %+v", status, filtered)
+		}
+	}
 	secondPosition := `{"currentPaperItemId":` + strconv.FormatUint(
 		detail.Active.Items[0].ID,
 		10,
@@ -377,7 +390,9 @@ func TestLearnerExamAPI(t *testing.T) {
 		t.Fatalf("unexpected paged results: %+v", result)
 	}
 	automatic := readRecords(token, "?status=timeout")
-	if automatic.Total != 1 || automatic.Items[0].Score == nil || *automatic.Items[0].Score != 0 {
+	if automatic.Total != 1 || len(automatic.Items) != 1 ||
+		automatic.Items[0].AwaitingAutoSubmit || automatic.Items[0].Score == nil ||
+		*automatic.Items[0].Score != 0 {
 		t.Fatalf("unexpected automatic submission: %+v", automatic)
 	}
 

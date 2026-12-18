@@ -67,10 +67,11 @@ type LearnerExamStart struct {
 
 type LearnerExamRecord struct {
 	ExamAttemptSummary
-	ExamID     string     `json:"examId"`
-	Title      string     `json:"title"`
-	TotalScore *int       `json:"totalScore"`
-	EndAt      *time.Time `json:"-"`
+	ExamID             string     `json:"examId"`
+	Title              string     `json:"title"`
+	TotalScore         *int       `json:"totalScore"`
+	AwaitingAutoSubmit bool       `json:"awaitingAutoSubmit"`
+	EndAt              *time.Time `json:"-"`
 }
 
 type LearnerExamResults struct {

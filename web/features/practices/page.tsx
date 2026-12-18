@@ -42,7 +42,7 @@ export function Roster({
   row,
   close,
 }: {
-  row: Pick<Practice, "id" | "title" | "count">
+  row: Pick<Practice, "id" | "title">
   close: () => void
 }) {
   const list = useDashboardPagedList<Member, RosterData>(
@@ -51,7 +51,7 @@ export function Roster({
   const data = list.data
   const rate = data?.eligible
     ? Math.round((100 * data.completed) / data.eligible)
-    : 0
+    : null
   return (
     <ProjectDialog
       open
@@ -74,7 +74,7 @@ export function Roster({
                 ["当前可参与", data.eligible],
                 ["未开始", data.notStarted],
                 ["进行中", data.inProgress],
-                ["已完成", data.completed],
+                ["已完成一次", data.completed],
               ] as const
             ).map(([label, count]) => (
               <div key={label}>
@@ -83,15 +83,18 @@ export function Roster({
               </div>
             ))}
           </dl>
-          <label className="flex flex-wrap items-center gap-2">
+          <div className="flex flex-wrap items-center gap-2">
             当前完成率
-            <progress
-              value={Math.min(100, rate)}
-              max={100}
-              className="min-w-20 flex-1 accent-primary"
-            />
-            {rate}%
-          </label>
+            {rate !== null && (
+              <progress
+                aria-label="当前完成率"
+                value={rate}
+                max={100}
+                className="min-w-20 flex-1 accent-primary"
+              />
+            )}
+            {rate === null ? "—" : `${rate}%`}
+          </div>
         </div>
       )}
       <DashboardListPage
@@ -114,14 +117,21 @@ export function Roster({
             label: "状态",
             render: (m) => (
               <Badge variant="outline">
-                {m.completedAt ? "已完成" : m.startedAt ? "进行中" : "未开始"}
+                {m.completedAt
+                  ? "已完成一次"
+                  : m.startedAt
+                    ? "进行中"
+                    : "未开始"}
               </Badge>
             ),
           },
           {
             key: "answered",
-            label: "已答",
-            render: (m) => `${m.answered} / ${row.count}`,
+            label: "作答题数",
+            render: (m) =>
+              m.completedAt
+                ? `首次完成 ${m.answered} 题`
+                : `已答 ${m.answered} 题`,
           },
           {
             key: "correct",
@@ -133,7 +143,7 @@ export function Roster({
           },
           {
             key: "completed",
-            label: "完成时间",
+            label: "首次完成时间",
             render: (m) => (m.completedAt ? deadline(m.completedAt) : "—"),
           },
         ]}
