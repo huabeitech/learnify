@@ -17,6 +17,7 @@ export type LearnerAnswer =
   | { text: string; optionIds?: never; blanks?: never }
 
 export type Question<T = string> = {
+  allowShuffle?: boolean
   blankIds?: string[]
   answerKey?: AnswerKey<T>
   id: string

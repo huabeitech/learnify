@@ -47,7 +47,7 @@ func TestWorkbenchScope(t *testing.T) {
 	}
 	var out dto.Workbench
 	f.call("GET", path, f.token, "", httpx.CodeOK, &out)
-	if out.Totals["users"] != 2 || out.Totals["questions"] != 1 || out.Totals["closing"] != 1 ||
+	if out.Totals["users"] != 3 || out.Totals["questions"] != 1 || out.Totals["closing"] != 1 ||
 		len(out.Schedule) != 2 ||
 		out.Schedule[0].ID != id ||
 		out.Schedule[0].Total != 2 ||

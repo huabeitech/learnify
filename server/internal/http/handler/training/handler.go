@@ -20,7 +20,9 @@ import (
 func newTrainingService(c *gin.Context) *tr.Service {
 	user, _ := middleware.CurrentUser(c)
 	db := tenant.DB(sqls.DB(), c.Request.Context())
-	return tr.New(db, user.ID)
+	svc := tr.New(db, user.ID)
+	svc.ExamWindow = c.GetHeader("X-Exam-Window")
+	return svc
 }
 
 func Departments(c *gin.Context) error {

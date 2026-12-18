@@ -46,6 +46,7 @@ var Models = []any{
 	&ExamPaper{},
 	&ExamPaperItem{},
 	&ExamAttempt{},
+	&ExamEvent{},
 }
 
 func assignUUIDv7(id *string) error {

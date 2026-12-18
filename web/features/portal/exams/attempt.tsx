@@ -2,7 +2,7 @@
 
 import Link from "next/link"
 import { useSearchParams } from "next/navigation"
-import { Check } from "lucide-react"
+import { Check, TriangleAlert } from "lucide-react"
 import { BlankAnswers } from "@/components/blank-answers"
 import { QuestionHTML } from "@/components/question-html"
 import type { AnswerKey, LearnerAnswer } from "@/api/questions"
@@ -15,6 +15,7 @@ import {
   PortalTaskError,
   PortalTaskLoading,
 } from "../task-access"
+import { GuardedExam } from "./guarded-exam"
 import { ActiveExam } from "./active"
 import type { ExamAttempt, LearnerExamDetail } from "./api"
 import { ExamBack } from "./back"
@@ -69,6 +70,15 @@ function ExamAttemptContent({
       </div>
     )
   if (!data) return <PortalTaskLoading label="考试" />
+  if (answering && data.integrity)
+    return (
+      <GuardedExam
+        key={active.id}
+        id={active.id}
+        path={path}
+        reload={exam.reload}
+      />
+    )
   if (answering)
     return (
       <ActiveExam
@@ -116,21 +126,38 @@ function ExamReceipt({
       : { href: "/learn/exams", label: "返回考试列表" }
   return (
     <section className="mx-auto mt-[min(21vh,12rem)] flex w-[calc(100%-2rem)] max-w-[660px] flex-col items-start gap-5 rounded-md border border-(--learner-border) bg-card p-6 md:min-h-[404px] md:p-8">
-      <span className="grid size-11 place-items-center rounded-md bg-success/10 text-success">
-        <Check className="size-5" aria-hidden="true" />
-      </span>
+      {attempt.submitType === "forced" ? (
+        <span className="grid size-11 place-items-center rounded-md bg-(--warning-background) text-(--warning-foreground)">
+          <TriangleAlert className="size-5" aria-hidden="true" />
+        </span>
+      ) : (
+        <span className="grid size-11 place-items-center rounded-md bg-success/10 text-success">
+          <Check className="size-5" aria-hidden="true" />
+        </span>
+      )}
       <div className="flex min-w-0 flex-col gap-2">
         <h1
           tabIndex={-1}
           ref={(node) => node?.focus()}
           className="text-[35px] font-semibold"
         >
-          {attempt.submitType === "timeout" ? "已自动交卷" : "已交卷"}
+          {attempt.submitType === "forced"
+            ? "已强制交卷"
+            : attempt.submitType === "timeout"
+              ? "已自动交卷"
+              : "已交卷"}
         </h1>
         <p className="text-lg font-medium wrap-anywhere">
           {exam.title} · 第 {attempt.attemptNo} 次考试
         </p>
       </div>
+      {attempt.submitType === "forced" && (
+        <p className="rounded-md bg-(--warning-background) px-3 py-2 text-sm leading-6 text-(--warning-foreground)">
+          切屏达到 {exam.integrity?.switching?.limit} 次，已提交{" "}
+          {attempt.savedCount ?? 0}{" "}
+          道题的答案。仅以已保存的答案计分，本次考试机会已使用。
+        </p>
+      )}
       <section
         aria-label="成绩"
         className="flex w-full flex-col gap-3 border-t border-(--learner-border) pt-4 text-sm"

@@ -47,6 +47,7 @@ type ExamRuleInput struct {
 }
 
 type ExamInput struct {
+	Integrity       ExamIntegrity `json:"integrity"`
 	Title           string        `json:"title"`
 	Description     string        `json:"description"`
 	StartAt         *time.Time    `json:"startAt"`
@@ -80,6 +81,7 @@ type ExamSummary struct {
 }
 
 type ExamDetail struct {
+	Integrity *ExamIntegrity `json:"integrity"`
 	ExamSummary
 	Description     string        `json:"description"`
 	DurationSeconds *int          `json:"durationSeconds"`
@@ -97,11 +99,12 @@ type ExamGroupCheck struct {
 }
 
 type ExamRuleCheck struct {
-	QuestionCount int              `json:"questionCount"`
-	TotalScore    int              `json:"totalScore"`
-	Matched       int              `json:"matched"`
-	Groups        []ExamGroupCheck `json:"groups"`
-	Config        ExamRuleConfig   `json:"config"`
+	ShuffleEligible int              `json:"shuffleEligible"`
+	QuestionCount   int              `json:"questionCount"`
+	TotalScore      int              `json:"totalScore"`
+	Matched         int              `json:"matched"`
+	Groups          []ExamGroupCheck `json:"groups"`
+	Config          ExamRuleConfig   `json:"config"`
 }
 
 type ExamAudienceMatch struct {
@@ -112,6 +115,7 @@ type ExamAudienceMatch struct {
 }
 
 type ExamQuestionContent struct {
+	AllowShuffle bool                     `json:"allowShuffle,omitempty"`
 	AnswerKey    AnswerKey                `json:"answerKey"`
 	GradingNotes questioncontent.Document `json:"gradingNotes,omitempty"`
 
@@ -151,16 +155,19 @@ type ExamRoster struct {
 }
 
 type ExamAttemptSummary struct {
-	PendingReview bool                    `json:"pendingReview"`
-	ID            string                  `json:"id"`
-	AttemptNo     int                     `json:"attemptNo"`
-	Status        enums.ExamAttemptStatus `json:"status"`
-	StartedAt     time.Time               `json:"startedAt"`
-	DeadlineAt    time.Time               `json:"deadlineAt"`
-	SubmittedAt   *time.Time              `json:"submittedAt"`
-	SubmitType    *enums.ExamSubmitType   `json:"submitType"`
-	Score         *int                    `json:"score"`
-	Passed        *bool                   `json:"passed"`
+	SavedCount      int64                   `json:"savedCount,omitempty"`
+	IntegrityStatus string                  `json:"integrityStatus,omitempty"`
+	LeaveCount      int                     `json:"leaveCount,omitempty"`
+	PendingReview   bool                    `json:"pendingReview"`
+	ID              string                  `json:"id"`
+	AttemptNo       int                     `json:"attemptNo"`
+	Status          enums.ExamAttemptStatus `json:"status"`
+	StartedAt       time.Time               `json:"startedAt"`
+	DeadlineAt      time.Time               `json:"deadlineAt"`
+	SubmittedAt     *time.Time              `json:"submittedAt"`
+	SubmitType      *enums.ExamSubmitType   `json:"submitType"`
+	Score           *int                    `json:"score"`
+	Passed          *bool                   `json:"passed"`
 }
 
 type ExamAttemptItem struct {
@@ -208,15 +215,21 @@ type ExamReviewInput struct {
 }
 
 type ExamRecordFilter struct {
-	PendingReview *bool
-	Learner       string
-	Title         string
-	Status        enums.ExamAttemptStatus
-	Passed        *bool
-	From, Until   time.Time
+	TraceCode, IntegrityStatus, SubmitType string
+	ShowIntegrity                          bool
+	PendingReview                          *bool
+	Learner                                string
+	Title                                  string
+	Status                                 enums.ExamAttemptStatus
+	Passed                                 *bool
+	From, Until                            time.Time
 }
 
 type ManagedExamRecord struct {
+	Integrity   *string `json:"-"`
+	Switching   bool    `json:"switching,omitempty"`
+	TraceCode   *string `json:"traceCode,omitempty"`
+	LeaveMillis int64   `json:"leaveMillis,omitempty"`
 	ExamAttemptSummary
 	ExamID         string  `json:"examId"`
 	Title          string  `json:"title"`

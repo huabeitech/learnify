@@ -1,6 +1,8 @@
 package training
 
 import (
+	crand "crypto/rand"
+	"encoding/hex"
 	"encoding/json"
 	"math/rand/v2"
 	"slices"
@@ -9,6 +11,7 @@ import (
 	"learnify/server/internal/model"
 	"learnify/server/internal/pkg/dto"
 	"learnify/server/internal/pkg/enums"
+	"learnify/server/internal/pkg/httpx"
 )
 
 func (s *Service) createLearnerExamPaper(exam *model.Exam, number int) error {
@@ -24,6 +27,24 @@ func (s *Service) createLearnerExamPaper(exam *model.Exam, number int) error {
 	items, err := buildLearnerExamItems(rule, sources)
 	if err != nil {
 		return err
+	}
+	policy, err := examIntegrity(exam)
+	if err != nil {
+		return err
+	}
+	var code *string
+	if policy != nil {
+		if s.ExamWindow != "" {
+			if _, err = httpx.ParseUUID(s.ExamWindow); err != nil {
+				return err
+			}
+		}
+		var b [6]byte
+		crand.Read(b[:])
+		code = ptr(hex.EncodeToString(b[:]))
+		if err := shuffleExamItems(items, *policy); err != nil {
+			return err
+		}
 	}
 	total := 0
 	for _, item := range items {
@@ -53,8 +74,31 @@ func (s *Service) createLearnerExamPaper(exam *model.Exam, number int) error {
 	}
 	return s.Q.ExamAttempt.Create(&model.ExamAttempt{
 		ExamID: exam.ID, UserID: s.User, ExamPaperID: paper.ID, AttemptNo: number,
+		TraceCode: code, WindowKey: s.ExamWindow,
 		StartedAt: now, DeadlineAt: deadline, Status: enums.ExamAttemptStatusInProgress,
 	})
+}
+
+func shuffleExamItems(items []*model.ExamPaperItem, policy dto.ExamIntegrity) error {
+	if policy.ShuffleQuestions {
+		rand.Shuffle(len(items), func(i, j int) { items[i], items[j] = items[j], items[i] })
+	}
+	if !policy.ShuffleOptions {
+		return nil
+	}
+	for _, item := range items {
+		var content dto.ExamQuestionContent
+		if err := json.Unmarshal([]byte(item.QuestionContent), &content); err != nil {
+			return err
+		}
+		if !content.AllowShuffle {
+			continue
+		}
+		opts := content.Options
+		rand.Shuffle(len(opts), func(i, j int) { opts[i], opts[j] = opts[j], opts[i] })
+		item.QuestionContent = examJSON(content)
+	}
+	return nil
 }
 
 func buildLearnerExamItems(

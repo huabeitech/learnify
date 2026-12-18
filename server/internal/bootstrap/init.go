@@ -61,6 +61,14 @@ func InitMigrations() error {
 		if err := tx.AutoMigrate(model.Models...); err != nil {
 			return err
 		}
+		// AutoMigrate creates the expanded check but cannot replace the old two-value check.
+		const oldSubmitCheck = "ck_exam_attempt_submit_type"
+		migrator := tx.Migrator()
+		if migrator.HasConstraint(&model.ExamAttempt{}, oldSubmitCheck) {
+			if err := migrator.DropConstraint(&model.ExamAttempt{}, oldSubmitCheck); err != nil {
+				return err
+			}
+		}
 		if err := ensureBuiltinPermissions(tx); err != nil {
 			return err
 		}

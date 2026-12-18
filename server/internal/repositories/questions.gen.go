@@ -23,6 +23,7 @@ func newQuestion(db *gorm.DB, opts ...gen.DOOption) question {
 
 	tableName := _question.questionDo.TableName()
 	_question.ALL = field.NewAsterisk(tableName)
+	_question.AllowShuffle = field.NewBool(tableName, "allow_shuffle")
 	_question.ID = field.NewString(tableName, "id")
 	_question.OrganizationID = field.NewUint64(tableName, "organization_id")
 	_question.CreatedBy = field.NewString(tableName, "created_by")
@@ -44,6 +45,7 @@ type question struct {
 	questionDo
 
 	ALL            field.Asterisk
+	AllowShuffle   field.Bool
 	ID             field.String
 	OrganizationID field.Uint64
 	CreatedBy      field.String
@@ -71,6 +73,7 @@ func (q question) As(alias string) *question {
 
 func (q *question) updateTableName(table string) *question {
 	q.ALL = field.NewAsterisk(table)
+	q.AllowShuffle = field.NewBool(table, "allow_shuffle")
 	q.ID = field.NewString(table, "id")
 	q.OrganizationID = field.NewUint64(table, "organization_id")
 	q.CreatedBy = field.NewString(table, "created_by")
@@ -98,7 +101,8 @@ func (q *question) GetFieldByName(fieldName string) (field.OrderExpr, bool) {
 }
 
 func (q *question) fillFieldMap() {
-	q.fieldMap = make(map[string]field.Expr, 11)
+	q.fieldMap = make(map[string]field.Expr, 12)
+	q.fieldMap["allow_shuffle"] = q.AllowShuffle
 	q.fieldMap["id"] = q.ID
 	q.fieldMap["organization_id"] = q.OrganizationID
 	q.fieldMap["created_by"] = q.CreatedBy

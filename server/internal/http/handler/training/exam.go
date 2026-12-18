@@ -168,11 +168,7 @@ func ExamRoster(c *gin.Context) error {
 }
 
 func ExamAttempt(c *gin.Context) error {
-	id, err := httpx.GetPathUUID(c, "id")
-	if err != nil {
-		return err
-	}
-	attemptID, err := httpx.GetPathUUID(c, "attemptId")
+	id, attemptID, err := examAttemptIDs(c)
 	if err != nil {
 		return err
 	}
@@ -180,7 +176,6 @@ func ExamAttempt(c *gin.Context) error {
 	if err != nil {
 		return err
 	}
-	c.Header("Cache-Control", "no-store")
 	data, err := renders.QuestionView(c.Request.Context(), value)
 	if err != nil {
 		return err
@@ -189,11 +184,7 @@ func ExamAttempt(c *gin.Context) error {
 }
 
 func SaveExamReview(c *gin.Context) error {
-	id, err := httpx.GetPathUUID(c, "id")
-	if err != nil {
-		return err
-	}
-	attemptID, err := httpx.GetPathUUID(c, "attemptId")
+	id, attemptID, err := examAttemptIDs(c)
 	if err != nil {
 		return err
 	}
@@ -244,10 +235,28 @@ func ManagedExamRecords(c *gin.Context) error {
 	if err != nil {
 		return err
 	}
+	user, _ := middleware.CurrentUser(c)
 	f := dto.ExamRecordFilter{
-		Learner: q.Get("learner"),
-		Title:   q.Get("title"),
-		Status:  enums.ExamAttemptStatus(q.Get("status")),
+		Learner:         q.Get("learner"),
+		Title:           q.Get("title"),
+		Status:          enums.ExamAttemptStatus(q.Get("status")),
+		ShowIntegrity:   constant.HasPermission(user.IsOrgAdmin, user.Permissions, "exam:results"),
+		TraceCode:       q.Get("traceCode"),
+		IntegrityStatus: q.Get("integrityStatus"),
+		SubmitType:      q.Get("submitType"),
+	}
+	if !f.ShowIntegrity && (f.TraceCode != "" || f.IntegrityStatus != "") {
+		return httpx.NewError(httpx.CodeForbidden, "需要查看考试成绩权限")
+	}
+	switch f.IntegrityStatus {
+	case "", "pending", "follow_up", "completed":
+	default:
+		return httpx.NewError(httpx.CodeInvalidParam, "无效复核状态")
+	}
+	switch f.SubmitType {
+	case "", "manual", "timeout", "forced":
+	default:
+		return httpx.NewError(httpx.CodeInvalidParam, "无效交卷方式")
 	}
 	switch f.Status {
 	case "", enums.ExamAttemptStatusInProgress, enums.ExamAttemptStatusSubmitted:

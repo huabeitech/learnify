@@ -20,6 +20,7 @@ type Department struct {
 }
 
 type Question struct {
+	AllowShuffle   bool               `gorm:"not null;default:false"`
 	ID             string             `gorm:"type:uuid;primaryKey"`
 	OrganizationID uint64             `gorm:"not null;index"`
 	CreatedBy      string             `gorm:"not null;type:uuid"`

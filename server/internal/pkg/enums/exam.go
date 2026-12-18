@@ -42,10 +42,12 @@ type ExamSubmitType string
 
 const (
 	ExamSubmitTypeManual  ExamSubmitType = "manual"
+	ExamSubmitTypeForced  ExamSubmitType = "forced"
 	ExamSubmitTypeTimeout ExamSubmitType = "timeout"
 )
 
 var examSubmitTypeLabelMap = map[ExamSubmitType]string{
 	ExamSubmitTypeManual:  "主动交卷",
-	ExamSubmitTypeTimeout: "超时交卷",
+	ExamSubmitTypeForced:  "切屏强制交卷",
+	ExamSubmitTypeTimeout: "到期自动交卷",
 }

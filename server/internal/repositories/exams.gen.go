@@ -23,6 +23,7 @@ func newExam(db *gorm.DB, opts ...gen.DOOption) exam {
 
 	tableName := _exam.examDo.TableName()
 	_exam.ALL = field.NewAsterisk(tableName)
+	_exam.Integrity = field.NewString(tableName, "integrity")
 	_exam.ID = field.NewString(tableName, "id")
 	_exam.OrganizationID = field.NewUint64(tableName, "organization_id")
 	_exam.Title = field.NewString(tableName, "title")
@@ -50,6 +51,7 @@ type exam struct {
 	examDo
 
 	ALL             field.Asterisk
+	Integrity       field.String
 	ID              field.String
 	OrganizationID  field.Uint64
 	Title           field.String
@@ -83,6 +85,7 @@ func (e exam) As(alias string) *exam {
 
 func (e *exam) updateTableName(table string) *exam {
 	e.ALL = field.NewAsterisk(table)
+	e.Integrity = field.NewString(table, "integrity")
 	e.ID = field.NewString(table, "id")
 	e.OrganizationID = field.NewUint64(table, "organization_id")
 	e.Title = field.NewString(table, "title")
@@ -116,7 +119,8 @@ func (e *exam) GetFieldByName(fieldName string) (field.OrderExpr, bool) {
 }
 
 func (e *exam) fillFieldMap() {
-	e.fieldMap = make(map[string]field.Expr, 17)
+	e.fieldMap = make(map[string]field.Expr, 18)
+	e.fieldMap["integrity"] = e.Integrity
 	e.fieldMap["id"] = e.ID
 	e.fieldMap["organization_id"] = e.OrganizationID
 	e.fieldMap["title"] = e.Title

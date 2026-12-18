@@ -17,7 +17,7 @@ func ExamRecords(c *gin.Context) error {
 	}
 	status := c.Query("status")
 	switch status {
-	case "", "in_progress", "manual", "timeout":
+	case "", "in_progress", "manual", "timeout", "forced":
 	default:
 		return httpx.NewError(httpx.CodeInvalidParam, "考试记录状态无效")
 	}
@@ -66,15 +66,10 @@ func LearnerExam(c *gin.Context) error {
 
 func LearnerExamResults(blanksOnly bool) func(*gin.Context) error {
 	return func(c *gin.Context) error {
-		id, err := httpx.GetPathUUID(c, "id")
+		id, attemptID, err := examAttemptIDs(c)
 		if err != nil {
 			return err
 		}
-		attemptID, err := httpx.GetPathUUID(c, "attemptId")
-		if err != nil {
-			return err
-		}
-		c.Header("Cache-Control", "no-store")
 		svc := newTrainingService(c)
 		var result any
 		if blanksOnly {
@@ -109,11 +104,7 @@ func StartLearnerExam(c *gin.Context) error {
 }
 
 func SaveLearnerExamCurrentQuestion(c *gin.Context) error {
-	id, err := httpx.GetPathUUID(c, "id")
-	if err != nil {
-		return err
-	}
-	attemptID, err := httpx.GetPathUUID(c, "attemptId")
+	id, attemptID, err := examAttemptIDs(c)
 	if err != nil {
 		return err
 	}
@@ -128,11 +119,7 @@ func SaveLearnerExamCurrentQuestion(c *gin.Context) error {
 }
 
 func SaveLearnerExamAnswer(c *gin.Context) error {
-	id, err := httpx.GetPathUUID(c, "id")
-	if err != nil {
-		return err
-	}
-	attemptID, err := httpx.GetPathUUID(c, "attemptId")
+	id, attemptID, err := examAttemptIDs(c)
 	if err != nil {
 		return err
 	}
@@ -152,11 +139,7 @@ func SaveLearnerExamAnswer(c *gin.Context) error {
 }
 
 func SubmitLearnerExam(c *gin.Context) error {
-	id, err := httpx.GetPathUUID(c, "id")
-	if err != nil {
-		return err
-	}
-	attemptID, err := httpx.GetPathUUID(c, "attemptId")
+	id, attemptID, err := examAttemptIDs(c)
 	if err != nil {
 		return err
 	}

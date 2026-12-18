@@ -120,6 +120,9 @@ func (s *Service) ExamAttemptDetail(id, attemptID string) (dto.ExamAttemptDetail
 	if err != nil {
 		return dto.ExamAttemptDetail{}, err
 	}
+	if err = s.checkExamRecusal(exam); err != nil {
+		return dto.ExamAttemptDetail{}, err
+	}
 	attempt, err := a.Where(a.ID.Eq(attemptID), a.ExamID.Eq(id)).First()
 	if err != nil {
 		return dto.ExamAttemptDetail{}, err
@@ -206,6 +209,18 @@ func (s *Service) ManagedExamRecords(
 	if f.Status != "" {
 		query = query.Where(a.Status.Eq(string(f.Status)))
 	}
+	if f.SubmitType != "" {
+		query = query.Where(a.SubmitType.Eq(f.SubmitType))
+	}
+	if f.IntegrityStatus != "" || f.TraceCode != "" {
+		query = query.Where(a.Status.Eq("submitted"))
+		if f.TraceCode != "" {
+			query = query.Where(a.TraceCode.Eq(strings.ToLower(strings.TrimSpace(f.TraceCode))))
+		}
+		if f.IntegrityStatus != "" {
+			query = query.Where(a.IntegrityStatus.Eq(f.IntegrityStatus))
+		}
+	}
 	if f.PendingReview != nil {
 		pending := a.Where(a.Status.Eq(string(enums.ExamAttemptStatusSubmitted)), a.Score.IsNull())
 		if *f.PendingReview {
@@ -228,13 +243,25 @@ func (s *Service) ManagedExamRecords(
 	if err != nil || int64(page.Offset()) >= total {
 		return out, err
 	}
-	err = query.Select(a.ID, a.ExamID, a.AttemptNo, a.Status, a.StartedAt, a.DeadlineAt, a.SubmittedAt, a.SubmitType, a.Score, a.Passed, e.Title, p.DisplayName.As("name"), p.DepartmentName).
+	err = query.Select(a.ID, a.ExamID, a.AttemptNo, a.Status, a.StartedAt, a.DeadlineAt, a.SubmittedAt, a.SubmitType, a.TraceCode, a.LeaveCount, a.LeaveMillis, a.IntegrityStatus, e.Integrity, a.Score, a.Passed, e.Title, p.DisplayName.As("name"), p.DepartmentName).
 		Order(a.StartedAt.Desc(), a.ID.Desc()).
 		Offset(page.Offset()).
 		Limit(page.PageSize).
 		Scan(&out.Items)
 	for i := range out.Items {
 		row := &out.Items[i]
+		if !f.ShowIntegrity || row.Status != enums.ExamAttemptStatusSubmitted {
+			row.TraceCode = nil
+			row.LeaveCount = 0
+			row.LeaveMillis = 0
+			row.IntegrityStatus = ""
+		} else if row.Integrity != nil {
+			var policy dto.ExamIntegrity
+			if err := json.Unmarshal([]byte(*row.Integrity), &policy); err != nil {
+				return out, err
+			}
+			row.Switching = policy.Switching != nil
+		}
 		row.PendingReview = row.Status == enums.ExamAttemptStatusSubmitted && row.Score == nil
 	}
 	return out, err

@@ -27,11 +27,12 @@ import (
 )
 
 type examTestSetup struct {
-	db                           *gorm.DB
-	svc                          *training.Service
-	input                        dto.ExamInput
-	token, peerToken, otherToken string
-	call                         func(method, path, token, body string, code int, data any)
+	db                                        *gorm.DB
+	svc                                       *training.Service
+	input                                     dto.ExamInput
+	token, peerToken, otherToken, graderToken string
+	grader                                    *training.Service
+	call                                      func(method, path, token, body string, code int, data any)
 }
 
 func newExamTestSetup(t *testing.T) examTestSetup {
@@ -62,8 +63,16 @@ func newExamTestSetup(t *testing.T) examTestSetup {
 	check(err)
 	scoped := tenant.DB(db, tenant.WithOrganization(ctx, org.ID))
 	svc := training.New(scoped, login.User.ID)
+	svc.ExamWindow = "63802c71-900e-4e43-8101-790e2b395c83"
 	u := svc.Q.User
 	owner, err := u.Where(u.ID.Eq(login.User.ID)).First()
+	check(err)
+	grader := model.User{Username: "exam-grader", PasswordHash: owner.PasswordHash}
+	check(u.Create(&grader))
+	role, err := svc.Q.Role.Where(svc.Q.Role.RoleType.Eq("org_admin")).First()
+	check(err)
+	check(svc.Q.UserRole.Create(&model.UserRole{UserID: grader.ID, RoleID: role.ID}))
+	graded, err := services.UserService.Login(ctx, grader.Username, password, dto.RequestMeta{})
 	check(err)
 	peer := model.User{Username: "exam-peer", PasswordHash: owner.PasswordHash}
 	check(u.Create(&peer))
@@ -101,6 +110,7 @@ func newExamTestSetup(t *testing.T) examTestSetup {
 	call := func(method, path, token, body string, code int, data any) {
 		t.Helper()
 		req := httptest.NewRequest(method, path, strings.NewReader(body))
+		req.Header.Set("X-Exam-Window", svc.ExamWindow)
 		req.Header.Set("Content-Type", "application/json")
 		if token != "" {
 			req.Header.Set("Authorization", "Bearer "+token)
@@ -121,13 +131,15 @@ func newExamTestSetup(t *testing.T) examTestSetup {
 	}
 
 	return examTestSetup{
-		db:         db,
-		svc:        svc,
-		input:      input,
-		token:      login.AccessToken,
-		peerToken:  peerLogin.AccessToken,
-		otherToken: other.AccessToken,
-		call:       call,
+		graderToken: graded.AccessToken,
+		grader:      training.New(scoped, grader.ID),
+		db:          db,
+		svc:         svc,
+		input:       input,
+		token:       login.AccessToken,
+		peerToken:   peerLogin.AccessToken,
+		otherToken:  other.AccessToken,
+		call:        call,
 	}
 }
 
