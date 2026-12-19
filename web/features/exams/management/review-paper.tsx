@@ -8,7 +8,10 @@ import { Button } from "@/components/ui/button"
 import { ScrollArea } from "@/components/ui/scroll-area"
 import { cn } from "@/lib/utils"
 import { QuestionListCard } from "../question-list-card"
-import type { ExamAttemptDetail } from "./api"
+import { Textarea } from "@/components/ui/textarea"
+import { errorMessage } from "@/api/client"
+import { toast } from "@/components/ui/toast"
+import { examWrite, type ExamAttemptDetail } from "./api"
 
 type ReviewItem = ExamAttemptDetail["items"][number]
 
@@ -49,9 +52,11 @@ export function ReviewPaper({
   detail,
   summary,
   grading,
+  standardAction,
 }: {
   detail: ExamAttemptDetail
   summary: ReactNode
+  standardAction?: StandardAction
   grading?: {
     score: (item: ReviewItem) => number | null
     fields: (item: ReviewItem) => ReactNode
@@ -202,6 +207,25 @@ export function ReviewPaper({
                   </span>
                 }
               >
+                {item.content.standard?.text || item.content.rubric ? (
+                  <p className="mt-2 text-sm wrap-anywhere whitespace-pre-wrap">
+                    {item.content.standard ? "人工核定标准" : "AI 评分标准"}　
+                    {item.content.standard?.text ?? item.content.rubric}
+                  </p>
+                ) : null}
+                {submitted &&
+                  standardAction &&
+                  detail.rule.aiGrading &&
+                  (item.gradeSource === "ai" ||
+                    item.gradeSource === "ai_key" ||
+                    (!item.gradeSource && item.reviewReason)) && (
+                    <StandardEditor
+                      key={detail.reviewRevision}
+                      action={standardAction}
+                      detail={detail}
+                      item={item}
+                    />
+                  )}
                 {item.reviewReason && (
                   <p className="mt-2 text-sm text-muted-foreground">
                     {item.reviewReason}
@@ -378,5 +402,87 @@ export function EssayReviewContent({
       </dl>
       {children}
     </div>
+  )
+}
+
+type StandardAction = {
+  examId: string
+  onSaved: () => void
+  disabled?: boolean
+}
+
+function StandardEditor({
+  action,
+  detail,
+  item,
+}: {
+  action: StandardAction
+  detail: ExamAttemptDetail
+  item: ReviewItem
+}) {
+  const [text, setText] = useState(
+    item.content.standard?.text ?? item.content.rubric ?? ""
+  )
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState("")
+  async function save() {
+    setBusy(true)
+    setError("")
+    try {
+      await examWrite(
+        "/" + action.examId + "/attempts/" + detail.id + "/review",
+        {
+          revision: detail.reviewRevision,
+          standardItemId: item.id,
+          standard: text.trim(),
+        },
+        "PUT"
+      )
+      toast.add({ title: "已更新标准，同题作答正在重新评阅", type: "success" })
+      action.onSaved()
+    } catch (e) {
+      setError(errorMessage(e, "更新失败，请刷新重试"))
+    } finally {
+      setBusy(false)
+    }
+  }
+  return (
+    <details className="mt-3 text-sm">
+      <summary className="cursor-pointer text-primary">
+        补充或修正本场同题标准
+      </summary>
+      <div className="mt-2 grid gap-2 rounded-md border p-3">
+        <Textarea
+          aria-label="本场同题评分标准"
+          placeholder="填写正确答案、制度依据或必要评分要点"
+          value={text}
+          onChange={(e) => setText(e.target.value)}
+          disabled={busy}
+        />
+        <p className="text-muted-foreground">
+          保存后重新评阅本场所有同题有效作答，包括已公布的成绩。期间相关成绩暂时隐藏，可能产生
+          AI 费用。人工已判的题不变。
+        </p>
+        {action.disabled && <p>请先保存当前阅卷修改。</p>}
+        {error && (
+          <p role="alert" className="text-destructive">
+            {error}
+          </p>
+        )}
+        <Button
+          className="justify-self-start"
+          type="button"
+          disabled={
+            busy ||
+            action.disabled ||
+            !text.trim() ||
+            text.trim() === item.content.standard?.text
+          }
+          onClick={save}
+        >
+          {busy ? "正在提交…" : "确认更新并重批同题"}
+        </Button>
+      </div>
+    </details>
   )
 }

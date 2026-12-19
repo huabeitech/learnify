@@ -182,7 +182,7 @@ func (s *Service) gradeJob(
 	exam *model.Exam,
 	item *model.ExamPaperItem,
 	evaluate bool,
-	rubric string,
+	rubric string, standard *dto.ExamStandard,
 ) (*examgrading.Result, error) {
 	ref := gradeRequest{Source: item.SourceQuestionID}
 	key := fmt.Sprintf("solve/%d", ref.Source)
@@ -191,6 +191,11 @@ func (s *Service) gradeJob(
 		ref.Rubric = rubric
 		hash := sha256.Sum256([]byte(examJSON(item.Answer)))
 		key = fmt.Sprintf("grade/%d/%d/%x", ref.Source, item.Points, hash)
+	}
+	if standard != nil {
+		hash := sha256.Sum256([]byte(examJSON(standard)))
+		key += fmt.Sprintf("/%x", hash[:12])
+		ref.Rubric = "阅卷人核定标准：" + standard.Text
 	}
 	t := &model.AITask{
 		CreatedBy:    *exam.PublishedBy,

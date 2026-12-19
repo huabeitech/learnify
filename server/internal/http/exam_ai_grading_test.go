@@ -279,3 +279,116 @@ func TestAIExamTakeover(t *testing.T) {
 		t.Fatal(d)
 	}
 }
+
+func TestExamSharedStandard(t *testing.T) {
+	f := newExamTestSetup(t)
+	removeChoiceKey(t, f)
+	f.input.Rule.AIGrading = true
+	f.input.Publish = true
+	f.input.MaxAttempts = 3
+	id, err := f.svc.SaveExam("", f.input)
+	gradeCheck(t, err)
+	first, option := submitChoice(t, f, id, 1, true)
+	second, _ := submitChoice(t, f, id, 2, true)
+	third, _ := submitChoice(t, f, id, 3, true)
+	zero := 0
+	gradeCheck(
+		t,
+		f.grader.SaveExamReview(
+			id,
+			third.ID,
+			dto.ExamReviewInput{
+				Revision: third.ReviewRevision,
+				Complete: true,
+				Items:    []dto.ExamReviewItem{{ID: third.Items[0].ID, AwardedPoints: &zero}},
+			},
+		),
+	)
+	reg := aitask.Registry{training.ExamGradeKey: training.ExamGradeTask()}
+	worker := agentapi.Worker{
+		ID:        uuid.NewString(),
+		Agents:    []agentapi.Key{training.ExamGradeKey},
+		StartedAt: time.Now(),
+		Capacity:  1,
+		Status:    "ready",
+	}
+	gradeCheck(t, reg.Report(f.db, worker, true))
+	tick := func() {
+		a := f.svc.Q.ExamAttempt
+		_, err := a.Where(a.ExamID.Eq(id), a.GradingState.Eq("running")).
+			UpdateSimple(a.GradingNextAt.Value(time.Now().Add(-time.Second)))
+		gradeCheck(t, err)
+		gradeCheck(t, training.ProcessExamGrading(t.Context(), f.db))
+	}
+	run := func(expected, payload string) {
+		tick()
+		task, err := reg.Claim(f.db, worker.ID, uuid.NewString())
+		gradeCheck(t, err)
+		if task == nil {
+			t.Fatal("missing task")
+		}
+		var in examgrading.Input
+		gradeCheck(t, json.Unmarshal(task.Input, &in))
+		if in.Response != nil || in.Rubric != expected {
+			t.Fatal(in)
+		}
+		rt, err := reg.Resolve(f.db, task.ID, worker.ID, task.LeaseToken)
+		gradeCheck(t, err)
+		_, err = rt.Apply(uuid.NewString(), agentapi.Commit{Payload: json.RawMessage(payload)})
+		gradeCheck(t, err)
+		_, err = rt.Apply(uuid.NewString(), agentapi.Finish{Status: "succeeded"})
+		gradeCheck(t, err)
+		tick()
+	}
+	run("", `{"review":"材料不全"}`)
+	detail := func(key string) dto.ExamAttemptDetail {
+		d, err := f.grader.ExamAttemptDetail(id, key)
+		gradeCheck(t, err)
+		return d
+	}
+	for n, standard := range []string{"按第一版", "按更正后的版本"} {
+		d := detail(first.ID)
+		if n == 0 && d.GradingState != "manual" {
+			t.Fatal(d)
+		}
+		change := dto.ExamReviewInput{
+			Revision:       d.ReviewRevision,
+			StandardItemID: d.Items[0].ID,
+			Standard:       standard,
+		}
+		if err = f.grader.SaveExamReview(id, second.ID, change); err == nil {
+			t.Fatal("cross-attempt edit")
+		}
+		gradeCheck(t, f.grader.SaveExamReview(id, d.ID, change))
+		change.Standard = "stale"
+		if err = f.grader.SaveExamReview(id, d.ID, change); err == nil {
+			t.Fatal("stale change accepted")
+		}
+		for _, row := range []dto.ExamAttemptDetail{first, second} {
+			d = detail(row.ID)
+			if d.GradingState != "running" || d.Score != nil || d.Passed != nil ||
+				d.Items[0].AwardedPoints != nil {
+				t.Fatal(d)
+			}
+		}
+		key := option
+		if n == 1 {
+			key = d.Items[0].Content.Options[1].ID
+		}
+		run("阅卷人核定标准："+standard, fmt.Sprintf(`{"optionIds":[%d]}`, key))
+		for _, row := range []dto.ExamAttemptDetail{first, second} {
+			d = detail(row.ID)
+			if d.GradingState != "done" || *d.Score != 2*(1-n) || *d.Passed != (n == 0) {
+				t.Fatal(d)
+			}
+		}
+		if d = detail(third.ID); d.Items[0].GradeSource != "human" || *d.Score != 0 {
+			t.Fatal(d)
+		}
+	}
+	count, err := f.svc.Q.AITask.Count()
+	gradeCheck(t, err)
+	if count != 3 {
+		t.Fatal(count)
+	}
+}

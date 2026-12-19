@@ -113,6 +113,34 @@ func (s *Service) advanceGrading(
 	phase gradePhase,
 ) error {
 	queue := phase != gradeSubmit
+	// A paper may have been opened before a reviewer corrected the standard.
+	standards := map[uint64]*dto.ExamStandard{}
+	if queue {
+		var ids []uint64
+		for _, item := range items {
+			if item.GradeSource == "" && item.ReviewReason == "" {
+				ids = append(ids, item.SourceQuestionID)
+			}
+		}
+		if len(ids) > 0 {
+			f := s.Q.ExamSourceQuestion
+			sources, err := f.Select(f.ID, f.QuestionContent).
+				Where(f.ExamID.Eq(exam.ID), f.ID.In(ids...)).
+				Find()
+			if err != nil {
+				return err
+			}
+			for _, src := range sources {
+				var q struct {
+					Standard *dto.ExamStandard `json:"standard"`
+				}
+				if err = json.Unmarshal([]byte(src.QuestionContent), &q); err != nil {
+					return err
+				}
+				standards[src.ID] = q.Standard
+			}
+		}
+	}
 	pending, manual, changed := false, false, false
 	for _, item := range items {
 		if item.GradeSource != "" {
@@ -125,6 +153,9 @@ func (s *Service) advanceGrading(
 		var q dto.ExamQuestionContent
 		if err := json.Unmarshal([]byte(item.QuestionContent), &q); err != nil {
 			return err
+		}
+		if queue {
+			q.Standard = standards[item.SourceQuestionID]
 		}
 		if err := s.autoGradeItem(exam, item, q, queue); err != nil {
 			return err
@@ -186,8 +217,9 @@ func (s *Service) autoGradeItem(
 	}
 	source := "rule"
 	rubric := ""
-	if needKey || (essay && (q.AnswerKey.Reference == "" || q.GradingNotes == "")) {
-		solution, err := s.gradeJob(exam, item, false, "")
+	if needKey ||
+		(essay && q.Standard == nil && (q.AnswerKey.Reference == "" || q.GradingNotes == "")) {
+		solution, err := s.gradeJob(exam, item, false, "", q.Standard)
 		if err != nil || solution == nil {
 			return err
 		}
@@ -218,7 +250,12 @@ func (s *Service) autoGradeItem(
 		rubric = ""
 	}
 	if essay || rubric != "" {
-		result, err := s.gradeJob(exam, item, true, rubric)
+		if q.Standard != nil {
+			rubric = q.Standard.Text
+		}
+		q.Rubric = rubric
+		item.QuestionContent = examJSON(q)
+		result, err := s.gradeJob(exam, item, true, rubric, q.Standard)
 		if err != nil || result == nil {
 			return err
 		}
@@ -258,7 +295,7 @@ func (s *Service) writeGrade(row *model.ExamPaperItem) error {
 		i.GradeSource.Value(row.GradeSource),
 		i.ReviewComment.Value(row.ReviewComment),
 	}
-	if row.GradeSource == "ai_key" {
+	if row.GradeSource == "ai_key" || row.GradeSource == "ai" || row.ReviewReason != "" {
 		updates = append(updates, i.QuestionContent.Value(row.QuestionContent))
 	}
 	if row.AwardedPoints != nil {

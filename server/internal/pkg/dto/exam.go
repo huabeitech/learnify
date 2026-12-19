@@ -119,7 +119,15 @@ type ExamAudienceMatch struct {
 	Name       string                       `json:"name"`
 }
 
+type ExamStandard struct {
+	Text string    `json:"text"`
+	By   string    `json:"by"`
+	At   time.Time `json:"at"`
+}
 type ExamQuestionContent struct {
+	Standard *ExamStandard `json:"standard,omitempty"`
+	Rubric   string        `json:"rubric,omitempty"`
+
 	AllowShuffle bool                     `json:"allowShuffle,omitempty"`
 	AnswerKey    AnswerKey                `json:"answerKey"`
 	GradingNotes questioncontent.Document `json:"gradingNotes,omitempty"`
@@ -219,9 +227,11 @@ type ExamReviewItem struct {
 }
 
 type ExamReviewInput struct {
-	Revision int              `json:"revision"`
-	Complete bool             `json:"complete"`
-	Items    []ExamReviewItem `json:"items"`
+	StandardItemID uint64           `json:"standardItemId,omitempty"`
+	Standard       string           `json:"standard,omitempty"`
+	Revision       int              `json:"revision"`
+	Complete       bool             `json:"complete"`
+	Items          []ExamReviewItem `json:"items"`
 }
 
 type ExamRecordFilter struct {

@@ -129,6 +129,8 @@ export type ExamAttemptDetail = ExamAttempt & {
     ruleGroupId: number | null
     paperItemPosition: number | null
     content: {
+      standard?: { text: string; at: string }
+      rubric?: string
       kind: QuestionKind
       stem: string
       explanation: string

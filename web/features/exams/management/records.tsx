@@ -499,5 +499,21 @@ function RecordDetail({
         setGuard={setGuard}
       />
     )
-  return <ReviewPaper detail={data} summary={summary} />
+  return (
+    <ReviewPaper
+      detail={data}
+      summary={summary}
+      standardAction={
+        canGrade
+          ? {
+              examId: record.examId,
+              onSaved: () => {
+                reload()
+                onSaved()
+              },
+            }
+          : undefined
+      }
+    />
+  )
 }

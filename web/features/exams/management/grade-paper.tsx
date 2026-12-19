@@ -164,6 +164,7 @@ export function GradePaper({
     <ReviewPaper
       detail={detail}
       summary={summary}
+      standardAction={{ examId, onSaved, disabled: disabled || isDirty }}
       grading={{
         score: (item) =>
           marks[`q${item.id}`]
