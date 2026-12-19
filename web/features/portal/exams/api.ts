@@ -11,7 +11,7 @@ export type LearnerExam = {
   endAt: string
   durationSeconds: number
   totalScore: number
-  passScore: number
+  passScore: number | null
   maxAttempts: number
 }
 
@@ -25,6 +25,7 @@ export type ExamAttempt = {
   savedCount?: number
   score: number | null
   pendingReview: boolean
+  gradingState?: string
   passed: boolean | null
 }
 

@@ -91,7 +91,8 @@ export function PaperPreview({
           </dl>
           {withoutKey > 0 && (
             <p className="text-sm text-muted-foreground">
-              {withoutKey} 道客观题未设完整答案。考试中作答即得满分，未答得 0
+              {withoutKey} 道客观题未设完整答案。未启用 AI
+              阅卷的考试中作答即得满分，未答得 0
               分。练习中只记录作答，不计入正确率。
             </p>
           )}

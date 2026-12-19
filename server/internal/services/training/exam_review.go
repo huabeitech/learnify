@@ -28,11 +28,18 @@ func (s *Service) SaveExamReview(examID, attemptID string, in dto.ExamReviewInpu
 		if err := tx.checkExamRecusal(exam); err != nil {
 			return err
 		}
+		if in.StandardItemID != 0 || in.Standard != "" {
+			if !exam.AIGrading || in.Complete || len(in.Items) > 0 {
+				return invalid("请单独提交本场考试的评分标准")
+			}
+			return tx.regradeStandard(examID, attemptID, in)
+		}
 		attempt, err := a.Clauses(lock).Where(a.ID.Eq(attemptID), a.ExamID.Eq(examID)).First()
 		if err != nil {
 			return err
 		}
-		if attempt.Status != enums.ExamAttemptStatusSubmitted || attempt.Score != nil {
+		if attempt.Status != enums.ExamAttemptStatusSubmitted || attempt.Score != nil ||
+			attempt.GradingState == gradeDone {
 			return conflict("当前答卷不在待阅卷状态")
 		}
 		if in.Revision != attempt.ReviewRevision {
@@ -41,6 +48,9 @@ func (s *Service) SaveExamReview(examID, attemptID string, in dto.ExamReviewInpu
 		rows, err := q.Where(q.ExamPaperID.Eq(attempt.ExamPaperID)).Find()
 		if err != nil {
 			return err
+		}
+		if exam.AIGrading {
+			return tx.reviewAIExam(exam, attempt, rows, in)
 		}
 		if err := tx.applyExamReviewEdits(rows, in.Items); err != nil {
 			return err
@@ -118,4 +128,89 @@ func (s *Service) applyExamReviewEdits(
 
 func equalPoints(left, right *int) bool {
 	return left == right || (left != nil && right != nil && *left == *right)
+}
+
+// Serialize standard changes per source. An attempt's revision protects both
+// the selected item and any draft that another reviewer has open.
+func (s *Service) regradeStandard(examID, attemptID string, in dto.ExamReviewInput) error {
+	text := strings.TrimSpace(in.Standard)
+	if text == "" || len(text) > 12000 || strings.ContainsRune(text, 0) {
+		return invalid("请填写有效的评分标准（最多 12000 字节）")
+	}
+	f, a, i := s.Q.ExamSourceQuestion, s.Q.ExamAttempt, s.Q.ExamPaperItem
+	target, err := i.Where(i.ID.Eq(in.StandardItemID)).First()
+	if err != nil {
+		return err
+	}
+	src, err := f.Clauses(lock).Where(f.ID.Eq(target.SourceQuestionID), f.ExamID.Eq(examID)).First()
+	if err != nil {
+		return err
+	}
+	var question dto.ExamQuestionContent
+	if err = json.Unmarshal([]byte(src.QuestionContent), &question); err != nil {
+		return err
+	}
+	if hasObjectiveKey(question.Kind, question.AnswerKey) {
+		return invalid("已设完整答案的客观题不使用 AI 标准")
+	}
+	if question.Standard != nil && question.Standard.Text == text {
+		return invalid("评分标准未变化")
+	}
+	attempts, err := a.Clauses(lock).
+		Where(a.Columns(a.ExamPaperID).In(i.Select(i.ExamPaperID).Where(i.SourceQuestionID.Eq(src.ID))), a.ExamID.Eq(examID), a.Status.Eq(string(enums.ExamAttemptStatusSubmitted))).
+		Order(a.ID).
+		Find()
+	if err != nil {
+		return err
+	}
+	papers := make(map[string]string)
+	valid := false
+	for _, attempt := range attempts {
+		papers[attempt.ExamPaperID] = attempt.ID
+		if attempt.ID == attemptID && attempt.ExamPaperID == target.ExamPaperID &&
+			attempt.ReviewRevision == in.Revision {
+			valid = true
+		}
+	}
+	if !valid {
+		return conflict("答卷已更新，请刷新后重试")
+	}
+	rows, err := i.Where(i.SourceQuestionID.Eq(src.ID)).Find()
+	if err != nil {
+		return err
+	}
+	now := time.Now()
+	question.Standard = &dto.ExamStandard{Text: text, By: s.User, At: now}
+	if _, err = f.Where(f.ID.Eq(src.ID)).UpdateSimple(f.QuestionContent.Value(examJSON(question))); err != nil {
+		return err
+	}
+	var ids []string
+	for _, row := range rows {
+		id, ok := papers[row.ExamPaperID]
+		if row.ID == target.ID &&
+			(row.GradeSource != "ai" && row.GradeSource != "ai_key" && (row.GradeSource != "" || row.ReviewReason == "")) {
+			return invalid("仅能更正 AI 判定或待核实题目的标准")
+		}
+		if !ok || !answered(row.Answer) || row.GradeSource == "human" || row.GradeSource == "rule" {
+			continue
+		}
+		// Preserve the learner's shuffled options. Discard the inferred key only.
+		var content dto.ExamQuestionContent
+		if err = json.Unmarshal([]byte(row.QuestionContent), &content); err != nil {
+			return err
+		}
+		content.AnswerKey = question.AnswerKey
+		content.Standard = question.Standard
+		content.Rubric = ""
+		if _, err = i.Where(i.ID.Eq(row.ID)).UpdateSimple(i.QuestionContent.Value(examJSON(content)), i.GradeSource.Value(""), i.ReviewReason.Value(""), i.ReviewComment.Value(""), i.Correct.Null(), i.AwardedPoints.Null()); err != nil {
+			return err
+		}
+		ids = append(ids, id)
+	}
+	if len(ids) == 0 {
+		return invalid("没有可重新评阅的作答")
+	}
+	_, err = a.Where(a.ID.In(ids...)).
+		UpdateSimple(a.ReviewRevision.Add(1), a.GradingState.Value(gradeRunning), a.GradingNextAt.Value(now), a.Score.Null(), a.Passed.Null(), a.ReviewedAt.Null(), a.ReviewedBy.Null())
+	return err
 }

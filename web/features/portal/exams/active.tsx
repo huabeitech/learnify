@@ -33,7 +33,7 @@ export function ActiveExam({
   const [items, setItems] = useState<AnsweringItem[]>(() =>
     paper.items.map((item) => ({
       id: item.id,
-      points: item.points,
+      points: item.points || undefined,
       question: {
         kind: item.kind,
         blankIds: item.blankIds,

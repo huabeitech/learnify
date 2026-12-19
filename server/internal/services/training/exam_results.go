@@ -15,10 +15,11 @@ import (
 
 func examAttemptSummary(row *model.ExamAttempt) dto.ExamAttemptSummary {
 	return dto.ExamAttemptSummary{
-		ID: row.ID, AttemptNo: row.AttemptNo, Status: row.Status,
+		GradingState: row.GradingState, ID: row.ID, AttemptNo: row.AttemptNo, Status: row.Status,
 		StartedAt: row.StartedAt, DeadlineAt: row.DeadlineAt, SubmittedAt: row.SubmittedAt,
 		SubmitType: row.SubmitType, Score: row.Score, Passed: row.Passed,
-		PendingReview: row.Status == enums.ExamAttemptStatusSubmitted && row.Score == nil,
+		PendingReview: row.Status == enums.ExamAttemptStatusSubmitted && row.Score == nil &&
+			row.GradingState != gradeDone,
 	}
 }
 
@@ -145,7 +146,10 @@ func (s *Service) ExamAttemptDetail(id, attemptID string) (dto.ExamAttemptDetail
 		ExamAttemptSummary: examAttemptSummary(attempt),
 		Title:              exam.Title, Name: member.DisplayName, TotalScore: paper.TotalScore,
 		ReviewRevision: attempt.ReviewRevision, ReviewedBy: attempt.ReviewedBy, ReviewedAt: attempt.ReviewedAt,
-		Rule: dto.ExamRuleInput{RuleType: rule.RuleType}, Items: []dto.ExamAttemptItem{},
+		Rule: dto.ExamRuleInput{
+			AIGrading: exam.AIGrading,
+			RuleType:  rule.RuleType,
+		}, Items: []dto.ExamAttemptItem{},
 	}
 	if err := json.Unmarshal([]byte(rule.Config), &out.Rule.Config); err != nil {
 		return out, err
@@ -172,7 +176,7 @@ func (s *Service) ExamAttemptDetail(id, attemptID string) (dto.ExamAttemptDetail
 	}
 	for _, item := range items {
 		result := dto.ExamAttemptItem{ID: item.ID, Position: item.Position, Points: item.Points,
-			Answer: item.Answer, ReviewComment: item.ReviewComment,
+			Answer: item.Answer, ReviewComment: item.ReviewComment, Correct: item.Correct, GradeSource: item.GradeSource, ReviewReason: item.ReviewReason,
 			AwardedPoints: item.AwardedPoints, RuleGroupID: item.RuleGroupID}
 		if source := byID[item.SourceQuestionID]; source != nil {
 			result.QuestionID, result.PaperItemPosition = source.QuestionID, source.PaperItemPosition
@@ -222,7 +226,11 @@ func (s *Service) ManagedExamRecords(
 		}
 	}
 	if f.PendingReview != nil {
-		pending := a.Where(a.Status.Eq(string(enums.ExamAttemptStatusSubmitted)), a.Score.IsNull())
+		pending := a.Where(
+			a.Status.Eq(string(enums.ExamAttemptStatusSubmitted)),
+			a.Score.IsNull(),
+			a.GradingState.NotIn(gradeRunning, gradeDone),
+		)
 		if *f.PendingReview {
 			query = query.Where(pending)
 		} else {
@@ -243,7 +251,7 @@ func (s *Service) ManagedExamRecords(
 	if err != nil || int64(page.Offset()) >= total {
 		return out, err
 	}
-	err = query.Select(a.ID, a.ExamID, a.AttemptNo, a.Status, a.StartedAt, a.DeadlineAt, a.SubmittedAt, a.SubmitType, a.TraceCode, a.LeaveCount, a.LeaveMillis, a.IntegrityStatus, e.Integrity, a.Score, a.Passed, e.Title, p.DisplayName.As("name"), p.DepartmentName).
+	err = query.Select(a.ID, a.ExamID, a.AttemptNo, a.Status, a.StartedAt, a.DeadlineAt, a.SubmittedAt, a.SubmitType, a.TraceCode, a.LeaveCount, a.LeaveMillis, a.IntegrityStatus, e.Integrity, a.GradingState, a.Score, a.Passed, e.Title, p.DisplayName.As("name"), p.DepartmentName).
 		Order(a.StartedAt.Desc(), a.ID.Desc()).
 		Offset(page.Offset()).
 		Limit(page.PageSize).
@@ -262,7 +270,8 @@ func (s *Service) ManagedExamRecords(
 			}
 			row.Switching = policy.Switching != nil
 		}
-		row.PendingReview = row.Status == enums.ExamAttemptStatusSubmitted && row.Score == nil
+		row.PendingReview = row.Status == enums.ExamAttemptStatusSubmitted && row.Score == nil &&
+			row.GradingState != gradeDone
 	}
 	return out, err
 }

@@ -8,7 +8,10 @@ import { Button } from "@/components/ui/button"
 import { ScrollArea } from "@/components/ui/scroll-area"
 import { cn } from "@/lib/utils"
 import { QuestionListCard } from "../question-list-card"
-import type { ExamAttemptDetail } from "./api"
+import { Textarea } from "@/components/ui/textarea"
+import { errorMessage } from "@/api/client"
+import { toast } from "@/components/ui/toast"
+import { examWrite, type ExamAttemptDetail } from "./api"
 
 type ReviewItem = ExamAttemptDetail["items"][number]
 
@@ -22,6 +25,14 @@ const tones = {
 }
 
 function result(item: ReviewItem, submitted: boolean, score: number | null) {
+  if (
+    submitted &&
+    item.gradeSource &&
+    item.points === 0 &&
+    item.correct != null
+  )
+    return item.correct ? "答对" : "答错"
+  if (submitted && item.reviewReason && !item.gradeSource) return "待给分"
   if (item.content.kind === "essay") {
     if (!item.answer?.text?.trim()) return "未答"
     if (!submitted) return "已答"
@@ -41,9 +52,11 @@ export function ReviewPaper({
   detail,
   summary,
   grading,
+  standardAction,
 }: {
   detail: ExamAttemptDetail
   summary: ReactNode
+  standardAction?: StandardAction
   grading?: {
     score: (item: ReviewItem) => number | null
     fields: (item: ReviewItem) => ReactNode
@@ -133,7 +146,7 @@ export function ReviewPaper({
           <header className="grid gap-3 rounded-md border bg-card px-5 py-4">
             <div className="flex items-baseline justify-between gap-3">
               <h2 className="font-semibold">试卷 · 共 {items.length} 题</h2>
-              {submitted && (
+              {submitted && detail.totalScore > 0 && (
                 <span className="text-sm">
                   本次得分　
                   <strong className="text-xl tabular-nums">
@@ -186,13 +199,55 @@ export function ReviewPaper({
                     {states[index] === "待给分" && (
                       <span className="mr-2 text-primary">待给分</span>
                     )}
-                    {submitted && score(item) !== null
-                      ? `${score(item)} / ${item.points} 分`
-                      : `${item.points} 分`}
+                    {!item.points
+                      ? "只判对错"
+                      : submitted && score(item) !== null
+                        ? `${score(item)} / ${item.points} 分`
+                        : `${item.points} 分`}
                   </span>
                 }
               >
+                {item.content.standard?.text || item.content.rubric ? (
+                  <p className="mt-2 text-sm wrap-anywhere whitespace-pre-wrap">
+                    {item.content.standard ? "人工核定标准" : "AI 评分标准"}　
+                    {item.content.standard?.text ?? item.content.rubric}
+                  </p>
+                ) : null}
                 {submitted &&
+                  standardAction &&
+                  detail.rule.aiGrading &&
+                  (item.gradeSource === "ai" ||
+                    item.gradeSource === "ai_key" ||
+                    (!item.gradeSource && item.reviewReason)) && (
+                    <StandardEditor
+                      key={detail.reviewRevision}
+                      action={standardAction}
+                      detail={detail}
+                      item={item}
+                    />
+                  )}
+                {item.reviewReason && (
+                  <p className="mt-2 text-sm text-muted-foreground">
+                    {item.reviewReason}
+                  </p>
+                )}
+                {item.gradeSource && (
+                  <p className="mt-2 text-xs text-muted-foreground">
+                    {
+                      {
+                        rule: "系统判定",
+                        human: "人工阅卷",
+                        ai: "AI 阅卷",
+                        ai_key: "AI 补充答案",
+                      }[item.gradeSource]
+                    }
+                  </p>
+                )}
+                {item.content.kind !== "essay" && item.reviewComment && (
+                  <p className="mt-2 text-sm">{item.reviewComment}</p>
+                )}
+                {!detail.rule.aiGrading &&
+                  submitted &&
                   item.content.kind !== "essay" &&
                   !hasObjectiveKey(item.content) && (
                     <p className="mt-2 text-xs text-muted-foreground">
@@ -204,6 +259,7 @@ export function ReviewPaper({
                     {grading?.fields(item)}
                   </EssayReviewContent>
                 )}
+                {item.content.kind !== "essay" && grading?.fields(item)}
                 <BlankAnswers
                   ids={item.content.blankIds}
                   settings={
@@ -346,5 +402,87 @@ export function EssayReviewContent({
       </dl>
       {children}
     </div>
+  )
+}
+
+type StandardAction = {
+  examId: string
+  onSaved: () => void
+  disabled?: boolean
+}
+
+function StandardEditor({
+  action,
+  detail,
+  item,
+}: {
+  action: StandardAction
+  detail: ExamAttemptDetail
+  item: ReviewItem
+}) {
+  const [text, setText] = useState(
+    item.content.standard?.text ?? item.content.rubric ?? ""
+  )
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState("")
+  async function save() {
+    setBusy(true)
+    setError("")
+    try {
+      await examWrite(
+        "/" + action.examId + "/attempts/" + detail.id + "/review",
+        {
+          revision: detail.reviewRevision,
+          standardItemId: item.id,
+          standard: text.trim(),
+        },
+        "PUT"
+      )
+      toast.add({ title: "已更新标准，同题作答正在重新评阅", type: "success" })
+      action.onSaved()
+    } catch (e) {
+      setError(errorMessage(e, "更新失败，请刷新重试"))
+    } finally {
+      setBusy(false)
+    }
+  }
+  return (
+    <details className="mt-3 text-sm">
+      <summary className="cursor-pointer text-primary">
+        补充或修正本场同题标准
+      </summary>
+      <div className="mt-2 grid gap-2 rounded-md border p-3">
+        <Textarea
+          aria-label="本场同题评分标准"
+          placeholder="填写正确答案、制度依据或必要评分要点"
+          value={text}
+          onChange={(e) => setText(e.target.value)}
+          disabled={busy}
+        />
+        <p className="text-muted-foreground">
+          保存后重新评阅本场所有同题有效作答，包括已公布的成绩。期间相关成绩暂时隐藏，可能产生
+          AI 费用。人工已判的题不变。
+        </p>
+        {action.disabled && <p>请先保存当前阅卷修改。</p>}
+        {error && (
+          <p role="alert" className="text-destructive">
+            {error}
+          </p>
+        )}
+        <Button
+          className="justify-self-start"
+          type="button"
+          disabled={
+            busy ||
+            action.disabled ||
+            !text.trim() ||
+            text.trim() === item.content.standard?.text
+          }
+          onClick={save}
+        >
+          {busy ? "正在提交…" : "确认更新并重批同题"}
+        </Button>
+      </div>
+    </details>
   )
 }

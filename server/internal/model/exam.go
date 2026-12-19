@@ -10,11 +10,10 @@ import (
 )
 
 type Exam struct {
-	Integrity       *string `gorm:"type:jsonb"`
-	ID              string  `gorm:"type:uuid;primaryKey"`
-	OrganizationID  uint64  `gorm:"not null;index:idx_exam_org_published"`
-	Title           string  `gorm:"not null"`
-	Description     string  `gorm:"not null"`
+	ID              string `gorm:"type:uuid;primaryKey"`
+	OrganizationID  uint64 `gorm:"not null;index:idx_exam_org_published"`
+	Title           string `gorm:"not null"`
+	Description     string `gorm:"not null"`
 	StartAt         *time.Time
 	EndAt           *time.Time
 	DurationSeconds *int       `gorm:"type:integer"`
@@ -23,6 +22,9 @@ type Exam struct {
 	TotalScore      *int       `gorm:"type:integer"`
 	PublishedAt     *time.Time `gorm:"index:idx_exam_org_published"`
 	PublishedBy     *string    `gorm:"type:uuid"`
+	AIGrading       bool       `gorm:"not null;default:false"`
+	GradingCalls    int        `gorm:"not null;default:0"`
+	Integrity       *string    `gorm:"type:jsonb"`
 	// A nil value lets GORM apply the default while preserving an explicit false.
 	Enabled   *bool     `gorm:"not null;default:true"`
 	CreatedBy string    `gorm:"type:uuid;not null"`
@@ -101,19 +103,12 @@ type ExamPaperItem struct {
 	AnswerRevision   int               `gorm:"type:integer;not null;default:0"`
 	AnswerSavedAt    *time.Time
 	AwardedPoints    *int `gorm:"type:integer"`
+	Correct          *bool
+	GradeSource      string `gorm:"not null;default:''"`
+	ReviewReason     string `gorm:"not null;default:''"`
 }
 
 type ExamAttempt struct {
-	WindowKey         string  `gorm:"not null;default:''"`
-	WindowVersion     int     `gorm:"not null;default:0"`
-	TraceCode         *string `gorm:"uniqueIndex"`
-	LeaveCount        int     `gorm:"not null;default:0"`
-	LeaveMillis       int64   `gorm:"not null;default:0"`
-	LongestMillis     int64   `gorm:"not null;default:0"`
-	IntegrityStatus   string  `gorm:"not null;default:''"`
-	IntegrityRevision int     `gorm:"not null;default:0"`
-	EventsCleared     bool    `gorm:"not null;default:false"`
-
 	ID                 string `gorm:"type:uuid;primaryKey"`
 	OrganizationID     uint64 `gorm:"not null"`
 	ExamID             string `gorm:"type:uuid;not null;uniqueIndex:uk_exam_attempt_no;uniqueIndex:uk_exam_attempt_in_progress,where:status = 'in_progress'"`
@@ -131,6 +126,17 @@ type ExamAttempt struct {
 	ReviewRevision     int     `gorm:"type:integer;not null;default:0"`
 	ReviewedBy         *string `gorm:"type:uuid"`
 	ReviewedAt         *time.Time
+	GradingState       string     `gorm:"not null;default:'';index:idx_exam_grading,priority:1"`
+	GradingNextAt      *time.Time `gorm:"index:idx_exam_grading,priority:2"`
+	WindowKey          string     `gorm:"not null;default:''"`
+	WindowVersion      int        `gorm:"not null;default:0"`
+	TraceCode          *string    `gorm:"uniqueIndex"`
+	LeaveCount         int        `gorm:"not null;default:0"`
+	LeaveMillis        int64      `gorm:"not null;default:0"`
+	LongestMillis      int64      `gorm:"not null;default:0"`
+	IntegrityStatus    string     `gorm:"not null;default:''"`
+	IntegrityRevision  int        `gorm:"not null;default:0"`
+	EventsCleared      bool       `gorm:"not null;default:false"`
 }
 
 func (e *Exam) BeforeCreate(_ *gorm.DB) error {

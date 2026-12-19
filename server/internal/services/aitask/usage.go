@@ -34,6 +34,11 @@ func (r *Runtime) reserveCall(tx *gorm.DB, c agentapi.Reserve) error {
 	}
 	run := q.Where(q.TaskID.Eq(r.Task.ID), q.Attempt.Eq(r.Task.Attempt))
 	if c.Model != "" {
+		if reserve := r.definition.ReserveModel; reserve != nil {
+			if err := reserve(tx, &r.Task); err != nil {
+				return err
+			}
+		}
 		_, e = run.UpdateSimple(q.Model.Value(c.Model), q.ModelCalls.Add(1))
 		return e
 	}

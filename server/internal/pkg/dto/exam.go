@@ -42,8 +42,9 @@ type ExamRuleConfig struct {
 }
 
 type ExamRuleInput struct {
-	RuleType *enums.ExamRuleType `json:"ruleType"`
-	Config   ExamRuleConfig      `json:"config"`
+	AIGrading bool                `json:"aiGrading"`
+	RuleType  *enums.ExamRuleType `json:"ruleType"`
+	Config    ExamRuleConfig      `json:"config"`
 }
 
 type ExamInput struct {
@@ -99,6 +100,8 @@ type ExamGroupCheck struct {
 }
 
 type ExamRuleCheck struct {
+	EssayCount             int              `json:"essayCount"`
+	UnscoredCount          int              `json:"unscoredCount"`
 	ShuffleEligible        int              `json:"shuffleEligible"`
 	UnkeyedObjectiveCount  int              `json:"unkeyedObjectiveCount"`
 	UnkeyedObjectivePoints int              `json:"unkeyedObjectivePoints,omitempty"`
@@ -116,7 +119,15 @@ type ExamAudienceMatch struct {
 	Name       string                       `json:"name"`
 }
 
+type ExamStandard struct {
+	Text string    `json:"text"`
+	By   string    `json:"by"`
+	At   time.Time `json:"at"`
+}
 type ExamQuestionContent struct {
+	Standard *ExamStandard `json:"standard,omitempty"`
+	Rubric   string        `json:"rubric,omitempty"`
+
 	AllowShuffle bool                     `json:"allowShuffle,omitempty"`
 	AnswerKey    AnswerKey                `json:"answerKey"`
 	GradingNotes questioncontent.Document `json:"gradingNotes,omitempty"`
@@ -157,6 +168,7 @@ type ExamRoster struct {
 }
 
 type ExamAttemptSummary struct {
+	GradingState    string                  `json:"gradingState,omitempty"`
 	SavedCount      int64                   `json:"savedCount,omitempty"`
 	IntegrityStatus string                  `json:"integrityStatus,omitempty"`
 	LeaveCount      int                     `json:"leaveCount,omitempty"`
@@ -173,6 +185,9 @@ type ExamAttemptSummary struct {
 }
 
 type ExamAttemptItem struct {
+	Correct       *bool   `json:"correct,omitempty"`
+	GradeSource   string  `json:"gradeSource,omitempty"`
+	ReviewReason  string  `json:"reviewReason,omitempty"`
 	Answer        *Answer `json:"answer"`
 	ReviewComment string  `json:"reviewComment,omitempty"`
 
@@ -205,15 +220,18 @@ type ExamAudiencePerson struct {
 }
 
 type ExamReviewItem struct {
+	Correct       *bool  `json:"correct,omitempty"`
 	ID            uint64 `json:"id"`
 	AwardedPoints *int   `json:"awardedPoints"`
 	ReviewComment string `json:"reviewComment"`
 }
 
 type ExamReviewInput struct {
-	Revision int              `json:"revision"`
-	Complete bool             `json:"complete"`
-	Items    []ExamReviewItem `json:"items"`
+	StandardItemID uint64           `json:"standardItemId,omitempty"`
+	Standard       string           `json:"standard,omitempty"`
+	Revision       int              `json:"revision"`
+	Complete       bool             `json:"complete"`
+	Items          []ExamReviewItem `json:"items"`
 }
 
 type ExamRecordFilter struct {

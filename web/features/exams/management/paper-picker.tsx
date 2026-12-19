@@ -8,12 +8,21 @@ import { Search, useAction, useDebouncedValue } from "@/features/exams/shared"
 import { useDashboardPagedList } from "@/hooks/use-dashboard-paged-list"
 import { examPath, type ExamPaperOption } from "./api"
 
+export function paperScore(paper: ExamPaperOption, aiGrading?: boolean) {
+  return paper.items.reduce(
+    (sum, item) => sum + (aiGrading && item.defaultPoints ? 0 : item.points),
+    0
+  )
+}
+
 export function PaperPicker({
   selected,
+  aiGrading,
   close,
   confirm,
 }: {
   selected?: number
+  aiGrading?: boolean
   close: () => void
   confirm: (paper: ExamPaperOption) => void
 }) {
@@ -86,8 +95,7 @@ export function PaperPicker({
           {
             key: "points",
             label: "满分",
-            render: (row) =>
-              row.items.reduce((sum, item) => sum + item.points, 0),
+            render: (row) => paperScore(row, aiGrading) || "只判对错",
           },
         ]}
       />
@@ -97,16 +105,19 @@ export function PaperPicker({
 
 export function PaperPreview({
   paper,
+  aiGrading,
   close,
 }: {
   paper: ExamPaperOption
+  aiGrading?: boolean
   close: () => void
 }) {
+  const total = paperScore(paper, aiGrading)
   return (
     <ProjectDialog
       open
       title={paper.name}
-      description={`第 ${paper.versionNo} 版 · ${paper.items.length} 题 · 满分 ${paper.items.reduce((sum, item) => sum + item.points, 0)} 分`}
+      description={`第 ${paper.versionNo} 版 · ${paper.items.length} 题 · ${total ? `满分 ${total} 分` : "只判对错"}`}
       size="lg"
       onOpenChange={(open) => {
         if (!open) close()
@@ -124,7 +135,10 @@ export function PaperPreview({
             className="grid gap-2 border-b pb-4 last:border-0"
           >
             <div className="text-sm text-muted-foreground">
-              第 {index + 1} 题 · {question.points} 分
+              第 {index + 1} 题 ·{" "}
+              {aiGrading && question.defaultPoints
+                ? "只判对错"
+                : `${question.points} 分`}
             </div>
             <QuestionContent
               kind={question.kind}

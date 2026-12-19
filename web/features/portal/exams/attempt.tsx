@@ -118,6 +118,7 @@ function ExamReceipt({
   attempt: ExamAttempt
   fromRecords: boolean
 }) {
+  const released = attempt.score !== null || attempt.gradingState === "done"
   const fromDetail = useSearchParams().get("from") === "detail"
   const back = fromDetail
     ? { href: `/learn/exams/${exam.id}`, label: "返回考试详情" }
@@ -164,18 +165,19 @@ function ExamReceipt({
       >
         <div className="flex items-center justify-between gap-3">
           <span className="text-(--learner-muted)">成绩</span>
-          {attempt.score === null ? (
+          {!released ? (
             <Badge variant="secondary">
               {attempt.pendingReview ? "待阅卷" : "待公布"}
             </Badge>
           ) : (
             <span>
-              {attempt.score} / {exam.totalScore} 分 ·{" "}
-              {attempt.passed ? "已通过" : "未通过"}
+              {attempt.score === null
+                ? "已阅卷"
+                : `${attempt.score} / ${exam.totalScore} 分 · ${attempt.passed ? "已通过" : "未通过"}`}
             </span>
           )}
         </div>
-        {attempt.score === null && (
+        {!released && (
           <p className="text-(--learner-muted)">
             {attempt.pendingReview
               ? "本次答卷阅完且整场考试结束后公布成绩。"
@@ -183,7 +185,7 @@ function ExamReceipt({
           </p>
         )}
       </section>
-      {attempt.score !== null && (
+      {released && (
         <ExamAnswerResults
           path={`/exams/${exam.id}/attempts/${attempt.id}/results`}
         />
@@ -207,6 +209,17 @@ type GradedQuestion = {
   stem: string
 }
 type WrittenResults = {
+  graded?: {
+    blankIds?: string[]
+    position: number
+    points?: number
+    awardedPoints?: number
+    stem: string
+    correct: boolean | null
+    reviewComment: string
+    answer: LearnerAnswer | null
+    options?: { id: number; content: string }[]
+  }[]
   blanks: (GradedQuestion & {
     blankIds: string[]
     answerKey: AnswerKey
@@ -227,6 +240,68 @@ function ExamAnswerResults({ path }: { path: string }) {
         正在读取答题记录…
       </p>
     )
+  if (data?.graded?.length) {
+    const items = data.graded
+    const feedback = items.filter((i) => !i.points)
+    return (
+      <section className="grid w-full gap-4" aria-label="逐题结果">
+        <h2 className="font-semibold">逐题结果</h2>
+        {feedback.length > 0 && (
+          <p className="text-sm text-muted-foreground">
+            只判对错 {feedback.length} 题 · 正确{" "}
+            {feedback.filter((i) => i.correct === true).length} · 错误{" "}
+            {feedback.filter((i) => i.correct === false).length} · 未答{" "}
+            {feedback.filter((i) => i.correct == null).length}
+          </p>
+        )}
+        {items.map((item) => (
+          <article
+            key={item.position}
+            className="grid gap-2 border-t pt-3 text-sm"
+          >
+            <h3 className="font-medium">
+              第 {item.position} 题 ·{" "}
+              {item.correct === null
+                ? "未答"
+                : item.correct
+                  ? "正确"
+                  : item.awardedPoints
+                    ? "部分正确"
+                    : "错误"}
+              {item.points
+                ? ` · ${item.awardedPoints} / ${item.points} 分`
+                : ""}
+            </h3>
+            <QuestionHTML html={item.stem} />
+            {item.blankIds?.length ? (
+              <BlankAnswers
+                ids={item.blankIds}
+                responses={item.answer?.blanks ?? {}}
+                graded={false}
+              />
+            ) : (
+              item.answer && (
+                <div className="wrap-anywhere whitespace-pre-wrap">
+                  <span className="text-muted-foreground">我的答案　</span>
+                  {item.answer.text}
+                  {item.options
+                    ?.filter((o) => item.answer?.optionIds?.includes(o.id))
+                    .map((o) => (
+                      <QuestionHTML key={o.id} html={o.content} />
+                    ))}
+                </div>
+              )
+            )}
+            {item.reviewComment && (
+              <p className="rounded-md bg-muted p-3 wrap-anywhere">
+                {item.reviewComment}
+              </p>
+            )}
+          </article>
+        ))}
+      </section>
+    )
+  }
   if (!data || (!data.blanks.length && !data.essays.length)) return null
   const items = [...data.blanks, ...data.essays].sort(
     (a, b) => a.position - b.position

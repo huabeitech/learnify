@@ -12,6 +12,7 @@ export type Material = Named & {
   items: {
     questionId: string
     title: string
+    defaultPoints?: boolean
     points: number
     kind?: QuestionKind
     options?: Option[]

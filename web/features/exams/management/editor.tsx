@@ -92,6 +92,7 @@ const examSchema = z.object({
     includeDescendants: z.boolean(),
   }),
   rule: z.object({
+    aiGrading: z.boolean().optional(),
     ruleType: z.enum(ExamRuleType).nullable(),
     config: z.object({
       paperId: z.number().optional(),
@@ -151,7 +152,7 @@ function initialForm(initial?: ExamDetail): ExamForm {
       all: false,
       includeDescendants: true,
     },
-    rule: initial?.rule ?? { ruleType: null, config: {} },
+    rule: initial?.rule ?? { aiGrading: false, ruleType: null, config: {} },
   }
 }
 
@@ -189,6 +190,30 @@ export function ExamEditor({
     error?: string
   }>()
   const [countRetry, setCountRetry] = useState(0)
+  const rule = useWatch({ control, name: "rule" })
+  const fixedRuleKey =
+    step === 2 && rule.aiGrading && rule.config.paperId
+      ? JSON.stringify(rule)
+      : ""
+  const noScore =
+    rule.aiGrading &&
+    (check?.totalScore === 0 ||
+      (rule.config.groups?.length &&
+        rule.config.groups.every((g) => !g.pointsPerQuestion)))
+  useEffect(() => {
+    if (!fixedRuleKey) return
+    let active = true
+    void examWrite<ExamRuleCheck>("/check-rules", JSON.parse(fixedRuleKey))
+      .then((result) => {
+        if (active) setCheck(result)
+      })
+      .catch(() => {
+        /* 下一步会重新校验并提示错误。 */
+      })
+    return () => {
+      active = false
+    }
+  }, [fixedRuleKey])
   const audience = useWatch({ control, name: "audience" })
   const source = useAudienceSources(step > 0 && !audience.all, "exam")
   const countKey = JSON.stringify(audience)
@@ -270,6 +295,10 @@ export function ExamEditor({
       const result = await examWrite<ExamRuleCheck>("/check-rules", value)
       if (JSON.stringify(getValues("rule")) !== key) return false
       setCheck(result)
+      if (value.aiGrading && !result.totalScore) {
+        form.setValue("passScore", "")
+        clearErrors("passScore")
+      }
       if (result.matched < result.questionCount) return false
       if (!advance) return true
       const valid = await trigger(["passScore", "integrity"], {
@@ -277,7 +306,7 @@ export function ExamEditor({
       })
       if (!valid) return false
       const score = Number(getValues("passScore"))
-      if (score < 1 || score > result.totalScore) {
+      if (result.totalScore > 0 && (score < 1 || score > result.totalScore)) {
         setError(
           "passScore",
           { message: `及格分须在 1 至 ${result.totalScore} 之间` },
@@ -486,7 +515,7 @@ export function ExamEditor({
                 `预计应考 ${audienceCount} 人`}
               {step > 1 &&
                 check &&
-                ` · ${check.questionCount} 题 · 满分 ${check.totalScore} 分`}
+                ` · ${check.questionCount} 题 · ${check.totalScore ? `满分 ${check.totalScore} 分` : "只判对错"}`}
             </p>
             <div className="ml-auto flex flex-wrap justify-end gap-2">
               <Button variant="outline" disabled={busy} onClick={requestClose}>
@@ -652,13 +681,17 @@ export function ExamEditor({
               )}
               <Card>
                 <CardContent>
-                  <FieldGroup className="max-w-52">
-                    {input("passScore", "及格分", {
-                      type: "number",
-                      required: true,
-                      hint: check && `满分 ${check.totalScore} 分`,
-                    })}
-                  </FieldGroup>
+                  {noScore ? (
+                    <p className="text-sm">本卷只判对错，不设置及格分。</p>
+                  ) : (
+                    <FieldGroup className="max-w-52">
+                      {input("passScore", "及格分", {
+                        type: "number",
+                        required: true,
+                        hint: check && `满分 ${check.totalScore} 分`,
+                      })}
+                    </FieldGroup>
+                  )}
                 </CardContent>
               </Card>
               <IntegritySettings control={control} disabled={busy} />
@@ -723,7 +756,15 @@ function ExamPreview({
   const config = check?.config ?? rule.config
   const fixedPaper = rule.ruleType === ExamRuleType.FixedPaper
   let scoringNote = ""
-  if (check && check.unkeyedObjectiveCount > 0) {
+  if (rule.aiGrading && check) {
+    const scope = fixedPaper ? "本卷" : "候选题中"
+    scoringNote =
+      check.unkeyedObjectiveCount || check.essayCount
+        ? `${scope}有 ${check.unkeyedObjectiveCount} 道客观题需要补答案，${check.essayCount} 道问答题可能需要 AI 评阅。`
+        : "本卷可由系统直接判卷，预计不调用 AI。"
+    if (check.unscoredCount)
+      scoringNote += `其中 ${check.unscoredCount} 道未设分题只判对错。`
+  } else if (check && check.unkeyedObjectiveCount > 0) {
     const scope = fixedPaper
       ? `${check.unkeyedObjectiveCount} 道客观题共 ${check.unkeyedObjectivePoints} 分未设完整标准答案。`
       : `候选题中有 ${check.unkeyedObjectiveCount} 道客观题未设完整标准答案。若抽中，`
@@ -810,7 +851,7 @@ function ExamPreview({
                 group.knowledgePointName &&
                   group.knowledgePointName +
                     (group.includeDescendants ? "（含下级）" : ""),
-                `${group.questionCount} 题 × ${group.pointsPerQuestion} 分`,
+                `${group.questionCount} 题 ${group.pointsPerQuestion ? `× ${group.pointsPerQuestion} 分` : "· 只判对错"}`,
               ]
                 .filter(Boolean)
                 .join(" · "),
@@ -828,8 +869,11 @@ function ExamPreview({
           : []),
         [
           "满分和及格线",
-          `${check?.questionCount ?? 0} 题 · 满分 ${check?.totalScore ?? 0} 分 · 及格 ${values.passScore} 分`,
+          check?.totalScore === 0
+            ? "只判对错，不计算总分和通过结果"
+            : `${check?.questionCount ?? 0} 题 · 满分 ${check?.totalScore ?? 0} 分 · 及格 ${values.passScore} 分`,
         ],
+        ["AI 阅卷", rule.aiGrading ? "已开启" : "未开启"],
         ...(scoringNote ? [["计分提醒", scoringNote]] : []),
       ],
     },

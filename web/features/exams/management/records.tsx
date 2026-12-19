@@ -208,7 +208,12 @@ export function ManagedExamRecords({
       id: "score",
       header: "得分",
       size: 83,
-      accessorFn: (r) => (r.pendingReview ? "待阅卷" : (r.score ?? "—")),
+      accessorFn: (r) =>
+        r.gradingState === "running"
+          ? "AI 阅卷中"
+          : r.pendingReview
+            ? "待阅卷"
+            : (r.score ?? (r.gradingState === "done" ? "已阅卷" : "—")),
     },
     {
       id: "passed",
@@ -263,7 +268,12 @@ export function ManagedExamRecords({
       (r) => ({
         label: `${r.name}的${r.title}第${r.attemptNo}次考试`,
         primary: {
-          label: r.pendingReview && canGrade ? "阅卷" : "查看答卷",
+          label:
+            r.pendingReview && canGrade
+              ? r.gradingState === "running"
+                ? "查看进度"
+                : "阅卷"
+              : "查看答卷",
           onSelect: () => setSelected(r),
         },
         items: [
@@ -489,5 +499,21 @@ function RecordDetail({
         setGuard={setGuard}
       />
     )
-  return <ReviewPaper detail={data} summary={summary} />
+  return (
+    <ReviewPaper
+      detail={data}
+      summary={summary}
+      standardAction={
+        canGrade
+          ? {
+              examId: record.examId,
+              onSaved: () => {
+                reload()
+                onSaved()
+              },
+            }
+          : undefined
+      }
+    />
+  )
 }

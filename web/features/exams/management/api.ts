@@ -36,6 +36,7 @@ export type ExamRuleConfig = {
   groups?: ExamGroup[]
 }
 export type ExamRule = {
+  aiGrading?: boolean
   ruleType: ExamRuleType | null
   config: ExamRuleConfig
 }
@@ -67,6 +68,8 @@ export type ExamDetail = ExamSummary & {
   rule: ExamRule
 }
 export type ExamRuleCheck = {
+  essayCount: number
+  unscoredCount: number
   shuffleEligible: number
   unkeyedObjectiveCount: number
   unkeyedObjectivePoints?: number
@@ -88,6 +91,7 @@ export type ExamAttempt = {
   score: number | null
   passed: boolean | null
   pendingReview: boolean
+  gradingState?: "running" | "manual" | "done"
 }
 export type ExamMember = {
   userId: string
@@ -117,11 +121,16 @@ export type ExamAttemptDetail = ExamAttempt & {
     awardedPoints: number | null
     answer: LearnerAnswer | null
     reviewComment?: string
+    gradeSource?: "ai_key" | "ai" | "rule" | "human"
+    correct?: boolean
+    reviewReason?: string
 
     questionId: string
     ruleGroupId: number | null
     paperItemPosition: number | null
     content: {
+      standard?: { text: string; at: string }
+      rubric?: string
       kind: QuestionKind
       stem: string
       explanation: string

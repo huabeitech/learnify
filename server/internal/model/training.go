@@ -83,6 +83,7 @@ type PaperItem struct {
 	QuestionID     string    `gorm:"type:uuid;not null;index"`
 	Position       int       `gorm:"not null;uniqueIndex:uk_paper_item"`
 	Points         int       `gorm:"not null"`
+	DefaultPoints  bool      `gorm:"not null;default:false"`
 	CreatedAt      time.Time `gorm:"not null"`
 	UpdatedAt      time.Time `gorm:"not null"`
 }

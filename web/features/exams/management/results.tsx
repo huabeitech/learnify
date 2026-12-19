@@ -114,7 +114,7 @@ export function ExamOverview({
                       ? QuestionKindLabels[group.questionKind]
                       : "不限题型",
                     group.knowledgePointName,
-                    `${group.questionCount} 题 × ${group.pointsPerQuestion} 分`,
+                    `${group.questionCount} 题 ${group.pointsPerQuestion ? `× ${group.pointsPerQuestion} 分` : "· 只判对错"}`,
                   ]
                     .filter(Boolean)
                     .join(" · "),
@@ -122,7 +122,9 @@ export function ExamOverview({
               ),
               [
                 "满分和及格线",
-                `满分 ${value.totalScore ?? "—"} 分 · 及格 ${value.passScore ?? "—"} 分`,
+                value.totalScore === 0
+                  ? "只判对错"
+                  : `满分 ${value.totalScore ?? "—"} 分 · 及格 ${value.passScore ?? "—"} 分`,
               ],
             ]}
           />
@@ -245,16 +247,18 @@ export function ExamResults({ id }: { id: string }) {
           },
           {
             key: "grade",
-            label: "最高分",
+            label: list.data?.totalScore === 0 ? "阅卷情况" : "最高分",
             render: (row) => {
               const pending = row.attempts.filter(
                 (attempt) => attempt.pendingReview
               ).length
               return (
                 <div>
-                  {row.highestScore == null
-                    ? "—"
-                    : `${row.highestScore} / ${list.data?.totalScore ?? "—"}`}
+                  {list.data?.totalScore === 0 && row.attempts.length
+                    ? `${row.attempts.filter((a) => a.gradingState === "done").length} 次已阅卷`
+                    : row.highestScore == null
+                      ? "—"
+                      : `${row.highestScore} / ${list.data?.totalScore ?? "—"}`}
                   {pending > 0 && (
                     <p className="text-xs text-muted-foreground">
                       {pending} 次待阅卷
@@ -310,11 +314,15 @@ export function ExamResults({ id }: { id: string }) {
               >
                 <span>
                   第 {row.attemptNo} 次 · {ExamAttemptStatusLabels[row.status]}
-                  {row.pendingReview
-                    ? " · 待阅卷"
-                    : row.score == null
-                      ? ""
-                      : ` · ${row.score} 分`}
+                  {row.gradingState === "running"
+                    ? " · AI 阅卷中"
+                    : row.gradingState === "done" && row.score == null
+                      ? " · 已阅卷"
+                      : row.pendingReview
+                        ? " · 待阅卷"
+                        : row.score == null
+                          ? ""
+                          : ` · ${row.score} 分`}
                 </span>
                 <Button
                   variant="link"
@@ -372,9 +380,13 @@ function AttemptDetail({
             </div>
             <div className="grid gap-1 text-right">
               <p className="text-xl font-semibold">
-                {row.pendingReview
-                  ? "待阅卷"
-                  : `${row.score ?? "—"} / ${row.totalScore} 分`}
+                {row.gradingState === "running"
+                  ? "AI 阅卷中"
+                  : row.pendingReview
+                    ? "待阅卷"
+                    : row.totalScore === 0
+                      ? "已阅卷"
+                      : `${row.score ?? "—"} / ${row.totalScore} 分`}
               </p>
               <p className="text-sm text-muted-foreground">
                 {row.passed == null ? "" : row.passed ? "通过 · " : "未通过 · "}
@@ -432,7 +444,7 @@ export function AttemptQuestion({
       <CardHeader className="flex flex-wrap items-center justify-between gap-2">
         <CardTitle>
           {item.position}. {QuestionKindLabels[item.content.kind]} ·{" "}
-          {item.points} 分
+          {item.points ? `${item.points} 分` : "只判对错"}
         </CardTitle>
         {item.awardedPoints != null && (
           <Badge variant="secondary">得 {item.awardedPoints} 分</Badge>
@@ -444,11 +456,20 @@ export function AttemptQuestion({
           options={item.content.options}
         />
         {item.content.kind === "essay" && <EssayReviewContent item={item} />}
-        {item.content.kind !== "essay" && !hasObjectiveKey(item.content) && (
-          <p className="text-xs text-muted-foreground">
-            未设完整答案，作答即得满分，未答得 0 分。
-          </p>
+        {item.reviewReason && <p>{item.reviewReason}</p>}
+        {item.content.kind !== "essay" && item.reviewComment && (
+          <p>{item.reviewComment}</p>
         )}
+        {item.correct != null && !item.points && (
+          <Badge>{item.correct ? "正确" : "错误"}</Badge>
+        )}
+        {!rule.aiGrading &&
+          item.content.kind !== "essay" &&
+          !hasObjectiveKey(item.content) && (
+            <p className="text-xs text-muted-foreground">
+              未设完整答案，作答即得满分，未答得 0 分。
+            </p>
+          )}
         <BlankAnswers
           ids={item.content.blankIds}
           settings={item.content.answerKey?.blanks}

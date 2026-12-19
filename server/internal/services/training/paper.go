@@ -135,7 +135,7 @@ func (s *Service) renderPapers(
 			item := dto.MaterialItem{
 				QuestionID: c.ID,
 				Title:      questioncontent.Document(c.Stem),
-				Points:     l.Points,
+				Points:     l.Points, DefaultPoints: l.DefaultPoints,
 			}
 			if level >= paperQuestions {
 				item.Kind = c.Kind
@@ -216,7 +216,7 @@ func (s *Service) writePaper(in dto.Material, savedID *uint64) error {
 		if _, e := q.Question.Where(q.Question.ID.Eq(questionID)).First(); e != nil {
 			return e
 		}
-		if e := q.PaperItem.Create(&model.PaperItem{PaperVersionID: v.ID, QuestionID: questionID, Position: i + 1, Points: item.Points}); e != nil {
+		if e := q.PaperItem.Create(&model.PaperItem{PaperVersionID: v.ID, QuestionID: questionID, Position: i + 1, Points: item.Points, DefaultPoints: item.DefaultPoints && item.Points == 1}); e != nil {
 			return e
 		}
 	}
