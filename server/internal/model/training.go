@@ -77,13 +77,13 @@ type PaperVersion struct {
 }
 
 type PaperItem struct {
-	DefaultPoints  bool      `gorm:"not null;default:false"`
 	ID             uint64    `gorm:"primaryKey"`
 	OrganizationID uint64    `gorm:"not null;index"`
 	PaperVersionID uint64    `gorm:"not null;index;uniqueIndex:uk_paper_item"`
 	QuestionID     string    `gorm:"type:uuid;not null;index"`
 	Position       int       `gorm:"not null;uniqueIndex:uk_paper_item"`
 	Points         int       `gorm:"not null"`
+	DefaultPoints  bool      `gorm:"not null;default:false"`
 	CreatedAt      time.Time `gorm:"not null"`
 	UpdatedAt      time.Time `gorm:"not null"`
 }
