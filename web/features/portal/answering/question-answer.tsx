@@ -221,7 +221,10 @@ export function QuestionAnswer({
                         <>
                           <FieldLabel
                             htmlFor={id}
-                            className="absolute inset-0 cursor-pointer"
+                            className={cn(
+                              "absolute inset-0 w-auto",
+                              !disabled && "cursor-pointer"
+                            )}
                           >
                             <span className="sr-only">选择 {letter}</span>
                           </FieldLabel>
