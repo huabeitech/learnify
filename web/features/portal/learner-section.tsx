@@ -17,12 +17,14 @@ export function LearnerSection({
   title,
   heading: Heading = "h2",
   tabs,
+  actions,
   filters,
   children,
 }: {
   title: string
   heading?: "h1" | "h2"
   tabs?: ReactNode
+  actions?: ReactNode
   filters?: ReactNode
   children: ReactNode
 }) {
@@ -32,7 +34,12 @@ export function LearnerSection({
       aria-labelledby={id}
       className="min-w-0 rounded-md border border-(--learner-border) bg-card"
     >
-      <header className="flex flex-col border-b px-4 md:min-h-14 md:flex-row md:items-center md:justify-between md:gap-4 md:px-6">
+      <header
+        className={cn(
+          "flex flex-wrap items-center justify-between gap-x-2 border-b px-4 md:min-h-14 md:gap-x-4 md:px-6",
+          filters && "max-md:flex-col max-md:items-stretch"
+        )}
+      >
         <Heading
           id={id}
           className={
@@ -44,6 +51,7 @@ export function LearnerSection({
           {title}
         </Heading>
         {tabs}
+        {actions}
         {filters}
       </header>
       {children}

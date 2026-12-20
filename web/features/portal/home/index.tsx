@@ -1,275 +1,210 @@
 "use client"
-import {
-  ArrowRight,
-  BookOpen,
-  ChevronRight,
-  ClipboardCheck,
-  Clock3,
-  FilePenLine,
-  ListChecks,
-} from "lucide-react"
+
+import { ArrowRight, ChevronRight } from "lucide-react"
+import Link from "next/link"
 import { useEffect } from "react"
-import { useTheme } from "next-themes"
 import { useAccount } from "@/components/account-provider"
+import { EmptyState } from "@/components/empty-state"
+import { Button } from "@/components/ui/button"
+import { toast } from "@/components/ui/toast"
 import { CourseCover } from "@/features/courses/media"
 import { useResource } from "@/hooks/use-dashboard-paged-list"
+import { cn } from "@/lib/utils"
+import { openExamWindow, examWindowBlocked } from "../exams/exam-window"
+import {
+  learnerEntryClass,
+  LearnerSection,
+  LearnerStatus,
+} from "../learner-section"
 import {
   PortalTaskAccess,
   PortalTaskLoading,
   PortalTaskError,
 } from "../task-access"
-import { openExamWindow, examWindowBlocked } from "../exams/exam-window"
-import { toast } from "@/components/ui/toast"
 import {
-  homeTask,
+  homeTasks,
   coursePath,
-  type Course,
   type Task,
   type Plan,
   type CourseGroup,
 } from "./data"
-import "./home.css"
-import { buttonVariants } from "@/components/ui/button"
-import { Landscape } from "./landscape"
-function Action({
-  path,
-  title,
-  main = false,
-}: {
-  path: string
-  title: string
-  main?: boolean
-}) {
+
+function MoreLink({ href, label }: { href: string; label: string }) {
   return (
-    <a
-      href={path}
-      target={
-        path.startsWith("/learn/courses/learning/") ? undefined : "_blank"
-      }
-      rel="noopener noreferrer"
-      onClick={(event) => {
-        if (
-          path.includes("/attempt?") &&
-          !event.ctrlKey &&
-          !event.metaKey &&
-          !event.shiftKey &&
-          !event.altKey
-        ) {
-          event.preventDefault()
-          if (!openExamWindow(path))
-            toast.add({ title: examWindowBlocked, type: "error" })
-        }
-      }}
-      className={buttonVariants({
-        variant: main ? "default" : "outline",
-        className: main ? "go" : "row-go",
-      })}
+    <Link
+      className="inline-flex min-h-11 items-center gap-1 text-sm font-medium text-muted-foreground hover:text-(--learner-accent)"
+      href={href}
     >
-      {title}
-      {main && <ArrowRight aria-hidden="true" size={16} />}
-    </a>
+      {label}
+      <ChevronRight className="size-4" aria-hidden="true" />
+    </Link>
   )
 }
-function Section({
-  name,
-  links = [],
-  children,
-}: {
-  name: string
-  links?: string[][]
-  children: React.ReactNode
-}) {
+
+function TaskRow({ task, first }: { task: Task; first: boolean }) {
+  const { title, time, kind, active, path, action } = task
+  const exam = kind === "考试"
+  const deadline = (
+    <span className={task.urgent ? "text-(--warning-foreground)" : undefined}>
+      {time}
+    </span>
+  )
   return (
-    <section className="section">
-      <header>
-        <h2>{name}</h2>
-        <div className="links">
-          {links.map(([text, path]) => (
-            <a href={path} key={path}>
-              {text}
-              <ChevronRight aria-hidden="true" size={15} />
-            </a>
-          ))}
+    <li className="grid min-h-24 grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 gap-y-1.5 py-4 text-sm text-muted-foreground">
+      {first && (
+        <div className="col-span-2 flex flex-wrap items-center gap-2 md:col-span-1">
+          <LearnerStatus
+            tone={
+              task.scheduled ? "warning" : active || exam ? "active" : undefined
+            }
+          >
+            {task.status}
+          </LearnerStatus>
+          {deadline}
         </div>
-      </header>
-      {children}
-    </section>
-  )
-}
-function Focus({
-  task,
-  course,
-  mine,
-  dark,
-  history,
-}: {
-  task?: Task
-  course?: Course
-  mine?: boolean
-  dark: boolean
-  history?: boolean
-}) {
-  const empty = !task && !course
-  const Icon = task
-    ? task.kind === "练习"
-      ? ListChecks
-      : ClipboardCheck
-    : BookOpen
-  return (
-    <section className={"focus" + (empty ? " quiet" : "")}>
-      <Landscape dark={dark} />
-      <div className="focus-body">
-        {!empty && (
-          <div className="category">
-            <span className="kind">
-              <Icon size={17} aria-hidden="true" />
-              {task
-                ? task.status === "考试中" || task.status === "练习中"
-                  ? task.status
-                  : task.status === "未开始"
-                    ? "待练习"
-                    : task.status === "待开放"
-                      ? "考试待开放"
-                      : "考试开放中"
-                : mine
-                  ? "我的课程"
-                  : "开放课程"}
-            </span>
-            {task && (
-              <span
-                className={
-                  "due" +
-                  (task.time.includes("今天") || task.status === "考试中"
-                    ? " urgent"
-                    : "")
-                }
-              >
-                <Clock3 aria-hidden="true" size={15} />
-                {task.time}
-              </span>
-            )}
-          </div>
+      )}
+      <h3
+        className={cn(
+          "col-span-2 font-semibold wrap-anywhere text-foreground md:col-span-1",
+          first ? "text-lg" : "self-end text-base"
         )}
-        <h2>
-          {task?.title ||
-            course?.title ||
-            (history ? "暂无新的学习安排" : "暂无学习内容")}
-        </h2>
-        <div className="detail">
-          {task ? (
-            <>
-              {task.progress !== undefined && (
-                <span className="track" aria-hidden="true">
-                  <span style={{ width: task.progress + "%" }} />
-                </span>
-              )}
-              <span>{task.info}</span>
-            </>
-          ) : course ? (
-            <span>
-              {course.lessonCount} 节
-              {!mine && course.summary ? " · " + course.summary : ""}
-            </span>
-          ) : (
-            <span>
-              {history
-                ? "可在练习记录和考试记录中查看以往结果。"
-                : "单位发布课程或为你安排练习、考试后，内容会显示在这里。"}
-            </span>
-          )}
-        </div>
-        {task ? (
-          <Action main path={task.path} title={task.action} />
-        ) : course ? (
-          <Action
-            main
-            path={coursePath(course, mine)}
-            title={mine ? "查看目录" : "查看课程"}
-          />
-        ) : null}
+      >
+        {!first && (
+          <LearnerStatus
+            className="mr-2 align-middle"
+            tone={exam ? "active" : undefined}
+          >
+            {kind}
+          </LearnerStatus>
+        )}
+        {title}
+      </h3>
+      <div
+        className={cn(
+          "col-start-1 flex flex-wrap items-center gap-x-3 gap-y-1 tabular-nums",
+          !first && "self-start max-md:flex-col max-md:items-start"
+        )}
+      >
+        {!first && (
+          <>
+            {deadline}
+            <span
+              aria-hidden="true"
+              className="hidden h-3.5 w-px bg-(--learner-control-border) md:block"
+            />
+          </>
+        )}
+        <span>{task.info}</span>
       </div>
-    </section>
-  )
-}
-function Schedule({ rows }: { rows: Task[] }) {
-  const links = [...new Set(rows.slice(3).map((t) => t.kind))].map((k) => [
-    "全部" + k,
-    "/learn/" + (k === "考试" ? "exams" : "practice"),
-  ])
-  return (
-    <Section name="近期安排" links={links}>
-      <ul>
-        {rows.slice(0, 3).map((t) => {
-          const exam = t.kind === "考试",
-            Icon = exam ? ClipboardCheck : FilePenLine
-          return (
-            <li key={t.key} className="task">
-              <span className={exam ? "tile" : "tile exercise"}>
-                <Icon size={21} aria-hidden="true" />
-                {t.kind}
-              </span>
-              <div className="copy">
-                <h3>{t.title}</h3>
-                <div className="meta">
-                  <span className={t.time.includes("今天") ? "urgent" : ""}>
-                    {t.time}
-                  </span>
-                  <span className="sep" aria-hidden="true" />
-                  <span>{t.info}</span>
-                </div>
-              </div>
-              <Action path={t.path} title={t.action} />
-            </li>
-          )
-        })}
-      </ul>
-    </Section>
-  )
-}
-function Courses({
-  list,
-  mine = false,
-  compact,
-}: {
-  list: Course[]
-  mine?: boolean
-  compact: boolean
-}) {
-  const target = "/learn/courses" + (mine ? "?tab=mine" : "")
-  const links = [["查看全部", target]]
-  return (
-    <Section
-      name={mine ? "我的课程" : "开放课程"}
-      links={mine || list.length > 3 ? links : []}
-    >
-      <ul
-        className={
-          "courses " +
-          (compact ? "stack" : list.length === 1 ? "wide" : "shelf")
+      <Button
+        nativeButton={false}
+        variant={active ? "default" : "secondary"}
+        className={cn(
+          "col-start-2 h-11 min-w-24 md:h-9 md:min-w-25",
+          first
+            ? "row-start-3 md:row-span-3 md:row-start-1"
+            : "row-start-2 md:row-span-2 md:row-start-1",
+          !active && learnerEntryClass
+        )}
+        aria-label={action + " · " + title}
+        render={
+          <a
+            href={path}
+            target="_blank"
+            rel="noopener noreferrer"
+            onClick={(event) => {
+              if (
+                !exam ||
+                !active ||
+                event.ctrlKey ||
+                event.metaKey ||
+                event.shiftKey ||
+                event.altKey
+              )
+                return
+              event.preventDefault()
+              if (!openExamWindow(path))
+                toast.add({ title: examWindowBlocked, type: "error" })
+            }}
+          />
         }
       >
-        {list.slice(0, 3).map((c) => (
+        {action}
+        {first && <ArrowRight aria-hidden="true" data-icon="inline-end" />}
+      </Button>
+    </li>
+  )
+}
+
+function Schedule({ rows }: { rows: Task[] }) {
+  const more = [...new Set(rows.slice(4).map((t) => t.kind))]
+  return (
+    <LearnerSection
+      title="学习安排"
+      actions={
+        more.length > 0 && (
+          <div className="flex gap-2">
+            {more.map((kind) => (
+              <MoreLink
+                key={kind}
+                label={"全部" + kind}
+                href={kind === "考试" ? "/learn/exams" : "/learn/practice"}
+              />
+            ))}
+          </div>
+        )
+      }
+    >
+      <ul className="divide-y px-4 md:px-6">
+        {rows.slice(0, 4).map((task, i) => (
+          <TaskRow task={task} key={task.key} first={i === 0} />
+        ))}
+      </ul>
+    </LearnerSection>
+  )
+}
+
+function Courses({ items, mine }: CourseGroup) {
+  return (
+    <LearnerSection
+      title={mine ? "我的课程" : "开放课程"}
+      actions={
+        <MoreLink
+          label="查看全部"
+          href={mine ? "/learn/courses?tab=mine" : "/learn/courses"}
+        />
+      }
+    >
+      <ul className="divide-y px-4 md:px-6">
+        {items.slice(0, 3).map((c) => (
           <li key={c.id}>
-            <a
+            <Link
               href={coursePath(c, mine)}
-              className="course"
               target={mine ? undefined : "_blank"}
               rel="noopener noreferrer"
+              className="group flex min-h-24 items-center gap-3 py-4 md:gap-4"
             >
-              <CourseCover source={c.coverUrl} className="cover" />
-              <div className="copy">
-                <h3>{c.title}</h3>
-                <div className="meta">
+              <CourseCover
+                source={c.coverUrl}
+                className="w-24 shrink-0 bg-(--learner-tint) text-(--learner-accent) max-[375px]:w-20 md:w-28"
+              />
+              <div className="min-w-0 flex-1">
+                <h3 className="font-semibold wrap-anywhere group-hover:text-(--learner-accent)">
+                  {c.title}
+                </h3>
+                <p className="mt-1 text-sm text-muted-foreground">
                   {c.lessonCount} 节
-                  {!compact && !mine && c.summary ? " · " + c.summary : ""}
-                </div>
+                </p>
               </div>
-              <ChevronRight size={18} aria-hidden="true" />
-            </a>
+              <ChevronRight
+                aria-hidden="true"
+                className="size-4 shrink-0 text-muted-foreground"
+              />
+            </Link>
           </li>
         ))}
       </ul>
-    </Section>
+    </LearnerSection>
   )
 }
 export function LearnerHome() {
@@ -281,7 +216,6 @@ export function LearnerHome() {
 }
 function Home() {
   const { profile } = useAccount()
-  const { resolvedTheme } = useTheme()
   const {
     data: plan,
     error,
@@ -317,54 +251,45 @@ function Home() {
     const timer = setTimeout(reload, Math.max(500, next - now.getTime() + 100))
     return () => clearTimeout(timer)
   }, [plan, reload])
-  const [task, ...rest] =
-    plan?.tasks.map((t) =>
-      homeTask(
-        t,
-        profile?.id ?? profile?.username ?? "",
-        new Date(plan.serverNow)
-      )
-    ) ?? []
-  const list = courses?.items ?? []
-  const solo = plan && !task && list.length === 1
-  const showCourses = list.length > 0 && !solo
+  const tasks = plan
+    ? homeTasks(plan, profile?.id ?? profile?.username ?? "")
+    : []
+  const hasCourses = !!courses?.items.length
   return (
-    <div className="learner-home">
-      <div className="home">
-        <h1 className="sr-only">我的学习</h1>
-        {error ? (
-          <PortalTaskError error={error} retry={reload} />
-        ) : !plan ? (
-          <PortalTaskLoading label="学习安排" />
-        ) : (
-          (task || solo || (courses && !list.length)) && (
-            <Focus
-              task={task}
-              course={solo ? list[0] : undefined}
-              mine={courses?.mine}
-              dark={resolvedTheme === "dark"}
-              history={plan.records}
-            />
-          )
-        )}
-        {(rest.length > 0 || showCourses) && (
-          <div className={rest.length && showCourses ? "split" : undefined}>
-            {rest.length > 0 && <Schedule rows={rest} />}
-            {showCourses && (
-              <Courses
-                list={list}
-                mine={courses?.mine}
-                compact={rest.length > 0}
-              />
-            )}
-          </div>
-        )}
-        {courseError ? (
-          <PortalTaskError error={courseError} retry={reloadCourses} />
-        ) : (
-          !courses && <PortalTaskLoading label="课程" />
-        )}
-      </div>
+    <div
+      className={cn(
+        "grid min-w-0 grid-cols-1 items-start gap-2.5",
+        tasks.length > 0 &&
+          hasCourses &&
+          "lg:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]"
+      )}
+    >
+      <h1 className="sr-only">我的学习</h1>
+      {error ? (
+        <PortalTaskError error={error} retry={reload} />
+      ) : !plan ? (
+        <PortalTaskLoading label="学习安排" />
+      ) : (
+        tasks.length > 0 && <Schedule rows={tasks} />
+      )}
+      {courseError ? (
+        <PortalTaskError error={courseError} retry={reloadCourses} />
+      ) : !courses ? (
+        <PortalTaskLoading label="课程" />
+      ) : (
+        hasCourses && <Courses {...courses} />
+      )}
+      {plan && courses && !tasks.length && !hasCourses && (
+        <EmptyState
+          className="border bg-card"
+          text={plan.records ? "暂无新的学习安排" : "暂无学习内容"}
+          description={
+            plan.records
+              ? "可在练习记录和考试记录中查看以往结果。"
+              : "单位发布课程或安排练习、考试后，内容会显示在这里。"
+          }
+        />
+      )}
     </div>
   )
 }

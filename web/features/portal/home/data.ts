@@ -7,7 +7,6 @@ import {
 export type Course = {
   id: number
   title: string
-  summary?: string
   lessonCount: number
   coverUrl?: string
 }
@@ -39,7 +38,7 @@ export function coursePath(c: Course, mine = false) {
 }
 
 function dateLabel(item: Entry, now: Date) {
-  if (!item.at) return "长期有效"
+  if (!item.at) return { time: "长期有效", urgent: false }
   const at = new Date(item.at)
   const tomorrow = new Date(now)
   tomorrow.setDate(now.getDate() + 1)
@@ -59,19 +58,22 @@ function dateLabel(item: Entry, now: Date) {
     minute: "2-digit",
     hourCycle: "h23",
   })
-  return (
-    (item.attemptId ? "本次答卷 " : "") +
-    day +
-    " " +
-    time +
-    (item.scheduled ? " 开放" : " 截止")
-  )
+  return {
+    urgent: !item.scheduled && (day === "今天" || !!item.attemptId),
+    time:
+      (item.attemptId ? "本次答卷 " : "") +
+      day +
+      " " +
+      time +
+      (item.scheduled ? " 开放" : " 截止"),
+  }
 }
-export function homeTask(item: Entry, account: string, now: Date) {
+function homeTask(item: Entry, account: string, now: Date) {
   const base = {
     title: item.title,
     key: item.kind + item.id,
-    time: dateLabel(item, now),
+    scheduled: item.scheduled,
+    ...dateLabel(item, now),
   }
   if (item.kind === "practice") {
     const study =
@@ -81,14 +83,11 @@ export function homeTask(item: Entry, account: string, now: Date) {
     return {
       ...base,
       kind: "练习",
-      status: item.started ? "练习中" : "未开始",
+      active: !!item.started,
+      status: item.started ? "练习中" : "待练习",
       info: item.started
         ? "已答 " + item.answered + " / " + item.count + " 题"
         : "共 " + item.count + " 题",
-      progress:
-        item.started && item.count
-          ? (100 * item.answered) / item.count
-          : undefined,
       action: study ? "继续背题" : item.started ? "继续练习" : "开始练习",
       path: "/learn/practice/" + item.id,
     }
@@ -96,8 +95,12 @@ export function homeTask(item: Entry, account: string, now: Date) {
   return {
     ...base,
     kind: "考试",
-    progress: undefined,
-    status: item.attemptId ? "考试中" : item.scheduled ? "待开放" : "开放中",
+    active: !!item.attemptId,
+    status: item.attemptId
+      ? "考试中"
+      : item.scheduled
+        ? "考试待开放"
+        : "考试开放中",
     info: item.attemptId
       ? "第 " + item.attemptNo + " 次考试"
       : item.duration
@@ -111,3 +114,10 @@ export function homeTask(item: Entry, account: string, now: Date) {
   }
 }
 export type Task = ReturnType<typeof homeTask>
+
+export function homeTasks(plan: Plan, account: string) {
+  const now = new Date(plan.serverNow)
+  return plan.tasks
+    .map((item) => homeTask(item, account, now))
+    .sort((a, b) => Number(b.active) - Number(a.active))
+}
