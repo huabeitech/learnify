@@ -1,11 +1,8 @@
 "use client"
 
 import { useSyncExternalStore } from "react"
-import Link from "next/link"
-import { ChevronRight } from "lucide-react"
 import type { Practice } from "@/api/practices"
 import { useAccount } from "@/components/account-provider"
-import { Button } from "@/components/ui/button"
 import { LearnerTaskList, LearnerTaskRow, learnerDate } from "../task-list"
 import {
   practicePreferenceKey,
@@ -21,16 +18,6 @@ export function PracticeListPage() {
         path="/practices"
         label="练习"
         activeTitle="进行中"
-        action={
-          <Button
-            variant="ghost"
-            nativeButton={false}
-            className="h-11 text-(--learner-accent)"
-            render={<Link href="/learn/user/practice-records" />}
-          >
-            练习记录 <ChevronRight aria-hidden="true" data-icon="inline-end" />
-          </Button>
-        }
         renderRow={(practice) => <PracticeRow practice={practice} />}
       />
     </PracticeAccess>

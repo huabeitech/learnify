@@ -26,18 +26,6 @@
 .portal-brand {
   border-radius: var(--radius-md);
 }
-.portal-nav-link {
-  transition:
-    background-color 150ms,
-    color 150ms;
-}
-.portal-nav-link:hover {
-  background: var(--muted);
-}
-.portal-nav-link[aria-current="page"] {
-  background: var(--nav-selected-bg);
-  color: var(--nav-selected-text);
-}
 .portal-login {
   background: var(--background);
   border-color: var(--border);
@@ -49,9 +37,6 @@
 .portal-layout a:focus-visible {
   outline: 2px solid var(--ring);
   outline-offset: 3px;
-}
-.portal-main {
-  min-height: 320px;
 }
 .portal-skip-link {
   position: fixed;
@@ -67,22 +52,7 @@
   transform: translateY(0);
 }
 #portal-content {
-  scroll-margin-top: 112px;
-}
-@media (max-width: 767px) {
-  .portal-header-inner {
-    column-gap: 16px;
-  }
-  .portal-navigation {
-    order: 3;
-    flex: 0 0 100%;
-    padding-bottom: 8px;
-  }
-  .portal-nav-link {
-    flex: 1;
-    min-height: 44px;
-    padding-inline: 8px;
-  }
+  scroll-margin-top: 68px;
 }
 @media (prefers-reduced-motion: reduce) {
   .portal-layout * {
@@ -90,7 +60,6 @@
   }
 }
 
-.portal-header .portal-nav-link:focus-visible,
 .portal-account-trigger:focus-visible {
   outline: none;
   border-color: var(--ring);
@@ -137,8 +106,8 @@
   }
 }
 
-.portal-profile-shell {
-  --portal-record-active-text: color-mix(
+.portal-user-nav {
+  --portal-nav-active-text: color-mix(
     in srgb,
     var(--nav-selected-text) 88%,
     var(--foreground)
@@ -149,7 +118,7 @@
 }
 .portal-user-nav a[aria-current="page"] {
   background: var(--nav-selected-bg);
-  color: var(--portal-record-active-text, var(--nav-selected-text));
+  color: var(--portal-nav-active-text);
   font-weight: 500;
 }
 

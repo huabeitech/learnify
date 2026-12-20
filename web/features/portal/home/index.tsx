@@ -6,7 +6,6 @@ import {
   ClipboardCheck,
   Clock3,
   FilePenLine,
-  History,
   ListChecks,
 } from "lucide-react"
 import { useEffect } from "react"
@@ -273,21 +272,6 @@ function Courses({
     </Section>
   )
 }
-function Records() {
-  return (
-    <nav className="records" aria-label="学习记录">
-      <a href="/learn/user/practice-records">
-        <History size={16} aria-hidden="true" />
-        练习记录
-      </a>
-      <span aria-hidden="true" />
-      <a href="/learn/user/exam-records">
-        <ClipboardCheck size={16} aria-hidden="true" />
-        考试记录
-      </a>
-    </nav>
-  )
-}
 export function LearnerHome() {
   return (
     <PortalTaskAccess path="/learn" label="学习">
@@ -346,11 +330,8 @@ function Home() {
   const showCourses = list.length > 0 && !solo
   return (
     <div className="learner-home">
-      <div className="home learner-ui">
-        <div className="heading">
-          <h1>我的学习</h1>
-          {plan?.records && <Records />}
-        </div>
+      <div className="home">
+        <h1 className="sr-only">我的学习</h1>
         {error ? (
           <PortalTaskError error={error} retry={reload} />
         ) : !plan ? (

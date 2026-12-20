@@ -1,10 +1,10 @@
 "use client"
 
 import { dialog } from "@/components/dialog"
-import { Suspense, useEffect, useState, type ReactNode } from "react"
+import { useEffect, useState, type ReactNode } from "react"
 import Link from "next/link"
 import { useRouter } from "next/navigation"
-import { Building2, History, FileCheck2, House, UserRound } from "lucide-react"
+import { Building2, House, UserRound } from "lucide-react"
 import { useAccount } from "@/components/account-provider"
 import { Button } from "@/components/ui/button"
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar"
@@ -16,36 +16,22 @@ import {
 } from "@/components/ui/card"
 import { Skeleton } from "@/components/ui/skeleton"
 import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/ui/tabs"
-import { cn } from "@/lib/utils"
 import { currentPagePath, loginHref } from "@/lib/login-redirect"
 import { PortalProfileForm, PortalPasswordForm } from "../profile/forms"
+import { recordNavigation } from "../navigation"
 import { PortalUserHome } from "./home"
-import { LearnerRecords, RecordsSkeleton } from "./records"
 
 const pages = [
   {
     href: "/learn/user",
     label: "首页",
     icon: House,
-    section: "home",
   },
-  {
-    href: "/learn/user/practice-records",
-    label: "练习记录",
-    icon: History,
-    section: "practice-records",
-  },
-  {
-    href: "/learn/user/exam-records",
-    label: "考试记录",
-    icon: FileCheck2,
-    section: "exam-records",
-  },
+  ...recordNavigation,
   {
     href: "/learn/user/profile",
     label: "个人资料",
     icon: UserRound,
-    section: "profile",
   },
 ] as const
 
@@ -80,7 +66,7 @@ function confirmLeave() {
 export function PortalUserCenterPage({
   section,
 }: {
-  section: (typeof pages)[number]["section"] | "account"
+  section: "home" | "profile" | "account"
 }) {
   const { profile, avatar, loading, authenticated, error, retry } = useAccount()
   const router = useRouter()
@@ -130,19 +116,11 @@ export function PortalUserCenterPage({
   }, [dirty, busy, router])
 
   const isProfile = section === "profile" || section === "account"
-  const isRecords = section === "practice-records" || section === "exam-records"
-  const activeSection = isProfile ? "profile" : section
-  const current = pages.find((page) => page.section === activeSection)!
+  const activeHref = isProfile ? "/learn/user/profile" : "/learn/user"
   const name = profile?.displayName.trim() || profile?.username || "用户"
 
   return (
-    <div
-      className={cn(
-        "portal-profile-shell grid items-start gap-2.5 xl:grid-cols-[260px_minmax(0,1fr)]",
-        section === "exam-records" &&
-          "flex-1 grid-rows-[auto_1fr] xl:grid-rows-1"
-      )}
-    >
+    <div className="grid items-start gap-2.5 xl:grid-cols-[260px_minmax(0,1fr)]">
       <aside
         className="flex min-w-0 flex-col gap-2.5"
         aria-label="个人中心侧边栏"
@@ -186,11 +164,11 @@ export function PortalUserCenterPage({
           aria-label="个人中心"
           className="portal-user-nav flex justify-between gap-0 overflow-x-auto rounded-md bg-background px-1 py-1.5 min-[390px]:gap-1 min-[390px]:px-2 md:grid md:grid-cols-4 md:gap-1 md:p-2.5 xl:grid-cols-1"
         >
-          {pages.map(({ href, label, icon: Icon, section: target }) => (
+          {pages.map(({ href, label, icon: Icon }) => (
             <Link
               key={href}
               href={href}
-              aria-current={activeSection === target ? "page" : undefined}
+              aria-current={activeHref === href ? "page" : undefined}
               className="flex min-h-11 min-w-11 flex-auto items-center justify-center rounded-md px-0.5 text-center text-[13px] whitespace-nowrap min-[390px]:text-sm md:min-w-0 md:justify-start md:gap-2 md:p-2.5 md:text-left"
             >
               <Icon
@@ -203,108 +181,86 @@ export function PortalUserCenterPage({
         </nav>
       </aside>
       <section
-        className={
-          isRecords
-            ? cn(
-                "min-h-80 min-w-0 rounded-md bg-background px-4 py-4 lg:px-7 lg:py-5",
-                section === "exam-records" && "flex flex-col self-stretch"
-              )
-            : "min-h-80 min-w-0 rounded-md bg-background px-3 py-2"
-        }
+        className="min-h-80 min-w-0 rounded-md bg-background px-3 py-2"
         aria-labelledby="portal-profile-heading"
       >
-        {isRecords && !error && !loading && profile ? (
-          <Suspense fallback={<RecordsSkeleton />}>
-            <LearnerRecords
-              exam={section === "exam-records"}
-              key={profile.id ?? profile.username}
-            />
-          </Suspense>
-        ) : (
-          <Tabs
-            value={section}
-            onValueChange={async (value) => {
-              if (value === section || busy) return
-              if (dirty && !(await confirmLeave())) return
-              router.push(
-                value === "account"
-                  ? "/learn/user/profile/account"
-                  : "/learn/user/profile"
-              )
-            }}
-          >
-            {isProfile ? (
-              <>
-                <h1 id="portal-profile-heading" className="sr-only">
-                  个人资料
-                </h1>
-                <div className="border-b border-border">
-                  <TabsList
-                    variant="line"
-                    aria-label="个人资料设置"
-                    className="portal-profile-tabs"
-                  >
-                    <TabsTrigger
-                      value="profile"
-                      className="min-h-11 px-3"
-                      disabled={busy}
-                    >
-                      个人资料
-                    </TabsTrigger>
-                    <TabsTrigger
-                      value="account"
-                      className="min-h-11 px-3"
-                      disabled={busy}
-                    >
-                      账号设置
-                    </TabsTrigger>
-                  </TabsList>
-                </div>
-              </>
-            ) : section === "home" ? (
+        <Tabs
+          value={section}
+          onValueChange={async (value) => {
+            if (value === section || busy) return
+            if (dirty && !(await confirmLeave())) return
+            router.push(
+              value === "account"
+                ? "/learn/user/profile/account"
+                : "/learn/user/profile"
+            )
+          }}
+        >
+          {isProfile ? (
+            <>
               <h1 id="portal-profile-heading" className="sr-only">
-                个人中心首页
+                个人资料
               </h1>
-            ) : (
-              <div className="flex min-h-8 items-center border-b border-border pb-2">
-                <h1 id="portal-profile-heading" className="text-sm font-medium">
-                  {current.label}
-                </h1>
+              <div className="border-b border-border">
+                <TabsList
+                  variant="line"
+                  aria-label="个人资料设置"
+                  className="portal-profile-tabs"
+                >
+                  <TabsTrigger
+                    value="profile"
+                    className="min-h-11 px-3"
+                    disabled={busy}
+                  >
+                    个人资料
+                  </TabsTrigger>
+                  <TabsTrigger
+                    value="account"
+                    className="min-h-11 px-3"
+                    disabled={busy}
+                  >
+                    账号设置
+                  </TabsTrigger>
+                </TabsList>
               </div>
-            )}
-            <UserCenterContent section={section}>
-              {error ? (
-                <div className="m-4 flex flex-col items-start gap-3">
-                  <p role="alert" className="text-sm">
-                    {error}
-                  </p>
-                  <Button variant="outline" onClick={retry}>
-                    重试
-                  </Button>
-                </div>
-              ) : loading || !profile ? (
-                <Skeleton className="m-4 h-80" aria-label="正在加载个人中心" />
-              ) : section === "home" ? (
-                <PortalUserHome />
-              ) : section === "profile" ? (
-                <PortalProfileForm
-                  key={profile.id ?? profile.username}
-                  user={profile}
-                  busy={busy}
-                  setBusy={setBusy}
-                  setDirty={setDirty}
-                />
-              ) : section === "account" ? (
-                <PortalPasswordForm
-                  key={profile.id ?? profile.username}
-                  busy={busy}
-                  setBusy={setBusy}
-                  setDirty={setDirty}
-                />
-              ) : null}
-            </UserCenterContent>
-          </Tabs>
-        )}
+            </>
+          ) : (
+            <h1 id="portal-profile-heading" className="sr-only">
+              个人中心首页
+            </h1>
+          )}
+          <UserCenterContent section={section}>
+            {error ? (
+              <div className="m-4 flex flex-col items-start gap-3">
+                <p role="alert" className="text-sm">
+                  {error}
+                </p>
+                <Button variant="outline" onClick={retry}>
+                  重试
+                </Button>
+              </div>
+            ) : loading || !profile ? (
+              <Skeleton className="m-4 h-80" aria-label="正在加载个人中心" />
+            ) : section === "home" ? (
+              <PortalUserHome />
+            ) : section === "profile" ? (
+              <PortalProfileForm
+                key={profile.id ?? profile.username}
+                user={profile}
+                busy={busy}
+                setBusy={setBusy}
+                setDirty={setDirty}
+              />
+            ) : section === "account" ? (
+              <PortalPasswordForm
+                key={profile.id ?? profile.username}
+                busy={busy}
+                setBusy={setBusy}
+                setDirty={setDirty}
+              />
+            ) : null}
+          </UserCenterContent>
+        </Tabs>
       </section>
     </div>
   )

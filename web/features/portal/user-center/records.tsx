@@ -1,11 +1,13 @@
 "use client"
 
-import { useEffect, useState, type ReactNode } from "react"
+import { Suspense, useEffect, useState, type ReactNode } from "react"
 import Link from "next/link"
 import { useSearchParams } from "next/navigation"
 import { ArrowRight, CircleAlert, History, Search } from "lucide-react"
 
-import { ExamRecordGrid, type ExamRecord } from "./exam-record-grid"
+import { useAccount } from "@/components/account-provider"
+import { useIsMobile } from "@/hooks/use-mobile"
+import { ExamRecords, type ExamRecord } from "./exam-record-grid"
 import type { PracticeRecord } from "@/api/practices"
 import { EmptyState } from "@/components/empty-state"
 import { ListPagination } from "@/components/list-pagination"
@@ -106,24 +108,45 @@ function replaceFilters(values: Record<string, string>) {
 }
 
 export function LearnerRecords({ exam }: { exam: boolean }) {
-  return exam ? (
-    <Records<ExamRecord>
-      exam
-      renderList={(list) => <ExamRecordGrid list={list} />}
-    />
-  ) : (
-    <Records<PracticeRecord>
-      exam={false}
-      renderList={(list) => <PracticeRecordList list={list} />}
-    />
+  const { profile } = useAccount()
+  const compact = useIsMobile(1023)
+  const grid = exam && !compact
+  return (
+    <section
+      className={cn(
+        "flex min-h-80 min-w-0 flex-col rounded-md bg-background p-3 md:px-6 md:py-5",
+        grid && "flex-1"
+      )}
+    >
+      <h1 className="sr-only">{exam ? "考试" : "练习"}记录</h1>
+      <Suspense
+        key={profile?.id ?? profile?.username}
+        fallback={<RecordsSkeleton />}
+      >
+        {exam ? (
+          <Records<ExamRecord>
+            exam
+            grid={grid}
+            renderList={(list) => <ExamRecords grid={grid} list={list} />}
+          />
+        ) : (
+          <Records<PracticeRecord>
+            exam={false}
+            renderList={(list) => <PracticeRecordList list={list} />}
+          />
+        )}
+      </Suspense>
+    </section>
   )
 }
 
 function Records<T>({
   exam,
+  grid = false,
   renderList,
 }: {
   exam: boolean
+  grid?: boolean
   renderList: (list: ReturnType<typeof useDashboardPagedList<T>>) => ReactNode
 }) {
   const statuses = exam ? examStatuses : practiceStatuses
@@ -182,81 +205,91 @@ function Records<T>({
     window.history.replaceState({ ...state, learnerRecordsScroll: null }, "")
   }, [data, loading, outOfRange])
 
+  const list: ReturnType<typeof useDashboardPagedList<T>> = {
+    data,
+    error,
+    loading,
+    reload,
+    rows: data?.items ?? [],
+    total,
+    page,
+    size,
+    last,
+    setPage: (value) =>
+      replaceFilters({ page: value === 1 ? "" : String(value) }),
+    setSize: (value) =>
+      replaceFilters({
+        page: "",
+        pageSize: value === 10 ? "" : String(value),
+      }),
+  }
   const filtered = Boolean(keyword || status.value !== "all")
 
   return (
     <>
-      <header className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-4 gap-y-4 pb-4 md:pb-6">
-        <h1
-          id="portal-profile-heading"
-          className="col-span-2 text-2xl font-semibold md:col-span-1"
+      <header className="flex min-w-0 gap-2 pb-4 max-[375px]:flex-col md:pb-5">
+        <form
+          role="search"
+          className="relative min-w-0 flex-1 md:max-w-74"
+          onSubmit={(event) => {
+            event.preventDefault()
+            if (draft.trim() !== keyword)
+              replaceFilters({ keyword: draft.trim(), page: "" })
+          }}
         >
-          {kind}记录
-        </h1>
-        <div className="col-span-2 flex min-w-0 gap-2 md:col-span-1">
-          <form
-            role="search"
-            className="relative min-w-0 flex-1 md:w-57"
-            onSubmit={(event) => {
-              event.preventDefault()
-              if (draft.trim() !== keyword)
-                replaceFilters({ keyword: draft.trim(), page: "" })
-            }}
-          >
-            <Search
-              className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground"
-              aria-hidden="true"
-            />
-            <Input
-              aria-label={`搜索${kind}名称`}
-              type="search"
-              placeholder={`搜索${kind}名称`}
-              value={draft}
-              onChange={(event) =>
-                setInput({ keyword, draft: event.target.value })
-              }
-              className="h-11 pl-8 text-base md:h-9 md:text-sm"
-            />
-          </form>
-          <Select
-            value={status.value}
-            onValueChange={(value) =>
-              replaceFilters({
-                status: value === "all" ? "" : (value ?? ""),
-                page: "",
-              })
+          <Search
+            className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground"
+            aria-hidden="true"
+          />
+          <Input
+            aria-label={`搜索${kind}名称`}
+            type="search"
+            placeholder={`搜索${kind}名称`}
+            value={draft}
+            onChange={(event) =>
+              setInput({ keyword, draft: event.target.value })
             }
+            className="h-11 pl-8 text-base md:h-9 md:text-sm"
+          />
+        </form>
+        <Select
+          value={status.value}
+          onValueChange={(value) =>
+            replaceFilters({
+              status: value === "all" ? "" : (value ?? ""),
+              page: "",
+            })
+          }
+        >
+          <SelectTrigger
+            aria-label={`${kind}状态`}
+            className="min-h-11 min-w-24 md:min-h-9"
           >
-            <SelectTrigger
-              aria-label={`${kind}状态`}
-              className="min-h-11 min-w-24 md:min-h-9"
-            >
-              <SelectValue>{status.label}</SelectValue>
-            </SelectTrigger>
-            <SelectContent align="end" alignItemWithTrigger={false}>
-              <SelectGroup>
-                {statuses.map(({ value, label }) => (
-                  <SelectItem
-                    className="min-h-11 md:min-h-8"
-                    key={value}
-                    value={value}
-                  >
-                    {label}
-                  </SelectItem>
-                ))}
-              </SelectGroup>
-            </SelectContent>
-          </Select>
-        </div>
+            <SelectValue>{status.label}</SelectValue>
+          </SelectTrigger>
+          <SelectContent align="end" alignItemWithTrigger={false}>
+            <SelectGroup>
+              {statuses.map(({ value, label }) => (
+                <SelectItem
+                  className="min-h-11 md:min-h-8"
+                  key={value}
+                  value={value}
+                >
+                  {label}
+                </SelectItem>
+              ))}
+            </SelectGroup>
+          </SelectContent>
+        </Select>
       </header>
       <div
         className={cn(
           "min-w-0",
-          exam && "min-h-60 flex-1",
-          exam && Boolean(data?.items.length) && "[contain:size]"
+          grid && "min-h-60 flex-1",
+          grid && Boolean(data?.items.length) && "[contain:size]"
         )}
       >
-        {!exam && (loading || outOfRange) ? (
+        {!grid && (loading || outOfRange) ? (
           <RecordsSkeleton />
         ) : error ? (
           <EmptyState
@@ -317,26 +350,23 @@ function Records<T>({
             className="min-h-70 bg-transparent"
           />
         ) : (
-          renderList({
-            data,
-            error,
-            loading,
-            reload,
-            rows: data?.items ?? [],
-            total,
-            page,
-            size,
-            last,
-            setPage: (value) =>
-              replaceFilters({ page: value === 1 ? "" : String(value) }),
-            setSize: (value) =>
-              replaceFilters({
-                page: "",
-                pageSize: value === 10 ? "" : String(value),
-              }),
-          })
+          renderList(list)
         )}
       </div>
+      {!grid && !loading && !error && !outOfRange && last > 1 && (
+        <footer
+          aria-label={kind + "记录分页"}
+          className="border-t py-4 max-[375px]:[&_[data-slot=select-trigger]]:w-full max-lg:[&_button]:min-h-11"
+        >
+          <ListPagination
+            page={page}
+            total={total}
+            pageSize={size}
+            onPageChange={list.setPage}
+            onPageSizeChange={list.setSize}
+          />
+        </footer>
+      )}
     </>
   )
 }
@@ -346,7 +376,7 @@ function PracticeRecordList({
 }: {
   list: ReturnType<typeof useDashboardPagedList<PracticeRecord>>
 }) {
-  const { rows, last, page, size, total } = list
+  const { rows } = list
   return (
     <>
       {Array.from(dayGroups(rows), ([day, items]) => (
@@ -359,17 +389,6 @@ function PracticeRecordList({
           </ul>
         </section>
       ))}
-      {last > 1 && (
-        <footer aria-label="练习记录分页" className="border-t py-4">
-          <ListPagination
-            page={page}
-            total={total}
-            pageSize={size}
-            onPageChange={list.setPage}
-            onPageSizeChange={list.setSize}
-          />
-        </footer>
-      )}
     </>
   )
 }
@@ -475,7 +494,7 @@ function RecordRow({ record: r }: { record: PracticeRecord }) {
     </li>
   )
 }
-export function RecordsSkeleton() {
+function RecordsSkeleton() {
   return (
     <div role="status" aria-label="正在加载记录" className="space-y-4">
       <Skeleton className="h-9 w-full" />

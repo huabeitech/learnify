@@ -165,14 +165,12 @@ export function LearnerTaskList<T extends TaskIdentity>({
   path,
   label,
   activeTitle,
-  action,
   description,
   renderRow,
 }: {
   path: string
   label: "练习" | "考试"
   activeTitle: string
-  action?: ReactNode
   description?: string
   renderRow: (row: T) => ReactNode
 }) {
@@ -183,11 +181,8 @@ export function LearnerTaskList<T extends TaskIdentity>({
   )
 
   return (
-    <div className="flex flex-col gap-[18px] md:gap-6 md:pt-2">
-      <header className="-mb-2.5 flex min-h-11 items-center justify-between gap-3 md:-mb-2">
-        <h1 className="text-2xl leading-8 font-semibold">我的{label}</h1>
-        {action}
-      </header>
+    <div className="flex flex-col gap-3 md:gap-4">
+      <h1 className="sr-only">我的{label}</h1>
       {empty ? (
         <EmptyState
           text={label === "考试" ? "暂无可参加的考试" : "暂无可查看的练习"}

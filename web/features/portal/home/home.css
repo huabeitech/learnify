@@ -1,6 +1,4 @@
 .learner-home {
-  .records,
-  .records a,
   .kind,
   .due,
   .detail,
@@ -14,7 +12,6 @@
     align-items: center;
     gap: 8px;
   }
-  .heading,
   .section header {
     display: flex;
     align-items: center;
@@ -32,7 +29,6 @@
     line-height: 20px;
     font-variant-numeric: tabular-nums;
   }
-  h1,
   .focus h2 {
     font-size: 24px;
     line-height: 32px;
@@ -48,27 +44,17 @@
     line-height: 24px;
     font-weight: 600;
   }
-  h1,
   h2,
   h3,
   .meta,
   .detail {
     overflow-wrap: anywhere;
   }
-  .heading {
-    min-height: 44px;
-    margin-bottom: -4px;
-  }
-  .records {
-    gap: 16px;
-  }
-  .records a,
   .links a {
     color: var(--learner-muted);
     min-height: 44px;
     font-weight: 500;
   }
-  .records span,
   .sep {
     width: 1px;
     height: 14px;
@@ -262,7 +248,7 @@
     color: var(--learner-muted);
     flex: none;
   }
-  :is(.course, .records a, .links a):hover {
+  :is(.course, .links a):hover {
     color: var(--learner-accent);
   }
   .cover {
@@ -346,20 +332,6 @@
     }
   }
   @media (max-width: 767px) {
-    .heading {
-      margin-bottom: 0;
-    }
-    h1 {
-      font-size: 21px;
-      line-height: 28px;
-    }
-    .records {
-      gap: 9px;
-    }
-    .records a {
-      font-size: 13px;
-      gap: 4px;
-    }
     .home {
       gap: 10px;
     }
@@ -511,9 +483,6 @@
     }
   }
   @media (max-width: 374px) {
-    .records svg {
-      display: none;
-    }
     .category {
       gap: 6px;
     }

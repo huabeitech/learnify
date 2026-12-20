@@ -1,5 +1,6 @@
 "use client"
 
+import { Button } from "@/components/ui/button"
 import { useRouter } from "next/navigation"
 import { DataGrid, type DataGridColumn } from "@/components/data-grid/data-grid"
 import { dataGridActionsColumn } from "@/components/data-grid/row-actions"
@@ -26,12 +27,108 @@ const dateTime = new Intl.DateTimeFormat("zh-CN", {
   hourCycle: "h23",
 })
 
-export function ExamRecordGrid({
+function status(r: ExamRecord) {
+  return r.awaitingAutoSubmit
+    ? "考试已截止"
+    : r.status === "in_progress"
+      ? "考试中"
+      : r.submitType === "forced"
+        ? "切屏强制交卷"
+        : r.submitType === "timeout"
+          ? "已自动交卷"
+          : "已交卷"
+}
+function result(r: ExamRecord) {
+  return r.awaitingAutoSubmit
+    ? "等待自动交卷"
+    : r.status === "in_progress"
+      ? `本次截止 ${dateTime.format(new Date(r.deadlineAt))}`
+      : r.pendingReview
+        ? "待阅卷"
+        : r.score === null && r.gradingState === "done"
+          ? "已阅卷"
+          : r.score === null
+            ? "整场结束后公布成绩"
+            : `${r.score} / ${r.totalScore} 分 · ${r.passed ? "已通过" : "未通过"}`
+}
+export function ExamRecords({
   list,
+  grid,
 }: {
+  grid: boolean
   list: ReturnType<typeof useDashboardPagedList<ExamRecord>>
 }) {
   const router = useRouter()
+  function actions(r: ExamRecord) {
+    const label = `${r.title}，第 ${r.attemptNo} 次考试`
+    if (r.awaitingAutoSubmit) return { label, items: [] }
+    const active = r.status === "in_progress"
+    const href = `/learn/exams/${r.examId}/attempt?attemptId=${r.id}`
+    return {
+      label,
+      items: [
+        {
+          label: active
+            ? "继续考试"
+            : r.score === null && r.gradingState === "done"
+              ? "已阅卷"
+              : r.score === null
+                ? "查看详情"
+                : "查看成绩",
+          onSelect: () => {
+            if (active) {
+              if (!openExamWindow(href))
+                toast.add({ title: examWindowBlocked, type: "error" })
+              return
+            }
+            window.history.replaceState(
+              {
+                ...window.history.state,
+                learnerRecordsScroll: window.scrollY,
+              },
+              ""
+            )
+            router.push(href)
+          },
+        },
+      ],
+    }
+  }
+
+  if (!grid)
+    return (
+      <ul className="divide-y border-t">
+        {list.rows.map((r) => {
+          const { label, items } = actions(r)
+          const action = items[0]
+          return (
+            <li key={r.id} className="grid gap-2 py-4">
+              <h2 className="font-semibold wrap-anywhere">{r.title}</h2>
+              <p className="text-xs text-muted-foreground">
+                {dateTime.format(new Date(r.startedAt))} 开考 · 第 {r.attemptNo}{" "}
+                次
+              </p>
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div className="grid gap-1 text-sm">
+                  <span className="text-muted-foreground">{status(r)}</span>
+                  <span>{result(r)}</span>
+                </div>
+                {action && (
+                  <Button
+                    variant="outline"
+                    className="min-h-11"
+                    aria-label={action.label + " · " + label}
+                    onClick={action.onSelect}
+                  >
+                    {action.label}
+                  </Button>
+                )}
+              </div>
+            </li>
+          )
+        })}
+      </ul>
+    )
   const columns: DataGridColumn<ExamRecord>[] = [
     {
       accessorKey: "title",
@@ -60,69 +157,15 @@ export function ExamRecordGrid({
       id: "status",
       header: "状态",
       size: 100,
-      accessorFn: (r) =>
-        r.awaitingAutoSubmit
-          ? "考试已截止"
-          : r.status === "in_progress"
-            ? "考试中"
-            : r.submitType === "forced"
-              ? "切屏强制交卷"
-              : r.submitType === "timeout"
-                ? "已自动交卷"
-                : "已交卷",
+      accessorFn: status,
     },
     {
       id: "result",
       header: "考试结果",
       size: 220,
-      accessorFn: (r) =>
-        r.awaitingAutoSubmit
-          ? "等待自动交卷"
-          : r.status === "in_progress"
-            ? `本次截止 ${dateTime.format(new Date(r.deadlineAt))}`
-            : r.pendingReview
-              ? "待阅卷"
-              : r.score === null && r.gradingState === "done"
-                ? "已阅卷"
-                : r.score === null
-                  ? "整场结束后公布成绩"
-                  : `${r.score} / ${r.totalScore} 分 · ${r.passed ? "已通过" : "未通过"}`,
+      accessorFn: result,
     },
-    dataGridActionsColumn<ExamRecord>((r) => {
-      const label = `${r.title}，第 ${r.attemptNo} 次考试`
-      if (r.awaitingAutoSubmit) return { label, items: [] }
-      const active = r.status === "in_progress"
-      const href = `/learn/exams/${r.examId}/attempt?attemptId=${r.id}`
-      return {
-        label,
-        items: [
-          {
-            label: active
-              ? "继续考试"
-              : r.score === null && r.gradingState === "done"
-                ? "已阅卷"
-                : r.score === null
-                  ? "查看详情"
-                  : "查看成绩",
-            onSelect: () => {
-              if (active) {
-                if (!openExamWindow(href))
-                  toast.add({ title: examWindowBlocked, type: "error" })
-                return
-              }
-              window.history.replaceState(
-                {
-                  ...window.history.state,
-                  learnerRecordsScroll: window.scrollY,
-                },
-                ""
-              )
-              router.push(href)
-            },
-          },
-        ],
-      }
-    }),
+    dataGridActionsColumn<ExamRecord>(actions),
   ]
   return (
     <DataGrid

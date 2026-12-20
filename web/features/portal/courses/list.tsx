@@ -1,7 +1,7 @@
 "use client"
 import Link from "next/link"
 import { useSearchParams } from "next/navigation"
-import { BookOpenCheck, Folder, LibraryBig } from "lucide-react"
+import { Search } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { EmptyState } from "@/components/empty-state"
@@ -30,37 +30,18 @@ function Group({
   group,
   keyword = "",
   categoryId = "",
-  categoryName,
-  onSearch,
 }: {
   group: "library" | "mine"
   categoryId?: string
-  categoryName?: string
   keyword?: string
-  onSearch?: (keyword: string) => void
 }) {
   const paging = useDashboardPagedList<Item>(
     `/courses?group=${group}&keyword=${encodeURIComponent(keyword)}${categoryId ? "&categoryId=" + encodeURIComponent(categoryId) : ""}`
   )
   const library = group === "library"
-  const title = library ? categoryName || "开放课程" : "我的课程"
+  const title = library ? "开放课程" : "我的课程"
   return (
-    <section className="overflow-hidden rounded-md border-(--learner-border) bg-card">
-      <header className="flex items-center justify-between gap-3 border-b px-4 py-3 md:px-6">
-        <h2 className="flex min-w-0 items-center gap-2 text-lg font-semibold">
-          <span className="h-4 w-1 rounded-sm bg-primary" />
-          <span className="truncate">{title}</span>
-        </h2>
-        {onSearch && (
-          <Input
-            aria-label="搜索课程"
-            placeholder="搜索课程"
-            value={keyword}
-            onChange={(e) => onSearch(e.target.value)}
-            className="w-1/2 max-w-72 min-w-0 max-md:min-h-11"
-          />
-        )}
-      </header>
+    <>
       {paging.error ? (
         <PortalTaskError error={paging.error} retry={paging.reload} />
       ) : paging.loading ? (
@@ -76,7 +57,16 @@ function Group({
           }
           action={
             keyword ? (
-              <Button variant="outline" onClick={() => onSearch?.("")}>
+              <Button
+                variant="outline"
+                onClick={() =>
+                  window.history.replaceState(
+                    null,
+                    "",
+                    libraryPath(categoryId, "")
+                  )
+                }
+              >
                 清除搜索
               </Button>
             ) : undefined
@@ -146,7 +136,7 @@ function Group({
         </ul>
       )}
       {paging.total > paging.size && <Pager paging={paging} compact />}
-    </section>
+    </>
   )
 }
 
@@ -188,68 +178,37 @@ function CourseNavigation({
     "/courses/categories"
   )
   const choices = [
-    { id: "", name: "全部课程" },
+    { id: "", name: "全部分类" },
     ...(categories.data ?? []).map(({ id, name }) => ({
       id: String(id),
       name,
     })),
   ]
   const selected = choices.find((item) => item.id === categoryId)
-  const menuClass =
-    "flex min-h-11 items-center justify-center rounded-md px-2.5 text-sm md:justify-start md:gap-2"
+  const tabClass =
+    "flex min-h-11 items-center border-b-2 border-transparent text-base font-semibold text-muted-foreground aria-[current=page]:border-primary aria-[current=page]:text-foreground md:min-h-18 md:text-lg"
   return (
-    <div className="grid items-start gap-2.5 xl:grid-cols-[260px_minmax(0,1fr)]">
-      <nav
-        aria-label="课程"
-        className="portal-user-nav grid min-w-0 grid-cols-2 gap-1 rounded-md bg-background px-2 py-1.5 md:p-2.5 xl:grid-cols-1"
-      >
-        <Link
-          href={libraryPath("", keyword)}
-          aria-current={library && !categoryId ? "page" : undefined}
-          className={menuClass}
-        >
-          <LibraryBig className="hidden size-4 md:block" aria-hidden="true" />
-          全部课程
-        </Link>
-        <Link
-          href={coursesPath + "?tab=mine"}
-          aria-current={!library ? "page" : undefined}
-          className={menuClass}
-        >
-          <BookOpenCheck
-            className="hidden size-4 md:block"
-            aria-hidden="true"
-          />
-          我的课程
-        </Link>
-        {!!categories.data?.length && <hr className="my-1 hidden xl:block" />}
-        {categories.data?.map(({ id, name }) => (
+    <section className="overflow-hidden rounded-md border bg-card">
+      <h1 className="sr-only">课程</h1>
+      <header className="mx-4 flex flex-col gap-2 border-b md:mx-6 md:flex-row md:items-center md:justify-between">
+        <nav aria-label="课程" className="flex gap-6">
           <Link
-            key={id}
-            href={libraryPath(String(id), keyword)}
-            aria-current={
-              library && String(id) === categoryId ? "page" : undefined
-            }
-            className="hidden min-h-11 min-w-0 items-center gap-2 rounded-md px-2.5 text-sm xl:flex"
-            title={name}
+            href={libraryPath("", keyword)}
+            aria-current={library ? "page" : undefined}
+            className={tabClass}
           >
-            <Folder className="size-4 shrink-0" aria-hidden="true" />
-            <span className="truncate">{name}</span>
+            全部课程
           </Link>
-        ))}
-      </nav>
-      <section
-        aria-label={library ? "课程库" : "我的课程"}
-        className="grid min-w-0 content-start gap-4"
-      >
-        {library ? (
-          <>
-            {categories.error && (
-              <PortalTaskError
-                error={categories.error}
-                retry={categories.reload}
-              />
-            )}
+          <Link
+            href={coursesPath + "?tab=mine"}
+            aria-current={!library ? "page" : undefined}
+            className={tabClass}
+          >
+            我的课程
+          </Link>
+        </nav>
+        {library && (
+          <div className="flex min-w-0 gap-2 pb-3 md:w-1/2 md:max-w-108 md:pb-0">
             {(choices.length > 1 || categoryId) && (
               <select
                 aria-label="课程分类"
@@ -261,7 +220,7 @@ function CourseNavigation({
                     libraryPath(e.target.value, keyword)
                   )
                 }
-                className="h-11 w-full min-w-0 rounded-md border border-input bg-background px-3 text-sm xl:hidden"
+                className="h-11 w-2/5 max-w-36 min-w-0 truncate rounded-md border border-input bg-background px-2 text-sm md:h-9"
               >
                 {categoryId && !selected && (
                   <option value={categoryId}>当前分类</option>
@@ -273,26 +232,37 @@ function CourseNavigation({
                 ))}
               </select>
             )}
-            <Group
-              group="library"
-              categoryId={categoryId}
-              categoryName={
-                categoryId ? selected?.name || "当前分类" : undefined
-              }
-              keyword={keyword}
-              onSearch={(q) =>
-                window.history.replaceState(
-                  null,
-                  "",
-                  libraryPath(categoryId, q)
-                )
-              }
-            />
-          </>
-        ) : (
-          <Group group="mine" />
+            <div className="relative min-w-0 flex-1">
+              <Search
+                aria-hidden="true"
+                className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground"
+              />
+              <Input
+                aria-label="搜索课程"
+                placeholder="搜索课程"
+                type="search"
+                value={keyword}
+                onChange={(e) =>
+                  window.history.replaceState(
+                    null,
+                    "",
+                    libraryPath(categoryId, e.target.value)
+                  )
+                }
+                className="h-11 pl-9 text-base md:h-9 md:text-sm"
+              />
+            </div>
+          </div>
         )}
-      </section>
-    </div>
+      </header>
+      {library && categories.error && (
+        <PortalTaskError error={categories.error} retry={categories.reload} />
+      )}
+      {library ? (
+        <Group group="library" categoryId={categoryId} keyword={keyword} />
+      ) : (
+        <Group group="mine" />
+      )}
+    </section>
   )
 }
