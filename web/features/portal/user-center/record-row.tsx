@@ -1,0 +1,235 @@
+import Link from "next/link"
+import type { ReactNode } from "react"
+import type { PracticeRecord } from "@/api/practices"
+import { Button } from "@/components/ui/button"
+import { toast } from "@/components/ui/toast"
+import { cn } from "@/lib/utils"
+import { LearnerStatus, type LearnerTone } from "../learner-section"
+import type { ExamAttempt } from "../exams/api"
+import { examWindowBlocked, openExamWindow } from "../exams/exam-window"
+
+export type ExamRecord = ExamAttempt & {
+  examId: string
+  title: string
+  startedAt: string
+  deadlineAt: string
+  totalScore: number | null
+  awaitingAutoSubmit: boolean
+}
+
+const dateTime = new Intl.DateTimeFormat("zh-CN", {
+  year: "numeric",
+  month: "2-digit",
+  day: "2-digit",
+  hour: "2-digit",
+  minute: "2-digit",
+  hourCycle: "h23",
+})
+
+const clockFormat = new Intl.DateTimeFormat("zh-CN", {
+  hour: "2-digit",
+  minute: "2-digit",
+  hourCycle: "h23",
+})
+
+function saveScroll() {
+  window.history.replaceState(
+    { ...window.history.state, learnerRecordsScroll: window.scrollY },
+    ""
+  )
+}
+
+function RecordRow({
+  title,
+  time,
+  timeLabel,
+  status,
+  tone,
+  iteration,
+  result,
+  action,
+  href,
+  onContinue,
+}: {
+  title: string
+  time: string
+  timeLabel: string
+  status: string
+  tone?: LearnerTone
+  iteration: string
+  result: ReactNode
+  action: string
+  href: string
+  onContinue?: () => void
+}) {
+  return (
+    <li className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-3 py-4 text-sm lg:min-h-22 lg:grid-cols-[64px_minmax(0,1.3fr)_minmax(0,1fr)_120px] lg:px-3">
+      <time
+        dateTime={time}
+        className="col-start-2 row-start-1 self-start justify-self-end text-xs text-muted-foreground tabular-nums lg:col-start-1 lg:self-center lg:justify-self-start"
+      >
+        <span className="sr-only">{timeLabel} </span>
+        {clockFormat.format(new Date(time))}
+      </time>
+      <div className="col-start-1 row-start-1 min-w-0 lg:col-start-2">
+        <h3 className="text-base font-semibold wrap-anywhere">{title}</h3>
+        <div className="mt-1.5 flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
+          <LearnerStatus tone={tone}>{status}</LearnerStatus>
+          {iteration}
+        </div>
+      </div>
+      <div className="col-start-1 row-start-2 min-w-0 text-muted-foreground tabular-nums lg:col-start-3 lg:row-start-1">
+        {result}
+      </div>
+      {action && (
+        <Button
+          variant={tone === "active" ? "default" : "secondary"}
+          className="col-start-2 row-start-2 h-11 min-w-24 justify-self-end md:h-9 lg:col-start-4 lg:row-start-1 lg:w-full"
+          aria-label={action + " · " + title + "，" + iteration}
+          nativeButton={!!onContinue}
+          onClick={onContinue}
+          render={
+            onContinue ? undefined : (
+              <Link href={href} onNavigate={saveScroll} />
+            )
+          }
+        >
+          {action}
+        </Button>
+      )}
+    </li>
+  )
+}
+export function PracticeRecordRow({ record: r }: { record: PracticeRecord }) {
+  const active = !r.completed && r.canAnswer
+  const status = r.completed
+    ? "已完成"
+    : active
+      ? "进行中"
+      : r.expired
+        ? "已截止"
+        : "已停止作答"
+  const iteration = `第 ${r.round} 轮${r.completed && r.expired ? " · 已截止" : ""}`
+  const action = r.completed
+    ? "查看结果"
+    : active
+      ? "继续练习"
+      : r.answered
+        ? "回看作答"
+        : ""
+  const href = `/learn/practice/${r.id}?mode=answer`
+  const result = (
+    <div className="w-48 max-w-full">
+      <div className="flex flex-wrap items-center gap-x-2">
+        <span className="font-medium text-foreground">
+          已答 {r.answered} / {r.count} 题
+        </span>
+        {r.completed && (
+          <span className="text-xs text-success">首次答对 {r.correct} 题</span>
+        )}
+      </div>
+      <progress
+        aria-label="作答进度"
+        value={r.answered}
+        max={Math.max(1, r.count)}
+        className={cn(
+          "mt-2 block h-1 w-full appearance-none overflow-hidden rounded-md bg-muted [&::-moz-progress-bar]:bg-current [&::-webkit-progress-bar]:bg-transparent [&::-webkit-progress-value]:bg-current",
+          r.completed
+            ? "text-success"
+            : active
+              ? "text-primary"
+              : "text-muted-foreground"
+        )}
+      />
+    </div>
+  )
+
+  return (
+    <RecordRow
+      title={r.title}
+      time={r.lastAnsweredAt ?? r.startedAt}
+      timeLabel={r.lastAnsweredAt ? "最近作答" : "开始练习"}
+      tone={active ? "active" : r.completed ? "success" : undefined}
+      {...{ status, iteration, result, action, href }}
+    />
+  )
+}
+
+function examStatus(r: ExamRecord) {
+  return r.awaitingAutoSubmit
+    ? "考试已截止"
+    : r.status === "in_progress"
+      ? "考试中"
+      : r.submitType === "forced"
+        ? "切屏强制交卷"
+        : r.submitType === "timeout"
+          ? "已自动交卷"
+          : "已交卷"
+}
+
+function examResult(r: ExamRecord) {
+  if (r.awaitingAutoSubmit)
+    return <span className="text-(--warning-foreground)">等待自动交卷</span>
+  if (r.status === "in_progress")
+    return <>本次截止 {dateTime.format(new Date(r.deadlineAt))}</>
+  if (r.pendingReview)
+    return <span className="text-(--warning-foreground)">待阅卷</span>
+  if (r.score === null)
+    return r.gradingState === "done" ? (
+      "已阅卷"
+    ) : (
+      <span className="text-(--warning-foreground)">整场结束后公布成绩</span>
+    )
+  return (
+    <div className="flex flex-wrap items-center gap-2">
+      <span className="font-medium text-foreground">
+        {r.score}
+        {r.totalScore !== null && ` / ${r.totalScore}`} 分
+      </span>
+      {r.passed !== null && (
+        <LearnerStatus tone={r.passed ? "success" : "error"}>
+          {r.passed ? "已通过" : "未通过"}
+        </LearnerStatus>
+      )}
+    </div>
+  )
+}
+
+export function ExamRecordRow({ record: r }: { record: ExamRecord }) {
+  const active = !r.awaitingAutoSubmit && r.status === "in_progress"
+  const href = `/learn/exams/${r.examId}/attempt?attemptId=${r.id}`
+  function resume() {
+    if (!openExamWindow(href))
+      toast.add({ title: examWindowBlocked, type: "error" })
+  }
+  return (
+    <RecordRow
+      title={r.title}
+      time={r.startedAt}
+      timeLabel="开考"
+      iteration={`第 ${r.attemptNo} 次`}
+      status={examStatus(r)}
+      tone={
+        active
+          ? "active"
+          : r.awaitingAutoSubmit
+            ? "warning"
+            : r.submitType === "forced"
+              ? "error"
+              : undefined
+      }
+      result={examResult(r)}
+      action={
+        r.awaitingAutoSubmit
+          ? ""
+          : active
+            ? "继续考试"
+            : r.score === null || r.pendingReview
+              ? "查看详情"
+              : "查看成绩"
+      }
+      href={href}
+      onContinue={active ? resume : undefined}
+    />
+  )
+}

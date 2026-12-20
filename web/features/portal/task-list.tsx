@@ -1,11 +1,15 @@
 "use client"
 
-import { useEffect, useId, useRef, useState, type ReactNode } from "react"
+import { useEffect, useRef, useState, type ReactNode } from "react"
 import Link from "next/link"
 import { ChevronRight, FileText, LoaderCircle } from "lucide-react"
 import { errorMessage, request } from "@/api/client"
 import { EmptyState } from "@/components/empty-state"
-import { Badge } from "@/components/ui/badge"
+import {
+  LearnerSection,
+  LearnerStatus,
+  learnerEntryClass,
+} from "./learner-section"
 import { Button } from "@/components/ui/button"
 import { Separator } from "@/components/ui/separator"
 import { useResource, type PageResult } from "@/hooks/use-dashboard-paged-list"
@@ -82,25 +86,10 @@ function TaskGroup<T extends TaskIdentity>({
   list: ReturnType<typeof useTaskGroup<T>>
   renderRow: (row: T) => ReactNode
 }) {
-  const titleId = useId()
   if (!list.first.loading && !list.first.error && !list.rows.length) return null
 
   return (
-    <section
-      className="rounded-md border border-(--learner-border) bg-card"
-      aria-labelledby={titleId}
-    >
-      <h2
-        id={titleId}
-        className="flex items-center gap-2 px-3.5 py-3 text-base font-semibold md:px-[22px] md:text-lg md:leading-6"
-      >
-        <span
-          aria-hidden="true"
-          className="h-4 w-0.75 rounded-sm bg-(--learner-accent)"
-        />
-        {title}
-      </h2>
-      <Separator className="bg-(--learner-border)" />
+    <LearnerSection title={title}>
       {list.first.loading ? (
         <PortalTaskLoading label={title} />
       ) : list.first.error ? (
@@ -109,7 +98,7 @@ function TaskGroup<T extends TaskIdentity>({
         </div>
       ) : (
         <ul
-          className="divide-y divide-(--learner-border) px-3.5 md:px-[21px]"
+          className="divide-y divide-(--learner-border) px-4 md:px-6"
           aria-busy={list.loadingMore}
         >
           {list.rows.map((row) => (
@@ -157,7 +146,7 @@ function TaskGroup<T extends TaskIdentity>({
           </div>
         </>
       )}
-    </section>
+    </LearnerSection>
   )
 }
 
@@ -228,6 +217,7 @@ export function LearnerTaskRow({
   meta,
   progress,
   action,
+  actionType = "entry",
 }: {
   href?: string
   newTab?: boolean
@@ -239,6 +229,7 @@ export function LearnerTaskRow({
   meta: string
   progress?: { value: number; total: number }
   action: string
+  actionType?: "entry" | "continue" | "history"
 }) {
   return (
     <div className="relative grid min-h-[118px] grid-cols-[minmax(0,1fr)_auto] items-start gap-x-2 gap-y-1 py-3 md:min-h-24 md:grid-cols-[7.75rem_minmax(0,1fr)_auto_auto] md:items-center md:gap-x-[22px]">
@@ -253,7 +244,7 @@ export function LearnerTaskRow({
         )}
       </div>
       <div className="col-start-1 row-span-2 row-start-1 flex min-w-0 flex-col gap-1.5 md:col-start-2 md:gap-2">
-        <h3 className="text-[17px] leading-snug font-semibold wrap-anywhere md:text-[19px]">
+        <h3 className="text-base font-semibold wrap-anywhere md:text-lg">
           {title}
         </h3>
         <div className="flex min-w-0 flex-wrap items-center gap-x-5 gap-y-1.5 text-[13px] text-(--learner-muted) max-md:flex-col max-md:items-start">
@@ -268,21 +259,15 @@ export function LearnerTaskRow({
           )}
         </div>
       </div>
-      <Badge
-        variant="secondary"
-        className={cn(
-          "col-start-2 row-start-1 min-h-6 justify-self-end px-2 md:col-start-3 md:row-span-2",
-          tone === "active" && "bg-(--learner-tint) text-(--learner-accent)",
-          tone === "warning" &&
-            "bg-(--warning-background) text-(--warning-foreground)",
-          tone === "success" && "bg-success/10 text-success"
-        )}
+      <LearnerStatus
+        tone={tone}
+        className="col-start-2 row-start-1 justify-self-end md:col-start-3 md:row-span-2"
       >
         {status}
-      </Badge>
+      </LearnerStatus>
       {href && (
         <Button
-          variant={tone === "active" ? "secondary" : "outline"}
+          variant={actionType === "continue" ? "default" : "secondary"}
           nativeButton={false}
           render={
             <Link
@@ -293,10 +278,8 @@ export function LearnerTaskRow({
           }
           aria-label={`${action} · ${title}`}
           className={cn(
-            "col-start-2 row-span-2 row-start-2 h-11 min-w-24 self-end px-3 text-(--learner-accent) after:absolute after:inset-0 md:col-start-4 md:row-start-1 md:w-32 md:self-center",
-            tone === "active"
-              ? "bg-(--learner-tint) hover:bg-(--learner-tint)/80"
-              : "border-(--learner-control-border)"
+            "col-start-2 row-span-2 row-start-2 h-11 min-w-24 self-end px-3 after:absolute after:inset-0 md:col-start-4 md:row-start-1 md:h-9 md:w-30 md:self-center",
+            actionType === "entry" && learnerEntryClass
           )}
         >
           {action}

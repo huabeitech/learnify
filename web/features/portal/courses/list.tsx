@@ -1,11 +1,16 @@
 "use client"
 import Link from "next/link"
 import { useSearchParams } from "next/navigation"
-import { Search } from "lucide-react"
+import {
+  LearnerPagination,
+  LearnerSection,
+  LearnerFilters,
+  learnerEntryClass,
+} from "../learner-section"
 import { Button } from "@/components/ui/button"
-import { Input } from "@/components/ui/input"
+import { cn } from "@/lib/utils"
 import { EmptyState } from "@/components/empty-state"
-import { Pager } from "@/components/dashboard/list/list-feedback"
+
 import { formatCourseStats, type CourseStats } from "@/features/courses/api"
 import { CourseCover } from "@/features/courses/media"
 import {
@@ -87,7 +92,7 @@ function Group({
                       />
                     </div>
                     <div className="flex min-h-14 min-w-0 flex-1 flex-col md:min-h-20">
-                      <h3 className="font-semibold md:text-lg">
+                      <h3 className="font-semibold wrap-anywhere md:text-lg">
                         <Link
                           href={href}
                           target="_blank"
@@ -119,10 +124,13 @@ function Group({
                     </div>
                     {row.listed && (
                       <Button
-                        variant="outline"
+                        variant="secondary"
                         nativeButton={false}
                         render={<Link href={href} />}
-                        className="min-h-11 shrink-0"
+                        className={cn(
+                          "h-11 min-w-24 shrink-0 md:h-9 md:w-30",
+                          learnerEntryClass
+                        )}
                         aria-label={`查看课程 · ${row.title}`}
                       >
                         查看课程
@@ -135,7 +143,15 @@ function Group({
           })}
         </ul>
       )}
-      {paging.total > paging.size && <Pager paging={paging} compact />}
+      <LearnerPagination
+        label={title}
+        page={paging.page}
+        total={paging.total}
+        pageSize={paging.size}
+        loading={paging.loading}
+        onPageChange={paging.setPage}
+        onPageSizeChange={paging.setSize}
+      />
     </>
   )
 }
@@ -178,91 +194,68 @@ function CourseNavigation({
     "/courses/categories"
   )
   const choices = [
-    { id: "", name: "全部分类" },
+    { value: "", label: "全部分类" },
     ...(categories.data ?? []).map(({ id, name }) => ({
-      id: String(id),
-      name,
+      value: String(id),
+      label: name,
     })),
   ]
-  const selected = choices.find((item) => item.id === categoryId)
   const tabClass =
-    "flex min-h-11 items-center border-b-2 border-transparent text-base font-semibold text-muted-foreground aria-[current=page]:border-primary aria-[current=page]:text-foreground md:min-h-18 md:text-lg"
+    "flex min-h-12 items-center border-b-2 border-transparent text-base font-semibold text-muted-foreground aria-[current=page]:border-primary aria-[current=page]:text-foreground md:min-h-[55px] md:text-lg"
   return (
-    <section className="overflow-hidden rounded-md border bg-card">
+    <>
       <h1 className="sr-only">课程</h1>
-      <header className="mx-4 flex flex-col gap-2 border-b md:mx-6 md:flex-row md:items-center md:justify-between">
-        <nav aria-label="课程" className="flex gap-6">
-          <Link
-            href={libraryPath("", keyword)}
-            aria-current={library ? "page" : undefined}
-            className={tabClass}
-          >
-            全部课程
-          </Link>
-          <Link
-            href={coursesPath + "?tab=mine"}
-            aria-current={!library ? "page" : undefined}
-            className={tabClass}
-          >
-            我的课程
-          </Link>
-        </nav>
-        {library && (
-          <div className="flex min-w-0 gap-2 pb-3 md:w-1/2 md:max-w-108 md:pb-0">
-            {(choices.length > 1 || categoryId) && (
-              <select
-                aria-label="课程分类"
-                value={categoryId}
-                onChange={(e) =>
-                  window.history.pushState(
-                    null,
-                    "",
-                    libraryPath(e.target.value, keyword)
-                  )
-                }
-                className="h-11 w-2/5 max-w-36 min-w-0 truncate rounded-md border border-input bg-background px-2 text-sm md:h-9"
-              >
-                {categoryId && !selected && (
-                  <option value={categoryId}>当前分类</option>
-                )}
-                {choices.map(({ id, name }) => (
-                  <option key={id} value={id}>
-                    {name}
-                  </option>
-                ))}
-              </select>
-            )}
-            <div className="relative min-w-0 flex-1">
-              <Search
-                aria-hidden="true"
-                className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground"
-              />
-              <Input
-                aria-label="搜索课程"
-                placeholder="搜索课程"
-                type="search"
-                value={keyword}
-                onChange={(e) =>
-                  window.history.replaceState(
-                    null,
-                    "",
-                    libraryPath(categoryId, e.target.value)
-                  )
-                }
-                className="h-11 pl-9 text-base md:h-9 md:text-sm"
-              />
-            </div>
-          </div>
+      <LearnerSection
+        title="课程列表"
+        tabs={
+          <nav aria-label="课程" className="flex gap-6">
+            <Link
+              href={libraryPath("", keyword)}
+              aria-current={library ? "page" : undefined}
+              className={tabClass}
+            >
+              全部课程
+            </Link>
+            <Link
+              href={coursesPath + "?tab=mine"}
+              aria-current={!library ? "page" : undefined}
+              className={tabClass}
+            >
+              我的课程
+            </Link>
+          </nav>
+        }
+        filters={
+          library && (
+            <LearnerFilters
+              searchLabel="搜索课程"
+              keyword={keyword}
+              onSearch={(value) =>
+                window.history.replaceState(
+                  null,
+                  "",
+                  libraryPath(categoryId, value)
+                )
+              }
+              filterLabel="课程分类"
+              choices={choices}
+              value={categoryId}
+              onFilter={(value) =>
+                window.history.pushState(null, "", libraryPath(value, keyword))
+              }
+            />
+          )
+        }
+      >
+        {library && categories.error && (
+          <PortalTaskError error={categories.error} retry={categories.reload} />
         )}
-      </header>
-      {library && categories.error && (
-        <PortalTaskError error={categories.error} retry={categories.reload} />
-      )}
-      {library ? (
-        <Group group="library" categoryId={categoryId} keyword={keyword} />
-      ) : (
-        <Group group="mine" />
-      )}
-    </section>
+        {library ? (
+          <Group group="library" categoryId={categoryId} keyword={keyword} />
+        ) : (
+          <Group group="mine" />
+        )}
+      </LearnerSection>
+    </>
   )
 }

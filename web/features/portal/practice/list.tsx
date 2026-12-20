@@ -61,6 +61,9 @@ function PracticeRow({ practice }: { practice: Practice }) {
         active ? { value: practice.answered, total: practice.count } : undefined
       }
       action={action}
+      actionType={
+        active ? "continue" : practice.completed ? "history" : "entry"
+      }
     />
   )
 }

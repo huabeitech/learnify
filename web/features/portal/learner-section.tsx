@@ -1,0 +1,180 @@
+import { useId, type ComponentProps, type ReactNode } from "react"
+import { Search } from "lucide-react"
+import { Input } from "@/components/ui/input"
+import { ListPagination } from "@/components/list-pagination"
+import { Badge } from "@/components/ui/badge"
+import {
+  Select,
+  SelectContent,
+  SelectGroup,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select"
+import { cn } from "@/lib/utils"
+
+export function LearnerSection({
+  title,
+  heading: Heading = "h2",
+  tabs,
+  filters,
+  children,
+}: {
+  title: string
+  heading?: "h1" | "h2"
+  tabs?: ReactNode
+  filters?: ReactNode
+  children: ReactNode
+}) {
+  const id = useId()
+  return (
+    <section
+      aria-labelledby={id}
+      className="min-w-0 rounded-md border border-(--learner-border) bg-card"
+    >
+      <header className="flex flex-col border-b px-4 md:min-h-14 md:flex-row md:items-center md:justify-between md:gap-4 md:px-6">
+        <Heading
+          id={id}
+          className={
+            tabs
+              ? "sr-only"
+              : "flex min-h-12 items-center gap-2 text-base font-semibold before:h-4 before:w-0.75 before:rounded-sm before:bg-(--learner-accent) md:text-lg"
+          }
+        >
+          {title}
+        </Heading>
+        {tabs}
+        {filters}
+      </header>
+      {children}
+    </section>
+  )
+}
+
+export function LearnerFilters({
+  searchLabel,
+  keyword,
+  onSearch,
+  onSubmit,
+  filterLabel,
+  choices,
+  value,
+  onFilter,
+}: {
+  searchLabel: string
+  keyword: string
+  onSearch: (value: string) => void
+  onSubmit?: () => void
+  filterLabel: string
+  choices: { value: string; label: string }[]
+  value: string
+  onFilter: (value: string) => void
+}) {
+  return (
+    <form
+      onSubmit={(event) => {
+        event.preventDefault()
+        onSubmit?.()
+      }}
+      role="search"
+      className="flex min-w-0 gap-2 pt-2 pb-3 max-[375px]:flex-col md:w-104 md:py-0"
+    >
+      <div className="relative min-w-0 flex-1">
+        <Search
+          aria-hidden="true"
+          className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground"
+        />
+        <Input
+          aria-label={searchLabel}
+          placeholder={searchLabel}
+          type="search"
+          value={keyword}
+          onChange={(e) => onSearch(e.target.value)}
+          className="h-11 pl-9 text-base md:h-9 md:text-sm"
+        />
+      </div>
+      {(choices.length > 1 || value) && (
+        <Select
+          value={value}
+          onValueChange={(next) => {
+            if (next !== null) onFilter(next)
+          }}
+        >
+          <SelectTrigger
+            aria-label={filterLabel}
+            className="min-h-11 w-30 max-w-2/5 max-[375px]:w-full max-[375px]:max-w-full md:min-h-9 md:w-34"
+          >
+            <SelectValue className="min-w-0">
+              <span className="truncate">
+                {choices.find((c) => c.value === value)?.label ?? "当前分类"}
+              </span>
+            </SelectValue>
+          </SelectTrigger>
+          <SelectContent
+            align="end"
+            alignItemWithTrigger={false}
+            className="max-w-[min(22rem,90vw)]"
+          >
+            <SelectGroup>
+              {choices.map(({ value, label }) => (
+                <SelectItem
+                  className="min-h-11 wrap-anywhere whitespace-normal md:min-h-8"
+                  key={value}
+                  value={value}
+                >
+                  {label}
+                </SelectItem>
+              ))}
+            </SelectGroup>
+          </SelectContent>
+        </Select>
+      )}
+    </form>
+  )
+}
+
+export const learnerEntryClass =
+  "bg-(--learner-tint) text-(--learner-accent) hover:bg-(--learner-tint)/80"
+
+export type LearnerTone = "active" | "warning" | "success" | "error"
+export function LearnerStatus({
+  tone,
+  children,
+  className,
+}: {
+  tone?: LearnerTone
+  children: ReactNode
+  className?: string
+}) {
+  return (
+    <Badge
+      variant="secondary"
+      className={cn(
+        "min-h-6 rounded-sm px-2",
+        tone === "active" && "bg-(--learner-tint) text-(--learner-accent)",
+        tone === "warning" &&
+          "bg-(--warning-background) text-(--warning-foreground)",
+        tone === "success" && "bg-success/10 text-success",
+        tone === "error" && "bg-answer-incorrect/10 text-answer-incorrect",
+        className
+      )}
+    >
+      {children}
+    </Badge>
+  )
+}
+
+export function LearnerPagination({
+  label,
+  ...props
+}: ComponentProps<typeof ListPagination> & { label: string }) {
+  if (props.total <= props.pageSize) return null
+  return (
+    <footer
+      aria-label={label + "分页"}
+      className="mx-4 border-t py-4 md:mx-6 max-[375px]:[&_[data-slot=select-trigger]]:w-full max-md:[&_button]:min-h-11"
+    >
+      <ListPagination {...props} />
+    </footer>
+  )
+}

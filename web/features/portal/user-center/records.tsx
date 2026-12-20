@@ -1,34 +1,23 @@
 "use client"
 
-import { Suspense, useEffect, useState, type ReactNode } from "react"
+import { Suspense, useEffect, useState } from "react"
 import Link from "next/link"
 import { useSearchParams } from "next/navigation"
 import { ArrowRight, CircleAlert, History, Search } from "lucide-react"
 
 import { useAccount } from "@/components/account-provider"
-import { useIsMobile } from "@/hooks/use-mobile"
-import { ExamRecords, type ExamRecord } from "./exam-record-grid"
 import type { PracticeRecord } from "@/api/practices"
 import { EmptyState } from "@/components/empty-state"
-import { ListPagination } from "@/components/list-pagination"
-import { Badge } from "@/components/ui/badge"
+
+import {
+  LearnerPagination,
+  LearnerFilters,
+  LearnerSection,
+} from "../learner-section"
+import { ExamRecordRow, PracticeRecordRow, type ExamRecord } from "./record-row"
 import { Button } from "@/components/ui/button"
-import { Input } from "@/components/ui/input"
-import {
-  Select,
-  SelectContent,
-  SelectGroup,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@/components/ui/select"
 import { Skeleton } from "@/components/ui/skeleton"
-import {
-  useResource,
-  type PageResult,
-  type useDashboardPagedList,
-} from "@/hooks/use-dashboard-paged-list"
-import { cn } from "@/lib/utils"
+import { useResource, type PageResult } from "@/hooks/use-dashboard-paged-list"
 
 const practiceStatuses = [
   { value: "all", label: "全部状态" },
@@ -44,16 +33,12 @@ const examStatuses = [
   { value: "forced", label: "切屏强制交卷" },
   { value: "timeout", label: "已自动交卷" },
 ]
-const clockFormat = new Intl.DateTimeFormat("zh-CN", {
-  hour: "2-digit",
-  minute: "2-digit",
-  hourCycle: "h23",
-})
-function activityTime(r: PracticeRecord) {
-  return r.lastAnsweredAt ?? r.startedAt
+type LearnerRecord = PracticeRecord | ExamRecord
+function activityTime(r: LearnerRecord) {
+  return "lastAnsweredAt" in r ? (r.lastAnsweredAt ?? r.startedAt) : r.startedAt
 }
-function dayGroups(items: PracticeRecord[]) {
-  const groups = new Map<string, PracticeRecord[]>()
+function dayGroups(items: LearnerRecord[]) {
+  const groups = new Map<string, LearnerRecord[]>()
   for (const r of items) {
     const key = new Date(activityTime(r)).toDateString()
     const existing = groups.get(key)
@@ -109,46 +94,17 @@ function replaceFilters(values: Record<string, string>) {
 
 export function LearnerRecords({ exam }: { exam: boolean }) {
   const { profile } = useAccount()
-  const compact = useIsMobile(1023)
-  const grid = exam && !compact
   return (
-    <section
-      className={cn(
-        "flex min-h-80 min-w-0 flex-col rounded-md bg-background p-3 md:px-6 md:py-5",
-        grid && "flex-1"
-      )}
+    <Suspense
+      key={profile?.id ?? profile?.username}
+      fallback={<RecordsSkeleton />}
     >
-      <h1 className="sr-only">{exam ? "考试" : "练习"}记录</h1>
-      <Suspense
-        key={profile?.id ?? profile?.username}
-        fallback={<RecordsSkeleton />}
-      >
-        {exam ? (
-          <Records<ExamRecord>
-            exam
-            grid={grid}
-            renderList={(list) => <ExamRecords grid={grid} list={list} />}
-          />
-        ) : (
-          <Records<PracticeRecord>
-            exam={false}
-            renderList={(list) => <PracticeRecordList list={list} />}
-          />
-        )}
-      </Suspense>
-    </section>
+      <LearnerRecordList exam={exam} />
+    </Suspense>
   )
 }
 
-function Records<T>({
-  exam,
-  grid = false,
-  renderList,
-}: {
-  exam: boolean
-  grid?: boolean
-  renderList: (list: ReturnType<typeof useDashboardPagedList<T>>) => ReactNode
-}) {
+function LearnerRecordList({ exam }: { exam: boolean }) {
   const statuses = exam ? examStatuses : practiceStatuses
   const kind = exam ? "考试" : "练习"
   const section = exam ? "exam-records" : "practice-records"
@@ -178,9 +134,9 @@ function Records<T>({
     return () => window.clearTimeout(timer)
   }, [draft, keyword])
 
-  const { data, error, loading, reload } = useResource<PageResult<T>>(
-    `/${section}?${query}`
-  )
+  const { data, error, loading, reload } = useResource<
+    PageResult<LearnerRecord>
+  >(`/${section}?${query}`)
   useEffect(() => {
     if (!exam) return
     function refreshOnReturn() {
@@ -205,91 +161,32 @@ function Records<T>({
     window.history.replaceState({ ...state, learnerRecordsScroll: null }, "")
   }, [data, loading, outOfRange])
 
-  const list: ReturnType<typeof useDashboardPagedList<T>> = {
-    data,
-    error,
-    loading,
-    reload,
-    rows: data?.items ?? [],
-    total,
-    page,
-    size,
-    last,
-    setPage: (value) =>
-      replaceFilters({ page: value === 1 ? "" : String(value) }),
-    setSize: (value) =>
-      replaceFilters({
-        page: "",
-        pageSize: value === 10 ? "" : String(value),
-      }),
-  }
   const filtered = Boolean(keyword || status.value !== "all")
 
   return (
-    <>
-      <header className="flex min-w-0 gap-2 pb-4 max-[375px]:flex-col md:pb-5">
-        <form
-          role="search"
-          className="relative min-w-0 flex-1 md:max-w-74"
-          onSubmit={(event) => {
-            event.preventDefault()
+    <LearnerSection
+      heading="h1"
+      title={kind + "记录"}
+      filters={
+        <LearnerFilters
+          searchLabel={`搜索${kind}名称`}
+          keyword={draft}
+          onSearch={(draft) => setInput({ keyword, draft })}
+          onSubmit={() => {
             if (draft.trim() !== keyword)
               replaceFilters({ keyword: draft.trim(), page: "" })
           }}
-        >
-          <Search
-            className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground"
-            aria-hidden="true"
-          />
-          <Input
-            aria-label={`搜索${kind}名称`}
-            type="search"
-            placeholder={`搜索${kind}名称`}
-            value={draft}
-            onChange={(event) =>
-              setInput({ keyword, draft: event.target.value })
-            }
-            className="h-11 pl-8 text-base md:h-9 md:text-sm"
-          />
-        </form>
-        <Select
+          filterLabel={kind + "状态"}
+          choices={statuses}
           value={status.value}
-          onValueChange={(value) =>
-            replaceFilters({
-              status: value === "all" ? "" : (value ?? ""),
-              page: "",
-            })
+          onFilter={(value) =>
+            replaceFilters({ status: value === "all" ? "" : value, page: "" })
           }
-        >
-          <SelectTrigger
-            aria-label={`${kind}状态`}
-            className="min-h-11 min-w-24 md:min-h-9"
-          >
-            <SelectValue>{status.label}</SelectValue>
-          </SelectTrigger>
-          <SelectContent align="end" alignItemWithTrigger={false}>
-            <SelectGroup>
-              {statuses.map(({ value, label }) => (
-                <SelectItem
-                  className="min-h-11 md:min-h-8"
-                  key={value}
-                  value={value}
-                >
-                  {label}
-                </SelectItem>
-              ))}
-            </SelectGroup>
-          </SelectContent>
-        </Select>
-      </header>
-      <div
-        className={cn(
-          "min-w-0",
-          grid && "min-h-60 flex-1",
-          grid && Boolean(data?.items.length) && "[contain:size]"
-        )}
-      >
-        {!grid && (loading || outOfRange) ? (
+        />
+      }
+    >
+      <div className="px-4 pt-4 md:px-6">
+        {loading || outOfRange ? (
           <RecordsSkeleton />
         ) : error ? (
           <EmptyState
@@ -311,7 +208,7 @@ function Records<T>({
             }
             className="min-h-70 bg-transparent"
           />
-        ) : !loading && !outOfRange && !data?.items.length ? (
+        ) : !data?.items.length ? (
           <EmptyState
             text={filtered ? "没有符合条件的记录" : `还没有${kind}记录`}
             icon={
@@ -350,148 +247,40 @@ function Records<T>({
             className="min-h-70 bg-transparent"
           />
         ) : (
-          renderList(list)
+          Array.from(dayGroups(data.items), ([day, items]) => (
+            <section key={day} className="mb-2">
+              <DateHeading date={new Date(activityTime(items[0]))} />
+              <ul className="divide-y">
+                {items.map((r) =>
+                  "examId" in r ? (
+                    <ExamRecordRow key={r.id} record={r} />
+                  ) : (
+                    <PracticeRecordRow key={r.id} record={r} />
+                  )
+                )}
+              </ul>
+            </section>
+          ))
         )}
       </div>
-      {!grid && !loading && !error && !outOfRange && last > 1 && (
-        <footer
-          aria-label={kind + "记录分页"}
-          className="border-t py-4 max-[375px]:[&_[data-slot=select-trigger]]:w-full max-lg:[&_button]:min-h-11"
-        >
-          <ListPagination
-            page={page}
-            total={total}
-            pageSize={size}
-            onPageChange={list.setPage}
-            onPageSizeChange={list.setSize}
-          />
-        </footer>
-      )}
-    </>
-  )
-}
-
-function PracticeRecordList({
-  list,
-}: {
-  list: ReturnType<typeof useDashboardPagedList<PracticeRecord>>
-}) {
-  const { rows } = list
-  return (
-    <>
-      {Array.from(dayGroups(rows), ([day, items]) => (
-        <section key={day} className="mb-2">
-          <DateHeading date={new Date(activityTime(items[0]))} />
-          <ul className="divide-y">
-            {items.map((r) => (
-              <RecordRow key={r.id} record={r} />
-            ))}
-          </ul>
-        </section>
-      ))}
-    </>
-  )
-}
-function RecordRow({ record: r }: { record: PracticeRecord }) {
-  const active = !r.completed && r.canAnswer
-  const status = r.completed
-    ? "已完成"
-    : active
-      ? "进行中"
-      : r.expired
-        ? "已截止"
-        : "已停止作答"
-  const iteration = `第 ${r.round} 轮${r.completed && r.expired ? " · 已截止" : ""}`
-  const action = r.completed
-    ? "查看结果"
-    : active
-      ? "继续练习"
-      : r.answered
-        ? "回看作答"
-        : ""
-  const href = `/learn/practice/${r.id}?mode=answer`
-  const result = (
-    <div className="w-48 max-w-full">
-      <div className="flex flex-wrap items-center gap-x-2">
-        <span className="font-medium text-foreground">
-          已答 {r.answered} / {r.count} 题
-        </span>
-        {r.completed && (
-          <span className="text-xs text-success">首次答对 {r.correct} 题</span>
-        )}
-      </div>
-      <progress
-        aria-label="作答进度"
-        value={r.answered}
-        max={Math.max(1, r.count)}
-        className={cn(
-          "mt-2 block h-1 w-full appearance-none overflow-hidden rounded-md bg-muted [&::-moz-progress-bar]:bg-current [&::-webkit-progress-bar]:bg-transparent [&::-webkit-progress-value]:bg-current",
-          r.completed
-            ? "text-success"
-            : active
-              ? "text-primary"
-              : "text-muted-foreground"
-        )}
-      />
-    </div>
-  )
-
-  const time = activityTime(r)
-  return (
-    <li className="grid min-h-33 grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 gap-y-3 py-3 text-sm lg:min-h-[83px] lg:grid-cols-[76px_minmax(0,1.3fr)_minmax(0,1fr)_100px] lg:px-2">
-      <time
-        dateTime={time}
-        className="col-start-2 row-start-1 self-start justify-self-end text-xs whitespace-nowrap text-muted-foreground tabular-nums lg:col-start-1 lg:self-center lg:justify-self-start"
-      >
-        <span className="sr-only">
-          {r.lastAnsweredAt ? "最近作答 " : "开始练习 "}
-        </span>
-        {clockFormat.format(new Date(time))}
-      </time>
-      <div className="col-start-1 row-start-1 min-w-0 lg:col-start-2">
-        <h3 className="text-base font-semibold wrap-anywhere">{r.title}</h3>
-        <div className="mt-1.5 flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
-          <Badge
-            variant="secondary"
-            className={cn(
-              "rounded-sm",
-              active && "bg-(--nav-selected-bg) text-(--nav-selected-text)",
-              r.completed && "bg-success/10 text-success"
-            )}
-          >
-            {status}
-          </Badge>
-          {iteration}
-        </div>
-      </div>
-      <div className="col-start-1 row-start-2 text-sm text-muted-foreground tabular-nums lg:col-start-3 lg:row-start-1">
-        {result}
-      </div>
-      {action && (
-        <Button
-          nativeButton={false}
-          variant={active ? "default" : "secondary"}
-          className="col-start-2 row-start-2 h-11 min-w-23 justify-self-end lg:col-start-4 lg:row-start-1 lg:h-9 lg:w-full"
-          aria-label={`${action}：${r.title}，${iteration}`}
-          render={
-            <Link
-              href={href}
-              onNavigate={() =>
-                window.history.replaceState(
-                  {
-                    ...window.history.state,
-                    learnerRecordsScroll: window.scrollY,
-                  },
-                  ""
-                )
-              }
-            />
+      {!loading && !error && !outOfRange && (
+        <LearnerPagination
+          label={kind + "记录"}
+          page={page}
+          total={total}
+          pageSize={size}
+          onPageChange={(value) =>
+            replaceFilters({ page: value === 1 ? "" : String(value) })
           }
-        >
-          {action}
-        </Button>
+          onPageSizeChange={(value) =>
+            replaceFilters({
+              page: "",
+              pageSize: value === 10 ? "" : String(value),
+            })
+          }
+        />
       )}
-    </li>
+    </LearnerSection>
   )
 }
 function RecordsSkeleton() {
