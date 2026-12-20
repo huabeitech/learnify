@@ -27,9 +27,9 @@ func newPracticeProgress(db *gorm.DB, opts ...gen.DOOption) practiceProgress {
 	_practiceProgress.OrganizationID = field.NewUint64(tableName, "organization_id")
 	_practiceProgress.PracticeID = field.NewUint64(tableName, "practice_id")
 	_practiceProgress.UserID = field.NewString(tableName, "user_id")
+	_practiceProgress.Round = field.NewInt(tableName, "round")
 	_practiceProgress.StartedAt = field.NewTime(tableName, "started_at")
 	_practiceProgress.CompletedAt = field.NewTime(tableName, "completed_at")
-	_practiceProgress.Round = field.NewInt(tableName, "round")
 	_practiceProgress.FirstCompletedAt = field.NewTime(tableName, "first_completed_at")
 	_practiceProgress.FirstCompletedCount = field.NewInt64(tableName, "first_completed_count")
 	_practiceProgress.FirstCompletedEssayCount = field.NewInt64(tableName, "first_completed_essay_count")
@@ -48,9 +48,9 @@ type practiceProgress struct {
 	OrganizationID           field.Uint64
 	PracticeID               field.Uint64
 	UserID                   field.String
+	Round                    field.Int
 	StartedAt                field.Time
 	CompletedAt              field.Time
-	Round                    field.Int
 	FirstCompletedAt         field.Time
 	FirstCompletedCount      field.Int64
 	FirstCompletedEssayCount field.Int64
@@ -75,9 +75,9 @@ func (p *practiceProgress) updateTableName(table string) *practiceProgress {
 	p.OrganizationID = field.NewUint64(table, "organization_id")
 	p.PracticeID = field.NewUint64(table, "practice_id")
 	p.UserID = field.NewString(table, "user_id")
+	p.Round = field.NewInt(table, "round")
 	p.StartedAt = field.NewTime(table, "started_at")
 	p.CompletedAt = field.NewTime(table, "completed_at")
-	p.Round = field.NewInt(table, "round")
 	p.FirstCompletedAt = field.NewTime(table, "first_completed_at")
 	p.FirstCompletedCount = field.NewInt64(table, "first_completed_count")
 	p.FirstCompletedEssayCount = field.NewInt64(table, "first_completed_essay_count")
@@ -103,9 +103,9 @@ func (p *practiceProgress) fillFieldMap() {
 	p.fieldMap["organization_id"] = p.OrganizationID
 	p.fieldMap["practice_id"] = p.PracticeID
 	p.fieldMap["user_id"] = p.UserID
+	p.fieldMap["round"] = p.Round
 	p.fieldMap["started_at"] = p.StartedAt
 	p.fieldMap["completed_at"] = p.CompletedAt
-	p.fieldMap["round"] = p.Round
 	p.fieldMap["first_completed_at"] = p.FirstCompletedAt
 	p.fieldMap["first_completed_count"] = p.FirstCompletedCount
 	p.fieldMap["first_completed_essay_count"] = p.FirstCompletedEssayCount

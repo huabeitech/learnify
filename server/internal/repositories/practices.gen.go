@@ -28,11 +28,11 @@ func newPractice(db *gorm.DB, opts ...gen.DOOption) practice {
 	_practice.Title = field.NewString(tableName, "title")
 	_practice.Description = field.NewString(tableName, "description")
 	_practice.AllowStudy = field.NewBool(tableName, "allow_study")
+	_practice.PublishedAt = field.NewTime(tableName, "published_at")
+	_practice.DeadlineAt = field.NewTime(tableName, "deadline_at")
 	_practice.CreatedBy = field.NewString(tableName, "created_by")
 	_practice.CreatedAt = field.NewTime(tableName, "created_at")
 	_practice.UpdatedAt = field.NewTime(tableName, "updated_at")
-	_practice.PublishedAt = field.NewTime(tableName, "published_at")
-	_practice.DeadlineAt = field.NewTime(tableName, "deadline_at")
 
 	_practice.fillFieldMap()
 
@@ -48,11 +48,11 @@ type practice struct {
 	Title          field.String
 	Description    field.String
 	AllowStudy     field.Bool
+	PublishedAt    field.Time
+	DeadlineAt     field.Time
 	CreatedBy      field.String
 	CreatedAt      field.Time
 	UpdatedAt      field.Time
-	PublishedAt    field.Time
-	DeadlineAt     field.Time
 
 	fieldMap map[string]field.Expr
 }
@@ -74,11 +74,11 @@ func (p *practice) updateTableName(table string) *practice {
 	p.Title = field.NewString(table, "title")
 	p.Description = field.NewString(table, "description")
 	p.AllowStudy = field.NewBool(table, "allow_study")
+	p.PublishedAt = field.NewTime(table, "published_at")
+	p.DeadlineAt = field.NewTime(table, "deadline_at")
 	p.CreatedBy = field.NewString(table, "created_by")
 	p.CreatedAt = field.NewTime(table, "created_at")
 	p.UpdatedAt = field.NewTime(table, "updated_at")
-	p.PublishedAt = field.NewTime(table, "published_at")
-	p.DeadlineAt = field.NewTime(table, "deadline_at")
 
 	p.fillFieldMap()
 
@@ -101,11 +101,11 @@ func (p *practice) fillFieldMap() {
 	p.fieldMap["title"] = p.Title
 	p.fieldMap["description"] = p.Description
 	p.fieldMap["allow_study"] = p.AllowStudy
+	p.fieldMap["published_at"] = p.PublishedAt
+	p.fieldMap["deadline_at"] = p.DeadlineAt
 	p.fieldMap["created_by"] = p.CreatedBy
 	p.fieldMap["created_at"] = p.CreatedAt
 	p.fieldMap["updated_at"] = p.UpdatedAt
-	p.fieldMap["published_at"] = p.PublishedAt
-	p.fieldMap["deadline_at"] = p.DeadlineAt
 }
 
 func (p practice) clone(db *gorm.DB) practice {

@@ -23,10 +23,10 @@ func newAITaskRun(db *gorm.DB, opts ...gen.DOOption) aITaskRun {
 
 	tableName := _aITaskRun.aITaskRunDo.TableName()
 	_aITaskRun.ALL = field.NewAsterisk(tableName)
-	_aITaskRun.WorkerID = field.NewString(tableName, "worker_id")
 	_aITaskRun.ID = field.NewUint64(tableName, "id")
 	_aITaskRun.OrganizationID = field.NewUint64(tableName, "organization_id")
 	_aITaskRun.TaskID = field.NewUint64(tableName, "task_id")
+	_aITaskRun.WorkerID = field.NewString(tableName, "worker_id")
 	_aITaskRun.Attempt = field.NewInt(tableName, "attempt")
 	_aITaskRun.Status = field.NewString(tableName, "status")
 	_aITaskRun.Model = field.NewString(tableName, "model")
@@ -48,10 +48,10 @@ type aITaskRun struct {
 	aITaskRunDo
 
 	ALL            field.Asterisk
-	WorkerID       field.String
 	ID             field.Uint64
 	OrganizationID field.Uint64
 	TaskID         field.Uint64
+	WorkerID       field.String
 	Attempt        field.Int
 	Status         field.String
 	Model          field.String
@@ -79,10 +79,10 @@ func (a aITaskRun) As(alias string) *aITaskRun {
 
 func (a *aITaskRun) updateTableName(table string) *aITaskRun {
 	a.ALL = field.NewAsterisk(table)
-	a.WorkerID = field.NewString(table, "worker_id")
 	a.ID = field.NewUint64(table, "id")
 	a.OrganizationID = field.NewUint64(table, "organization_id")
 	a.TaskID = field.NewUint64(table, "task_id")
+	a.WorkerID = field.NewString(table, "worker_id")
 	a.Attempt = field.NewInt(table, "attempt")
 	a.Status = field.NewString(table, "status")
 	a.Model = field.NewString(table, "model")
@@ -111,10 +111,10 @@ func (a *aITaskRun) GetFieldByName(fieldName string) (field.OrderExpr, bool) {
 
 func (a *aITaskRun) fillFieldMap() {
 	a.fieldMap = make(map[string]field.Expr, 15)
-	a.fieldMap["worker_id"] = a.WorkerID
 	a.fieldMap["id"] = a.ID
 	a.fieldMap["organization_id"] = a.OrganizationID
 	a.fieldMap["task_id"] = a.TaskID
+	a.fieldMap["worker_id"] = a.WorkerID
 	a.fieldMap["attempt"] = a.Attempt
 	a.fieldMap["status"] = a.Status
 	a.fieldMap["model"] = a.Model

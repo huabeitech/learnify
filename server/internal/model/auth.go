@@ -11,90 +11,90 @@ import (
 
 // User 表示系统用户实体。
 type User struct {
-	ID                string              `gorm:"type:uuid;primaryKey"`
-	OrganizationID    *uint64             `gorm:"index;check:ck_user_identity_v2,(user_type='user' AND coalesce(organization_id,0)>0) OR (user_type='admin' AND (organization_id IS NULL OR organization_id>0))"` // 普通用户必须绑定租户；平台管理员可选绑定一个租户。
-	DepartmentID      *uint64             `gorm:"index"`
-	UserType          enums.UserType      `gorm:"type:varchar(16);not null;default:user;index"`
-	Username          string              `gorm:"type:varchar(64);not null;uniqueIndex:uk_user_username"` // Username 表示登录用户名
-	Email             *string             `gorm:"type:varchar(128);uniqueIndex:uk_user_email"`            // Email 表示用户邮箱
-	Phone             string              `gorm:"type:varchar(32);index:idx_user_phone"`                  // Phone 表示用户手机号
-	DisplayName       string              `gorm:"type:varchar(128);not null;default:''"`                  // DisplayName 表示展示名称
-	PasswordHash      string              `gorm:"type:varchar(255);not null"`                             // PasswordHash 表示加密后的密码
-	AvatarURL         string              `gorm:"type:varchar(512);not null;default:''"`                  // AvatarURL 表示用户头像链接
-	AvatarStorageType string              `gorm:"not null;default:''"`
-	AvatarObjectKey   string              `gorm:"not null;default:''"`
-	Status            constant.UserStatus `gorm:"not null;default:1;index:idx_user_status"` // Status 表示用户状态（1启用、2停用）
-	LastLoginAt       *time.Time          // LastLoginAt 表示最近登录时间
-	PasswordChangedAt *time.Time          // PasswordChangedAt 表示密码最近变更时间
-	CreatedAt         time.Time
-	UpdatedAt         time.Time
+	ID                string              `gorm:"type:uuid;primaryKey"`                                                                                                                                           // 用户ID
+	OrganizationID    *uint64             `gorm:"index;check:ck_user_identity_v2,(user_type='user' AND coalesce(organization_id,0)>0) OR (user_type='admin' AND (organization_id IS NULL OR organization_id>0))"` // 所属单位ID，普通用户必填，平台管理员可选
+	DepartmentID      *uint64             `gorm:"index"`                                                                                                                                                          // 所属部门ID
+	UserType          enums.UserType      `gorm:"type:varchar(16);not null;default:user;index"`                                                                                                                   // 用户类型
+	Username          string              `gorm:"type:varchar(64);not null;uniqueIndex:uk_user_username"`                                                                                                         // 登录用户名
+	Email             *string             `gorm:"type:varchar(128);uniqueIndex:uk_user_email"`                                                                                                                    // 用户邮箱
+	Phone             string              `gorm:"type:varchar(32);index:idx_user_phone"`                                                                                                                          // 手机号
+	DisplayName       string              `gorm:"type:varchar(128);not null;default:''"`                                                                                                                          // 显示名称
+	PasswordHash      string              `gorm:"type:varchar(255);not null"`                                                                                                                                     // 密码哈希
+	AvatarURL         string              `gorm:"type:varchar(512);not null;default:''"`                                                                                                                          // 头像地址
+	AvatarStorageType string              `gorm:"not null;default:''"`                                                                                                                                            // 头像存储类型
+	AvatarObjectKey   string              `gorm:"not null;default:''"`                                                                                                                                            // 头像对象存储键
+	Status            constant.UserStatus `gorm:"not null;default:1;index:idx_user_status"`                                                                                                                       // 账号状态（1启用，2停用）
+	LastLoginAt       *time.Time          // 最近登录时间
+	PasswordChangedAt *time.Time          // 最近修改密码的时间
+	CreatedAt         time.Time           // 创建时间
+	UpdatedAt         time.Time           // 更新时间
 }
 
 // Role 表示单位内的内置或自定义角色。
 type Role struct {
-	OrganizationID uint64         `gorm:"not null;index;uniqueIndex:uk_role_org_admin,where:role_type = 'org_admin'"` // OrganizationID 表示所属租户，创建后不可修改。
-	ID             uint64         `gorm:"primaryKey;autoIncrement"`
-	RoleType       enums.RoleType `gorm:"type:varchar(32);not null;default:custom"`
-	Name           string         `gorm:"type:varchar(128);not null"` // Name 表示角色名称
-	Description    string         `gorm:"type:text"`                  // Description 表示角色说明
-	CreatedAt      time.Time
-	UpdatedAt      time.Time
+	ID             uint64         `gorm:"primaryKey;autoIncrement"`                                                   // 角色ID
+	OrganizationID uint64         `gorm:"not null;index;uniqueIndex:uk_role_org_admin,where:role_type = 'org_admin'"` // 所属单位ID，创建后不可修改
+	RoleType       enums.RoleType `gorm:"type:varchar(32);not null;default:custom"`                                   // 角色类型
+	Name           string         `gorm:"type:varchar(128);not null"`                                                 // 角色名称
+	Description    string         `gorm:"type:text"`                                                                  // 角色说明
+	CreatedAt      time.Time      // 创建时间
+	UpdatedAt      time.Time      // 更新时间
 }
 
 // Permission 表示权限实体。
 type Permission struct {
-	ID          uint64 `gorm:"primaryKey;autoIncrement"`
-	Code        string `gorm:"type:varchar(128);not null;uniqueIndex:uk_permission_code"` // Code 表示权限编码
-	Name        string `gorm:"type:varchar(128);not null"`                                // Name 表示权限名称
-	Module      string `gorm:"type:varchar(64);not null;index:idx_permission_module"`     // Module 表示所属模块
-	Description string `gorm:"type:text"`                                                 // Description 表示权限说明
-	CreatedAt   time.Time
-	UpdatedAt   time.Time
+	ID          uint64    `gorm:"primaryKey;autoIncrement"`                                  // 权限ID
+	Code        string    `gorm:"type:varchar(128);not null;uniqueIndex:uk_permission_code"` // 权限编码
+	Name        string    `gorm:"type:varchar(128);not null"`                                // 权限名称
+	Module      string    `gorm:"type:varchar(64);not null;index:idx_permission_module"`     // 所属模块
+	Description string    `gorm:"type:text"`                                                 // 权限说明
+	CreatedAt   time.Time // 创建时间
+	UpdatedAt   time.Time // 更新时间
 }
 
 // UserRole 表示用户与角色的关联实体。
 type UserRole struct {
-	OrganizationID uint64 `gorm:"not null;index"` // OrganizationID 表示所属租户，创建后不可修改。
-	ID             uint64 `gorm:"primaryKey;autoIncrement"`
-	UserID         string `gorm:"type:uuid;not null;uniqueIndex:uk_user_role_user_role;index:idx_user_role_user"` // UserID 表示用户 ID
-	RoleID         uint64 `gorm:"not null;uniqueIndex:uk_user_role_user_role;index:idx_user_role_role"`           // RoleID 表示角色 ID
-	CreatedAt      time.Time
+	ID             uint64    `gorm:"primaryKey;autoIncrement"`                                                       // 关联记录ID
+	OrganizationID uint64    `gorm:"not null;index"`                                                                 // 所属单位ID，创建后不可修改
+	UserID         string    `gorm:"type:uuid;not null;uniqueIndex:uk_user_role_user_role;index:idx_user_role_user"` // 用户ID
+	RoleID         uint64    `gorm:"not null;uniqueIndex:uk_user_role_user_role;index:idx_user_role_role"`           // 角色ID
+	CreatedAt      time.Time // 创建时间
 }
 
 // RolePermission 表示角色与权限的关联实体。
 type RolePermission struct {
-	OrganizationID uint64 `gorm:"not null;index"` // OrganizationID 表示所属租户，创建后不可修改。
-	ID             uint64 `gorm:"primaryKey;autoIncrement"`
-	RoleID         uint64 `gorm:"not null;uniqueIndex:uk_role_permission;index:idx_role_permission_role"`       // RoleID 表示角色 ID
-	PermissionID   uint64 `gorm:"not null;uniqueIndex:uk_role_permission;index:idx_role_permission_permission"` // PermissionID 表示权限 ID
-	CreatedAt      time.Time
+	ID             uint64    `gorm:"primaryKey;autoIncrement"`                                                     // 关联记录ID
+	OrganizationID uint64    `gorm:"not null;index"`                                                               // 所属单位ID，创建后不可修改
+	RoleID         uint64    `gorm:"not null;uniqueIndex:uk_role_permission;index:idx_role_permission_role"`       // 角色ID
+	PermissionID   uint64    `gorm:"not null;uniqueIndex:uk_role_permission;index:idx_role_permission_permission"` // 权限ID
+	CreatedAt      time.Time // 创建时间
 }
 
 // LoginSession 表示登录会话实体，支持用户会话管理与注销控制。
 type LoginSession struct {
-	ExternalIdentityID *uint64    `gorm:"index"`
-	ID                 uint64     `gorm:"primaryKey;autoIncrement"`
-	UserID             string     `gorm:"type:uuid;not null;index:idx_login_session_user"`                    // UserID 表示关联用户
-	TokenHash          string     `gorm:"type:varchar(128);not null;uniqueIndex:uk_login_session_token_hash"` // TokenHash 表示会话 Token 的哈希
-	UserAgent          string     `gorm:"type:text"`                                                          // UserAgent 表示会话对应的 User-Agent
-	ClientIP           string     `gorm:"type:varchar(64);not null;default:''"`                               // ClientIP 表示客户端 IP
-	ExpiresAt          time.Time  `gorm:"not null;index:idx_login_session_expires_at"`                        // ExpiresAt 表示会话过期时间
-	RevokedAt          *time.Time `gorm:"index:idx_login_session_revoked_at"`                                 // RevokedAt 表示会话撤销时间
-	CreatedAt          time.Time
-	UpdatedAt          time.Time
+	ID                 uint64     `gorm:"primaryKey;autoIncrement"`                                           // 会话ID
+	UserID             string     `gorm:"type:uuid;not null;index:idx_login_session_user"`                    // 用户ID
+	ExternalIdentityID *uint64    `gorm:"index"`                                                              // 外部登录身份ID
+	TokenHash          string     `gorm:"type:varchar(128);not null;uniqueIndex:uk_login_session_token_hash"` // 会话令牌哈希
+	UserAgent          string     `gorm:"type:text"`                                                          // 客户端标识
+	ClientIP           string     `gorm:"type:varchar(64);not null;default:''"`                               // 客户端IP
+	ExpiresAt          time.Time  `gorm:"not null;index:idx_login_session_expires_at"`                        // 会话过期时间
+	RevokedAt          *time.Time `gorm:"index:idx_login_session_revoked_at"`                                 // 会话撤销时间
+	CreatedAt          time.Time  // 创建时间
+	UpdatedAt          time.Time  // 更新时间
 }
 
 // LoginCredentialLog 表示登录凭据审计日志实体。
 type LoginCredentialLog struct {
-	Method        string    `gorm:"type:varchar(32);not null;default:password"`
-	ID            uint64    `gorm:"primaryKey;autoIncrement"`
-	UserID        *string   `gorm:"type:uuid;index:idx_login_credential_log_user"`                     // UserID 表示登录用户（可空）
-	Account       string    `gorm:"type:varchar(128);not null;index:idx_login_credential_log_account"` // Account 表示尝试登录的账号
-	Success       bool      `gorm:"not null;index:idx_login_credential_log_success"`                   // Success 表示本次登录是否成功
-	FailureReason string    `gorm:"type:varchar(128);not null;default:''"`                             // FailureReason 表示失败原因
-	ClientIP      string    `gorm:"type:varchar(64);not null;default:''"`                              // ClientIP 表示请求来源 IP
-	UserAgent     string    `gorm:"type:text"`                                                         // UserAgent 表示浏览器/客户端信息
-	CreatedAt     time.Time `gorm:"not null;index:idx_login_credential_log_created_at"`
+	ID            uint64    `gorm:"primaryKey;autoIncrement"`                                          // 登录日志ID
+	UserID        *string   `gorm:"type:uuid;index:idx_login_credential_log_user"`                     // 匹配到的用户ID
+	Account       string    `gorm:"type:varchar(128);not null;index:idx_login_credential_log_account"` // 尝试登录的账号
+	Method        string    `gorm:"type:varchar(32);not null;default:password"`                        // 登录方式
+	Success       bool      `gorm:"not null;index:idx_login_credential_log_success"`                   // 是否登录成功
+	FailureReason string    `gorm:"type:varchar(128);not null;default:''"`                             // 登录失败原因
+	ClientIP      string    `gorm:"type:varchar(64);not null;default:''"`                              // 请求来源IP
+	UserAgent     string    `gorm:"type:text"`                                                         // 客户端标识
+	CreatedAt     time.Time `gorm:"not null;index:idx_login_credential_log_created_at"`                // 创建时间
 }
 
 func (u User) TenantID() uint64 {

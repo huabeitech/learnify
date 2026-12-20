@@ -23,17 +23,6 @@ func newExamAttempt(db *gorm.DB, opts ...gen.DOOption) examAttempt {
 
 	tableName := _examAttempt.examAttemptDo.TableName()
 	_examAttempt.ALL = field.NewAsterisk(tableName)
-	_examAttempt.GradingState = field.NewString(tableName, "grading_state")
-	_examAttempt.GradingNextAt = field.NewTime(tableName, "grading_next_at")
-	_examAttempt.WindowKey = field.NewString(tableName, "window_key")
-	_examAttempt.WindowVersion = field.NewInt(tableName, "window_version")
-	_examAttempt.TraceCode = field.NewString(tableName, "trace_code")
-	_examAttempt.LeaveCount = field.NewInt(tableName, "leave_count")
-	_examAttempt.LeaveMillis = field.NewInt64(tableName, "leave_millis")
-	_examAttempt.LongestMillis = field.NewInt64(tableName, "longest_millis")
-	_examAttempt.IntegrityStatus = field.NewString(tableName, "integrity_status")
-	_examAttempt.IntegrityRevision = field.NewInt(tableName, "integrity_revision")
-	_examAttempt.EventsCleared = field.NewBool(tableName, "events_cleared")
 	_examAttempt.ID = field.NewString(tableName, "id")
 	_examAttempt.OrganizationID = field.NewUint64(tableName, "organization_id")
 	_examAttempt.ExamID = field.NewString(tableName, "exam_id")
@@ -51,6 +40,17 @@ func newExamAttempt(db *gorm.DB, opts ...gen.DOOption) examAttempt {
 	_examAttempt.ReviewRevision = field.NewInt(tableName, "review_revision")
 	_examAttempt.ReviewedBy = field.NewString(tableName, "reviewed_by")
 	_examAttempt.ReviewedAt = field.NewTime(tableName, "reviewed_at")
+	_examAttempt.GradingState = field.NewString(tableName, "grading_state")
+	_examAttempt.GradingNextAt = field.NewTime(tableName, "grading_next_at")
+	_examAttempt.WindowKey = field.NewString(tableName, "window_key")
+	_examAttempt.WindowVersion = field.NewInt(tableName, "window_version")
+	_examAttempt.TraceCode = field.NewString(tableName, "trace_code")
+	_examAttempt.LeaveCount = field.NewInt(tableName, "leave_count")
+	_examAttempt.LeaveMillis = field.NewInt64(tableName, "leave_millis")
+	_examAttempt.LongestMillis = field.NewInt64(tableName, "longest_millis")
+	_examAttempt.IntegrityStatus = field.NewString(tableName, "integrity_status")
+	_examAttempt.IntegrityRevision = field.NewInt(tableName, "integrity_revision")
+	_examAttempt.EventsCleared = field.NewBool(tableName, "events_cleared")
 
 	_examAttempt.fillFieldMap()
 
@@ -61,17 +61,6 @@ type examAttempt struct {
 	examAttemptDo
 
 	ALL                field.Asterisk
-	GradingState       field.String
-	GradingNextAt      field.Time
-	WindowKey          field.String
-	WindowVersion      field.Int
-	TraceCode          field.String
-	LeaveCount         field.Int
-	LeaveMillis        field.Int64
-	LongestMillis      field.Int64
-	IntegrityStatus    field.String
-	IntegrityRevision  field.Int
-	EventsCleared      field.Bool
 	ID                 field.String
 	OrganizationID     field.Uint64
 	ExamID             field.String
@@ -89,6 +78,17 @@ type examAttempt struct {
 	ReviewRevision     field.Int
 	ReviewedBy         field.String
 	ReviewedAt         field.Time
+	GradingState       field.String
+	GradingNextAt      field.Time
+	WindowKey          field.String
+	WindowVersion      field.Int
+	TraceCode          field.String
+	LeaveCount         field.Int
+	LeaveMillis        field.Int64
+	LongestMillis      field.Int64
+	IntegrityStatus    field.String
+	IntegrityRevision  field.Int
+	EventsCleared      field.Bool
 
 	fieldMap map[string]field.Expr
 }
@@ -105,17 +105,6 @@ func (e examAttempt) As(alias string) *examAttempt {
 
 func (e *examAttempt) updateTableName(table string) *examAttempt {
 	e.ALL = field.NewAsterisk(table)
-	e.GradingState = field.NewString(table, "grading_state")
-	e.GradingNextAt = field.NewTime(table, "grading_next_at")
-	e.WindowKey = field.NewString(table, "window_key")
-	e.WindowVersion = field.NewInt(table, "window_version")
-	e.TraceCode = field.NewString(table, "trace_code")
-	e.LeaveCount = field.NewInt(table, "leave_count")
-	e.LeaveMillis = field.NewInt64(table, "leave_millis")
-	e.LongestMillis = field.NewInt64(table, "longest_millis")
-	e.IntegrityStatus = field.NewString(table, "integrity_status")
-	e.IntegrityRevision = field.NewInt(table, "integrity_revision")
-	e.EventsCleared = field.NewBool(table, "events_cleared")
 	e.ID = field.NewString(table, "id")
 	e.OrganizationID = field.NewUint64(table, "organization_id")
 	e.ExamID = field.NewString(table, "exam_id")
@@ -133,6 +122,17 @@ func (e *examAttempt) updateTableName(table string) *examAttempt {
 	e.ReviewRevision = field.NewInt(table, "review_revision")
 	e.ReviewedBy = field.NewString(table, "reviewed_by")
 	e.ReviewedAt = field.NewTime(table, "reviewed_at")
+	e.GradingState = field.NewString(table, "grading_state")
+	e.GradingNextAt = field.NewTime(table, "grading_next_at")
+	e.WindowKey = field.NewString(table, "window_key")
+	e.WindowVersion = field.NewInt(table, "window_version")
+	e.TraceCode = field.NewString(table, "trace_code")
+	e.LeaveCount = field.NewInt(table, "leave_count")
+	e.LeaveMillis = field.NewInt64(table, "leave_millis")
+	e.LongestMillis = field.NewInt64(table, "longest_millis")
+	e.IntegrityStatus = field.NewString(table, "integrity_status")
+	e.IntegrityRevision = field.NewInt(table, "integrity_revision")
+	e.EventsCleared = field.NewBool(table, "events_cleared")
 
 	e.fillFieldMap()
 
@@ -150,17 +150,6 @@ func (e *examAttempt) GetFieldByName(fieldName string) (field.OrderExpr, bool) {
 
 func (e *examAttempt) fillFieldMap() {
 	e.fieldMap = make(map[string]field.Expr, 28)
-	e.fieldMap["grading_state"] = e.GradingState
-	e.fieldMap["grading_next_at"] = e.GradingNextAt
-	e.fieldMap["window_key"] = e.WindowKey
-	e.fieldMap["window_version"] = e.WindowVersion
-	e.fieldMap["trace_code"] = e.TraceCode
-	e.fieldMap["leave_count"] = e.LeaveCount
-	e.fieldMap["leave_millis"] = e.LeaveMillis
-	e.fieldMap["longest_millis"] = e.LongestMillis
-	e.fieldMap["integrity_status"] = e.IntegrityStatus
-	e.fieldMap["integrity_revision"] = e.IntegrityRevision
-	e.fieldMap["events_cleared"] = e.EventsCleared
 	e.fieldMap["id"] = e.ID
 	e.fieldMap["organization_id"] = e.OrganizationID
 	e.fieldMap["exam_id"] = e.ExamID
@@ -178,6 +167,17 @@ func (e *examAttempt) fillFieldMap() {
 	e.fieldMap["review_revision"] = e.ReviewRevision
 	e.fieldMap["reviewed_by"] = e.ReviewedBy
 	e.fieldMap["reviewed_at"] = e.ReviewedAt
+	e.fieldMap["grading_state"] = e.GradingState
+	e.fieldMap["grading_next_at"] = e.GradingNextAt
+	e.fieldMap["window_key"] = e.WindowKey
+	e.fieldMap["window_version"] = e.WindowVersion
+	e.fieldMap["trace_code"] = e.TraceCode
+	e.fieldMap["leave_count"] = e.LeaveCount
+	e.fieldMap["leave_millis"] = e.LeaveMillis
+	e.fieldMap["longest_millis"] = e.LongestMillis
+	e.fieldMap["integrity_status"] = e.IntegrityStatus
+	e.fieldMap["integrity_revision"] = e.IntegrityRevision
+	e.fieldMap["events_cleared"] = e.EventsCleared
 }
 
 func (e examAttempt) clone(db *gorm.DB) examAttempt {

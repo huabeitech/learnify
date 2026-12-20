@@ -23,9 +23,6 @@ func newExamPaperItem(db *gorm.DB, opts ...gen.DOOption) examPaperItem {
 
 	tableName := _examPaperItem.examPaperItemDo.TableName()
 	_examPaperItem.ALL = field.NewAsterisk(tableName)
-	_examPaperItem.Correct = field.NewBool(tableName, "correct")
-	_examPaperItem.GradeSource = field.NewString(tableName, "grade_source")
-	_examPaperItem.ReviewReason = field.NewString(tableName, "review_reason")
 	_examPaperItem.ID = field.NewUint64(tableName, "id")
 	_examPaperItem.OrganizationID = field.NewUint64(tableName, "organization_id")
 	_examPaperItem.ExamPaperID = field.NewString(tableName, "exam_paper_id")
@@ -36,10 +33,13 @@ func newExamPaperItem(db *gorm.DB, opts ...gen.DOOption) examPaperItem {
 	_examPaperItem.Points = field.NewInt(tableName, "points")
 	_examPaperItem.QuestionContent = field.NewString(tableName, "question_content")
 	_examPaperItem.Answer = field.NewField(tableName, "answer")
-	_examPaperItem.ReviewComment = field.NewString(tableName, "review_comment")
 	_examPaperItem.AnswerRevision = field.NewInt(tableName, "answer_revision")
 	_examPaperItem.AnswerSavedAt = field.NewTime(tableName, "answer_saved_at")
 	_examPaperItem.AwardedPoints = field.NewInt(tableName, "awarded_points")
+	_examPaperItem.Correct = field.NewBool(tableName, "correct")
+	_examPaperItem.GradeSource = field.NewString(tableName, "grade_source")
+	_examPaperItem.ReviewReason = field.NewString(tableName, "review_reason")
+	_examPaperItem.ReviewComment = field.NewString(tableName, "review_comment")
 
 	_examPaperItem.fillFieldMap()
 
@@ -50,9 +50,6 @@ type examPaperItem struct {
 	examPaperItemDo
 
 	ALL              field.Asterisk
-	Correct          field.Bool
-	GradeSource      field.String
-	ReviewReason     field.String
 	ID               field.Uint64
 	OrganizationID   field.Uint64
 	ExamPaperID      field.String
@@ -63,10 +60,13 @@ type examPaperItem struct {
 	Points           field.Int
 	QuestionContent  field.String
 	Answer           field.Field
-	ReviewComment    field.String
 	AnswerRevision   field.Int
 	AnswerSavedAt    field.Time
 	AwardedPoints    field.Int
+	Correct          field.Bool
+	GradeSource      field.String
+	ReviewReason     field.String
+	ReviewComment    field.String
 
 	fieldMap map[string]field.Expr
 }
@@ -83,9 +83,6 @@ func (e examPaperItem) As(alias string) *examPaperItem {
 
 func (e *examPaperItem) updateTableName(table string) *examPaperItem {
 	e.ALL = field.NewAsterisk(table)
-	e.Correct = field.NewBool(table, "correct")
-	e.GradeSource = field.NewString(table, "grade_source")
-	e.ReviewReason = field.NewString(table, "review_reason")
 	e.ID = field.NewUint64(table, "id")
 	e.OrganizationID = field.NewUint64(table, "organization_id")
 	e.ExamPaperID = field.NewString(table, "exam_paper_id")
@@ -96,10 +93,13 @@ func (e *examPaperItem) updateTableName(table string) *examPaperItem {
 	e.Points = field.NewInt(table, "points")
 	e.QuestionContent = field.NewString(table, "question_content")
 	e.Answer = field.NewField(table, "answer")
-	e.ReviewComment = field.NewString(table, "review_comment")
 	e.AnswerRevision = field.NewInt(table, "answer_revision")
 	e.AnswerSavedAt = field.NewTime(table, "answer_saved_at")
 	e.AwardedPoints = field.NewInt(table, "awarded_points")
+	e.Correct = field.NewBool(table, "correct")
+	e.GradeSource = field.NewString(table, "grade_source")
+	e.ReviewReason = field.NewString(table, "review_reason")
+	e.ReviewComment = field.NewString(table, "review_comment")
 
 	e.fillFieldMap()
 
@@ -117,9 +117,6 @@ func (e *examPaperItem) GetFieldByName(fieldName string) (field.OrderExpr, bool)
 
 func (e *examPaperItem) fillFieldMap() {
 	e.fieldMap = make(map[string]field.Expr, 17)
-	e.fieldMap["correct"] = e.Correct
-	e.fieldMap["grade_source"] = e.GradeSource
-	e.fieldMap["review_reason"] = e.ReviewReason
 	e.fieldMap["id"] = e.ID
 	e.fieldMap["organization_id"] = e.OrganizationID
 	e.fieldMap["exam_paper_id"] = e.ExamPaperID
@@ -130,10 +127,13 @@ func (e *examPaperItem) fillFieldMap() {
 	e.fieldMap["points"] = e.Points
 	e.fieldMap["question_content"] = e.QuestionContent
 	e.fieldMap["answer"] = e.Answer
-	e.fieldMap["review_comment"] = e.ReviewComment
 	e.fieldMap["answer_revision"] = e.AnswerRevision
 	e.fieldMap["answer_saved_at"] = e.AnswerSavedAt
 	e.fieldMap["awarded_points"] = e.AwardedPoints
+	e.fieldMap["correct"] = e.Correct
+	e.fieldMap["grade_source"] = e.GradeSource
+	e.fieldMap["review_reason"] = e.ReviewReason
+	e.fieldMap["review_comment"] = e.ReviewComment
 }
 
 func (e examPaperItem) clone(db *gorm.DB) examPaperItem {

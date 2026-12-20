@@ -24,8 +24,8 @@ func newCourseDraft(db *gorm.DB, opts ...gen.DOOption) courseDraft {
 	tableName := _courseDraft.courseDraftDo.TableName()
 	_courseDraft.ALL = field.NewAsterisk(tableName)
 	_courseDraft.ID = field.NewUint64(tableName, "id")
-	_courseDraft.CourseID = field.NewUint64(tableName, "course_id")
 	_courseDraft.OrganizationID = field.NewUint64(tableName, "organization_id")
+	_courseDraft.CourseID = field.NewUint64(tableName, "course_id")
 	_courseDraft.Title = field.NewString(tableName, "title")
 	_courseDraft.Summary = field.NewString(tableName, "summary")
 	_courseDraft.Introduction = field.NewString(tableName, "introduction")
@@ -43,8 +43,8 @@ type courseDraft struct {
 
 	ALL              field.Asterisk
 	ID               field.Uint64
-	CourseID         field.Uint64
 	OrganizationID   field.Uint64
+	CourseID         field.Uint64
 	Title            field.String
 	Summary          field.String
 	Introduction     field.String
@@ -68,8 +68,8 @@ func (c courseDraft) As(alias string) *courseDraft {
 func (c *courseDraft) updateTableName(table string) *courseDraft {
 	c.ALL = field.NewAsterisk(table)
 	c.ID = field.NewUint64(table, "id")
-	c.CourseID = field.NewUint64(table, "course_id")
 	c.OrganizationID = field.NewUint64(table, "organization_id")
+	c.CourseID = field.NewUint64(table, "course_id")
 	c.Title = field.NewString(table, "title")
 	c.Summary = field.NewString(table, "summary")
 	c.Introduction = field.NewString(table, "introduction")
@@ -94,8 +94,8 @@ func (c *courseDraft) GetFieldByName(fieldName string) (field.OrderExpr, bool) {
 func (c *courseDraft) fillFieldMap() {
 	c.fieldMap = make(map[string]field.Expr, 9)
 	c.fieldMap["id"] = c.ID
-	c.fieldMap["course_id"] = c.CourseID
 	c.fieldMap["organization_id"] = c.OrganizationID
+	c.fieldMap["course_id"] = c.CourseID
 	c.fieldMap["title"] = c.Title
 	c.fieldMap["summary"] = c.Summary
 	c.fieldMap["introduction"] = c.Introduction

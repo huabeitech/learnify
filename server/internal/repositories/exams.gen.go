@@ -23,9 +23,6 @@ func newExam(db *gorm.DB, opts ...gen.DOOption) exam {
 
 	tableName := _exam.examDo.TableName()
 	_exam.ALL = field.NewAsterisk(tableName)
-	_exam.AIGrading = field.NewBool(tableName, "ai_grading")
-	_exam.GradingCalls = field.NewInt(tableName, "grading_calls")
-	_exam.Integrity = field.NewString(tableName, "integrity")
 	_exam.ID = field.NewString(tableName, "id")
 	_exam.OrganizationID = field.NewUint64(tableName, "organization_id")
 	_exam.Title = field.NewString(tableName, "title")
@@ -38,10 +35,13 @@ func newExam(db *gorm.DB, opts ...gen.DOOption) exam {
 	_exam.TotalScore = field.NewInt(tableName, "total_score")
 	_exam.PublishedAt = field.NewTime(tableName, "published_at")
 	_exam.PublishedBy = field.NewString(tableName, "published_by")
+	_exam.AIGrading = field.NewBool(tableName, "ai_grading")
+	_exam.GradingCalls = field.NewInt(tableName, "grading_calls")
+	_exam.Integrity = field.NewString(tableName, "integrity")
 	_exam.Enabled = field.NewBool(tableName, "enabled")
 	_exam.CreatedBy = field.NewString(tableName, "created_by")
-	_exam.UpdatedBy = field.NewString(tableName, "updated_by")
 	_exam.CreatedAt = field.NewTime(tableName, "created_at")
+	_exam.UpdatedBy = field.NewString(tableName, "updated_by")
 	_exam.UpdatedAt = field.NewTime(tableName, "updated_at")
 
 	_exam.fillFieldMap()
@@ -53,9 +53,6 @@ type exam struct {
 	examDo
 
 	ALL             field.Asterisk
-	AIGrading       field.Bool
-	GradingCalls    field.Int
-	Integrity       field.String
 	ID              field.String
 	OrganizationID  field.Uint64
 	Title           field.String
@@ -68,10 +65,13 @@ type exam struct {
 	TotalScore      field.Int
 	PublishedAt     field.Time
 	PublishedBy     field.String
+	AIGrading       field.Bool
+	GradingCalls    field.Int
+	Integrity       field.String
 	Enabled         field.Bool
 	CreatedBy       field.String
-	UpdatedBy       field.String
 	CreatedAt       field.Time
+	UpdatedBy       field.String
 	UpdatedAt       field.Time
 
 	fieldMap map[string]field.Expr
@@ -89,9 +89,6 @@ func (e exam) As(alias string) *exam {
 
 func (e *exam) updateTableName(table string) *exam {
 	e.ALL = field.NewAsterisk(table)
-	e.AIGrading = field.NewBool(table, "ai_grading")
-	e.GradingCalls = field.NewInt(table, "grading_calls")
-	e.Integrity = field.NewString(table, "integrity")
 	e.ID = field.NewString(table, "id")
 	e.OrganizationID = field.NewUint64(table, "organization_id")
 	e.Title = field.NewString(table, "title")
@@ -104,10 +101,13 @@ func (e *exam) updateTableName(table string) *exam {
 	e.TotalScore = field.NewInt(table, "total_score")
 	e.PublishedAt = field.NewTime(table, "published_at")
 	e.PublishedBy = field.NewString(table, "published_by")
+	e.AIGrading = field.NewBool(table, "ai_grading")
+	e.GradingCalls = field.NewInt(table, "grading_calls")
+	e.Integrity = field.NewString(table, "integrity")
 	e.Enabled = field.NewBool(table, "enabled")
 	e.CreatedBy = field.NewString(table, "created_by")
-	e.UpdatedBy = field.NewString(table, "updated_by")
 	e.CreatedAt = field.NewTime(table, "created_at")
+	e.UpdatedBy = field.NewString(table, "updated_by")
 	e.UpdatedAt = field.NewTime(table, "updated_at")
 
 	e.fillFieldMap()
@@ -126,9 +126,6 @@ func (e *exam) GetFieldByName(fieldName string) (field.OrderExpr, bool) {
 
 func (e *exam) fillFieldMap() {
 	e.fieldMap = make(map[string]field.Expr, 20)
-	e.fieldMap["ai_grading"] = e.AIGrading
-	e.fieldMap["grading_calls"] = e.GradingCalls
-	e.fieldMap["integrity"] = e.Integrity
 	e.fieldMap["id"] = e.ID
 	e.fieldMap["organization_id"] = e.OrganizationID
 	e.fieldMap["title"] = e.Title
@@ -141,10 +138,13 @@ func (e *exam) fillFieldMap() {
 	e.fieldMap["total_score"] = e.TotalScore
 	e.fieldMap["published_at"] = e.PublishedAt
 	e.fieldMap["published_by"] = e.PublishedBy
+	e.fieldMap["ai_grading"] = e.AIGrading
+	e.fieldMap["grading_calls"] = e.GradingCalls
+	e.fieldMap["integrity"] = e.Integrity
 	e.fieldMap["enabled"] = e.Enabled
 	e.fieldMap["created_by"] = e.CreatedBy
-	e.fieldMap["updated_by"] = e.UpdatedBy
 	e.fieldMap["created_at"] = e.CreatedAt
+	e.fieldMap["updated_by"] = e.UpdatedBy
 	e.fieldMap["updated_at"] = e.UpdatedAt
 }
 

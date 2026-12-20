@@ -23,10 +23,10 @@ func newLoginCredentialLog(db *gorm.DB, opts ...gen.DOOption) loginCredentialLog
 
 	tableName := _loginCredentialLog.loginCredentialLogDo.TableName()
 	_loginCredentialLog.ALL = field.NewAsterisk(tableName)
-	_loginCredentialLog.Method = field.NewString(tableName, "method")
 	_loginCredentialLog.ID = field.NewUint64(tableName, "id")
 	_loginCredentialLog.UserID = field.NewString(tableName, "user_id")
 	_loginCredentialLog.Account = field.NewString(tableName, "account")
+	_loginCredentialLog.Method = field.NewString(tableName, "method")
 	_loginCredentialLog.Success = field.NewBool(tableName, "success")
 	_loginCredentialLog.FailureReason = field.NewString(tableName, "failure_reason")
 	_loginCredentialLog.ClientIP = field.NewString(tableName, "client_ip")
@@ -42,10 +42,10 @@ type loginCredentialLog struct {
 	loginCredentialLogDo
 
 	ALL           field.Asterisk
-	Method        field.String
 	ID            field.Uint64
 	UserID        field.String
 	Account       field.String
+	Method        field.String
 	Success       field.Bool
 	FailureReason field.String
 	ClientIP      field.String
@@ -67,10 +67,10 @@ func (l loginCredentialLog) As(alias string) *loginCredentialLog {
 
 func (l *loginCredentialLog) updateTableName(table string) *loginCredentialLog {
 	l.ALL = field.NewAsterisk(table)
-	l.Method = field.NewString(table, "method")
 	l.ID = field.NewUint64(table, "id")
 	l.UserID = field.NewString(table, "user_id")
 	l.Account = field.NewString(table, "account")
+	l.Method = field.NewString(table, "method")
 	l.Success = field.NewBool(table, "success")
 	l.FailureReason = field.NewString(table, "failure_reason")
 	l.ClientIP = field.NewString(table, "client_ip")
@@ -93,10 +93,10 @@ func (l *loginCredentialLog) GetFieldByName(fieldName string) (field.OrderExpr, 
 
 func (l *loginCredentialLog) fillFieldMap() {
 	l.fieldMap = make(map[string]field.Expr, 9)
-	l.fieldMap["method"] = l.Method
 	l.fieldMap["id"] = l.ID
 	l.fieldMap["user_id"] = l.UserID
 	l.fieldMap["account"] = l.Account
+	l.fieldMap["method"] = l.Method
 	l.fieldMap["success"] = l.Success
 	l.fieldMap["failure_reason"] = l.FailureReason
 	l.fieldMap["client_ip"] = l.ClientIP

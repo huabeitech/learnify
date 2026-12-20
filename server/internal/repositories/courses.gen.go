@@ -38,8 +38,8 @@ func newCourse(db *gorm.DB, opts ...gen.DOOption) course {
 	_course.ViewCount = field.NewInt64(tableName, "view_count")
 	_course.LearnerCount = field.NewInt64(tableName, "learner_count")
 	_course.CreatedBy = field.NewString(tableName, "created_by")
-	_course.UpdatedBy = field.NewString(tableName, "updated_by")
 	_course.CreatedAt = field.NewTime(tableName, "created_at")
+	_course.UpdatedBy = field.NewString(tableName, "updated_by")
 	_course.UpdatedAt = field.NewTime(tableName, "updated_at")
 	_course.DeletedAt = field.NewField(tableName, "deleted_at")
 
@@ -67,8 +67,8 @@ type course struct {
 	ViewCount        field.Int64
 	LearnerCount     field.Int64
 	CreatedBy        field.String
-	UpdatedBy        field.String
 	CreatedAt        field.Time
+	UpdatedBy        field.String
 	UpdatedAt        field.Time
 	DeletedAt        field.Field
 
@@ -102,8 +102,8 @@ func (c *course) updateTableName(table string) *course {
 	c.ViewCount = field.NewInt64(table, "view_count")
 	c.LearnerCount = field.NewInt64(table, "learner_count")
 	c.CreatedBy = field.NewString(table, "created_by")
-	c.UpdatedBy = field.NewString(table, "updated_by")
 	c.CreatedAt = field.NewTime(table, "created_at")
+	c.UpdatedBy = field.NewString(table, "updated_by")
 	c.UpdatedAt = field.NewTime(table, "updated_at")
 	c.DeletedAt = field.NewField(table, "deleted_at")
 
@@ -138,8 +138,8 @@ func (c *course) fillFieldMap() {
 	c.fieldMap["view_count"] = c.ViewCount
 	c.fieldMap["learner_count"] = c.LearnerCount
 	c.fieldMap["created_by"] = c.CreatedBy
-	c.fieldMap["updated_by"] = c.UpdatedBy
 	c.fieldMap["created_at"] = c.CreatedAt
+	c.fieldMap["updated_by"] = c.UpdatedBy
 	c.fieldMap["updated_at"] = c.UpdatedAt
 	c.fieldMap["deleted_at"] = c.DeletedAt
 }

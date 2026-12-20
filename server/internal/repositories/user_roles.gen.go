@@ -23,8 +23,8 @@ func newUserRole(db *gorm.DB, opts ...gen.DOOption) userRole {
 
 	tableName := _userRole.userRoleDo.TableName()
 	_userRole.ALL = field.NewAsterisk(tableName)
-	_userRole.OrganizationID = field.NewUint64(tableName, "organization_id")
 	_userRole.ID = field.NewUint64(tableName, "id")
+	_userRole.OrganizationID = field.NewUint64(tableName, "organization_id")
 	_userRole.UserID = field.NewString(tableName, "user_id")
 	_userRole.RoleID = field.NewUint64(tableName, "role_id")
 	_userRole.CreatedAt = field.NewTime(tableName, "created_at")
@@ -38,8 +38,8 @@ type userRole struct {
 	userRoleDo
 
 	ALL            field.Asterisk
-	OrganizationID field.Uint64
 	ID             field.Uint64
+	OrganizationID field.Uint64
 	UserID         field.String
 	RoleID         field.Uint64
 	CreatedAt      field.Time
@@ -59,8 +59,8 @@ func (u userRole) As(alias string) *userRole {
 
 func (u *userRole) updateTableName(table string) *userRole {
 	u.ALL = field.NewAsterisk(table)
-	u.OrganizationID = field.NewUint64(table, "organization_id")
 	u.ID = field.NewUint64(table, "id")
+	u.OrganizationID = field.NewUint64(table, "organization_id")
 	u.UserID = field.NewString(table, "user_id")
 	u.RoleID = field.NewUint64(table, "role_id")
 	u.CreatedAt = field.NewTime(table, "created_at")
@@ -81,8 +81,8 @@ func (u *userRole) GetFieldByName(fieldName string) (field.OrderExpr, bool) {
 
 func (u *userRole) fillFieldMap() {
 	u.fieldMap = make(map[string]field.Expr, 5)
-	u.fieldMap["organization_id"] = u.OrganizationID
 	u.fieldMap["id"] = u.ID
+	u.fieldMap["organization_id"] = u.OrganizationID
 	u.fieldMap["user_id"] = u.UserID
 	u.fieldMap["role_id"] = u.RoleID
 	u.fieldMap["created_at"] = u.CreatedAt

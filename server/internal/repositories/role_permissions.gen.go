@@ -23,8 +23,8 @@ func newRolePermission(db *gorm.DB, opts ...gen.DOOption) rolePermission {
 
 	tableName := _rolePermission.rolePermissionDo.TableName()
 	_rolePermission.ALL = field.NewAsterisk(tableName)
-	_rolePermission.OrganizationID = field.NewUint64(tableName, "organization_id")
 	_rolePermission.ID = field.NewUint64(tableName, "id")
+	_rolePermission.OrganizationID = field.NewUint64(tableName, "organization_id")
 	_rolePermission.RoleID = field.NewUint64(tableName, "role_id")
 	_rolePermission.PermissionID = field.NewUint64(tableName, "permission_id")
 	_rolePermission.CreatedAt = field.NewTime(tableName, "created_at")
@@ -38,8 +38,8 @@ type rolePermission struct {
 	rolePermissionDo
 
 	ALL            field.Asterisk
-	OrganizationID field.Uint64
 	ID             field.Uint64
+	OrganizationID field.Uint64
 	RoleID         field.Uint64
 	PermissionID   field.Uint64
 	CreatedAt      field.Time
@@ -59,8 +59,8 @@ func (r rolePermission) As(alias string) *rolePermission {
 
 func (r *rolePermission) updateTableName(table string) *rolePermission {
 	r.ALL = field.NewAsterisk(table)
-	r.OrganizationID = field.NewUint64(table, "organization_id")
 	r.ID = field.NewUint64(table, "id")
+	r.OrganizationID = field.NewUint64(table, "organization_id")
 	r.RoleID = field.NewUint64(table, "role_id")
 	r.PermissionID = field.NewUint64(table, "permission_id")
 	r.CreatedAt = field.NewTime(table, "created_at")
@@ -81,8 +81,8 @@ func (r *rolePermission) GetFieldByName(fieldName string) (field.OrderExpr, bool
 
 func (r *rolePermission) fillFieldMap() {
 	r.fieldMap = make(map[string]field.Expr, 5)
-	r.fieldMap["organization_id"] = r.OrganizationID
 	r.fieldMap["id"] = r.ID
+	r.fieldMap["organization_id"] = r.OrganizationID
 	r.fieldMap["role_id"] = r.RoleID
 	r.fieldMap["permission_id"] = r.PermissionID
 	r.fieldMap["created_at"] = r.CreatedAt

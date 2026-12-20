@@ -23,11 +23,11 @@ func newQuestion(db *gorm.DB, opts ...gen.DOOption) question {
 
 	tableName := _question.questionDo.TableName()
 	_question.ALL = field.NewAsterisk(tableName)
-	_question.AllowShuffle = field.NewBool(tableName, "allow_shuffle")
 	_question.ID = field.NewString(tableName, "id")
 	_question.OrganizationID = field.NewUint64(tableName, "organization_id")
 	_question.CreatedBy = field.NewString(tableName, "created_by")
 	_question.Kind = field.NewString(tableName, "kind")
+	_question.AllowShuffle = field.NewBool(tableName, "allow_shuffle")
 	_question.Stem = field.NewString(tableName, "stem")
 	_question.Explanation = field.NewString(tableName, "explanation")
 	_question.AnswerKey = field.NewField(tableName, "answer_key")
@@ -45,11 +45,11 @@ type question struct {
 	questionDo
 
 	ALL            field.Asterisk
-	AllowShuffle   field.Bool
 	ID             field.String
 	OrganizationID field.Uint64
 	CreatedBy      field.String
 	Kind           field.String
+	AllowShuffle   field.Bool
 	Stem           field.String
 	Explanation    field.String
 	AnswerKey      field.Field
@@ -73,11 +73,11 @@ func (q question) As(alias string) *question {
 
 func (q *question) updateTableName(table string) *question {
 	q.ALL = field.NewAsterisk(table)
-	q.AllowShuffle = field.NewBool(table, "allow_shuffle")
 	q.ID = field.NewString(table, "id")
 	q.OrganizationID = field.NewUint64(table, "organization_id")
 	q.CreatedBy = field.NewString(table, "created_by")
 	q.Kind = field.NewString(table, "kind")
+	q.AllowShuffle = field.NewBool(table, "allow_shuffle")
 	q.Stem = field.NewString(table, "stem")
 	q.Explanation = field.NewString(table, "explanation")
 	q.AnswerKey = field.NewField(table, "answer_key")
@@ -102,11 +102,11 @@ func (q *question) GetFieldByName(fieldName string) (field.OrderExpr, bool) {
 
 func (q *question) fillFieldMap() {
 	q.fieldMap = make(map[string]field.Expr, 12)
-	q.fieldMap["allow_shuffle"] = q.AllowShuffle
 	q.fieldMap["id"] = q.ID
 	q.fieldMap["organization_id"] = q.OrganizationID
 	q.fieldMap["created_by"] = q.CreatedBy
 	q.fieldMap["kind"] = q.Kind
+	q.fieldMap["allow_shuffle"] = q.AllowShuffle
 	q.fieldMap["stem"] = q.Stem
 	q.fieldMap["explanation"] = q.Explanation
 	q.fieldMap["answer_key"] = q.AnswerKey

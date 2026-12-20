@@ -23,13 +23,13 @@ func newPaperItem(db *gorm.DB, opts ...gen.DOOption) paperItem {
 
 	tableName := _paperItem.paperItemDo.TableName()
 	_paperItem.ALL = field.NewAsterisk(tableName)
-	_paperItem.DefaultPoints = field.NewBool(tableName, "default_points")
 	_paperItem.ID = field.NewUint64(tableName, "id")
 	_paperItem.OrganizationID = field.NewUint64(tableName, "organization_id")
 	_paperItem.PaperVersionID = field.NewUint64(tableName, "paper_version_id")
 	_paperItem.QuestionID = field.NewString(tableName, "question_id")
 	_paperItem.Position = field.NewInt(tableName, "position")
 	_paperItem.Points = field.NewInt(tableName, "points")
+	_paperItem.DefaultPoints = field.NewBool(tableName, "default_points")
 	_paperItem.CreatedAt = field.NewTime(tableName, "created_at")
 	_paperItem.UpdatedAt = field.NewTime(tableName, "updated_at")
 
@@ -42,13 +42,13 @@ type paperItem struct {
 	paperItemDo
 
 	ALL            field.Asterisk
-	DefaultPoints  field.Bool
 	ID             field.Uint64
 	OrganizationID field.Uint64
 	PaperVersionID field.Uint64
 	QuestionID     field.String
 	Position       field.Int
 	Points         field.Int
+	DefaultPoints  field.Bool
 	CreatedAt      field.Time
 	UpdatedAt      field.Time
 
@@ -67,13 +67,13 @@ func (p paperItem) As(alias string) *paperItem {
 
 func (p *paperItem) updateTableName(table string) *paperItem {
 	p.ALL = field.NewAsterisk(table)
-	p.DefaultPoints = field.NewBool(table, "default_points")
 	p.ID = field.NewUint64(table, "id")
 	p.OrganizationID = field.NewUint64(table, "organization_id")
 	p.PaperVersionID = field.NewUint64(table, "paper_version_id")
 	p.QuestionID = field.NewString(table, "question_id")
 	p.Position = field.NewInt(table, "position")
 	p.Points = field.NewInt(table, "points")
+	p.DefaultPoints = field.NewBool(table, "default_points")
 	p.CreatedAt = field.NewTime(table, "created_at")
 	p.UpdatedAt = field.NewTime(table, "updated_at")
 
@@ -93,13 +93,13 @@ func (p *paperItem) GetFieldByName(fieldName string) (field.OrderExpr, bool) {
 
 func (p *paperItem) fillFieldMap() {
 	p.fieldMap = make(map[string]field.Expr, 9)
-	p.fieldMap["default_points"] = p.DefaultPoints
 	p.fieldMap["id"] = p.ID
 	p.fieldMap["organization_id"] = p.OrganizationID
 	p.fieldMap["paper_version_id"] = p.PaperVersionID
 	p.fieldMap["question_id"] = p.QuestionID
 	p.fieldMap["position"] = p.Position
 	p.fieldMap["points"] = p.Points
+	p.fieldMap["default_points"] = p.DefaultPoints
 	p.fieldMap["created_at"] = p.CreatedAt
 	p.fieldMap["updated_at"] = p.UpdatedAt
 }

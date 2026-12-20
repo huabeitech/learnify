@@ -25,8 +25,8 @@ func newDepartment(db *gorm.DB, opts ...gen.DOOption) department {
 	_department.ALL = field.NewAsterisk(tableName)
 	_department.ID = field.NewUint64(tableName, "id")
 	_department.OrganizationID = field.NewUint64(tableName, "organization_id")
-	_department.Name = field.NewString(tableName, "name")
 	_department.ParentID = field.NewUint64(tableName, "parent_id")
+	_department.Name = field.NewString(tableName, "name")
 	_department.SortOrder = field.NewInt32(tableName, "sort_order")
 	_department.CreatedAt = field.NewTime(tableName, "created_at")
 	_department.UpdatedAt = field.NewTime(tableName, "updated_at")
@@ -42,8 +42,8 @@ type department struct {
 	ALL            field.Asterisk
 	ID             field.Uint64
 	OrganizationID field.Uint64
-	Name           field.String
 	ParentID       field.Uint64
+	Name           field.String
 	SortOrder      field.Int32
 	CreatedAt      field.Time
 	UpdatedAt      field.Time
@@ -65,8 +65,8 @@ func (d *department) updateTableName(table string) *department {
 	d.ALL = field.NewAsterisk(table)
 	d.ID = field.NewUint64(table, "id")
 	d.OrganizationID = field.NewUint64(table, "organization_id")
-	d.Name = field.NewString(table, "name")
 	d.ParentID = field.NewUint64(table, "parent_id")
+	d.Name = field.NewString(table, "name")
 	d.SortOrder = field.NewInt32(table, "sort_order")
 	d.CreatedAt = field.NewTime(table, "created_at")
 	d.UpdatedAt = field.NewTime(table, "updated_at")
@@ -89,8 +89,8 @@ func (d *department) fillFieldMap() {
 	d.fieldMap = make(map[string]field.Expr, 7)
 	d.fieldMap["id"] = d.ID
 	d.fieldMap["organization_id"] = d.OrganizationID
-	d.fieldMap["name"] = d.Name
 	d.fieldMap["parent_id"] = d.ParentID
+	d.fieldMap["name"] = d.Name
 	d.fieldMap["sort_order"] = d.SortOrder
 	d.fieldMap["created_at"] = d.CreatedAt
 	d.fieldMap["updated_at"] = d.UpdatedAt

@@ -23,12 +23,12 @@ func newAITask(db *gorm.DB, opts ...gen.DOOption) aITask {
 
 	tableName := _aITask.aITaskDo.TableName()
 	_aITask.ALL = field.NewAsterisk(tableName)
-	_aITask.RequiredCapabilities = field.NewString(tableName, "required_capabilities")
 	_aITask.ID = field.NewUint64(tableName, "id")
 	_aITask.OrganizationID = field.NewUint64(tableName, "organization_id")
 	_aITask.CreatedBy = field.NewString(tableName, "created_by")
 	_aITask.Kind = field.NewString(tableName, "kind")
 	_aITask.Version = field.NewInt(tableName, "version")
+	_aITask.RequiredCapabilities = field.NewString(tableName, "required_capabilities")
 	_aITask.RequestKey = field.NewString(tableName, "request_key")
 	_aITask.RequestHash = field.NewString(tableName, "request_hash")
 	_aITask.BusinessType = field.NewString(tableName, "business_type")
@@ -52,12 +52,12 @@ type aITask struct {
 	aITaskDo
 
 	ALL                  field.Asterisk
-	RequiredCapabilities field.String
 	ID                   field.Uint64
 	OrganizationID       field.Uint64
 	CreatedBy            field.String
 	Kind                 field.String
 	Version              field.Int
+	RequiredCapabilities field.String
 	RequestKey           field.String
 	RequestHash          field.String
 	BusinessType         field.String
@@ -87,12 +87,12 @@ func (a aITask) As(alias string) *aITask {
 
 func (a *aITask) updateTableName(table string) *aITask {
 	a.ALL = field.NewAsterisk(table)
-	a.RequiredCapabilities = field.NewString(table, "required_capabilities")
 	a.ID = field.NewUint64(table, "id")
 	a.OrganizationID = field.NewUint64(table, "organization_id")
 	a.CreatedBy = field.NewString(table, "created_by")
 	a.Kind = field.NewString(table, "kind")
 	a.Version = field.NewInt(table, "version")
+	a.RequiredCapabilities = field.NewString(table, "required_capabilities")
 	a.RequestKey = field.NewString(table, "request_key")
 	a.RequestHash = field.NewString(table, "request_hash")
 	a.BusinessType = field.NewString(table, "business_type")
@@ -123,12 +123,12 @@ func (a *aITask) GetFieldByName(fieldName string) (field.OrderExpr, bool) {
 
 func (a *aITask) fillFieldMap() {
 	a.fieldMap = make(map[string]field.Expr, 19)
-	a.fieldMap["required_capabilities"] = a.RequiredCapabilities
 	a.fieldMap["id"] = a.ID
 	a.fieldMap["organization_id"] = a.OrganizationID
 	a.fieldMap["created_by"] = a.CreatedBy
 	a.fieldMap["kind"] = a.Kind
 	a.fieldMap["version"] = a.Version
+	a.fieldMap["required_capabilities"] = a.RequiredCapabilities
 	a.fieldMap["request_key"] = a.RequestKey
 	a.fieldMap["request_hash"] = a.RequestHash
 	a.fieldMap["business_type"] = a.BusinessType

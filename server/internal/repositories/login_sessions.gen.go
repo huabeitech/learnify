@@ -23,9 +23,9 @@ func newLoginSession(db *gorm.DB, opts ...gen.DOOption) loginSession {
 
 	tableName := _loginSession.loginSessionDo.TableName()
 	_loginSession.ALL = field.NewAsterisk(tableName)
-	_loginSession.ExternalIdentityID = field.NewUint64(tableName, "external_identity_id")
 	_loginSession.ID = field.NewUint64(tableName, "id")
 	_loginSession.UserID = field.NewString(tableName, "user_id")
+	_loginSession.ExternalIdentityID = field.NewUint64(tableName, "external_identity_id")
 	_loginSession.TokenHash = field.NewString(tableName, "token_hash")
 	_loginSession.UserAgent = field.NewString(tableName, "user_agent")
 	_loginSession.ClientIP = field.NewString(tableName, "client_ip")
@@ -43,9 +43,9 @@ type loginSession struct {
 	loginSessionDo
 
 	ALL                field.Asterisk
-	ExternalIdentityID field.Uint64
 	ID                 field.Uint64
 	UserID             field.String
+	ExternalIdentityID field.Uint64
 	TokenHash          field.String
 	UserAgent          field.String
 	ClientIP           field.String
@@ -69,9 +69,9 @@ func (l loginSession) As(alias string) *loginSession {
 
 func (l *loginSession) updateTableName(table string) *loginSession {
 	l.ALL = field.NewAsterisk(table)
-	l.ExternalIdentityID = field.NewUint64(table, "external_identity_id")
 	l.ID = field.NewUint64(table, "id")
 	l.UserID = field.NewString(table, "user_id")
+	l.ExternalIdentityID = field.NewUint64(table, "external_identity_id")
 	l.TokenHash = field.NewString(table, "token_hash")
 	l.UserAgent = field.NewString(table, "user_agent")
 	l.ClientIP = field.NewString(table, "client_ip")
@@ -96,9 +96,9 @@ func (l *loginSession) GetFieldByName(fieldName string) (field.OrderExpr, bool) 
 
 func (l *loginSession) fillFieldMap() {
 	l.fieldMap = make(map[string]field.Expr, 10)
-	l.fieldMap["external_identity_id"] = l.ExternalIdentityID
 	l.fieldMap["id"] = l.ID
 	l.fieldMap["user_id"] = l.UserID
+	l.fieldMap["external_identity_id"] = l.ExternalIdentityID
 	l.fieldMap["token_hash"] = l.TokenHash
 	l.fieldMap["user_agent"] = l.UserAgent
 	l.fieldMap["client_ip"] = l.ClientIP

@@ -23,13 +23,13 @@ func newPaperImportItem(db *gorm.DB, opts ...gen.DOOption) paperImportItem {
 
 	tableName := _paperImportItem.paperImportItemDo.TableName()
 	_paperImportItem.ALL = field.NewAsterisk(tableName)
-	_paperImportItem.NeedsReview = field.NewBool(tableName, "needs_review")
 	_paperImportItem.ID = field.NewUint64(tableName, "id")
 	_paperImportItem.OrganizationID = field.NewUint64(tableName, "organization_id")
 	_paperImportItem.ImportID = field.NewUint64(tableName, "import_id")
 	_paperImportItem.ItemKey = field.NewString(tableName, "item_key")
 	_paperImportItem.Position = field.NewInt(tableName, "position")
 	_paperImportItem.Content = field.NewString(tableName, "content")
+	_paperImportItem.NeedsReview = field.NewBool(tableName, "needs_review")
 
 	_paperImportItem.fillFieldMap()
 
@@ -40,13 +40,13 @@ type paperImportItem struct {
 	paperImportItemDo
 
 	ALL            field.Asterisk
-	NeedsReview    field.Bool
 	ID             field.Uint64
 	OrganizationID field.Uint64
 	ImportID       field.Uint64
 	ItemKey        field.String
 	Position       field.Int
 	Content        field.String
+	NeedsReview    field.Bool
 
 	fieldMap map[string]field.Expr
 }
@@ -63,13 +63,13 @@ func (p paperImportItem) As(alias string) *paperImportItem {
 
 func (p *paperImportItem) updateTableName(table string) *paperImportItem {
 	p.ALL = field.NewAsterisk(table)
-	p.NeedsReview = field.NewBool(table, "needs_review")
 	p.ID = field.NewUint64(table, "id")
 	p.OrganizationID = field.NewUint64(table, "organization_id")
 	p.ImportID = field.NewUint64(table, "import_id")
 	p.ItemKey = field.NewString(table, "item_key")
 	p.Position = field.NewInt(table, "position")
 	p.Content = field.NewString(table, "content")
+	p.NeedsReview = field.NewBool(table, "needs_review")
 
 	p.fillFieldMap()
 
@@ -87,13 +87,13 @@ func (p *paperImportItem) GetFieldByName(fieldName string) (field.OrderExpr, boo
 
 func (p *paperImportItem) fillFieldMap() {
 	p.fieldMap = make(map[string]field.Expr, 7)
-	p.fieldMap["needs_review"] = p.NeedsReview
 	p.fieldMap["id"] = p.ID
 	p.fieldMap["organization_id"] = p.OrganizationID
 	p.fieldMap["import_id"] = p.ImportID
 	p.fieldMap["item_key"] = p.ItemKey
 	p.fieldMap["position"] = p.Position
 	p.fieldMap["content"] = p.Content
+	p.fieldMap["needs_review"] = p.NeedsReview
 }
 
 func (p paperImportItem) clone(db *gorm.DB) paperImportItem {

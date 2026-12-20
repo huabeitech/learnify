@@ -23,8 +23,8 @@ func newRole(db *gorm.DB, opts ...gen.DOOption) role {
 
 	tableName := _role.roleDo.TableName()
 	_role.ALL = field.NewAsterisk(tableName)
-	_role.OrganizationID = field.NewUint64(tableName, "organization_id")
 	_role.ID = field.NewUint64(tableName, "id")
+	_role.OrganizationID = field.NewUint64(tableName, "organization_id")
 	_role.RoleType = field.NewString(tableName, "role_type")
 	_role.Name = field.NewString(tableName, "name")
 	_role.Description = field.NewString(tableName, "description")
@@ -40,8 +40,8 @@ type role struct {
 	roleDo
 
 	ALL            field.Asterisk
-	OrganizationID field.Uint64
 	ID             field.Uint64
+	OrganizationID field.Uint64
 	RoleType       field.String
 	Name           field.String
 	Description    field.String
@@ -63,8 +63,8 @@ func (r role) As(alias string) *role {
 
 func (r *role) updateTableName(table string) *role {
 	r.ALL = field.NewAsterisk(table)
-	r.OrganizationID = field.NewUint64(table, "organization_id")
 	r.ID = field.NewUint64(table, "id")
+	r.OrganizationID = field.NewUint64(table, "organization_id")
 	r.RoleType = field.NewString(table, "role_type")
 	r.Name = field.NewString(table, "name")
 	r.Description = field.NewString(table, "description")
@@ -87,8 +87,8 @@ func (r *role) GetFieldByName(fieldName string) (field.OrderExpr, bool) {
 
 func (r *role) fillFieldMap() {
 	r.fieldMap = make(map[string]field.Expr, 7)
-	r.fieldMap["organization_id"] = r.OrganizationID
 	r.fieldMap["id"] = r.ID
+	r.fieldMap["organization_id"] = r.OrganizationID
 	r.fieldMap["role_type"] = r.RoleType
 	r.fieldMap["name"] = r.Name
 	r.fieldMap["description"] = r.Description
