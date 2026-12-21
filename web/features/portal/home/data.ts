@@ -8,6 +8,7 @@ export type Course = {
   id: number
   title: string
   lessonCount: number
+  completedChapterCount: number
   coverUrl?: string
 }
 export type CourseGroup = { items: Course[]; mine: boolean }

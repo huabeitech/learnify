@@ -17,7 +17,12 @@ import {
 import { useDashboardPagedList } from "@/hooks/use-dashboard-paged-list"
 import { CourseLearnerAvatar } from "./media"
 
-type Enrollment = {
+import { ProjectDialog } from "@/components/project-dialog"
+import { useResource } from "@/hooks/use-dashboard-paged-list"
+import { duration, ProgressSummary } from "./CourseStudy"
+import type { Progress, Lesson } from "./api"
+
+type Enrollment = Progress & {
   id: number
   avatar: string
   name: string
@@ -33,6 +38,56 @@ function formatTime(value?: string) {
   return value ? format(new Date(value), "yyyy-MM-dd HH:mm") : "—"
 }
 
+function ProgressDetail({ record }: { record: Enrollment }) {
+  const { data, error, reload } = useResource<Lesson[]>(
+    recordsURL + "/" + record.id
+  )
+  return (
+    <div className="grid gap-4">
+      <ProgressSummary data={record} />
+      {error ? (
+        <Button onClick={reload}>加载失败，重试</Button>
+      ) : !data ? (
+        "正在加载…"
+      ) : (
+        data.map((l) => (
+          <div key={l.id} className="grid gap-1 border-t pt-3 text-sm">
+            <strong>{l.title}</strong>
+            <span>
+              {l.completedAt
+                ? "已完成 · " + formatTime(l.completedAt)
+                : l.startedAt
+                  ? "学习中"
+                  : "未开始"}{" "}
+              · {duration(l.studySeconds)}
+            </span>
+          </div>
+        ))
+      )}
+    </div>
+  )
+}
+function RecordProgress({ record }: { record: Enrollment }) {
+  const [open, setOpen] = useState(false)
+  return (
+    <>
+      <Button variant="link" className="px-0" onClick={() => setOpen(true)}>
+        {record.completedAt ? "已完成" : record.startedAt ? "学习中" : "未开始"}{" "}
+        · {record.completedChapterCount}/{record.chapterCount} 章 ·{" "}
+        {Math.floor(record.progress ?? 0)}%
+      </Button>
+      {open && (
+        <ProjectDialog
+          open
+          title={record.name + " · " + record.title}
+          onOpenChange={setOpen}
+        >
+          <ProgressDetail record={record} />
+        </ProjectDialog>
+      )}
+    </>
+  )
+}
 const columns: DataGridColumn<Enrollment>[] = [
   {
     id: "avatar",
@@ -60,6 +115,24 @@ const columns: DataGridColumn<Enrollment>[] = [
     header: "课程",
     size: 280,
     accessorFn: (record) => record.title || "—",
+  },
+  {
+    id: "progress",
+    header: "学习进度（查看详情）",
+    size: 205,
+    cell: ({ row }) => <RecordProgress record={row.original} />,
+  },
+  {
+    id: "studySeconds",
+    header: "学习时长",
+    size: 125,
+    accessorFn: (r) => duration(r.studySeconds),
+  },
+  {
+    id: "completedAt",
+    header: "完成时间",
+    size: 175,
+    accessorFn: (r) => formatTime(r.completedAt),
   },
   {
     id: "enrolledAt",
@@ -108,6 +181,15 @@ export function CourseEnrollmentRecords() {
         startOfDay(addDays(range.to ?? range.from, 1)).toISOString()
       )
     }
+    const end = query.get("completedUntil")
+    const start = query.get("completedFrom")
+    if (start)
+      query.set("completedFrom", new Date(start + "T00:00:00").toISOString())
+    if (end)
+      query.set(
+        "completedUntil",
+        addDays(new Date(end + "T00:00:00"), 1).toISOString()
+      )
     apply(query.toString())
   }
 
@@ -145,6 +227,32 @@ export function CourseEnrollmentRecords() {
             placeholder="课程名称"
             aria-label="课程名称"
           />
+          <select
+            name="state"
+            aria-label="学习状态"
+            className="rounded-md border bg-background p-2 text-sm"
+          >
+            <option value="">全部状态</option>
+            <option value="pending">未开始</option>
+            <option value="active">学习中</option>
+            <option value="done">已完成</option>
+          </select>
+          <label className="flex items-center gap-2 text-sm">
+            完成日期
+            <Input
+              className="w-36"
+              type="date"
+              name="completedFrom"
+              aria-label="完成开始日期"
+            />
+            至
+            <Input
+              className="w-36"
+              type="date"
+              name="completedUntil"
+              aria-label="完成结束日期"
+            />
+          </label>
           <Popover>
             <PopoverTrigger
               render={<Button type="button" variant="outline" />}

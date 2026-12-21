@@ -31,6 +31,16 @@ func (s *Service) CourseEnrollments(
 	if !filter.Until.IsZero() {
 		query = query.Where(e.CreatedAt.Lt(filter.Until))
 	}
+	query, err := filterProgress(query, s.Q, filter.State)
+	if err != nil {
+		return dto.PageResult[dto.CourseEnrollmentRecord]{}, err
+	}
+	if !filter.CompletedFrom.IsZero() {
+		query = query.Where(e.CompletedAt.Gte(filter.CompletedFrom))
+	}
+	if !filter.CompletedUntil.IsZero() {
+		query = query.Where(e.CompletedAt.Lt(filter.CompletedUntil))
+	}
 	total, err := query.Count()
 	result := dto.NewPageResult[dto.CourseEnrollmentRecord](nil, total)
 	if err != nil || int64(page.Offset()) >= total {
@@ -49,5 +59,17 @@ func (s *Service) CourseEnrollments(
 	).
 		Order(e.CreatedAt.Desc(), e.ID.Desc()).
 		Offset(page.Offset()).Limit(page.PageSize).Scan(&result.Items)
+	if err != nil {
+		return result, err
+	}
+	var ids []uint64
+	for _, r := range result.Items {
+		ids = append(ids, r.ID)
+	}
+	totals, err := s.progressTotals(ids)
+	for i := range result.Items {
+		r := &result.Items[i]
+		r.LearningProgress = totals[r.ID]
+	}
 	return result, err
 }

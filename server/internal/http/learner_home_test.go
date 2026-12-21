@@ -86,6 +86,40 @@ func (f examTestSetup) courseDraft(t *testing.T, title string) dto.SavedCourseDr
 	return draft
 }
 
+func TestChapterCompletion(t *testing.T) {
+	f := newExamTestSetup(t)
+	draft := f.courseDraft(t, "学员进度")
+	if err := f.svc.PublishCourse(draft.CourseID, draft.UpdatedAt); err != nil {
+		t.Fatal(err)
+	}
+	id, err := f.svc.JoinCourse(draft.CourseID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	path := fmt.Sprintf("/api/v1/org/courses/learning/%d/chapters/%d", id, draft.Lessons[0].ID)
+	detail := fmt.Sprintf("/api/v1/org/training/course-enrollments/%d", id)
+	const body = `{"complete":true}`
+	f.call("POST", path+"/study", "", body, httpx.CodeUnauthorized, nil)
+	f.call("POST", path+"/study", f.peerToken, body, httpx.CodeNotFound, nil)
+	f.call("POST", path+"/study", f.otherToken, body, httpx.CodeNotFound, nil)
+	f.call("POST", path+"/study", f.token, `{"seconds":31}`, httpx.CodeInvalidParam, nil)
+	f.call("POST", path+"/study", f.token, body, httpx.CodeConflict, nil)
+	f.call("POST", path+"/open", f.token, "", httpx.CodeOK, nil)
+	var result dto.StudyResult
+	f.call("POST", path+"/study", f.token, body, httpx.CodeOK, &result)
+	if result.CompletedAt == nil || !result.CourseCompleted {
+		t.Fatalf("missing completion: %+v", result)
+	}
+	f.call("POST", path+"/study", f.token, body, httpx.CodeOK, nil)
+	f.call("GET", detail, f.peerToken, "", httpx.CodeForbidden, nil)
+	var chapters []dto.CourseLesson
+	f.call("GET", detail, f.token, "", httpx.CodeOK, &chapters)
+	if len(chapters) != 1 || chapters[0].CompletedAt == nil ||
+		!chapters[0].CompletedAt.Equal(*result.CompletedAt) {
+		t.Fatalf("unexpected chapters: %+v", chapters)
+	}
+}
+
 func TestLearnerChapterOpen(t *testing.T) {
 	f := newExamTestSetup(t)
 	create := func(title string) (uint64, uint64) {
@@ -144,5 +178,96 @@ func TestLearnerChapterOpen(t *testing.T) {
 	if len(after.Items) != 1 || after.Items[0].LastOpenedAt == nil ||
 		after.Items[0].LastOpenedChapterTitle != "第一章" {
 		t.Fatalf("unexpected last opened chapter: %+v", after)
+	}
+}
+
+func TestProgressFollowsPublishedOutline(t *testing.T) {
+	f := newExamTestSetup(t)
+	check := func(err error) {
+		t.Helper()
+		if err != nil {
+			t.Fatal(err)
+		}
+	}
+	input := dto.CourseDraftInput{
+		Title:      "顺序学习",
+		Summary:    "章节进度",
+		Sequential: true,
+		Lessons: []dto.CourseLessonInput{
+			{Title: "甲", Kind: enums.LessonKindText, Content: "甲"},
+			{Title: "乙", Kind: enums.LessonKindText, Content: "乙"},
+		},
+	}
+	draft, err := f.svc.SaveCourseDraft(0, input, nil, nil)
+	check(err)
+	course := draft.CourseID
+	check(f.svc.PublishCourse(course, draft.UpdatedAt))
+	id, err := f.svc.JoinCourse(course)
+	check(err)
+	detail := func() dto.LearningDetail {
+		t.Helper()
+		d, err := f.svc.LearningDetail("learning", id)
+		check(err)
+		return d
+	}
+	first, second := draft.Lessons[0].ID, draft.Lessons[1].ID
+	input.Lessons[0].ID = first
+	input.Lessons[1].ID = second
+	if d := detail(); !d.Lessons[1].Locked || d.Lessons[1].Content != nil || d.StartedAt != nil {
+		t.Fatal(d)
+	}
+	if f.svc.OpenChapter(id, second) == nil {
+		t.Fatal("opened locked chapter")
+	}
+	complete := func(chapter uint64) {
+		t.Helper()
+		check(f.svc.OpenChapter(id, chapter))
+		_, err := f.svc.StudyChapter(id, chapter, dto.StudyInput{Complete: true})
+		check(err)
+	}
+	complete(first)
+	if d := detail(); d.Progress != 50 || d.Lessons[1].Locked || d.CompletedAt != nil {
+		t.Fatal(d)
+	}
+	complete(second)
+	if d := detail(); d.Progress != 100 || d.CompletedAt == nil {
+		t.Fatal(d)
+	}
+	save := func() dto.SavedCourseDraft {
+		t.Helper()
+		edit, err := f.svc.EditableCourse(course)
+		check(err)
+		input.BaseUpdatedAt = edit.UpdatedAt
+		saved, err := f.svc.SaveCourseDraft(course, input, nil, nil)
+		check(err)
+		return saved
+	}
+	input.Lessons = append(
+		input.Lessons,
+		dto.CourseLessonInput{Title: "丙", Kind: enums.LessonKindText, Content: "丙"},
+	)
+	input.Lessons[0], input.Lessons[1] = input.Lessons[1], input.Lessons[0]
+	input.CompletionMode = "duration"
+	input.DefaultRequiredSeconds = 300
+	next := save()
+	if detail().Progress != 100 {
+		t.Fatal("unpublished draft affected progress")
+	}
+	check(f.svc.PublishCourse(course, next.UpdatedAt))
+	d := detail()
+	if d.ChapterCount != 3 || d.CompletedChapterCount != 2 || d.CompletedAt != nil ||
+		d.Lessons[0].ID != second {
+		t.Fatal(d)
+	}
+	third := d.Lessons[2].ID
+	check(f.svc.OpenChapter(id, third))
+	if _, err = f.svc.StudyChapter(id, third, dto.StudyInput{Complete: true, Seconds: 30}); err == nil {
+		t.Fatal("early completion")
+	}
+	input.Lessons = input.Lessons[:2]
+	next = save()
+	check(f.svc.PublishCourse(course, next.UpdatedAt))
+	if d = detail(); d.CompletedAt == nil || d.Progress != 100 || d.ChapterCount != 2 {
+		t.Fatal(d)
 	}
 }

@@ -23,6 +23,7 @@ import type { CourseCategory } from "./api"
 
 const coverHelp = "建议 16:9 · JPG / PNG · 最大 5 MiB"
 
+import { DurationInput } from "./DurationInput"
 export function CourseProfile({
   control,
   clearErrors,
@@ -47,6 +48,12 @@ export function CourseProfile({
     field: summary,
     fieldState: { error: summaryError },
   } = useController({ control, name: "summary" })
+  const { field: seq } = useController({ control, name: "sequential" })
+  const { field: mode } = useController({ control, name: "completionMode" })
+  const { field: seconds } = useController({
+    control,
+    name: "defaultRequiredSeconds",
+  })
   const { field: category } = useController({ control, name: "categoryId" })
   const { field: introduction } = useController({
     control,
@@ -259,6 +266,37 @@ export function CourseProfile({
           )}
         </Field>
       </div>
+      <fieldset className="flex flex-wrap items-center gap-x-8 gap-y-3 rounded-md border p-4 text-sm">
+        <legend className="px-1 font-medium">学习设置</legend>
+        <label className="flex items-center gap-2">
+          学习顺序
+          <select
+            className="h-9 rounded-md border bg-background px-2"
+            value={String(seq.value)}
+            onChange={(e) => seq.onChange(e.target.value === "true")}
+          >
+            <option value="false">自由学习</option>
+            <option value="true">顺序学习</option>
+          </select>
+        </label>
+        <label className="flex items-center gap-2">
+          章节完成方式
+          <select
+            className="h-9 rounded-md border bg-background px-2"
+            {...mode}
+          >
+            <option value="manual">手动完成</option>
+            <option value="duration">达到规定时长自动完成</option>
+          </select>
+        </label>
+        {mode.value === "duration" && (
+          <label className="flex items-center gap-2">
+            每章默认时长
+            <DurationInput value={seconds.value} onChange={seconds.onChange} />
+            分钟
+          </label>
+        )}
+      </fieldset>
       <Field className="flex-1">
         <FieldLabel id="course-introduction-label">
           课程简介 <small className="text-xs text-muted-foreground">选填</small>

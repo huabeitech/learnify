@@ -60,7 +60,24 @@ export type ReadingPosition = {
   page: number
   offset: number
 }
-export type Lesson = {
+export type Study = {
+  startedAt?: string
+  completedAt?: string
+  studySeconds?: number
+}
+export type Progress = Study & {
+  progress?: number
+  completedChapterCount?: number
+  chapterCount?: number
+}
+export type Rules = {
+  sequential: boolean
+  completionMode: "manual" | "duration"
+  defaultRequiredSeconds: number
+}
+export type Lesson = Study & {
+  requiredSeconds?: number | null
+  locked?: boolean
   convertStatus?: "processing" | "ready" | "failed"
   convertError?: string
   position?: ReadingPosition
@@ -72,14 +89,15 @@ export type Lesson = {
   attachmentName: string
 }
 
-export type CourseDetail = {
-  title: string
-  coverUrl: string
-  summary: string
-  introduction: string
-  lessonCount: number
-  lessons: Lesson[]
-}
+export type CourseDetail = Partial<Rules> &
+  Progress & {
+    title: string
+    coverUrl: string
+    summary: string
+    introduction: string
+    lessonCount: number
+    lessons: Lesson[]
+  }
 
 export type SavedCourseDraft = CourseDetail & {
   publishIssue: string

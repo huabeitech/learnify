@@ -16,12 +16,14 @@ import type { CourseStats, Lesson, CourseDetail } from "./api"
 import { cleanIntroductionHtml } from "./course-introduction"
 import { CourseCover } from "./media"
 
-export type CourseOverviewData = Pick<
-  CourseDetail,
-  "title" | "summary" | "introduction" | "lessons"
-> & {
-  coverUrl: string | File
-}
+import { ProgressSummary } from "./CourseStudy"
+import type { Progress } from "./api"
+export type CourseOverviewData = Progress & { enrollmentId?: number } & Pick<
+    CourseDetail,
+    "title" | "summary" | "introduction" | "lessons"
+  > & {
+    coverUrl: string | File
+  }
 const panel = "rounded-md bg-card"
 function OverviewDirectory({ lessons }: { lessons: Lesson[] }) {
   return (
@@ -42,6 +44,11 @@ function OverviewDirectory({ lessons }: { lessons: Lesson[] }) {
             <div className="grid min-w-0 gap-1.5">
               <span className="text-sm font-medium break-words md:text-base">
                 {lesson.title}
+                {lesson.completedAt
+                  ? " · 已完成"
+                  : lesson.locked
+                    ? " · 未解锁"
+                    : ""}
               </span>
               <span className="flex items-center gap-1.5 text-xs text-muted-foreground">
                 <ContentIcon className="size-3.5" aria-hidden />
@@ -131,13 +138,20 @@ export function CourseOverview({
                 </dd>
               </div>
             </dl>
+            {data.enrollmentId && <ProgressSummary data={data} />}
             <Button
               className="min-h-11 w-full gap-2 px-6 md:w-fit md:min-w-40"
               disabled={busy || !lessons.length}
               onClick={onStart}
             >
               <Play data-icon="inline-start" aria-hidden />
-              {busy ? "正在打开…" : "开始学习"}
+              {busy
+                ? "正在打开…"
+                : data.completedAt
+                  ? "查看课程"
+                  : data.startedAt
+                    ? "继续学习"
+                    : "开始学习"}
               <ArrowRight data-icon="inline-end" aria-hidden />
             </Button>
             {error && (

@@ -29,6 +29,7 @@ var (
 	Course                    *course
 	CourseCategory            *courseCategory
 	CourseChapter             *courseChapter
+	CourseChapterProgress     *courseChapterProgress
 	CourseDraft               *courseDraft
 	CourseEnrollment          *courseEnrollment
 	CourseReadingPosition     *courseReadingPosition
@@ -89,6 +90,7 @@ func SetDefault(db *gorm.DB, opts ...gen.DOOption) {
 	Course = &Q.Course
 	CourseCategory = &Q.CourseCategory
 	CourseChapter = &Q.CourseChapter
+	CourseChapterProgress = &Q.CourseChapterProgress
 	CourseDraft = &Q.CourseDraft
 	CourseEnrollment = &Q.CourseEnrollment
 	CourseReadingPosition = &Q.CourseReadingPosition
@@ -150,6 +152,7 @@ func Use(db *gorm.DB, opts ...gen.DOOption) *Query {
 		Course:                    newCourse(db, opts...),
 		CourseCategory:            newCourseCategory(db, opts...),
 		CourseChapter:             newCourseChapter(db, opts...),
+		CourseChapterProgress:     newCourseChapterProgress(db, opts...),
 		CourseDraft:               newCourseDraft(db, opts...),
 		CourseEnrollment:          newCourseEnrollment(db, opts...),
 		CourseReadingPosition:     newCourseReadingPosition(db, opts...),
@@ -212,6 +215,7 @@ type Query struct {
 	Course                    course
 	CourseCategory            courseCategory
 	CourseChapter             courseChapter
+	CourseChapterProgress     courseChapterProgress
 	CourseDraft               courseDraft
 	CourseEnrollment          courseEnrollment
 	CourseReadingPosition     courseReadingPosition
@@ -277,6 +281,7 @@ func (q *Query) clone(db *gorm.DB) *Query {
 		Course:                    q.Course.clone(db),
 		CourseCategory:            q.CourseCategory.clone(db),
 		CourseChapter:             q.CourseChapter.clone(db),
+		CourseChapterProgress:     q.CourseChapterProgress.clone(db),
 		CourseDraft:               q.CourseDraft.clone(db),
 		CourseEnrollment:          q.CourseEnrollment.clone(db),
 		CourseReadingPosition:     q.CourseReadingPosition.clone(db),
@@ -347,6 +352,7 @@ func (q *Query) ReplaceDB(db *gorm.DB) *Query {
 		Course:                    q.Course.replaceDB(db),
 		CourseCategory:            q.CourseCategory.replaceDB(db),
 		CourseChapter:             q.CourseChapter.replaceDB(db),
+		CourseChapterProgress:     q.CourseChapterProgress.replaceDB(db),
 		CourseDraft:               q.CourseDraft.replaceDB(db),
 		CourseEnrollment:          q.CourseEnrollment.replaceDB(db),
 		CourseReadingPosition:     q.CourseReadingPosition.replaceDB(db),
@@ -407,6 +413,7 @@ type queryCtx struct {
 	Course                    ICourseDo
 	CourseCategory            ICourseCategoryDo
 	CourseChapter             ICourseChapterDo
+	CourseChapterProgress     ICourseChapterProgressDo
 	CourseDraft               ICourseDraftDo
 	CourseEnrollment          ICourseEnrollmentDo
 	CourseReadingPosition     ICourseReadingPositionDo
@@ -467,6 +474,7 @@ func (q *Query) WithContext(ctx context.Context) *queryCtx {
 		Course:                    q.Course.WithContext(ctx),
 		CourseCategory:            q.CourseCategory.WithContext(ctx),
 		CourseChapter:             q.CourseChapter.WithContext(ctx),
+		CourseChapterProgress:     q.CourseChapterProgress.WithContext(ctx),
 		CourseDraft:               q.CourseDraft.WithContext(ctx),
 		CourseEnrollment:          q.CourseEnrollment.WithContext(ctx),
 		CourseReadingPosition:     q.CourseReadingPosition.WithContext(ctx),

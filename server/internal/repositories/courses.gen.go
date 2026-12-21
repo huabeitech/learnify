@@ -33,6 +33,9 @@ func newCourse(db *gorm.DB, opts ...gen.DOOption) course {
 	_course.CoverURL = field.NewString(tableName, "cover_url")
 	_course.CoverStorageType = field.NewString(tableName, "cover_storage_type")
 	_course.CoverObjectKey = field.NewString(tableName, "cover_object_key")
+	_course.Sequential = field.NewBool(tableName, "sequential")
+	_course.CompletionMode = field.NewString(tableName, "completion_mode")
+	_course.DefaultRequiredSeconds = field.NewInt(tableName, "default_required_seconds")
 	_course.PublishedBy = field.NewString(tableName, "published_by")
 	_course.PublishedAt = field.NewTime(tableName, "published_at")
 	_course.ViewCount = field.NewInt64(tableName, "view_count")
@@ -51,26 +54,29 @@ func newCourse(db *gorm.DB, opts ...gen.DOOption) course {
 type course struct {
 	courseDo
 
-	ALL              field.Asterisk
-	ID               field.Uint64
-	OrganizationID   field.Uint64
-	CategoryID       field.Uint64
-	Status           field.String
-	Title            field.String
-	Summary          field.String
-	Introduction     field.String
-	CoverURL         field.String
-	CoverStorageType field.String
-	CoverObjectKey   field.String
-	PublishedBy      field.String
-	PublishedAt      field.Time
-	ViewCount        field.Int64
-	LearnerCount     field.Int64
-	CreatedBy        field.String
-	CreatedAt        field.Time
-	UpdatedBy        field.String
-	UpdatedAt        field.Time
-	DeletedAt        field.Field
+	ALL                    field.Asterisk
+	ID                     field.Uint64
+	OrganizationID         field.Uint64
+	CategoryID             field.Uint64
+	Status                 field.String
+	Title                  field.String
+	Summary                field.String
+	Introduction           field.String
+	CoverURL               field.String
+	CoverStorageType       field.String
+	CoverObjectKey         field.String
+	Sequential             field.Bool
+	CompletionMode         field.String
+	DefaultRequiredSeconds field.Int
+	PublishedBy            field.String
+	PublishedAt            field.Time
+	ViewCount              field.Int64
+	LearnerCount           field.Int64
+	CreatedBy              field.String
+	CreatedAt              field.Time
+	UpdatedBy              field.String
+	UpdatedAt              field.Time
+	DeletedAt              field.Field
 
 	fieldMap map[string]field.Expr
 }
@@ -97,6 +103,9 @@ func (c *course) updateTableName(table string) *course {
 	c.CoverURL = field.NewString(table, "cover_url")
 	c.CoverStorageType = field.NewString(table, "cover_storage_type")
 	c.CoverObjectKey = field.NewString(table, "cover_object_key")
+	c.Sequential = field.NewBool(table, "sequential")
+	c.CompletionMode = field.NewString(table, "completion_mode")
+	c.DefaultRequiredSeconds = field.NewInt(table, "default_required_seconds")
 	c.PublishedBy = field.NewString(table, "published_by")
 	c.PublishedAt = field.NewTime(table, "published_at")
 	c.ViewCount = field.NewInt64(table, "view_count")
@@ -122,7 +131,7 @@ func (c *course) GetFieldByName(fieldName string) (field.OrderExpr, bool) {
 }
 
 func (c *course) fillFieldMap() {
-	c.fieldMap = make(map[string]field.Expr, 19)
+	c.fieldMap = make(map[string]field.Expr, 22)
 	c.fieldMap["id"] = c.ID
 	c.fieldMap["organization_id"] = c.OrganizationID
 	c.fieldMap["category_id"] = c.CategoryID
@@ -133,6 +142,9 @@ func (c *course) fillFieldMap() {
 	c.fieldMap["cover_url"] = c.CoverURL
 	c.fieldMap["cover_storage_type"] = c.CoverStorageType
 	c.fieldMap["cover_object_key"] = c.CoverObjectKey
+	c.fieldMap["sequential"] = c.Sequential
+	c.fieldMap["completion_mode"] = c.CompletionMode
+	c.fieldMap["default_required_seconds"] = c.DefaultRequiredSeconds
 	c.fieldMap["published_by"] = c.PublishedBy
 	c.fieldMap["published_at"] = c.PublishedAt
 	c.fieldMap["view_count"] = c.ViewCount

@@ -1,4 +1,7 @@
 "use client"
+import { useState } from "react"
+import { ProgressSummary } from "@/features/courses/CourseStudy"
+import type { Progress } from "@/features/courses/api"
 import Link from "next/link"
 import { useSearchParams } from "next/navigation"
 import {
@@ -23,14 +26,15 @@ import {
   PortalTaskLoading,
 } from "../task-access"
 
-type Item = CourseStats & {
-  id: number
-  title: string
-  listed: boolean
-  lessonCount: number
-  coverUrl?: string
-  summary?: string
-}
+type Item = Progress &
+  CourseStats & {
+    id: number
+    title: string
+    listed: boolean
+    lessonCount: number
+    coverUrl?: string
+    summary?: string
+  }
 function Group({
   group,
   keyword = "",
@@ -40,13 +44,33 @@ function Group({
   categoryId?: string
   keyword?: string
 }) {
+  const [state, setState] = useState("")
   const paging = useDashboardPagedList<Item>(
-    `/courses?group=${group}&keyword=${encodeURIComponent(keyword)}${categoryId ? "&categoryId=" + encodeURIComponent(categoryId) : ""}`
+    `/courses?group=${group}&state=${state}&keyword=${encodeURIComponent(keyword)}${categoryId ? "&categoryId=" + encodeURIComponent(categoryId) : ""}`
   )
   const library = group === "library"
   const title = library ? "开放课程" : "我的课程"
   return (
     <>
+      {!library && (
+        <div className="flex gap-1 py-2">
+          {[
+            ["", "全部"],
+            ["pending", "未开始"],
+            ["active", "学习中"],
+            ["done", "已完成"],
+          ].map(([key, label]) => (
+            <Button
+              key={key}
+              variant={state === key ? "secondary" : "ghost"}
+              aria-pressed={state === key}
+              onClick={() => setState(key)}
+            >
+              {label}
+            </Button>
+          ))}
+        </div>
+      )}
       {paging.error ? (
         <PortalTaskError error={paging.error} retry={paging.reload} />
       ) : paging.loading ? (
@@ -121,6 +145,7 @@ function Group({
                         {row.lessonCount} 节 · {formatCourseStats(row)}
                         {!row.listed && " · 已下架"}
                       </span>
+                      <ProgressSummary data={row} />
                     </div>
                     {row.listed && (
                       <Button

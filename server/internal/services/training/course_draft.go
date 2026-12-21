@@ -62,6 +62,19 @@ func prepareCourseDraft(
 	uploads map[string]CoursePDFUpload,
 	cover []byte,
 ) ([]byte, error) {
+	if in.CompletionMode == "" {
+		in.CompletionMode = model.CourseCompletionManual
+	}
+	if in.DefaultRequiredSeconds == 0 && in.CompletionMode == model.CourseCompletionManual {
+		in.DefaultRequiredSeconds = 300
+	}
+	if in.CompletionMode != model.CourseCompletionDuration &&
+		in.CompletionMode != model.CourseCompletionManual {
+		return nil, invalid("章节完成方式无效")
+	}
+	if in.DefaultRequiredSeconds <= 0 {
+		return nil, invalid("默认学习时长必须大于零")
+	}
 	in.Title = strings.TrimSpace(in.Title)
 	if in.Title == "" || utf8.RuneCountInString(in.Title) > 200 {
 		return nil, invalid("课程标题须为 1 至 200 个字符")
@@ -146,6 +159,9 @@ func (s *Service) SaveCourseDraft(
 			content = draft.CourseContent
 		}
 		previous := content
+		content.Sequential = in.Sequential
+		content.CompletionMode = in.CompletionMode
+		content.DefaultRequiredSeconds = in.DefaultRequiredSeconds
 		newCover, err = tx.prepareDraftOverview(&content, in, coverData)
 		if err != nil {
 			return err
@@ -217,6 +233,9 @@ func (s *Service) courseContentFields(content model.CourseContent) []field.Assig
 	c := s.Q.Course
 	return []field.AssignExpr{
 		c.Title.Value(content.Title),
+		c.Sequential.Value(content.Sequential),
+		c.CompletionMode.Value(content.CompletionMode),
+		c.DefaultRequiredSeconds.Value(content.DefaultRequiredSeconds),
 		c.Summary.Value(content.Summary),
 		c.Introduction.Value(content.Introduction),
 		c.CoverURL.Value(content.CoverURL),

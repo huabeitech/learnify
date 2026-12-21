@@ -18,7 +18,9 @@ import { CourseTextEditor } from "./CourseTextEditor"
 import { DocumentEditorPreview, type CourseDocument } from "./course-document"
 import type { EditableLesson, EditorIssue } from "./course-authoring"
 
+import { DurationInput } from "./DurationInput"
 export function CourseWorkspace({
+  defaultSeconds,
   lessons,
   node,
   issues,
@@ -36,6 +38,7 @@ export function CourseWorkspace({
   onPreview,
   onWrite,
 }: {
+  defaultSeconds?: number
   lessons: EditableLesson[]
   node?: EditableLesson
   issues: EditorIssue[]
@@ -255,6 +258,42 @@ export function CourseWorkspace({
                 预览本章
               </Button>
             </div>
+            {defaultSeconds !== undefined && (
+              <div className="flex flex-wrap items-center gap-2 text-sm">
+                本章学习时长
+                {node.requiredSeconds === undefined ? (
+                  <>
+                    <span className="text-muted-foreground">
+                      {defaultSeconds / 60} 分钟（课程默认）
+                    </span>
+                    <Button
+                      variant="link"
+                      onClick={() =>
+                        onEdit({ requiredSeconds: defaultSeconds })
+                      }
+                    >
+                      调整
+                    </Button>
+                  </>
+                ) : (
+                  <>
+                    <DurationInput
+                      value={node.requiredSeconds}
+                      onChange={(requiredSeconds) =>
+                        onEdit({ requiredSeconds })
+                      }
+                    />
+                    分钟
+                    <Button
+                      variant="link"
+                      onClick={() => onEdit({ requiredSeconds: undefined })}
+                    >
+                      恢复默认
+                    </Button>
+                  </>
+                )}
+              </div>
+            )}
             <Field data-invalid={!!titleError || undefined}>
               <FieldLabel htmlFor="course-lesson-title">章节标题</FieldLabel>
               <Input

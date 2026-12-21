@@ -32,6 +32,9 @@ func newCourseDraft(db *gorm.DB, opts ...gen.DOOption) courseDraft {
 	_courseDraft.CoverURL = field.NewString(tableName, "cover_url")
 	_courseDraft.CoverStorageType = field.NewString(tableName, "cover_storage_type")
 	_courseDraft.CoverObjectKey = field.NewString(tableName, "cover_object_key")
+	_courseDraft.Sequential = field.NewBool(tableName, "sequential")
+	_courseDraft.CompletionMode = field.NewString(tableName, "completion_mode")
+	_courseDraft.DefaultRequiredSeconds = field.NewInt(tableName, "default_required_seconds")
 
 	_courseDraft.fillFieldMap()
 
@@ -41,16 +44,19 @@ func newCourseDraft(db *gorm.DB, opts ...gen.DOOption) courseDraft {
 type courseDraft struct {
 	courseDraftDo
 
-	ALL              field.Asterisk
-	ID               field.Uint64
-	OrganizationID   field.Uint64
-	CourseID         field.Uint64
-	Title            field.String
-	Summary          field.String
-	Introduction     field.String
-	CoverURL         field.String
-	CoverStorageType field.String
-	CoverObjectKey   field.String
+	ALL                    field.Asterisk
+	ID                     field.Uint64
+	OrganizationID         field.Uint64
+	CourseID               field.Uint64
+	Title                  field.String
+	Summary                field.String
+	Introduction           field.String
+	CoverURL               field.String
+	CoverStorageType       field.String
+	CoverObjectKey         field.String
+	Sequential             field.Bool
+	CompletionMode         field.String
+	DefaultRequiredSeconds field.Int
 
 	fieldMap map[string]field.Expr
 }
@@ -76,6 +82,9 @@ func (c *courseDraft) updateTableName(table string) *courseDraft {
 	c.CoverURL = field.NewString(table, "cover_url")
 	c.CoverStorageType = field.NewString(table, "cover_storage_type")
 	c.CoverObjectKey = field.NewString(table, "cover_object_key")
+	c.Sequential = field.NewBool(table, "sequential")
+	c.CompletionMode = field.NewString(table, "completion_mode")
+	c.DefaultRequiredSeconds = field.NewInt(table, "default_required_seconds")
 
 	c.fillFieldMap()
 
@@ -92,7 +101,7 @@ func (c *courseDraft) GetFieldByName(fieldName string) (field.OrderExpr, bool) {
 }
 
 func (c *courseDraft) fillFieldMap() {
-	c.fieldMap = make(map[string]field.Expr, 9)
+	c.fieldMap = make(map[string]field.Expr, 12)
 	c.fieldMap["id"] = c.ID
 	c.fieldMap["organization_id"] = c.OrganizationID
 	c.fieldMap["course_id"] = c.CourseID
@@ -102,6 +111,9 @@ func (c *courseDraft) fillFieldMap() {
 	c.fieldMap["cover_url"] = c.CoverURL
 	c.fieldMap["cover_storage_type"] = c.CoverStorageType
 	c.fieldMap["cover_object_key"] = c.CoverObjectKey
+	c.fieldMap["sequential"] = c.Sequential
+	c.fieldMap["completion_mode"] = c.CompletionMode
+	c.fieldMap["default_required_seconds"] = c.DefaultRequiredSeconds
 }
 
 func (c courseDraft) clone(db *gorm.DB) courseDraft {

@@ -58,6 +58,9 @@ import {
 
 function courseFields(draft?: SavedCourseDraft, categoryId = 0) {
   return {
+    sequential: draft?.sequential ?? false,
+    completionMode: draft?.completionMode ?? ("manual" as const),
+    defaultRequiredSeconds: draft?.defaultRequiredSeconds ?? 300,
     title: draft?.title ?? "",
     summary: draft?.summary ?? "",
     categoryId: String(draft?.categoryId ?? categoryId),
@@ -208,9 +211,25 @@ export function CourseEditor({
     defaultValues: defaults,
     shouldFocusError: false,
   })
-  const [title, summary, categoryId, introduction] = useWatch({
+  const [
+    title,
+    summary,
+    categoryId,
+    introduction,
+    sequential,
+    completionMode,
+    defaultRequiredSeconds,
+  ] = useWatch({
     control,
-    name: ["title", "summary", "categoryId", "introduction"],
+    name: [
+      "title",
+      "summary",
+      "categoryId",
+      "introduction",
+      "sequential",
+      "completionMode",
+      "defaultRequiredSeconds",
+    ],
   })
   const [cover, setCover] = useState<File | string>(
     initialDraft?.coverUrl ?? ""
@@ -233,6 +252,9 @@ export function CourseEditor({
   )
   const step = previewOpen ? "preview" : view
   const contentChanged = !!(
+    dirtyFields.sequential ||
+    dirtyFields.completionMode ||
+    dirtyFields.defaultRequiredSeconds ||
     dirtyFields.title ||
     dirtyFields.summary ||
     dirtyFields.introduction ||
@@ -432,6 +454,7 @@ export function CourseEditor({
         cover,
         savedDraft?.updatedAt,
         lessons,
+        { sequential, completionMode, defaultRequiredSeconds },
         !courseId || dirtyFields.categoryId ? Number(categoryId) : undefined
       )
       saved = await request<SavedCourseDraft>(
@@ -545,6 +568,9 @@ export function CourseEditor({
   const checks: EditorIssue[] = []
   if (previewOpen) {
     const result = courseSchema.safeParse({
+      sequential,
+      completionMode,
+      defaultRequiredSeconds,
       title,
       summary,
       introduction,
@@ -742,6 +768,9 @@ export function CourseEditor({
           </div>
         ) : (
           <CourseWorkspace
+            defaultSeconds={
+              completionMode === "duration" ? defaultRequiredSeconds : undefined
+            }
             lessons={lessons}
             node={node}
             issues={chapterIssues}

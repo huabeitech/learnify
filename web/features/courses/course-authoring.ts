@@ -1,10 +1,11 @@
 import { z } from "zod"
 import { requiredText } from "@/lib/account-validation"
 import { LessonKind } from "@/src/generated/enums"
-import type { Lesson } from "./api"
+import type { Lesson, Rules } from "./api"
 import type { CourseDocument } from "./course-document"
 
 export type EditableLesson = {
+  requiredSeconds?: number
   key: string
   lessonId?: number
   title: string
@@ -56,6 +57,7 @@ export function editable(
   return lessons.map((lesson, index) => ({
     key: previous?.[index]?.key ?? `saved-${lesson.id}`,
     lessonId: lesson.id,
+    requiredSeconds: lesson.requiredSeconds ?? undefined,
     title: lesson.title,
     kind: lesson.kind,
     content: lesson.content ?? "",
@@ -136,11 +138,13 @@ export function draftBody(
   cover: File | string,
   baseUpdatedAt: string | undefined,
   nodes: EditableLesson[],
+  rules: Rules,
   categoryId: number | undefined
 ) {
   const lessons = nodes.map((node) => {
     return {
       id: node.lessonId,
+      requiredSeconds: node.requiredSeconds,
       title: node.title,
       kind: node.kind,
       content: node.content,
@@ -148,6 +152,7 @@ export function draftBody(
     }
   })
   const draft = {
+    ...rules,
     title,
     summary,
     categoryId,
@@ -172,6 +177,9 @@ const summarySchema = requiredText("请输入课程摘要").refine(
 export const courseSchema = z.object({
   title: requiredText("请输入课程名称"),
   summary: summarySchema,
+  sequential: z.boolean(),
+  completionMode: z.enum(["manual", "duration"]),
+  defaultRequiredSeconds: z.number().int().positive("请输入有效的学习时长"),
   categoryId: z.string().regex(/^\d+$/),
   introduction: z.string(),
 })
@@ -188,6 +196,7 @@ export function hasLessonChanges(
       const original = saved[index]
       return (
         item.lessonId !== original.id ||
+        item.requiredSeconds !== (original.requiredSeconds ?? undefined) ||
         item.title !== original.title ||
         item.kind !== original.kind ||
         item.content !== (original.content ?? "") ||

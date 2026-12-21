@@ -82,6 +82,7 @@ var orgRoutePermissions = map[string][]string{
 	"GET /api/v1/org/training/questions":                   {"training:content"},
 	"POST /api/v1/org/training/questions":                  {"training:content"},
 	"PUT /api/v1/org/training/courses/:id/listed":          {"course:manage"},
+	"GET /api/v1/org/training/course-enrollments/:id":      {"course:manage"},
 	"GET /api/v1/org/training/course-enrollments":          {"course:manage"},
 	"GET /api/v1/org/training/courses":                     {"course:manage"},
 	"GET /api/v1/org/training/course-categories":           {"course:manage"},
