@@ -1,8 +1,8 @@
 import type { Metadata } from "next"
-import { LearnerRecords } from "@/features/portal/user-center/records"
+import { PortalUserCenterPage } from "@/features/portal/user-center/page"
 
 export const metadata: Metadata = { title: "考试记录" }
 
 export default function Page() {
-  return <LearnerRecords exam={true} />
+  return <PortalUserCenterPage section="exam-records" />
 }

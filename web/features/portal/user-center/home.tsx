@@ -1,16 +1,10 @@
 import Link from "next/link"
-import {
-  BookOpen,
-  ChevronRight,
-  FileCheck2,
-  History,
-  UserRound,
-} from "lucide-react"
+import { BookOpen, ChevronRight, UserRound } from "lucide-react"
+import { recordNavigation } from "./navigation"
 
 const links = [
   { label: "我的课程", href: "/learn/courses?tab=mine", icon: BookOpen },
-  { label: "练习记录", href: "/learn/user/practice-records", icon: History },
-  { label: "考试记录", href: "/learn/user/exam-records", icon: FileCheck2 },
+  ...recordNavigation,
   { label: "个人资料", href: "/learn/user/profile", icon: UserRound },
 ]
 

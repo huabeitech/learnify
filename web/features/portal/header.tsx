@@ -12,36 +12,36 @@ import {
   SheetTrigger,
 } from "@/components/ui/sheet"
 import { PortalAccountMenu } from "./account-menu"
-import { portalNavigation, recordNavigation } from "./navigation"
+import { portalNavigation } from "./navigation"
 
 export function PortalNavigation({ onSelect }: { onSelect?: () => void }) {
   const pathname = usePathname()
   return (
     <nav
       aria-label="学员端导航"
-      className="portal-user-nav divide-y rounded-md bg-background px-2.5"
+      className="portal-user-nav grid gap-1.5 rounded-md bg-background p-2.5"
     >
-      {[portalNavigation, recordNavigation].map((group) => (
-        <div key={group[0].href} className="grid gap-1.5 py-2.5">
-          {group.map(({ label, href, icon: Icon }) => (
-            <Link
-              key={href}
-              href={href}
-              aria-current={pathname === href ? "page" : undefined}
-              onClick={onSelect}
-              className="flex min-h-11 items-center gap-3 rounded-md px-4 text-[15px] font-medium focus-visible:ring-2 focus-visible:ring-ring"
-            >
-              <Icon className="size-[18px]" aria-hidden="true" />
-              {label}
-            </Link>
-          ))}
-        </div>
+      {portalNavigation.map(({ label, href, icon: Icon }) => (
+        <Link
+          key={href}
+          href={href}
+          aria-current={pathname === href ? "page" : undefined}
+          onClick={onSelect}
+          className="flex min-h-11 items-center gap-3 rounded-md px-4 text-[15px] font-medium focus-visible:ring-2 focus-visible:ring-ring"
+        >
+          <Icon className="size-[18px]" aria-hidden="true" />
+          {label}
+        </Link>
       ))}
     </nav>
   )
 }
 
-export function PortalHeader({ sidebar }: { sidebar: boolean }) {
+export function PortalHeader({
+  showDesktopMenu,
+}: {
+  showDesktopMenu: boolean
+}) {
   const [open, setOpen] = useState(false)
   return (
     <header className="portal-header sticky top-0 z-50 w-full border-b backdrop-blur">
@@ -49,7 +49,7 @@ export function PortalHeader({ sidebar }: { sidebar: boolean }) {
         <Sheet open={open} onOpenChange={setOpen}>
           <SheetTrigger
             aria-label="打开学习导航"
-            className={`-ml-2 grid size-11 place-items-center rounded-md hover:bg-muted ${sidebar ? "xl:hidden" : ""}`}
+            className={`-ml-2 grid size-11 place-items-center rounded-md hover:bg-muted ${showDesktopMenu ? "" : "xl:hidden"}`}
           >
             <Menu aria-hidden="true" className="size-5" />
           </SheetTrigger>

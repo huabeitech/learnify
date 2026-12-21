@@ -18,8 +18,9 @@ import { Skeleton } from "@/components/ui/skeleton"
 import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/ui/tabs"
 import { currentPagePath, loginHref } from "@/lib/login-redirect"
 import { PortalProfileForm, PortalPasswordForm } from "../profile/forms"
-import { recordNavigation } from "../navigation"
+import { recordNavigation } from "./navigation"
 import { PortalUserHome } from "./home"
+import { LearnerRecords } from "./records"
 
 const pages = [
   {
@@ -66,7 +67,7 @@ function confirmLeave() {
 export function PortalUserCenterPage({
   section,
 }: {
-  section: "home" | "profile" | "account"
+  section: "home" | "profile" | "account" | "practice-records" | "exam-records"
 }) {
   const { profile, avatar, loading, authenticated, error, retry } = useAccount()
   const router = useRouter()
@@ -116,7 +117,12 @@ export function PortalUserCenterPage({
   }, [dirty, busy, router])
 
   const isProfile = section === "profile" || section === "account"
-  const activeHref = isProfile ? "/learn/user/profile" : "/learn/user"
+  const isRecords = section === "practice-records" || section === "exam-records"
+  const activeHref = isProfile
+    ? "/learn/user/profile"
+    : isRecords
+      ? `/learn/user/${section}`
+      : "/learn/user"
   const name = profile?.displayName.trim() || profile?.username || "用户"
 
   return (
@@ -180,88 +186,94 @@ export function PortalUserCenterPage({
           ))}
         </nav>
       </aside>
-      <section
-        className="min-h-80 min-w-0 rounded-md bg-background px-3 py-2"
-        aria-labelledby="portal-profile-heading"
-      >
-        <Tabs
-          value={section}
-          onValueChange={async (value) => {
-            if (value === section || busy) return
-            if (dirty && !(await confirmLeave())) return
-            router.push(
-              value === "account"
-                ? "/learn/user/profile/account"
-                : "/learn/user/profile"
-            )
-          }}
+      {isRecords ? (
+        <div className="learner-ui min-w-0">
+          <LearnerRecords exam={section === "exam-records"} />
+        </div>
+      ) : (
+        <section
+          className="min-h-80 min-w-0 rounded-md bg-background px-3 py-2"
+          aria-labelledby="portal-profile-heading"
         >
-          {isProfile ? (
-            <>
+          <Tabs
+            value={section}
+            onValueChange={async (value) => {
+              if (value === section || busy) return
+              if (dirty && !(await confirmLeave())) return
+              router.push(
+                value === "account"
+                  ? "/learn/user/profile/account"
+                  : "/learn/user/profile"
+              )
+            }}
+          >
+            {isProfile ? (
+              <>
+                <h1 id="portal-profile-heading" className="sr-only">
+                  个人资料
+                </h1>
+                <div className="border-b border-border">
+                  <TabsList
+                    variant="line"
+                    aria-label="个人资料设置"
+                    className="portal-profile-tabs"
+                  >
+                    <TabsTrigger
+                      value="profile"
+                      className="min-h-11 px-3"
+                      disabled={busy}
+                    >
+                      个人资料
+                    </TabsTrigger>
+                    <TabsTrigger
+                      value="account"
+                      className="min-h-11 px-3"
+                      disabled={busy}
+                    >
+                      账号设置
+                    </TabsTrigger>
+                  </TabsList>
+                </div>
+              </>
+            ) : (
               <h1 id="portal-profile-heading" className="sr-only">
-                个人资料
+                个人中心首页
               </h1>
-              <div className="border-b border-border">
-                <TabsList
-                  variant="line"
-                  aria-label="个人资料设置"
-                  className="portal-profile-tabs"
-                >
-                  <TabsTrigger
-                    value="profile"
-                    className="min-h-11 px-3"
-                    disabled={busy}
-                  >
-                    个人资料
-                  </TabsTrigger>
-                  <TabsTrigger
-                    value="account"
-                    className="min-h-11 px-3"
-                    disabled={busy}
-                  >
-                    账号设置
-                  </TabsTrigger>
-                </TabsList>
-              </div>
-            </>
-          ) : (
-            <h1 id="portal-profile-heading" className="sr-only">
-              个人中心首页
-            </h1>
-          )}
-          <UserCenterContent section={section}>
-            {error ? (
-              <div className="m-4 flex flex-col items-start gap-3">
-                <p role="alert" className="text-sm">
-                  {error}
-                </p>
-                <Button variant="outline" onClick={retry}>
-                  重试
-                </Button>
-              </div>
-            ) : loading || !profile ? (
-              <Skeleton className="m-4 h-80" aria-label="正在加载个人中心" />
-            ) : section === "home" ? (
-              <PortalUserHome />
-            ) : section === "profile" ? (
-              <PortalProfileForm
-                key={profile.id ?? profile.username}
-                user={profile}
-                busy={busy}
-                setBusy={setBusy}
-                setDirty={setDirty}
-              />
-            ) : section === "account" ? (
-              <PortalPasswordForm
-                key={profile.id ?? profile.username}
-                busy={busy}
-                setBusy={setBusy}
-                setDirty={setDirty}
-              />
-            ) : null}
-          </UserCenterContent>
-        </Tabs>
-      </section>
+            )}
+            <UserCenterContent section={section}>
+              {error ? (
+                <div className="m-4 flex flex-col items-start gap-3">
+                  <p role="alert" className="text-sm">
+                    {error}
+                  </p>
+                  <Button variant="outline" onClick={retry}>
+                    重试
+                  </Button>
+                </div>
+              ) : loading || !profile ? (
+                <Skeleton className="m-4 h-80" aria-label="正在加载个人中心" />
+              ) : section === "home" ? (
+                <PortalUserHome />
+              ) : section === "profile" ? (
+                <PortalProfileForm
+                  key={profile.id ?? profile.username}
+                  user={profile}
+                  busy={busy}
+                  setBusy={setBusy}
+                  setDirty={setDirty}
+                />
+              ) : section === "account" ? (
+                <PortalPasswordForm
+                  key={profile.id ?? profile.username}
+                  busy={busy}
+                  setBusy={setBusy}
+                  setDirty={setDirty}
+                />
+              ) : null}
+            </UserCenterContent>
+          </Tabs>
+        </section>
+      )}
     </div>
   )
 }

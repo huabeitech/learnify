@@ -16,7 +16,7 @@ export function PortalLayout({
       <a href="#portal-content" className="portal-skip-link">
         跳到主要内容
       </a>
-      <PortalHeader sidebar={sidebar} />
+      <PortalHeader showDesktopMenu={variant === "tasks"} />
       <div
         className={cn(
           "container mx-auto flex w-full flex-1 gap-2.5 px-3 md:px-4",

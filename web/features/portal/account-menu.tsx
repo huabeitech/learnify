@@ -1,7 +1,8 @@
 "use client"
 
 import Link from "next/link"
-import { useRouter } from "next/navigation"
+import { useId, useState } from "react"
+import { useTimeout } from "@base-ui/utils/useTimeout"
 import { ChevronDown, LayoutDashboard, LogOut, UserRound } from "lucide-react"
 import { canAccessDashboard } from "@/lib/dashboard-menu"
 import { AccountThemeMenu } from "@/components/account-theme-menu"
@@ -22,6 +23,8 @@ import { useCurrentPagePath } from "@/hooks/use-current-page-path"
 import { loginHref } from "@/lib/login-redirect"
 import { cn } from "@/lib/utils"
 
+const userCenterHref = "/learn/user"
+
 export function PortalAccountMenu({
   showName = false,
 }: {
@@ -30,7 +33,9 @@ export function PortalAccountMenu({
   const { profile, avatar, loading, error, retry, logout, loggingOut } =
     useAccount()
   const returnTo = useCurrentPagePath()
-  const router = useRouter()
+  const triggerId = useId()
+  const [menuMode, setMenuMode] = useState<"hover" | "press" | null>(null)
+  const closeDelay = useTimeout()
 
   if (loading)
     return <Skeleton className="h-9 w-20" aria-label="正在加载用户信息" />
@@ -59,10 +64,28 @@ export function PortalAccountMenu({
 
   const name = profile.displayName.trim() || profile.username || "用户"
   return (
-    <DropdownMenu>
-      <DropdownMenuTrigger
-        className="portal-account-trigger flex items-center gap-2 rounded-md px-1 py-1 text-sm font-medium transition-colors hover:bg-accent hover:text-accent-foreground max-md:min-h-11"
-        aria-label={`${name}，账号菜单`}
+    <div
+      className="flex items-center"
+      onPointerEnter={(event) => {
+        if (event.pointerType !== "mouse") return
+        closeDelay.clear()
+        if (event.currentTarget.contains(event.target as Node)) {
+          setMenuMode((mode) => mode ?? "hover")
+        }
+      }}
+      onPointerLeave={(event) => {
+        if (event.pointerType !== "mouse" || menuMode !== "hover") return
+        // Allow the pointer to cross the gap to the portaled menu.
+        closeDelay.start(150, () =>
+          setMenuMode((mode) => (mode === "hover" ? null : mode))
+        )
+      }}
+    >
+      <Link
+        href={userCenterHref}
+        onNavigate={() => setMenuMode(null)}
+        aria-label={`${name}，个人中心`}
+        className="flex min-h-9 items-center gap-2 rounded-md px-1 text-sm font-medium transition-colors hover:bg-accent hover:text-accent-foreground focus-visible:outline-2 focus-visible:outline-ring max-md:min-h-11 max-md:min-w-11 max-sm:justify-center"
       >
         <Avatar className="size-[30px]">
           <AvatarImage src={avatar} alt="" />
@@ -75,52 +98,68 @@ export function PortalAccountMenu({
         >
           {name}
         </span>
-        <ChevronDown aria-hidden="true" className="size-4" />
-      </DropdownMenuTrigger>
-      <DropdownMenuContent align="end" className="account-menu-popup w-56">
-        <DropdownMenuItem
-          className="max-md:min-h-11"
-          onClick={() => router.push("/learn/user")}
+      </Link>
+      <DropdownMenu
+        modal={false}
+        open={menuMode !== null}
+        triggerId={triggerId}
+        onOpenChange={(open) => {
+          closeDelay.clear()
+          setMenuMode(open ? "press" : null)
+        }}
+      >
+        <DropdownMenuTrigger
+          id={triggerId}
+          className="portal-account-trigger grid size-8 place-items-center rounded-md transition-colors hover:bg-accent hover:text-accent-foreground max-md:size-11"
+          aria-label={`${name}，账号菜单`}
         >
-          <UserRound aria-hidden="true" />
-          个人中心
-        </DropdownMenuItem>
-        <AccountThemeMenu />
-        {canAccessDashboard(profile) && (
+          <ChevronDown aria-hidden="true" className="size-4" />
+        </DropdownMenuTrigger>
+        <DropdownMenuContent align="end" className="account-menu-popup w-56">
           <DropdownMenuItem
             className="max-md:min-h-11"
-            render={
-              <Link
-                href="/dashboard"
-                target="_blank"
-                rel="noopener noreferrer"
-              />
-            }
+            render={<Link href={userCenterHref} />}
           >
-            <LayoutDashboard aria-hidden="true" />
-            管理后台
+            <UserRound aria-hidden="true" />
+            个人中心
           </DropdownMenuItem>
-        )}
-        <DropdownMenuSeparator />
-        <DropdownMenuItem
-          className="max-md:min-h-11"
-          closeOnClick={false}
-          disabled={loggingOut}
-          onClick={async () => {
-            try {
-              await logout()
-            } catch (error) {
-              toast.add({
-                type: "error",
-                title: errorMessage(error, "退出登录失败，请重试"),
-              })
-            }
-          }}
-        >
-          <LogOut aria-hidden="true" />
-          {loggingOut ? "正在退出…" : "退出登录"}
-        </DropdownMenuItem>
-      </DropdownMenuContent>
-    </DropdownMenu>
+          <AccountThemeMenu />
+          {canAccessDashboard(profile) && (
+            <DropdownMenuItem
+              className="max-md:min-h-11"
+              render={
+                <Link
+                  href="/dashboard"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                />
+              }
+            >
+              <LayoutDashboard aria-hidden="true" />
+              管理后台
+            </DropdownMenuItem>
+          )}
+          <DropdownMenuSeparator />
+          <DropdownMenuItem
+            className="max-md:min-h-11"
+            closeOnClick={false}
+            disabled={loggingOut}
+            onClick={async () => {
+              try {
+                await logout()
+              } catch (error) {
+                toast.add({
+                  type: "error",
+                  title: errorMessage(error, "退出登录失败，请重试"),
+                })
+              }
+            }}
+          >
+            <LogOut aria-hidden="true" />
+            {loggingOut ? "正在退出…" : "退出登录"}
+          </DropdownMenuItem>
+        </DropdownMenuContent>
+      </DropdownMenu>
+    </div>
   )
 }
