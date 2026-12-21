@@ -49,6 +49,7 @@ function RecordRow({
   result,
   action,
   href,
+  newTab = false,
   onContinue,
 }: {
   title: string
@@ -60,6 +61,7 @@ function RecordRow({
   result: ReactNode
   action: string
   href: string
+  newTab?: boolean
   onContinue?: () => void
 }) {
   return (
@@ -90,7 +92,12 @@ function RecordRow({
           onClick={onContinue}
           render={
             onContinue ? undefined : (
-              <Link href={href} onNavigate={saveScroll} />
+              <Link
+                href={href}
+                target={newTab ? "_blank" : undefined}
+                rel={newTab ? "noopener noreferrer" : undefined}
+                onNavigate={newTab ? undefined : saveScroll}
+              />
             )
           }
         >
@@ -150,6 +157,7 @@ export function PracticeRecordRow({ record: r }: { record: PracticeRecord }) {
       time={r.lastAnsweredAt ?? r.startedAt}
       timeLabel={r.lastAnsweredAt ? "最近作答" : "开始练习"}
       tone={active ? "active" : r.completed ? "success" : undefined}
+      newTab={active || r.completed}
       {...{ status, iteration, result, action, href }}
     />
   )
