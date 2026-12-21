@@ -1,5 +1,6 @@
 "use client"
 
+import { ExternalLinkIcon } from "lucide-react"
 import Link from "next/link"
 import { usePathname } from "next/navigation"
 import type { CSSProperties, ReactNode } from "react"
@@ -28,6 +29,15 @@ const sections = [
   { title: "考试管理", items: examItems, showSidebar: true },
   { title: "人员管理", items: personnelItems, showSidebar: true },
 ]
+
+function navItemClassName(current = false) {
+  return cn(
+    "inline-flex h-11 shrink-0 items-center rounded-md px-3 text-sm font-medium whitespace-nowrap focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none focus-visible:ring-inset md:h-9",
+    current
+      ? "bg-[color:var(--nav-selected-bg)] text-[color:var(--nav-selected-text)]"
+      : "bg-transparent text-foreground hover:bg-muted"
+  )
+}
 
 export function DashboardNavigation({ children }: { children: ReactNode }) {
   const pathname = usePathname()
@@ -103,17 +113,21 @@ export function DashboardNavigation({ children }: { children: ReactNode }) {
                         : "page"
                       : undefined
                   }
-                  className={cn(
-                    "inline-flex h-11 shrink-0 items-center rounded-md px-3 text-sm font-medium whitespace-nowrap focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none focus-visible:ring-inset md:h-9",
-                    current
-                      ? "bg-[color:var(--nav-selected-bg)] text-[color:var(--nav-selected-text)]"
-                      : "bg-transparent text-foreground hover:bg-muted"
-                  )}
+                  className={navItemClassName(current)}
                 >
                   {section.title}
                 </Link>
               )
             })}
+            <Link
+              href="/learn"
+              target="_blank"
+              rel="noopener noreferrer"
+              className={navItemClassName()}
+            >
+              学员端
+              <ExternalLinkIcon aria-hidden="true" className="ml-1 size-3.5" />
+            </Link>
           </nav>
         </div>
         <div className="col-start-3 row-start-1 justify-self-end">
