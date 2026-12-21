@@ -1,5 +1,6 @@
 "use client"
 
+import { ProgressMeter } from "./LearningProgress"
 import { StudyBar } from "./CourseStudy"
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react"
 import {
@@ -43,12 +44,21 @@ function Directory({
   current?: number
   select: (id: number) => void
 }) {
+  const completed = lessons.filter((l) => l.completedAt).length
+  const percent = lessons.length
+    ? Math.floor((100 * completed) / lessons.length)
+    : 0
   return (
     <nav aria-label="课程章节" className="grid gap-1 px-3 pb-5">
       {showProgress && (
-        <div className="px-3 py-2 text-sm text-muted-foreground">
-          已完成 {lessons.filter((l) => l.completedAt).length} /{" "}
-          {lessons.length} 章
+        <div className="mx-3 mb-2 grid gap-2 border-b pt-2 pb-4 text-sm">
+          <div className="flex items-center justify-between gap-2">
+            <span className="font-medium">课程进度</span>
+            <span className="text-xs text-muted-foreground tabular-nums">
+              {completed}/{lessons.length} 章 · {percent}%
+            </span>
+          </div>
+          <ProgressMeter value={percent} />
         </div>
       )}
       {lessons.map((lesson, index) => {
@@ -67,7 +77,7 @@ function Directory({
             }
             aria-current={active ? "page" : undefined}
             className={cn(
-              "flex min-h-11 w-full items-start gap-3 rounded-md px-3 py-3 text-left text-sm transition-colors outline-none hover:bg-muted/60 focus-visible:ring-2 focus-visible:ring-ring",
+              "flex min-h-11 w-full items-start gap-3 rounded-md px-3 py-3 text-left text-sm transition-colors outline-none hover:bg-muted/60 focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-65 disabled:hover:bg-transparent",
               active
                 ? "bg-(--nav-selected-bg) font-medium text-(--nav-selected-text)"
                 : "text-muted-foreground hover:text-foreground"

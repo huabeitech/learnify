@@ -20,10 +20,46 @@ import { CourseCover } from "./media"
 import { CourseTextEditor } from "./CourseTextEditor"
 import type { CourseFields } from "./course-authoring"
 import type { CourseCategory } from "./api"
+import { DurationInput } from "./DurationInput"
 
 const coverHelp = "建议 16:9 · JPG / PNG · 最大 5 MiB"
 
-import { DurationInput } from "./DurationInput"
+function LearningChoice({
+  label,
+  options,
+  value,
+  onChange,
+}: {
+  label: string
+  options: [string, string]
+  value: boolean
+  onChange: (second: boolean) => void
+}) {
+  return (
+    <div className="grid min-w-0 content-start gap-2">
+      <span className="text-sm font-medium">{label}</span>
+      <div
+        role="group"
+        aria-label={label}
+        className="grid grid-cols-2 gap-1 rounded-md bg-muted p-1"
+      >
+        {options.map((option, i) => (
+          <Button
+            key={option}
+            type="button"
+            variant="ghost"
+            aria-pressed={value === (i === 1)}
+            className="h-11 rounded-sm px-1 text-muted-foreground aria-pressed:bg-background aria-pressed:text-(--nav-selected-text) aria-pressed:shadow-xs md:h-8"
+            onClick={() => onChange(i === 1)}
+          >
+            {option}
+          </Button>
+        ))}
+      </div>
+    </div>
+  )
+}
+
 export function CourseProfile({
   control,
   clearErrors,
@@ -266,35 +302,29 @@ export function CourseProfile({
           )}
         </Field>
       </div>
-      <fieldset className="flex flex-wrap items-center gap-x-8 gap-y-3 rounded-md border p-4 text-sm">
-        <legend className="px-1 font-medium">学习设置</legend>
-        <label className="flex items-center gap-2">
-          学习顺序
-          <select
-            className="h-9 rounded-md border bg-background px-2"
-            value={String(seq.value)}
-            onChange={(e) => seq.onChange(e.target.value === "true")}
-          >
-            <option value="false">自由学习</option>
-            <option value="true">顺序学习</option>
-          </select>
-        </label>
-        <label className="flex items-center gap-2">
-          章节完成方式
-          <select
-            className="h-9 rounded-md border bg-background px-2"
-            {...mode}
-          >
-            <option value="manual">手动完成</option>
-            <option value="duration">达到规定时长自动完成</option>
-          </select>
-        </label>
+      <fieldset className="grid min-w-0 gap-5 sm:grid-cols-2 sm:gap-4 lg:grid-cols-[1fr_1fr_18rem] lg:gap-8">
+        <legend className="sr-only">学习设置</legend>
+        <LearningChoice
+          label="学习顺序"
+          options={["自由学习", "顺序学习"]}
+          value={seq.value}
+          onChange={seq.onChange}
+        />
+        <LearningChoice
+          label="章节完成方式"
+          options={["手动完成", "按时长完成"]}
+          value={mode.value === "duration"}
+          onChange={(timed) => mode.onChange(timed ? "duration" : "manual")}
+        />
         {mode.value === "duration" && (
-          <label className="flex items-center gap-2">
-            每章默认时长
-            <DurationInput value={seconds.value} onChange={seconds.onChange} />
-            分钟
-          </label>
+          <Field>
+            <FieldLabel htmlFor="course-duration">每章默认时长</FieldLabel>
+            <DurationInput
+              id="course-duration"
+              value={seconds.value}
+              onChange={seconds.onChange}
+            />
+          </Field>
         )}
       </fieldset>
       <Field className="flex-1">

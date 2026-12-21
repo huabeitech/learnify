@@ -1,31 +1,16 @@
 import { useEffect, useRef, useState } from "react"
 import Link from "next/link"
+import { ArrowRight, CheckCircle2, Clock3 } from "lucide-react"
+import { cn } from "@/lib/utils"
+import { ProgressMeter } from "./LearningProgress"
 import { errorMessage, request } from "@/api/client"
 import { Button } from "@/components/ui/button"
-import type { CourseDetail, Lesson, Progress, Study } from "./api"
+import type { CourseDetail, Lesson, Study } from "./api"
 
-export function duration(seconds = 0) {
-  const m = Math.floor(seconds / 60)
-  return (m ? m + " 分 " : "") + (seconds % 60) + " 秒"
-}
-
-export function ProgressSummary({ data }: { data: Progress }) {
-  const value = Math.floor(data.progress ?? 0)
-  return (
-    <div className="grid gap-2 text-xs text-muted-foreground">
-      <span>
-        {data.completedAt ? "已完成" : data.startedAt ? "学习中" : "未开始"} ·{" "}
-        {data.completedChapterCount}/{data.chapterCount} 章 · {value}% ·{" "}
-        {duration(data.studySeconds)}
-      </span>
-      <progress
-        className="h-1.5 w-full overflow-hidden rounded-full accent-primary"
-        aria-label="课程学习进度"
-        max={100}
-        value={value}
-      />
-    </div>
-  )
+function clockTime(seconds: number) {
+  const parts = [Math.floor(seconds / 60) % 60, seconds % 60]
+  if (seconds >= 3600) parts.unshift(Math.floor(seconds / 3600))
+  return parts.map((n) => String(n).padStart(2, "0")).join(":")
 }
 
 export function StudyBar({
@@ -170,12 +155,42 @@ export function StudyBar({
     retry,
   ])
   return (
-    <div className="flex shrink-0 flex-wrap items-center justify-between gap-2 border-t bg-background px-4 py-3 text-sm">
-      <span className="text-muted-foreground">
-        {done ? (next ? "✓ 本章已完成" : "✓ 课程已完成") : "已学习"} ·{" "}
-        {duration(seconds)}
-        {required && !done ? " / " + duration(required) : ""}
-      </span>
+    <div
+      className={cn(
+        "flex shrink-0 flex-wrap items-center justify-between gap-3 border-t bg-background py-4 text-sm",
+        lesson.kind === "pdf" ? "px-4 md:px-8" : "mt-6"
+      )}
+    >
+      <div
+        className={cn(
+          "grid min-w-0 flex-1 gap-2",
+          required && !done && "basis-48"
+        )}
+      >
+        <div
+          className={cn(
+            "flex flex-wrap items-center gap-x-2 gap-y-1 text-muted-foreground tabular-nums",
+            done && "text-success"
+          )}
+        >
+          {done ? (
+            <CheckCircle2 className="size-4" aria-hidden />
+          ) : (
+            <Clock3 className="size-4" aria-hidden />
+          )}
+          <span>{done ? (next ? "本章已完成" : "课程已完成") : "已学习"}</span>
+          <span className="font-medium text-foreground">
+            {clockTime(seconds)}
+          </span>
+          {required && !done && <span>/ {clockTime(required)}</span>}
+        </div>
+        {required && !done && (
+          <ProgressMeter
+            value={Math.min(100, (seconds / required) * 100)}
+            label="本章学习时长进度"
+          />
+        )}
+      </div>
       {error ? (
         <button
           className="text-destructive"
@@ -188,17 +203,32 @@ export function StudyBar({
         </button>
       ) : done ? (
         next ? (
-          <Button onClick={() => onGo(next)}>下一章</Button>
+          <Button className="h-11 md:h-9" onClick={() => onGo(next)}>
+            下一章
+            <ArrowRight />
+          </Button>
         ) : (
-          <Link className="text-primary" href="/learn/courses?tab=mine">
+          <Link
+            className="inline-flex min-h-11 items-center font-medium text-primary hover:underline md:min-h-9"
+            href="/learn/courses?tab=mine"
+          >
             返回我的课程
           </Link>
         )
       ) : required ? (
-        <span>还需学习 {duration(Math.max(0, required - seconds))}</span>
+        <span className="text-xs text-muted-foreground tabular-nums">
+          {seconds >= required
+            ? "正在确认完成…"
+            : "还需学习 " + clockTime(required - seconds)}
+        </span>
       ) : (
-        <Button disabled={!ready || busy} onClick={() => finish.current?.()}>
+        <Button
+          className="h-11 md:h-9"
+          disabled={!ready || busy}
+          onClick={() => finish.current?.()}
+        >
           {next ? "完成本章并继续" : "完成本章"}
+          {next && <ArrowRight />}
         </Button>
       )}
     </div>

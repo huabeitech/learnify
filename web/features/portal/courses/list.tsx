@@ -1,6 +1,11 @@
 "use client"
 import { useState } from "react"
-import { ProgressSummary } from "@/features/courses/CourseStudy"
+import {
+  LearningStateSelect,
+  ProgressMeter,
+  studyStatus,
+  duration,
+} from "@/features/courses/LearningProgress"
 import type { Progress } from "@/features/courses/api"
 import Link from "next/link"
 import { useSearchParams } from "next/navigation"
@@ -8,6 +13,7 @@ import {
   LearnerPagination,
   LearnerSection,
   LearnerFilters,
+  LearnerStatus,
   learnerEntryClass,
 } from "../learner-section"
 import { Button } from "@/components/ui/button"
@@ -37,14 +43,15 @@ type Item = Progress &
   }
 function Group({
   group,
+  state = "",
   keyword = "",
   categoryId = "",
 }: {
   group: "library" | "mine"
+  state?: string
   categoryId?: string
   keyword?: string
 }) {
-  const [state, setState] = useState("")
   const paging = useDashboardPagedList<Item>(
     `/courses?group=${group}&state=${state}&keyword=${encodeURIComponent(keyword)}${categoryId ? "&categoryId=" + encodeURIComponent(categoryId) : ""}`
   )
@@ -52,25 +59,6 @@ function Group({
   const title = library ? "开放课程" : "我的课程"
   return (
     <>
-      {!library && (
-        <div className="flex gap-1 py-2">
-          {[
-            ["", "全部"],
-            ["pending", "未开始"],
-            ["active", "学习中"],
-            ["done", "已完成"],
-          ].map(([key, label]) => (
-            <Button
-              key={key}
-              variant={state === key ? "secondary" : "ghost"}
-              aria-pressed={state === key}
-              onClick={() => setState(key)}
-            >
-              {label}
-            </Button>
-          ))}
-        </div>
-      )}
       {paging.error ? (
         <PortalTaskError error={paging.error} retry={paging.reload} />
       ) : paging.loading ? (
@@ -82,7 +70,9 @@ function Group({
               ? "未找到匹配的课程"
               : categoryId
                 ? "该分类暂无开放课程"
-                : `暂无${title}`
+                : state
+                  ? "没有符合条件的课程"
+                  : `暂无${title}`
           }
           action={
             keyword ? (
@@ -136,16 +126,42 @@ function Group({
                     </div>
                   </div>
                 ) : (
-                  <div className="flex items-center justify-between gap-3 py-4">
-                    <div className="grid min-w-0 gap-1">
-                      <h3 className="font-semibold break-words md:text-lg">
-                        {row.title}
-                      </h3>
+                  <div className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-5 gap-y-3 py-5 lg:grid-cols-[minmax(0,1fr)_13rem_7.5rem] lg:gap-x-8">
+                    <div className="col-span-2 grid min-w-0 gap-1.5 lg:col-span-1">
+                      <div className="flex items-start gap-2">
+                        <h3 className="min-w-0 font-semibold wrap-anywhere md:text-lg">
+                          {row.title}
+                        </h3>
+                        <LearnerStatus
+                          tone={
+                            row.completedAt
+                              ? "success"
+                              : row.startedAt
+                                ? "active"
+                                : undefined
+                          }
+                        >
+                          {studyStatus(row)}
+                        </LearnerStatus>
+                        {!row.listed && <LearnerStatus>已下架</LearnerStatus>}
+                      </div>
                       <span className="text-xs text-muted-foreground">
-                        {row.lessonCount} 节 · {formatCourseStats(row)}
-                        {!row.listed && " · 已下架"}
+                        {formatCourseStats(row)}
+                        {row.startedAt &&
+                          " · 已学习 " + duration(row.studySeconds)}
                       </span>
-                      <ProgressSummary data={row} />
+                    </div>
+                    <div className="grid gap-2 text-xs tabular-nums">
+                      <div className="flex flex-wrap items-baseline justify-between gap-x-1">
+                        <span className="text-muted-foreground">
+                          已完成 {row.completedChapterCount}/{row.lessonCount}{" "}
+                          章
+                        </span>
+                        <span className="font-semibold">
+                          {Math.floor(row.progress ?? 0)}%
+                        </span>
+                      </div>
+                      <ProgressMeter value={row.progress ?? 0} />
                     </div>
                     {row.listed && (
                       <Button
@@ -215,6 +231,7 @@ function CourseNavigation({
   categoryId: string
   keyword: string
 }) {
+  const [state, setState] = useState("")
   const categories = useResource<{ id: number; name: string }[]>(
     "/courses/categories"
   )
@@ -251,7 +268,7 @@ function CourseNavigation({
           </nav>
         }
         filters={
-          library && (
+          library ? (
             <LearnerFilters
               searchLabel="搜索课程"
               keyword={keyword}
@@ -269,6 +286,14 @@ function CourseNavigation({
                 window.history.pushState(null, "", libraryPath(value, keyword))
               }
             />
+          ) : (
+            <div className="pt-2 pb-3 md:py-0">
+              <LearningStateSelect
+                value={state}
+                onChange={setState}
+                className="min-h-11 w-full md:min-h-9 md:w-34"
+              />
+            </div>
           )
         }
       >
@@ -278,7 +303,7 @@ function CourseNavigation({
         {library ? (
           <Group group="library" categoryId={categoryId} keyword={keyword} />
         ) : (
-          <Group group="mine" />
+          <Group group="mine" state={state} />
         )}
       </LearnerSection>
     </>
