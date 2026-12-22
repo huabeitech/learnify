@@ -2,12 +2,12 @@ import dynamic from "next/dynamic"
 import Image from "next/image"
 import { useEffect, useState } from "react"
 import type { ReadingPosition } from "./api"
-import { ApiError, requestDownload, errorMessage } from "@/api/client"
+import { requestDownload, errorMessage } from "@/api/client"
 import { BookOpen, Download, UserRound } from "lucide-react"
 import { cn } from "@/lib/utils"
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar"
 import { Button } from "@/components/ui/button"
-import { ReadError } from "@/components/dashboard/list/list-feedback"
+import { toast } from "@/components/ui/toast"
 
 import { CoursePDFLoading } from "./CoursePDFLoading"
 
@@ -17,12 +17,9 @@ const CoursePDFReader = dynamic(() => import("./CoursePDFReader"), {
 })
 
 function useFile(source?: string | File) {
-  const [attempt, setAttempt] = useState(0)
   const [result, setResult] = useState<{
     source: string | File
     url?: string
-    missing?: boolean
-    error?: string
   }>()
   useEffect(() => {
     if (!source) return
@@ -39,30 +36,19 @@ function useFile(source?: string | File) {
           setResult({ source, url })
         }
       })
-      .catch((e) => {
-        if (active)
-          setResult({
-            source,
-            missing: e instanceof ApiError && e.status === 404,
-            error: errorMessage(e, "文件加载失败"),
-          })
+      .catch(() => {
+        /* Keep the avatar or cover placeholder. */
       })
     return () => {
       active = false
       if (url) URL.revokeObjectURL(url)
     }
-  }, [source, attempt])
-  return {
-    ...(result?.source === source ? result : undefined),
-    retry: () => {
-      setResult(undefined)
-      setAttempt((n) => n + 1)
-    },
-  }
+  }, [source])
+  return result?.source === source ? result?.url : undefined
 }
 
 export function CourseLearnerAvatar({ source }: { source?: string }) {
-  const { url } = useFile(source?.replace(/^\/api\/v1\/org/, ""))
+  const url = useFile(source?.replace(/^\/api\/v1\/org/, ""))
   return (
     <Avatar size="sm" aria-hidden>
       <AvatarImage src={url} alt="" />
@@ -82,7 +68,7 @@ export function CourseCover({
   small?: boolean
   className?: string
 }) {
-  const { url } = useFile(
+  const url = useFile(
     typeof source === "string" ? source.replace(/^\/api\/v1\/org/, "") : source
   )
   return (
@@ -109,6 +95,15 @@ export function CourseCover({
     </span>
   )
 }
+export async function downloadCourseFile(source: string, name: string) {
+  const file = await requestDownload(source, 120000)
+  const link = document.createElement("a")
+  link.href = URL.createObjectURL(file)
+  link.download = name
+  link.click()
+  setTimeout(() => URL.revokeObjectURL(link.href), 30000)
+}
+
 export function CoursePDFAttachment({
   source,
   filename,
@@ -128,17 +123,21 @@ export function CoursePDFAttachment({
   positionURL?: string
   attachmentId?: number
 }) {
-  const { url, error, retry, missing } = useFile(source)
-  const name = filename?.replace(/\.docx$/i, ".pdf") || "课程附件.pdf"
-  if (missing && positionURL)
-    return (
-      <div role="alert" className="grid justify-items-center gap-3 p-6">
-        <p>课程内容已更新，请刷新目录查看最新章节。</p>
-        <Button onClick={() => window.location.reload()}>刷新目录</Button>
-      </div>
-    )
-  if (error) return <ReadError error={error} retry={retry} />
-  if (!url) return <CoursePDFLoading />
+  const [attempt, setAttempt] = useState(0)
+  const [downloading, setDownloading] = useState(false)
+  async function downloadPDF() {
+    setDownloading(true)
+    try {
+      await downloadCourseFile(
+        source,
+        filename?.replace(/\.docx$/i, ".pdf") || "课程附件.pdf"
+      )
+    } catch (error) {
+      toast.add({ title: errorMessage(error, "下载失败"), type: "error" })
+    } finally {
+      setDownloading(false)
+    }
+  }
   const download = (
     <Button
       variant="ghost"
@@ -146,22 +145,22 @@ export function CoursePDFAttachment({
       className="max-md:size-11"
       aria-label="下载 PDF"
       title="下载 PDF"
-      nativeButton={false}
-      render={<a href={url} download={name} />}
+      disabled={downloading}
+      onClick={downloadPDF}
     >
       <Download aria-hidden />
     </Button>
   )
   const reader = (
     <CoursePDFReader
-      key={url}
+      key={source + ":" + attempt}
       onPosition={onPosition}
       onLoaded={onLoaded}
       position={position}
       positionURL={positionURL}
       attachmentId={attachmentId}
-      url={url}
-      retry={retry}
+      url={source}
+      retry={() => setAttempt((n) => n + 1)}
       download={download}
     />
   )

@@ -1,9 +1,9 @@
 import { useEffect, useState, type ReactNode } from "react"
 import { Download, FileText, LoaderCircle } from "lucide-react"
-import { errorMessage, request, requestDownload } from "@/api/client"
+import { errorMessage, request } from "@/api/client"
 import { Button } from "@/components/ui/button"
 import { toast } from "@/components/ui/toast"
-import { CoursePDFAttachment } from "./media"
+import { CoursePDFAttachment, downloadCourseFile } from "./media"
 
 export type CourseDocument = {
   id: number
@@ -91,12 +91,7 @@ export function DocumentEditorPreview({
           await request<CourseDocument>(url + "/retry", { method: "POST" })
         )
       } else {
-        const file = await requestDownload(url + "/source", 120000)
-        const link = document.createElement("a")
-        link.href = URL.createObjectURL(file)
-        link.download = name
-        link.click()
-        setTimeout(() => URL.revokeObjectURL(link.href), 30000)
+        await downloadCourseFile(url + "/source", name)
       }
     } catch (e) {
       toast.add({
