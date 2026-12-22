@@ -197,6 +197,15 @@ func (s *Service) ManagedExamRecords(
 	query := a.Join(e, e.ID.EqCol(a.ExamID), e.OrganizationID.EqCol(a.OrganizationID)).
 		Join(p, p.ExamID.EqCol(a.ExamID), p.OrganizationID.EqCol(a.OrganizationID), p.UserID.EqCol(a.UserID)).
 		Where(e.PublishedAt.IsNotNull())
+	switch f.Source {
+	case "course":
+		query = query.Where(e.CourseID.IsNotNull())
+	case "exam":
+		query = query.Where(e.CourseID.IsNull())
+	case "":
+	default:
+		return dto.PageResult[dto.ManagedExamRecord]{}, invalid("考试来源无效")
+	}
 	if kw := strings.TrimSpace(f.Learner); kw != "" {
 		account := u.Where(
 			u.ID.EqCol(a.UserID),
@@ -251,7 +260,7 @@ func (s *Service) ManagedExamRecords(
 	if err != nil || int64(page.Offset()) >= total {
 		return out, err
 	}
-	err = query.Select(a.ID, a.ExamID, a.AttemptNo, a.Status, a.StartedAt, a.DeadlineAt, a.SubmittedAt, a.SubmitType, a.TraceCode, a.LeaveCount, a.LeaveMillis, a.IntegrityStatus, e.Integrity, a.GradingState, a.Score, a.Passed, e.Title, p.DisplayName.As("name"), p.DepartmentName).
+	err = query.Select(a.ID, a.ExamID, a.AttemptNo, a.Status, a.StartedAt, a.DeadlineAt, a.SubmittedAt, a.SubmitType, a.TraceCode, a.LeaveCount, a.LeaveMillis, a.IntegrityStatus, e.Integrity, a.GradingState, a.Score, a.Passed, e.CourseID, e.Title, p.DisplayName.As("name"), p.DepartmentName).
 		Order(a.StartedAt.Desc(), a.ID.Desc()).
 		Offset(page.Offset()).
 		Limit(page.PageSize).

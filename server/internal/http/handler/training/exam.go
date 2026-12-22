@@ -211,6 +211,17 @@ func ExamPeople(c *gin.Context) error {
 	return httpx.WriteJSON(c, result)
 }
 
+func FinalPapers(c *gin.Context) error {
+	page, err := params.NewQueryParams(c).Page()
+	if err != nil {
+		return err
+	}
+	result, err := newTrainingService(c).FinalPapers(page)
+	if err != nil {
+		return err
+	}
+	return httpx.WriteJSON(c, result)
+}
 func ExamPaperOptions(c *gin.Context) error {
 	query := params.NewQueryParams(c)
 	page, err := query.Page()
@@ -236,7 +247,7 @@ func ManagedExamRecords(c *gin.Context) error {
 		return err
 	}
 	user, _ := middleware.CurrentUser(c)
-	f := dto.ExamRecordFilter{
+	f := dto.ExamRecordFilter{Source: c.Query("source"),
 		Learner:         q.Get("learner"),
 		Title:           q.Get("title"),
 		Status:          enums.ExamAttemptStatus(q.Get("status")),

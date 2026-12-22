@@ -73,9 +73,11 @@ type CourseDetail struct {
 }
 
 type SavedCourseDraft struct {
-	PublishIssue string  `json:"publishIssue"`
-	CourseID     uint64  `json:"courseId"`
-	CategoryID   *uint64 `json:"categoryId"`
+	FinalPaperTitle string           `json:"finalPaperTitle,omitempty"`
+	FinalExamConfig *FinalExamConfig `json:"finalExamConfig,omitempty"`
+	PublishIssue    string           `json:"publishIssue"`
+	CourseID        uint64           `json:"courseId"`
+	CategoryID      *uint64          `json:"categoryId"`
 	CourseDetail
 	Status     string    `json:"status"`
 	HasChanges bool      `json:"hasChanges"`
@@ -114,9 +116,10 @@ type CourseLesson struct {
 }
 
 type CourseDraftInput struct {
-	Sequential             bool   `json:"sequential"`
-	CompletionMode         string `json:"completionMode"`
-	DefaultRequiredSeconds int    `json:"defaultRequiredSeconds"`
+	FinalExamConfig        *FinalExamConfig `json:"finalExamConfig,omitempty"`
+	Sequential             bool             `json:"sequential"`
+	CompletionMode         string           `json:"completionMode"`
+	DefaultRequiredSeconds int              `json:"defaultRequiredSeconds"`
 
 	CategoryID    *uint64             `json:"categoryId"`
 	Summary       string              `json:"summary"`
@@ -167,6 +170,7 @@ type ChapterProgress struct {
 	CompletedAt  *time.Time `json:"completedAt,omitempty"`
 }
 type LearningProgress struct {
+	FinalExam *FinalExam `json:"finalExam,omitempty"   gorm:"-"`
 	ChapterProgress
 	ChapterCount          int     `json:"chapterCount"`
 	CompletedChapterCount int     `json:"completedChapterCount"`

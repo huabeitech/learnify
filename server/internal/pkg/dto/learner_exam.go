@@ -8,6 +8,7 @@ import (
 )
 
 type LearnerExam struct {
+	CourseID        *uint64    `json:"courseId,omitempty"`
 	ID              string     `json:"id"`
 	Title           string     `json:"title"`
 	Description     string     `json:"description"`
@@ -68,6 +69,7 @@ type LearnerExamStart struct {
 }
 
 type LearnerExamRecord struct {
+	CourseID *uint64 `json:"courseId,omitempty"`
 	ExamAttemptSummary
 	ExamID             string     `json:"examId"`
 	Title              string     `json:"title"`

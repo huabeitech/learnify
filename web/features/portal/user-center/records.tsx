@@ -14,6 +14,7 @@ import {
   LearnerFilters,
   LearnerSection,
 } from "../learner-section"
+import { CourseFilter } from "@/features/courses/LearningProgress"
 import { ExamRecordRow, PracticeRecordRow, type ExamRecord } from "./record-row"
 import { Button } from "@/components/ui/button"
 import { Skeleton } from "@/components/ui/skeleton"
@@ -109,6 +110,7 @@ function LearnerRecordList({ exam }: { exam: boolean }) {
   const kind = exam ? "考试" : "练习"
   const section = exam ? "exam-records" : "practice-records"
   const params = useSearchParams()
+  const source = exam ? params.get("source") || "" : ""
   const keyword = (params.get("keyword") ?? "").trim()
   const status =
     statuses.find(({ value }) => value === params.get("status")) ?? statuses[0]
@@ -118,6 +120,7 @@ function LearnerRecordList({ exam }: { exam: boolean }) {
     page: String(page),
     pageSize: String(size),
   })
+  if (source) query.set("source", source)
   if (keyword) query.set("keyword", keyword)
   if (status.value !== "all") query.set("status", status.value)
 
@@ -161,28 +164,43 @@ function LearnerRecordList({ exam }: { exam: boolean }) {
     window.history.replaceState({ ...state, learnerRecordsScroll: null }, "")
   }, [data, loading, outOfRange])
 
-  const filtered = Boolean(keyword || status.value !== "all")
+  const filtered = Boolean(keyword || source || status.value !== "all")
 
   return (
     <LearnerSection
       heading="h1"
       title={kind + "记录"}
       filters={
-        <LearnerFilters
-          searchLabel={`搜索${kind}名称`}
-          keyword={draft}
-          onSearch={(draft) => setInput({ keyword, draft })}
-          onSubmit={() => {
-            if (draft.trim() !== keyword)
-              replaceFilters({ keyword: draft.trim(), page: "" })
-          }}
-          filterLabel={kind + "状态"}
-          choices={statuses}
-          value={status.value}
-          onFilter={(value) =>
-            replaceFilters({ status: value === "all" ? "" : value, page: "" })
-          }
-        />
+        <div className="flex flex-wrap items-center gap-x-2 max-md:flex-col max-md:items-stretch">
+          <LearnerFilters
+            searchLabel={`搜索${kind}名称`}
+            keyword={draft}
+            onSearch={(draft) => setInput({ keyword, draft })}
+            onSubmit={() => {
+              if (draft.trim() !== keyword)
+                replaceFilters({ keyword: draft.trim(), page: "" })
+            }}
+            filterLabel={kind + "状态"}
+            choices={statuses}
+            value={status.value}
+            onFilter={(value) =>
+              replaceFilters({ status: value === "all" ? "" : value, page: "" })
+            }
+          />
+          {exam && (
+            <CourseFilter
+              label="考试来源"
+              className="max-md:mb-3 max-md:h-11 max-md:w-full md:h-9"
+              options={[
+                { value: "", label: "全部来源" },
+                { value: "course", label: "课程考核" },
+                { value: "exam", label: "普通考试" },
+              ]}
+              value={source}
+              onChange={(value) => replaceFilters({ source: value, page: "" })}
+            />
+          )}
+        </div>
       }
     >
       <div className="px-4 pt-4 md:px-6">
@@ -225,7 +243,12 @@ function LearnerRecordList({ exam }: { exam: boolean }) {
                   className="min-h-11 md:min-h-9"
                   onClick={() => {
                     setInput({ keyword, draft: "" })
-                    replaceFilters({ keyword: "", status: "", page: "" })
+                    replaceFilters({
+                      keyword: "",
+                      status: "",
+                      source: "",
+                      page: "",
+                    })
                   }}
                 >
                   清除筛选

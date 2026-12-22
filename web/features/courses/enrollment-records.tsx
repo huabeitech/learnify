@@ -196,7 +196,12 @@ export function RecordProgress({
               {record.completedChapterCount}/{record.chapterCount} 章 · {value}%
             </span>
           </span>
-          <ProgressMeter value={value} />
+          <ProgressMeter value={value} complete={!!record.completedAt} />
+          {record.finalExam?.score != null && (
+            <span className="text-muted-foreground">
+              考核最高 {record.finalExam.score} 分
+            </span>
+          )}
           {mobile && (
             <span className="text-muted-foreground">
               {record.startedAt

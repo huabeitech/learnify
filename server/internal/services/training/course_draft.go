@@ -173,6 +173,9 @@ func (s *Service) SaveCourseDraft(
 		if err = tx.saveCourseContent(row, content, in.CategoryID); err != nil {
 			return err
 		}
+		if err = tx.saveFinalExam(row, previous.FinalExamID, in.FinalExamConfig); err != nil {
+			return err
+		}
 		if err = tx.saveCourseChapters(row.ID, pending, draft != nil, in.Lessons, uploads, &stored); err != nil {
 			return err
 		}
@@ -232,6 +235,7 @@ func (s *Service) saveCourseContent(
 func (s *Service) courseContentFields(content model.CourseContent) []field.AssignExpr {
 	c := s.Q.Course
 	return []field.AssignExpr{
+		finalExamField(c.FinalExamID, content.FinalExamID),
 		c.Title.Value(content.Title),
 		c.Sequential.Value(content.Sequential),
 		c.CompletionMode.Value(content.CompletionMode),
@@ -299,6 +303,14 @@ func (s *Service) editableCourse(id uint64) (dto.SavedCourseDraft, error) {
 		Status:     row.Status,
 		UpdatedAt:  row.UpdatedAt,
 		HasChanges: draft != nil,
+	}
+	if content.FinalExamID != nil {
+		_, cfg, rule, err := s.finalSettings(id, *content.FinalExamID)
+		if err != nil {
+			return out, err
+		}
+		out.FinalExamConfig = &cfg
+		out.FinalPaperTitle = rule.PaperTitle
 	}
 	out.CourseDetail, err = s.courseDetail(id, content, draft != nil)
 	if err == nil {

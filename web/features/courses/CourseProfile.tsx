@@ -20,6 +20,7 @@ import { CourseCover } from "./media"
 import { CourseTextEditor } from "./CourseTextEditor"
 import type { CourseFields } from "./course-authoring"
 import type { CourseCategory } from "./api"
+import { FinalExamSettings, type FinalPapers } from "./FinalExamSettings"
 import { DurationInput } from "./DurationInput"
 
 const coverHelp = "建议 16:9 · JPG / PNG · 最大 5 MiB"
@@ -61,6 +62,8 @@ function LearningChoice({
 }
 
 export function CourseProfile({
+  finalPapers,
+  finalPaperTitle,
   control,
   clearErrors,
   categories,
@@ -68,6 +71,8 @@ export function CourseProfile({
   cover,
   setCover,
 }: {
+  finalPapers: FinalPapers
+  finalPaperTitle?: string
   control: Control<CourseFields>
   clearErrors: UseFormClearErrors<CourseFields>
   categories?: CourseCategory[]
@@ -327,6 +332,11 @@ export function CourseProfile({
           </Field>
         )}
       </fieldset>
+      <FinalExamSettings
+        optionsData={finalPapers}
+        control={control}
+        savedTitle={finalPaperTitle}
+      />
       <Field className="flex-1">
         <FieldLabel id="course-introduction-label">
           课程简介 <small className="text-xs text-muted-foreground">选填</small>

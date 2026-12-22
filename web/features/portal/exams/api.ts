@@ -3,6 +3,7 @@ import { request } from "@/api/client"
 import type { Question, LearnerAnswer } from "@/api/questions"
 
 export type LearnerExam = {
+  courseId?: number
   id: string
   title: string
   description: string

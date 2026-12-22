@@ -25,6 +25,7 @@ func newExam(db *gorm.DB, opts ...gen.DOOption) exam {
 	_exam.ALL = field.NewAsterisk(tableName)
 	_exam.ID = field.NewString(tableName, "id")
 	_exam.OrganizationID = field.NewUint64(tableName, "organization_id")
+	_exam.CourseID = field.NewUint64(tableName, "course_id")
 	_exam.Title = field.NewString(tableName, "title")
 	_exam.Description = field.NewString(tableName, "description")
 	_exam.StartAt = field.NewTime(tableName, "start_at")
@@ -55,6 +56,7 @@ type exam struct {
 	ALL             field.Asterisk
 	ID              field.String
 	OrganizationID  field.Uint64
+	CourseID        field.Uint64
 	Title           field.String
 	Description     field.String
 	StartAt         field.Time
@@ -91,6 +93,7 @@ func (e *exam) updateTableName(table string) *exam {
 	e.ALL = field.NewAsterisk(table)
 	e.ID = field.NewString(table, "id")
 	e.OrganizationID = field.NewUint64(table, "organization_id")
+	e.CourseID = field.NewUint64(table, "course_id")
 	e.Title = field.NewString(table, "title")
 	e.Description = field.NewString(table, "description")
 	e.StartAt = field.NewTime(table, "start_at")
@@ -125,9 +128,10 @@ func (e *exam) GetFieldByName(fieldName string) (field.OrderExpr, bool) {
 }
 
 func (e *exam) fillFieldMap() {
-	e.fieldMap = make(map[string]field.Expr, 20)
+	e.fieldMap = make(map[string]field.Expr, 21)
 	e.fieldMap["id"] = e.ID
 	e.fieldMap["organization_id"] = e.OrganizationID
+	e.fieldMap["course_id"] = e.CourseID
 	e.fieldMap["title"] = e.Title
 	e.fieldMap["description"] = e.Description
 	e.fieldMap["start_at"] = e.StartAt

@@ -17,7 +17,7 @@ import (
 
 func learnerExamSummary(exam *model.Exam, now time.Time) dto.LearnerExam {
 	return dto.LearnerExam{
-		ID: exam.ID, Title: exam.Title, Description: exam.Description, Phase: examPhase(exam, now),
+		CourseID: exam.CourseID, ID: exam.ID, Title: exam.Title, Description: exam.Description, Phase: examPhase(exam, now),
 		StartAt: exam.StartAt, EndAt: exam.EndAt, DurationSeconds: exam.DurationSeconds,
 		TotalScore: exam.TotalScore, PassScore: exam.PassScore, MaxAttempts: exam.MaxAttempts,
 	}
@@ -43,7 +43,7 @@ func (s *Service) LearnerExamList(
 ) (dto.PageResult[dto.LearnerExam], error) {
 	e := s.Q.Exam
 	now := time.Now()
-	query := s.learnerExams()
+	query := s.learnerExams().Where(e.CourseID.IsNull())
 	open := e.Where(e.Where(e.StartAt.IsNull()).Or(e.StartAt.Lte(now)),
 		e.Where(e.EndAt.IsNull()).Or(e.EndAt.Gt(now)))
 	switch group {
@@ -120,13 +120,14 @@ func (s *Service) LearnerExam(id string) (dto.LearnerExamDetail, error) {
 			if row.Status == enums.ExamAttemptStatusSubmitted {
 				summary.IntegrityStatus = row.IntegrityStatus
 			}
-			if out.Phase != dto.ExamClosed {
+			if exam.CourseID == nil && out.Phase != dto.ExamClosed {
 				summary.Score, summary.Passed = nil, nil
 				summary.GradingState = ""
 			}
 			out.Attempts = append(out.Attempts, summary)
 		}
-		if out.Active == nil && out.Phase == dto.ExamOpen && next <= exam.MaxAttempts {
+		if exam.CourseID == nil && out.Active == nil && out.Phase == dto.ExamOpen &&
+			next <= exam.MaxAttempts {
 			out.NextAttempt = next
 		}
 		return nil
@@ -140,12 +141,17 @@ func (s *Service) StartLearnerExam(id string, number int) error {
 	}
 	return s.Tx(func(tx *Service) error {
 		e, p, a := tx.Q.Exam, tx.Q.ExamParticipant, tx.Q.ExamAttempt
-		exam, err := tx.learnerExams().
+		exam, err := e.Where(e.Enabled.Is(true), e.PublishedAt.IsNotNull()).
 			Clauses(clause.Locking{Strength: "SHARE"}).
 			Where(e.ID.Eq(id)).
 			First()
 		if err != nil {
 			return err
+		}
+		if exam.CourseID != nil {
+			if err := tx.admitFinal(exam); err != nil {
+				return err
+			}
 		}
 		if _, err := p.Clauses(lock).Where(p.ExamID.Eq(id), p.UserID.Eq(tx.User)).First(); err != nil {
 			return err
@@ -168,12 +174,22 @@ func (s *Service) StartLearnerExam(id string, number int) error {
 			if latest.Status == enums.ExamAttemptStatusInProgress {
 				return conflict("已有进行中的考试，请继续作答")
 			}
+			if exam.CourseID != nil {
+				n, err := a.Where(a.ExamID.Eq(id), a.UserID.Eq(tx.User), a.Where(a.Passed.IsNull()).Or(a.Passed.Is(true))).
+					Count()
+				if err != nil {
+					return err
+				}
+				if n > 0 {
+					return conflict("当前考核已通过或正在阅卷")
+				}
+			}
 			next = latest.AttemptNo + 1
 		}
-		if number != next || number > exam.MaxAttempts {
+		if number != next || (exam.MaxAttempts > 0 && number > exam.MaxAttempts) {
 			return conflict("当前考试次数不可用，请刷新后重试")
 		}
-		if examPhase(exam, now) != dto.ExamOpen || exam.EndAt == nil ||
+		if examPhase(exam, now) != dto.ExamOpen || (exam.CourseID == nil && exam.EndAt == nil) ||
 			exam.DurationSeconds == nil || exam.TotalScore == nil || (exam.PassScore == nil && (!exam.AIGrading || *exam.TotalScore != 0)) {
 			return conflict("考试当前无法开考")
 		}

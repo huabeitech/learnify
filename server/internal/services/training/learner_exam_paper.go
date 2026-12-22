@@ -57,7 +57,7 @@ func (s *Service) createLearnerExamPaper(exam *model.Exam, number int) error {
 		return errExamPaper
 	}
 	now := time.Now()
-	if !now.Before(*exam.EndAt) {
+	if exam.EndAt != nil && !now.Before(*exam.EndAt) {
 		return conflict("考试已截止")
 	}
 	paper := &model.ExamPaper{ExamID: exam.ID, UserID: s.User, GeneratedAt: now,
@@ -72,7 +72,7 @@ func (s *Service) createLearnerExamPaper(exam *model.Exam, number int) error {
 		return err
 	}
 	deadline := now.Add(time.Duration(*exam.DurationSeconds) * time.Second)
-	if exam.EndAt.Before(deadline) {
+	if exam.EndAt != nil && exam.EndAt.Before(deadline) {
 		deadline = *exam.EndAt
 	}
 	return s.Q.ExamAttempt.Create(&model.ExamAttempt{

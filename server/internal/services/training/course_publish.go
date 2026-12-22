@@ -77,6 +77,9 @@ func (s *Service) PublishCourse(id uint64, updated time.Time) error {
 		if issue := coursePublishIssue(detail); issue != "" {
 			return invalid(issue)
 		}
+		if err := tx.publishFinalExam(id, current, previous.FinalExamID); err != nil {
+			return err
+		}
 		updates := []field.AssignExpr{
 			c.PublishedBy.Value(tx.User),
 			c.PublishedAt.Value(time.Now()),
@@ -86,7 +89,7 @@ func (s *Service) PublishCourse(id uint64, updated time.Time) error {
 			updates = append(updates, c.Status.Value(model.CourseStatusListed))
 		} else {
 			updates = append(updates, tx.courseContentFields(current)...)
-			if err := tx.publishCourseChapters(id); err != nil {
+			if err := tx.publishCourseChapters(id, current.FinalExamID != nil); err != nil {
 				return err
 			}
 			if err := tx.clearCourseDraft(id); err != nil {
@@ -102,7 +105,7 @@ func (s *Service) PublishCourse(id uint64, updated time.Time) error {
 	return err
 }
 
-func (s *Service) publishCourseChapters(id uint64) error {
+func (s *Service) publishCourseChapters(id uint64, requiresExam bool) error {
 	l := s.Q.CourseChapter
 	old, err := l.Select(l.ID, l.AttachmentID).Where(l.CourseID.Eq(id), l.IsDraft.Is(false)).Find()
 	if err != nil {
@@ -121,7 +124,7 @@ func (s *Service) publishCourseChapters(id uint64) error {
 	if err != nil {
 		return err
 	}
-	return s.refreshProgress(id, old)
+	return s.refreshProgress(id, old, requiresExam)
 }
 
 func (s *Service) clearCourseDraft(id uint64) error {
@@ -146,6 +149,9 @@ func (s *Service) DiscardCourseDraft(id uint64, updated time.Time) error {
 			return conflict("没有可放弃的修改")
 		}
 		previous, current = draft.CourseContent, row.CourseContent
+		if err = tx.deleteFinalDraft(id); err != nil {
+			return err
+		}
 		if _, err = l.Where(l.CourseID.Eq(id), l.IsDraft.Is(true)).Delete(); err != nil {
 			return err
 		}

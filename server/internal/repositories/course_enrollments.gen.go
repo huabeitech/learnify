@@ -28,6 +28,8 @@ func newCourseEnrollment(db *gorm.DB, opts ...gen.DOOption) courseEnrollment {
 	_courseEnrollment.UserID = field.NewString(tableName, "user_id")
 	_courseEnrollment.CourseID = field.NewUint64(tableName, "course_id")
 	_courseEnrollment.StartedAt = field.NewTime(tableName, "started_at")
+	_courseEnrollment.ChaptersCompletedAt = field.NewTime(tableName, "chapters_completed_at")
+	_courseEnrollment.PassedAttemptID = field.NewString(tableName, "passed_attempt_id")
 	_courseEnrollment.CompletedAt = field.NewTime(tableName, "completed_at")
 	_courseEnrollment.LastOpenedChapterID = field.NewUint64(tableName, "last_opened_chapter_id")
 	_courseEnrollment.LastOpenedAt = field.NewTime(tableName, "last_opened_at")
@@ -48,6 +50,8 @@ type courseEnrollment struct {
 	UserID              field.String
 	CourseID            field.Uint64
 	StartedAt           field.Time
+	ChaptersCompletedAt field.Time
+	PassedAttemptID     field.String
 	CompletedAt         field.Time
 	LastOpenedChapterID field.Uint64
 	LastOpenedAt        field.Time
@@ -74,6 +78,8 @@ func (c *courseEnrollment) updateTableName(table string) *courseEnrollment {
 	c.UserID = field.NewString(table, "user_id")
 	c.CourseID = field.NewUint64(table, "course_id")
 	c.StartedAt = field.NewTime(table, "started_at")
+	c.ChaptersCompletedAt = field.NewTime(table, "chapters_completed_at")
+	c.PassedAttemptID = field.NewString(table, "passed_attempt_id")
 	c.CompletedAt = field.NewTime(table, "completed_at")
 	c.LastOpenedChapterID = field.NewUint64(table, "last_opened_chapter_id")
 	c.LastOpenedAt = field.NewTime(table, "last_opened_at")
@@ -95,12 +101,14 @@ func (c *courseEnrollment) GetFieldByName(fieldName string) (field.OrderExpr, bo
 }
 
 func (c *courseEnrollment) fillFieldMap() {
-	c.fieldMap = make(map[string]field.Expr, 10)
+	c.fieldMap = make(map[string]field.Expr, 12)
 	c.fieldMap["id"] = c.ID
 	c.fieldMap["organization_id"] = c.OrganizationID
 	c.fieldMap["user_id"] = c.UserID
 	c.fieldMap["course_id"] = c.CourseID
 	c.fieldMap["started_at"] = c.StartedAt
+	c.fieldMap["chapters_completed_at"] = c.ChaptersCompletedAt
+	c.fieldMap["passed_attempt_id"] = c.PassedAttemptID
 	c.fieldMap["completed_at"] = c.CompletedAt
 	c.fieldMap["last_opened_chapter_id"] = c.LastOpenedChapterID
 	c.fieldMap["last_opened_at"] = c.LastOpenedAt

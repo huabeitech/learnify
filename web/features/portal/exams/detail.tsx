@@ -40,6 +40,15 @@ function ExamDetail({ path }: { path: string }) {
   if (exam.error)
     return <PortalTaskError error={exam.error} retry={exam.reload} />
   if (exam.loading || !exam.data) return <PortalTaskLoading label="考试" />
+  if (exam.data.courseId)
+    return (
+      <Link
+        className="text-primary"
+        href={"/learn/courses/library/" + exam.data.courseId + "?tab=directory"}
+      >
+        返回课程查看考核
+      </Link>
+    )
   return <ExamOverview exam={exam.data} path={path} reload={exam.reload} />
 }
 

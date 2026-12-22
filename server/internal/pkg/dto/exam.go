@@ -235,6 +235,7 @@ type ExamReviewInput struct {
 }
 
 type ExamRecordFilter struct {
+	Source                                 string
 	TraceCode, IntegrityStatus, SubmitType string
 	ShowIntegrity                          bool
 	PendingReview                          *bool
@@ -246,6 +247,7 @@ type ExamRecordFilter struct {
 }
 
 type ManagedExamRecord struct {
+	CourseID    *uint64 `json:"courseId,omitempty"`
 	Integrity   *string `json:"-"`
 	Switching   bool    `json:"switching,omitempty"`
 	TraceCode   *string `json:"traceCode,omitempty"`

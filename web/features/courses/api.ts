@@ -65,12 +65,32 @@ export type Study = {
   completedAt?: string
   studySeconds?: number
 }
+export type FinalExam = {
+  id: string
+  state:
+    | "locked"
+    | "pending"
+    | "in_progress"
+    | "grading"
+    | "passed"
+    | "failed"
+    | "exhausted"
+  passScore: number
+  totalScore: number
+  attempts: number
+  maxAttempts: number
+  durationSeconds: number
+  activeId?: string
+  score?: number
+}
 export type Progress = Study & {
+  finalExam?: FinalExam
   progress?: number
   completedChapterCount?: number
   chapterCount?: number
 }
 export type Rules = {
+  finalExamConfig?: import("./course-authoring").CourseFields["finalExamConfig"]
   sequential: boolean
   completionMode: "manual" | "duration"
   defaultRequiredSeconds: number
@@ -100,6 +120,7 @@ export type CourseDetail = Partial<Rules> &
   }
 
 export type SavedCourseDraft = CourseDetail & {
+  finalPaperTitle?: string
   publishIssue: string
   status: CourseStatus
   hasChanges: boolean

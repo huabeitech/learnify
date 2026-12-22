@@ -123,6 +123,7 @@ func NewRouter() http.Handler {
 		orgProtected.GET("/training/exams/people", handle(training.ExamPeople))
 		orgProtected.GET("/training/exams/departments", handle(training.Departments))
 		orgProtected.GET("/training/exams/knowledge-points", handle(training.KnowledgePoints))
+		orgProtected.GET("/training/courses/final-papers", handle(training.FinalPapers))
 		orgProtected.GET("/training/exams/papers", handle(training.ExamPaperOptions))
 		orgProtected.GET("/training/exams/papers/:paperId", handle(training.ExamPaperOption))
 		orgProtected.GET("/training/workbench", handle(training.Workbench))

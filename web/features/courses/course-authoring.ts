@@ -78,6 +78,9 @@ export type EditorIssue = {
   field:
     | "course-title"
     | "course-summary"
+    | "final-paper"
+    | "passScore"
+    | "durationSeconds"
     | "course-lesson-title"
     | "course-lesson-content"
     | "course-pdf-picker"
@@ -175,6 +178,19 @@ const summarySchema = requiredText("请输入课程摘要").refine(
   "课程摘要最多 200 字"
 )
 export const courseSchema = z.object({
+  finalExamConfig: z
+    .object({
+      paperId: z.number(),
+      paperVersionId: z.number(),
+      durationSeconds: z.number(),
+      passScore: z.number(),
+      maxAttempts: z.number(),
+      aiGrading: z.boolean(),
+      shuffleQuestions: z.boolean(),
+      shuffleOptions: z.boolean(),
+    })
+    .nullable()
+    .optional(),
   title: requiredText("请输入课程名称"),
   summary: summarySchema,
   sequential: z.boolean(),

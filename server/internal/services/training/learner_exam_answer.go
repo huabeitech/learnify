@@ -302,6 +302,7 @@ func (s *Service) gradeLearnerExam(
 	if err == nil {
 		attempt.Status, attempt.Score, attempt.Passed = enums.ExamAttemptStatusSubmitted, finalScore, passed
 		attempt.SubmitType, attempt.SubmittedAt = &kind, &submittedAt
+		return s.creditFinal(exam, attempt)
 	}
 	return err
 }

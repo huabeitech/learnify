@@ -1,0 +1,263 @@
+package http
+
+import (
+	"fmt"
+	"testing"
+	"time"
+
+	"learnify/server/internal/pkg/dto"
+	"learnify/server/internal/pkg/enums"
+	"learnify/server/internal/pkg/httpx"
+	questioncontent "learnify/shared/question/content"
+	qkind "learnify/shared/question/enums"
+)
+
+func TestCourseFinal(t *testing.T) {
+	for _, mode := range []string{"objective", "manual", "ai", "timeout"} {
+		t.Run(mode, func(t *testing.T) { testCourseFinal(t, mode) })
+	}
+}
+
+func testCourseFinal(t *testing.T, mode string) {
+	f := newExamTestSetup(t)
+	s := f.svc
+	check := func(err error) {
+		t.Helper()
+		if err != nil {
+			t.Fatal(err)
+		}
+	}
+	q := s.Q.Question
+	questions := q.Where()
+	if mode == "manual" {
+		check(
+			s.SaveQuestions(
+				[]dto.Question{
+					{
+						Kind:      qkind.QuestionKindEssay,
+						Stem:      questioncontent.FromText("请说明理由"),
+						AnswerKey: dto.AnswerKey{Reference: questioncontent.FromText("示范")},
+					},
+				},
+			),
+		)
+		questions = q.Where(q.Kind.Eq(string(qkind.QuestionKindEssay)))
+	}
+	question, err := questions.First()
+	check(err)
+	check(
+		s.SavePaper(
+			dto.Material{
+				NamedItem: dto.NamedItem{Name: "结业试卷"},
+				Items:     []dto.MaterialItem{{QuestionID: question.ID, Points: 100}},
+			},
+		),
+	)
+	page := dto.PageQuery{Page: 1, PageSize: 10}
+	papers, err := s.FinalPapers(page)
+	check(err)
+	paper := papers.Items[0]
+	cfg := &dto.FinalExamConfig{
+		AIGrading:       mode == "ai",
+		PaperID:         paper.ID,
+		PaperVersionID:  paper.VersionID,
+		PassScore:       80,
+		DurationSeconds: 1800,
+	}
+	if mode == "timeout" {
+		cfg.MaxAttempts = 1
+	}
+	in := dto.CourseDraftInput{
+		Title:           "信息安全",
+		Summary:         "培训",
+		FinalExamConfig: cfg,
+		Lessons: []dto.CourseLessonInput{
+			{Kind: enums.LessonKindText, Title: "第一章", Content: "正文"},
+		},
+	}
+	draft, err := s.SaveCourseDraft(0, in, nil, nil)
+	check(err)
+	id := draft.CourseID
+	if *draft.FinalExamConfig != *cfg {
+		t.Fatal(draft.FinalExamConfig)
+	}
+	check(s.PublishCourse(id, draft.UpdatedAt))
+	detail := func() dto.LearningDetail { t.Helper(); d, err := s.LearningDetail("library", id); check(err); return d }
+	d := detail()
+	exam := d.FinalExam.ID
+	f.call(
+		"GET",
+		"/api/v1/org/training/courses/final-papers",
+		f.peerToken,
+		"",
+		httpx.CodeForbidden,
+		nil,
+	)
+	f.call("GET", "/api/v1/org/training/exams/"+exam, f.token, "", httpx.CodeNotFound, nil)
+	f.call(
+		"GET",
+		fmt.Sprintf("/api/v1/org/courses/library/%d", id),
+		f.otherToken,
+		"",
+		httpx.CodeNotFound,
+		nil,
+	)
+	if err = s.StartLearnerExam(exam, 1); err == nil {
+		t.Fatal("opened without enrollment")
+	}
+	enrollment, err := s.JoinCourse(id)
+	check(err)
+	if err = s.StartLearnerExam(exam, 1); err == nil {
+		t.Fatal("opened before chapters were complete")
+	}
+	chapter := d.Lessons[0].ID
+	check(s.OpenChapter(enrollment, chapter))
+	r, err := s.StudyChapter(enrollment, chapter, dto.StudyInput{Complete: true})
+	check(err)
+	if r.CourseCompleted || detail().Progress != 100 || detail().FinalExam.State != "pending" {
+		t.Fatal("premature graduation")
+	}
+	s.ExamWindow = "ab01a070-0001-4001-baaa-123456789012"
+	save := func() {
+		current, err := s.EditableCourse(id)
+		check(err)
+		in.BaseUpdatedAt = current.UpdatedAt
+		in.Lessons[0].ID = current.Lessons[0].ID
+		draft, err = s.SaveCourseDraft(id, in, nil, nil)
+		check(err)
+	}
+	check(s.SetCourseListed(id, false))
+	if err = s.StartLearnerExam(exam, 1); err == nil {
+		t.Fatal("unlisted course accepted a new attempt")
+	}
+	check(s.SetCourseListed(id, true))
+	check(s.StartLearnerExam(exam, 1))
+	check(s.StartLearnerExam(exam, 1))
+	if n, err := s.Q.ExamParticipant.Count(); err != nil || n != 1 {
+		t.Fatal(n, err)
+	}
+	if list, err := s.LearnerExams(page); err != nil || list.Total != 0 {
+		t.Fatal(list, err)
+	}
+	cfg.PassScore = 60
+	save()
+	if err = s.PublishCourse(id, draft.UpdatedAt); err == nil {
+		t.Fatal("replaced an active exam")
+	}
+	check(s.DiscardCourseDraft(id, draft.UpdatedAt))
+	if n, err := s.Q.Exam.Count(); err != nil || n != 1 {
+		t.Fatal("leaked draft", n, err)
+	}
+	first, err := s.LearnerExam(exam)
+	check(err)
+	if mode == "timeout" {
+		a := s.Q.ExamAttempt
+		_, err = a.Where(a.ID.Eq(first.Active.ID)).
+			UpdateSimple(a.DeadlineAt.Value(time.Now().Add(-time.Second)))
+		check(err)
+		_, err = s.LearnerExam(exam)
+		check(err)
+		if d := detail(); d.CompletedAt != nil || d.FinalExam.State != "exhausted" ||
+			s.StartLearnerExam(exam, 2) == nil {
+			t.Fatal(d)
+		}
+		return
+	}
+	check(s.SubmitLearnerExam(exam, first.Active.ID))
+	if d := detail(); d.CompletedAt != nil || d.FinalExam.State != "failed" {
+		t.Fatal(d)
+	}
+	check(s.StartLearnerExam(exam, 2))
+	second, err := s.LearnerExam(exam)
+	check(err)
+	item := second.Active.Items[0]
+	var answer dto.Answer
+	if mode == "manual" {
+		text := "符合要求"
+		answer.Text = &text
+	} else {
+		answer.OptionIDs = []uint64{item.Options[0].ID}
+	}
+	_, err = s.SaveLearnerExamAnswer(
+		exam,
+		second.Active.ID,
+		item.ID,
+		dto.LearnerExamAnswer{Answer: &answer},
+	)
+	check(err)
+	check(s.SubmitLearnerExam(exam, second.Active.ID))
+	if mode == "manual" {
+		if d := detail(); d.CompletedAt != nil || d.FinalExam.State != "grading" ||
+			s.StartLearnerExam(exam, 3) == nil {
+			t.Fatal(d)
+		}
+		save()
+		if err = s.PublishCourse(id, draft.UpdatedAt); err == nil {
+			t.Fatal("replaced exam pending review")
+		}
+		check(s.DiscardCourseDraft(id, draft.UpdatedAt))
+		points := 100
+		check(
+			f.grader.SaveExamReview(
+				exam,
+				second.Active.ID,
+				dto.ExamReviewInput{
+					Complete: true,
+					Items: []dto.ExamReviewItem{
+						{ID: item.ID, AwardedPoints: &points, ReviewComment: "说明正确"},
+					},
+				},
+			),
+		)
+	}
+	done := detail()
+	if done.CompletedAt == nil || done.FinalExam.State != "passed" || *done.FinalExam.Score != 100 {
+		t.Fatal(done)
+	}
+	if err = s.StartLearnerExam(exam, 3); err == nil {
+		t.Fatal("exam reopened after passing")
+	}
+	records, err := s.ExamRecords(page, "", "", "course")
+	check(err)
+	if len(records.Items) != 2 || *records.Items[0].Score != 100 ||
+		!records.Items[0].SubmittedAt.Equal(*done.CompletedAt) {
+		t.Fatal(records)
+	}
+	save()
+	check(s.PublishCourse(id, draft.UpdatedAt))
+	if d := detail(); d.CompletedAt == nil || !d.CompletedAt.Equal(*done.CompletedAt) ||
+		d.FinalExam == nil ||
+		d.FinalExam.ID != exam {
+		t.Fatal("lost previous completion")
+	}
+	if n, err := s.Q.Exam.Count(); err != nil || n != 2 {
+		t.Fatal(n, err)
+	}
+	in.Lessons = append(
+		in.Lessons,
+		dto.CourseLessonInput{Kind: enums.LessonKindText, Title: "新增章节", Content: "补充内容"},
+	)
+	save()
+	check(s.PublishCourse(id, draft.UpdatedAt))
+	more := detail()
+	if more.CompletedAt != nil || more.Progress != 50 {
+		t.Fatal("new chapter did not reopen learning")
+	}
+	extra := more.Lessons[1].ID
+	in.Lessons[1].ID = extra
+	check(s.OpenChapter(enrollment, extra))
+	result, err := s.StudyChapter(enrollment, extra, dto.StudyInput{Complete: true})
+	check(err)
+	if !result.CourseCompleted || detail().FinalExam.State != "passed" {
+		t.Fatal("lost exam credit after studying additional chapter")
+	}
+	cfg.MaxAttempts = 1
+	save()
+	check(s.DiscardCourseDraft(id, draft.UpdatedAt))
+	in.FinalExamConfig = nil
+	save()
+	check(s.PublishCourse(id, draft.UpdatedAt))
+	if d := detail(); d.CompletedAt == nil || d.FinalExam != nil {
+		t.Fatal(d)
+	}
+}

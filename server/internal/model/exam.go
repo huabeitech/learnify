@@ -10,14 +10,15 @@ import (
 )
 
 type Exam struct {
-	ID              string     `gorm:"type:uuid;primaryKey"`                  // 考试ID
-	OrganizationID  uint64     `gorm:"not null;index:idx_exam_org_published"` // 所属单位ID
-	Title           string     `gorm:"not null"`                              // 考试标题
-	Description     string     `gorm:"not null"`                              // 考试说明
+	ID              string     `gorm:"type:uuid;primaryKey"`                                        // 考试ID
+	OrganizationID  uint64     `gorm:"not null;index:idx_exam_org_published;index:idx_exam_course"` // 所属单位ID
+	CourseID        *uint64    `gorm:"index:idx_exam_course"`                                       // 所属课程ID，普通考试为空
+	Title           string     `gorm:"not null"`                                                    // 考试标题
+	Description     string     `gorm:"not null"`                                                    // 考试说明
 	StartAt         *time.Time // 开考时间
 	EndAt           *time.Time // 考试结束时间
 	DurationSeconds *int       `gorm:"type:integer"`                    // 答题时长（秒）
-	MaxAttempts     int        `gorm:"type:integer;not null;default:1"` // 最多考试次数
+	MaxAttempts     int        `gorm:"type:integer;not null;default:1"` // 最多考试次数，课程考核为 0 时不限次数
 	PassScore       *int       `gorm:"type:integer"`                    // 及格分数
 	TotalScore      *int       `gorm:"type:integer"`                    // 试卷总分
 	PublishedAt     *time.Time `gorm:"index:idx_exam_org_published"`    // 发布时间

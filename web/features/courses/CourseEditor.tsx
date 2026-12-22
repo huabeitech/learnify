@@ -18,6 +18,7 @@ import { Button } from "@/components/ui/button"
 import { Empty, EmptyTitle } from "@/components/ui/empty"
 import { Badge } from "@/components/ui/badge"
 import { toast } from "@/components/ui/toast"
+import { useFinalPapers } from "./FinalExamSettings"
 import { CourseProfile } from "./CourseProfile"
 import { CourseWorkspace } from "./CourseWorkspace"
 import {
@@ -58,6 +59,7 @@ import {
 
 function courseFields(draft?: SavedCourseDraft, categoryId = 0) {
   return {
+    finalExamConfig: draft?.finalExamConfig ?? null,
     sequential: draft?.sequential ?? false,
     completionMode: draft?.completionMode ?? ("manual" as const),
     defaultRequiredSeconds: draft?.defaultRequiredSeconds ?? 300,
@@ -216,6 +218,7 @@ export function CourseEditor({
     summary,
     categoryId,
     introduction,
+    finalExamConfig,
     sequential,
     completionMode,
     defaultRequiredSeconds,
@@ -226,11 +229,33 @@ export function CourseEditor({
       "summary",
       "categoryId",
       "introduction",
+      "finalExamConfig",
       "sequential",
       "completionMode",
       "defaultRequiredSeconds",
     ],
   })
+  const finalPapers = useFinalPapers(finalExamConfig)
+  function finalValidation(): EditorIssue | undefined {
+    if (!finalExamConfig) return
+    if (!finalExamConfig.paperId)
+      return { field: "final-paper", message: "请选择结业考核试卷" }
+    if (!finalExamConfig.passScore)
+      return { field: "passScore", message: "请输入大于 0 的及格分数" }
+    if (
+      finalPapers.total != null &&
+      finalExamConfig.passScore > finalPapers.total
+    )
+      return {
+        field: "passScore",
+        message: finalPapers.total
+          ? "及格分不能超过满分"
+          : "请选择含计分题的试卷",
+      }
+    if (!finalExamConfig.durationSeconds)
+      return { field: "durationSeconds", message: "请填写答题时长" }
+  }
+  const finalIssue = finalValidation()
   const [cover, setCover] = useState<File | string>(
     initialDraft?.coverUrl ?? ""
   )
@@ -252,6 +277,7 @@ export function CourseEditor({
   )
   const step = previewOpen ? "preview" : view
   const contentChanged = !!(
+    dirtyFields.finalExamConfig ||
     dirtyFields.sequential ||
     dirtyFields.completionMode ||
     dirtyFields.defaultRequiredSeconds ||
@@ -282,7 +308,14 @@ export function CourseEditor({
   function focusIssue(failure: EditorIssue) {
     setIssue(failure)
     const { field, message, key } = failure
-    if (field === "course-title" || field === "course-summary") {
+    if (
+      field === "final-paper" ||
+      field === "passScore" ||
+      field === "durationSeconds"
+    ) {
+      changeStep("profile")
+      setError(message)
+    } else if (field === "course-title" || field === "course-summary") {
       setFieldError(field === "course-title" ? "title" : "summary", { message })
       changeStep("profile")
     } else {
@@ -454,7 +487,7 @@ export function CourseEditor({
         cover,
         savedDraft?.updatedAt,
         lessons,
-        { sequential, completionMode, defaultRequiredSeconds },
+        { sequential, completionMode, defaultRequiredSeconds, finalExamConfig },
         !courseId || dirtyFields.categoryId ? Number(categoryId) : undefined
       )
       saved = await request<SavedCourseDraft>(
@@ -511,6 +544,11 @@ export function CourseEditor({
           })
         if (exit) onClose()
       })
+    }
+    if (finalIssue) {
+      setClosing(false)
+      focusIssue(finalIssue)
+      return
     }
     if (categoryOnly) return submit()
     return handleSubmit(
@@ -582,6 +620,7 @@ export function CourseEditor({
         message: problem.message,
       })
     }
+    if (finalIssue) checks.push(finalIssue)
     checks.push(...chapterIssues)
     if (
       !checks.length &&
@@ -631,6 +670,18 @@ export function CourseEditor({
         summary,
         introduction,
         coverUrl: cover,
+        finalExam:
+          finalExamConfig && finalPapers.total && !finalIssue
+            ? {
+                id: "",
+                state: "locked",
+                attempts: 0,
+                totalScore: finalPapers.total,
+                passScore: finalExamConfig.passScore,
+                maxAttempts: finalExamConfig.maxAttempts,
+                durationSeconds: finalExamConfig.durationSeconds,
+              }
+            : undefined,
         lessons: lessons.map((item, index) => ({
           id: index + 1,
           title: item.title.trim() || "未命名章节",
@@ -689,7 +740,9 @@ export function CourseEditor({
           saved={!!courseId}
           pending={pending}
           listed={status === "listed"}
-          saveError={error}
+          saveError={
+            issue?.message === error && !finalIssue ? undefined : error
+          }
           categoryOnly={categoryOnly}
           canPublish={canPublish}
           publishLabel={publishLabel}
@@ -758,6 +811,8 @@ export function CourseEditor({
         {view === "profile" ? (
           <div className="container mx-auto flex min-h-full flex-col px-3 py-3 md:px-4 md:py-5">
             <CourseProfile
+              finalPapers={finalPapers}
+              finalPaperTitle={savedDraft?.finalPaperTitle}
               control={control}
               clearErrors={clearErrors}
               categories={categories}

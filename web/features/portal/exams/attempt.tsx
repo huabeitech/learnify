@@ -120,11 +120,16 @@ function ExamReceipt({
 }) {
   const released = attempt.score !== null || attempt.gradingState === "done"
   const fromDetail = useSearchParams().get("from") === "detail"
-  const back = fromDetail
-    ? { href: `/learn/exams/${exam.id}`, label: "返回考试详情" }
-    : fromRecords
-      ? { href: "/learn/user/exam-records", label: "返回考试记录" }
-      : { href: "/learn/exams", label: "返回考试列表" }
+  const back = exam.courseId
+    ? {
+        href: "/learn/courses/library/" + exam.courseId + "?tab=directory",
+        label: "返回课程",
+      }
+    : fromDetail
+      ? { href: `/learn/exams/${exam.id}`, label: "返回考试详情" }
+      : fromRecords
+        ? { href: "/learn/user/exam-records", label: "返回考试记录" }
+        : { href: "/learn/exams", label: "返回考试列表" }
   return (
     <section className="mx-auto mt-[min(21vh,12rem)] flex w-[calc(100%-2rem)] max-w-[660px] flex-col items-start gap-5 rounded-md border border-(--learner-border) bg-card p-6 md:min-h-[404px] md:p-8">
       {attempt.submitType === "forced" ? (
@@ -179,13 +184,15 @@ function ExamReceipt({
         </div>
         {!released && (
           <p className="text-(--learner-muted)">
-            {attempt.pendingReview
-              ? "本次答卷阅完且整场考试结束后公布成绩。"
-              : "成绩将在整场考试结束后公布。"}
+            {exam.courseId
+              ? "阅卷完成后即可查看成绩，系统会自动更新课程完成状态。"
+              : attempt.pendingReview
+                ? "本次答卷阅完且整场考试结束后公布成绩。"
+                : "成绩将在整场考试结束后公布。"}
           </p>
         )}
       </section>
-      {released && (
+      {released && !exam.courseId && (
         <ExamAnswerResults
           path={`/exams/${exam.id}/attempts/${attempt.id}/results`}
         />

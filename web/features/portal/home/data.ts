@@ -24,6 +24,7 @@ type Entry = {
   attemptNo?: number
   duration?: number
   started?: boolean
+  examReady?: boolean
   allowStudy?: boolean
   count: number
   answered: number
@@ -86,7 +87,7 @@ function homeTask(item: Entry, account: string, now: Date) {
       kind: "必修课程",
       active: !!item.started,
       status: "必修课程",
-      info: item.started ? "学习中" : "未开始",
+      info: item.examReady ? "待考核" : item.started ? "学习中" : "未开始",
       action: "查看课程",
       path: "/learn/courses/library/" + item.id + "?tab=directory",
     }

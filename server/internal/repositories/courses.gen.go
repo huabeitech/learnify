@@ -36,6 +36,7 @@ func newCourse(db *gorm.DB, opts ...gen.DOOption) course {
 	_course.Sequential = field.NewBool(tableName, "sequential")
 	_course.CompletionMode = field.NewString(tableName, "completion_mode")
 	_course.DefaultRequiredSeconds = field.NewInt(tableName, "default_required_seconds")
+	_course.FinalExamID = field.NewString(tableName, "final_exam_id")
 	_course.PublishedBy = field.NewString(tableName, "published_by")
 	_course.PublishedAt = field.NewTime(tableName, "published_at")
 	_course.ViewCount = field.NewInt64(tableName, "view_count")
@@ -68,6 +69,7 @@ type course struct {
 	Sequential             field.Bool
 	CompletionMode         field.String
 	DefaultRequiredSeconds field.Int
+	FinalExamID            field.String
 	PublishedBy            field.String
 	PublishedAt            field.Time
 	ViewCount              field.Int64
@@ -106,6 +108,7 @@ func (c *course) updateTableName(table string) *course {
 	c.Sequential = field.NewBool(table, "sequential")
 	c.CompletionMode = field.NewString(table, "completion_mode")
 	c.DefaultRequiredSeconds = field.NewInt(table, "default_required_seconds")
+	c.FinalExamID = field.NewString(table, "final_exam_id")
 	c.PublishedBy = field.NewString(table, "published_by")
 	c.PublishedAt = field.NewTime(table, "published_at")
 	c.ViewCount = field.NewInt64(table, "view_count")
@@ -131,7 +134,7 @@ func (c *course) GetFieldByName(fieldName string) (field.OrderExpr, bool) {
 }
 
 func (c *course) fillFieldMap() {
-	c.fieldMap = make(map[string]field.Expr, 22)
+	c.fieldMap = make(map[string]field.Expr, 23)
 	c.fieldMap["id"] = c.ID
 	c.fieldMap["organization_id"] = c.OrganizationID
 	c.fieldMap["category_id"] = c.CategoryID
@@ -145,6 +148,7 @@ func (c *course) fillFieldMap() {
 	c.fieldMap["sequential"] = c.Sequential
 	c.fieldMap["completion_mode"] = c.CompletionMode
 	c.fieldMap["default_required_seconds"] = c.DefaultRequiredSeconds
+	c.fieldMap["final_exam_id"] = c.FinalExamID
 	c.fieldMap["published_by"] = c.PublishedBy
 	c.fieldMap["published_at"] = c.PublishedAt
 	c.fieldMap["view_count"] = c.ViewCount

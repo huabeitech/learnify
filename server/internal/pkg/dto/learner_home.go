@@ -3,6 +3,7 @@ package dto
 import "time"
 
 type HomeTask struct {
+	ExamReady  bool       `json:"examReady,omitempty"`
 	Kind       string     `json:"kind"`
 	ID         string     `json:"id"`
 	Title      string     `json:"title"`

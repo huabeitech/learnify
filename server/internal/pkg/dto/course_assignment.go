@@ -22,6 +22,7 @@ type Assignment struct {
 	CreatedAt   time.Time  `json:"createdAt"`
 	RevokedAt   *time.Time `json:"revokedAt,omitempty"`
 	Total       int64      `json:"total"`
+	ExamReady   int64      `json:"examReady"`
 	Started     int64      `json:"started"`
 	Completed   int64      `json:"completed"`
 }

@@ -12,6 +12,7 @@ export type Assignment = {
   revokedAt?: string
   total: number
   started: number
+  examReady: number
   completed: number
 }
 
