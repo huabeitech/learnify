@@ -2,7 +2,6 @@ import {
   CircleDot,
   CheckCircle2,
   Lock,
-  ArrowRight,
   BookOpen,
   Eye,
   FileText,
@@ -101,9 +100,30 @@ export function CourseOverview({
         <div className="grid items-start gap-5 p-4 md:grid-cols-[minmax(0,0.85fr)_minmax(0,1.5fr)] md:gap-7 md:p-7 xl:grid-cols-[380px_minmax(0,1fr)] xl:gap-8 xl:p-8">
           <CourseCover source={data.coverUrl} className="w-full" />
           <div className="flex min-w-0 flex-col gap-4 md:self-center">
-            <h1 className="text-2xl leading-8 font-semibold text-balance break-words">
-              {data.title}
-            </h1>
+            <div className="flex flex-wrap items-start gap-x-6 gap-y-2">
+              <h1 className="min-w-0 flex-auto text-2xl leading-9 font-semibold text-balance wrap-anywhere max-md:py-1 md:flex-1">
+                {data.title}
+              </h1>
+              <Button
+                className="h-11 gap-2 px-3.5 md:h-9"
+                disabled={busy || !lessons.length}
+                onClick={onStart}
+              >
+                <Play aria-hidden />
+                {busy
+                  ? "正在打开…"
+                  : data.completedAt
+                    ? "查看课程"
+                    : data.startedAt
+                      ? "继续学习"
+                      : "开始学习"}
+              </Button>
+            </div>
+            {error && (
+              <p role="alert" className="text-sm text-destructive">
+                {error}
+              </p>
+            )}
             {data.summary && (
               <p className="max-w-3xl text-sm leading-7 break-words whitespace-pre-line text-muted-foreground">
                 {data.summary}
@@ -151,32 +171,8 @@ export function CourseOverview({
                 </dd>
               </div>
             </dl>
-            <div className="flex flex-wrap items-center gap-x-6 gap-y-4">
-              {data.enrollmentId && (
-                <div className="min-w-52 flex-1">
-                  <ProgressSummary data={data} />
-                </div>
-              )}
-              <Button
-                className="min-h-11 w-full gap-2 px-6 md:w-fit md:min-w-40"
-                disabled={busy || !lessons.length}
-                onClick={onStart}
-              >
-                <Play data-icon="inline-start" aria-hidden />
-                {busy
-                  ? "正在打开…"
-                  : data.completedAt
-                    ? "查看课程"
-                    : data.startedAt
-                      ? "继续学习"
-                      : "开始学习"}
-                <ArrowRight data-icon="inline-end" aria-hidden />
-              </Button>
-            </div>
-            {error && (
-              <p role="alert" className="text-sm text-destructive">
-                {error}
-              </p>
+            {data.enrollmentId && (
+              <ProgressSummary data={data} inlineDuration />
             )}
           </div>
         </div>
