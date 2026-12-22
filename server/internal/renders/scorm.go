@@ -13,7 +13,7 @@ func ScormPackage(row *model.CourseScormPackage, file *model.Attachment) (dto.Sc
 	var manifest scorm.Manifest
 	err := json.Unmarshal([]byte(row.Manifest), &manifest)
 	return dto.ScormPackage{
-		ID:      row.ID,
+		ID: row.ID, CoursewareID: row.CoursewareID, CoursewareRevision: row.CoursewareRevision,
 		Name:    file.Name,
 		Size:    file.Size,
 		Title:   row.Title,

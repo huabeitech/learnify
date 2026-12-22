@@ -276,6 +276,16 @@ func NewRouter() http.Handler {
 		orgProtected.GET("/training/course-covers/:id", handle(training.CourseCover))
 		orgProtected.GET("/training/scorm-options", handle(training.ScormOptions))
 		if config.Scorm().PlayerOrigin != "" {
+			orgProtected.GET("/training/courseware", handle(training.CoursewareList))
+			orgProtected.POST("/training/courseware", handle(training.GenerateCourseware))
+			orgProtected.GET("/training/courseware/:id", handle(training.Courseware))
+			orgProtected.PUT("/training/courseware/:id", handle(training.Courseware))
+			orgProtected.POST("/training/courseware/:id/image", handle(training.Courseware))
+			orgProtected.POST("/training/courseware/:id/preview", handle(training.Courseware))
+			orgProtected.POST("/training/courseware/:id/rewrite", handle(training.Courseware))
+			orgProtected.POST("/training/courseware/:id/package", handle(training.Courseware))
+			orgProtected.POST("/training/courseware/:id/cancel", handle(training.Courseware))
+			orgProtected.POST("/training/courseware/:id/retry", handle(training.Courseware))
 			orgProtected.POST("/training/course-scorm-packages", handle(training.UploadScorm))
 			orgProtected.GET("/training/course-scorm-packages/:id", handle(training.ScormPackage))
 			orgProtected.GET(

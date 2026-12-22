@@ -73,6 +73,10 @@ func TestScormLifecycle(t *testing.T) {
 	}
 	request(disabled, "POST", root, f.token, nil, "", 404, nil)
 	request(router, "POST", root, f.peerToken, nil, "", 403, nil)
+	const courseware = "/api/v1/org/training/courseware"
+	request(disabled, "GET", courseware, f.token, nil, "", 404, nil)
+	request(router, "GET", courseware, f.peerToken, nil, "", 403, nil)
+	request(router, "GET", courseware, f.token, nil, "", 200, nil)
 	upload := func() dto.ScormPackage {
 		var buf bytes.Buffer
 		form := multipart.NewWriter(&buf)

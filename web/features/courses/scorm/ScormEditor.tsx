@@ -1,3 +1,4 @@
+import { CoursewareLauncher } from "../courseware/Studio"
 import { useEffect, useEffectEvent, useRef, useState } from "react"
 import { Package, Upload } from "lucide-react"
 import { Button } from "@/components/ui/button"
@@ -123,6 +124,14 @@ export function ScormEditor({
   if (!limit) return <p>当前未启用 SCORM，请联系管理员。</p>
   return (
     <div className="grid min-w-0 gap-4 text-sm">
+      <CoursewareLauncher
+        title={node.title}
+        pkg={pkg}
+        disabled={progress !== undefined}
+        apply={(scorm, graded) =>
+          onEdit({ scorm, scormRule: graded ? "passed" : "completed" })
+        }
+      />
       <input
         hidden
         type="file"

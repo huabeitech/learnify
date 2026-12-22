@@ -3,6 +3,7 @@ package training
 import (
 	"context"
 	"encoding/json"
+	"io"
 	"mime/multipart"
 	"path/filepath"
 	"strings"
@@ -32,6 +33,20 @@ func (s *Service) UploadScorm(h *multipart.FileHeader) (dto.ScormPackage, error)
 		return out, err
 	}
 	defer r.Close()
+	return s.storeScorm(h.Filename, r, h.Size, nil, 0)
+}
+
+func (s *Service) storeScorm(
+	name string,
+	r io.Reader,
+	size int64,
+	source *uint64,
+	revision int,
+) (dto.ScormPackage, error) {
+	var out dto.ScormPackage
+	if size > config.Scorm().MaxUploadMB<<20 {
+		return out, invalid("课件超过上传大小限制")
+	}
 	loc, err := storage.Reserve(
 		storage.UploadOptions{
 			OrganizationID: tenant.ID(s.DB),
@@ -42,12 +57,12 @@ func (s *Service) UploadScorm(h *multipart.FileHeader) (dto.ScormPackage, error)
 	if err != nil {
 		return out, err
 	}
-	if err = loc.WriteStream(s.DB.Statement.Context, r, h.Size); err != nil {
+	if err = loc.WriteStream(s.DB.Statement.Context, r, size); err != nil {
 		return out, err
 	}
 	file := &model.Attachment{
-		Name:        h.Filename,
-		Size:        h.Size,
+		Name:        name,
+		Size:        size,
 		ContentType: "application/zip",
 		StorageType: loc.Provider,
 		ObjectKey:   loc.ObjectKey,
@@ -59,10 +74,10 @@ func (s *Service) UploadScorm(h *multipart.FileHeader) (dto.ScormPackage, error)
 			return e
 		}
 		row := &model.CourseScormPackage{
-			AttachmentID: file.ID,
-			Title:        strings.TrimSuffix(file.Name, filepath.Ext(file.Name)),
-			Status:       "pending",
-			Manifest:     "{}",
+			AttachmentID: file.ID, CoursewareID: source, CoursewareRevision: revision,
+			Title:    strings.TrimSuffix(file.Name, filepath.Ext(file.Name)),
+			Status:   "pending",
+			Manifest: "{}",
 		}
 		if e := tx.Q.CourseScormPackage.Create(row); e != nil {
 			return e

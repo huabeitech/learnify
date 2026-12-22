@@ -8,14 +8,16 @@ import (
 )
 
 type ScormPackage struct {
-	ID      uint64       `json:"id"`
-	Title   string       `json:"title"`
-	Name    string       `json:"name"`
-	Size    int64        `json:"size"`
-	Version string       `json:"version"`
-	Status  string       `json:"status"`
-	Error   string       `json:"error,omitempty"`
-	Items   []scorm.Item `json:"items"`
+	CoursewareID       *uint64      `json:"coursewareId,omitempty"`
+	CoursewareRevision int          `json:"coursewareRevision,omitempty"`
+	ID                 uint64       `json:"id"`
+	Title              string       `json:"title"`
+	Name               string       `json:"name"`
+	Size               int64        `json:"size"`
+	Version            string       `json:"version"`
+	Status             string       `json:"status"`
+	Error              string       `json:"error,omitempty"`
+	Items              []scorm.Item `json:"items"`
 }
 type ScormResult struct {
 	Title       string     `json:"title"`

@@ -97,6 +97,8 @@ export type Rules = {
   defaultRequiredSeconds: number
 }
 export type ScormPackage = {
+  coursewareId?: number
+  coursewareRevision?: number
   id: number
   title: string
   version: string

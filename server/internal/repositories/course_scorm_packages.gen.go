@@ -26,6 +26,8 @@ func newCourseScormPackage(db *gorm.DB, opts ...gen.DOOption) courseScormPackage
 	_courseScormPackage.ID = field.NewUint64(tableName, "id")
 	_courseScormPackage.OrganizationID = field.NewUint64(tableName, "organization_id")
 	_courseScormPackage.AttachmentID = field.NewUint64(tableName, "attachment_id")
+	_courseScormPackage.CoursewareID = field.NewUint64(tableName, "courseware_id")
+	_courseScormPackage.CoursewareRevision = field.NewInt(tableName, "courseware_revision")
 	_courseScormPackage.Title = field.NewString(tableName, "title")
 	_courseScormPackage.Version = field.NewString(tableName, "version")
 	_courseScormPackage.Manifest = field.NewString(tableName, "manifest")
@@ -42,17 +44,19 @@ func newCourseScormPackage(db *gorm.DB, opts ...gen.DOOption) courseScormPackage
 type courseScormPackage struct {
 	courseScormPackageDo
 
-	ALL            field.Asterisk
-	ID             field.Uint64
-	OrganizationID field.Uint64
-	AttachmentID   field.Uint64
-	Title          field.String
-	Version        field.String
-	Manifest       field.String
-	Status         field.String
-	Error          field.String
-	CreatedAt      field.Time
-	UpdatedAt      field.Time
+	ALL                field.Asterisk
+	ID                 field.Uint64
+	OrganizationID     field.Uint64
+	AttachmentID       field.Uint64
+	CoursewareID       field.Uint64
+	CoursewareRevision field.Int
+	Title              field.String
+	Version            field.String
+	Manifest           field.String
+	Status             field.String
+	Error              field.String
+	CreatedAt          field.Time
+	UpdatedAt          field.Time
 
 	fieldMap map[string]field.Expr
 }
@@ -72,6 +76,8 @@ func (c *courseScormPackage) updateTableName(table string) *courseScormPackage {
 	c.ID = field.NewUint64(table, "id")
 	c.OrganizationID = field.NewUint64(table, "organization_id")
 	c.AttachmentID = field.NewUint64(table, "attachment_id")
+	c.CoursewareID = field.NewUint64(table, "courseware_id")
+	c.CoursewareRevision = field.NewInt(table, "courseware_revision")
 	c.Title = field.NewString(table, "title")
 	c.Version = field.NewString(table, "version")
 	c.Manifest = field.NewString(table, "manifest")
@@ -95,10 +101,12 @@ func (c *courseScormPackage) GetFieldByName(fieldName string) (field.OrderExpr, 
 }
 
 func (c *courseScormPackage) fillFieldMap() {
-	c.fieldMap = make(map[string]field.Expr, 10)
+	c.fieldMap = make(map[string]field.Expr, 12)
 	c.fieldMap["id"] = c.ID
 	c.fieldMap["organization_id"] = c.OrganizationID
 	c.fieldMap["attachment_id"] = c.AttachmentID
+	c.fieldMap["courseware_id"] = c.CoursewareID
+	c.fieldMap["courseware_revision"] = c.CoursewareRevision
 	c.fieldMap["title"] = c.Title
 	c.fieldMap["version"] = c.Version
 	c.fieldMap["manifest"] = c.Manifest

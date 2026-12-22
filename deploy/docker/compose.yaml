@@ -62,6 +62,9 @@ services:
     environment:
       AGENT_TOKEN: ${AGENT_TOKEN:?required}
       LEARNIFY_SERVER_URL: http://server:8080
+      AI_IMAGE_ENDPOINT: ${AI_IMAGE_ENDPOINT:-}
+      AI_IMAGE_MODEL: ${AI_IMAGE_MODEL:-}
+      AI_IMAGE_API_KEY: ${AI_IMAGE_API_KEY:-}
       AI_ENDPOINT: ${AI_ENDPOINT:-}
       AI_API_KEY: ${AI_API_KEY:-}
       AI_MODEL: ${AI_MODEL:-}

@@ -371,7 +371,10 @@ export function CourseEditor({
       current.map((item) =>
         item.key === node.key
           ? changes.scorm
-            ? withPackage(item, changes.scorm)
+            ? withPackage(
+                { ...item, ...changes, scorm: item.scorm },
+                changes.scorm
+              )
             : { ...item, ...changes }
           : item
       )
