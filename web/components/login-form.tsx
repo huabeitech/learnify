@@ -18,7 +18,7 @@ import { Button } from "@/components/ui/button"
 import { FieldGroup, FieldLabel } from "@/components/ui/field"
 import { Input } from "@/components/ui/input"
 import { ValidatedField, ValidatedForm } from "@/components/validated-form"
-import { loginSchema } from "@/features/login/schema"
+import { adminLoginSchema, loginSchema } from "@/features/login/schema"
 import { canAccessDashboard } from "@/lib/dashboard-menu"
 import { resolveLoginRedirect } from "@/lib/login-redirect"
 import { cn } from "@/lib/utils"
@@ -28,9 +28,6 @@ export function LoginForm({
 }: {
   layout: "path" | "library" | "campus"
 }) {
-  const [showPassword, setShowPassword] = useState(false)
-  const library = layout === "library"
-  const path = layout === "path"
   const router = useRouter()
   const { loading, profile, error, retry } = useAccount()
   const [pending, setPending] = useState(false)
@@ -83,6 +80,22 @@ export function LoginForm({
     )
   }
 
+  return <CredentialsForm layout={layout} pending={pending} submit={submit} />
+}
+export function CredentialsForm({
+  layout,
+  pending,
+  submit,
+  admin = false,
+}: {
+  layout: "path" | "library" | "campus"
+  pending: boolean
+  submit: (form: FormData) => Promise<void>
+  admin?: boolean
+}) {
+  const [showPassword, setShowPassword] = useState(false)
+  const library = layout === "library"
+  const path = layout === "path"
   return (
     <>
       <h1
@@ -98,18 +111,24 @@ export function LoginForm({
         <BrandLogo className="w-40" />
         <span className="sr-only">登录</span>
       </h1>
+      {admin && (
+        <h2 className="mb-5 text-center text-lg font-semibold">平台管理后台</h2>
+      )}
       <ValidatedForm
-        schema={loginSchema}
+        schema={admin ? adminLoginSchema : loginSchema}
         method="post"
         save={submit}
         className="flex flex-col gap-3"
       >
         <FieldGroup>
-          <ValidatedField name="account">
+          <ValidatedField name={admin ? "email" : "account"}>
             {(input) => (
               <>
-                <FieldLabel htmlFor="account" className="leading-5">
-                  {library ? "账号" : "用户名或邮箱"}
+                <FieldLabel
+                  htmlFor={admin ? "email" : "account"}
+                  className="leading-5"
+                >
+                  {admin ? "管理员邮箱" : library ? "账号" : "用户名或邮箱"}
                 </FieldLabel>
                 <div className="relative">
                   {library && (
@@ -119,13 +138,13 @@ export function LoginForm({
                     />
                   )}
                   <Input
-                    id="account"
+                    id={admin ? "email" : "account"}
                     {...input}
-                    type="text"
+                    type={admin ? "email" : "text"}
                     autoComplete="username"
                     autoCapitalize="none"
                     spellCheck={false}
-                    placeholder={library ? "用户名或邮箱" : undefined}
+                    placeholder={library && !admin ? "用户名或邮箱" : undefined}
                     className={cn(
                       "h-11 px-3 placeholder:text-sm",
                       library && "pl-10"
@@ -192,15 +211,17 @@ export function LoginForm({
           {path && !pending && <ArrowRight aria-hidden="true" />}
         </Button>
       </ValidatedForm>
-      <p
-        className={cn(
-          "mt-5 text-center text-sm text-muted-foreground",
-          library && "mt-6 border-t pt-5",
-          path && "min-[960px]:text-left"
-        )}
-      >
-        忘记密码？请联系单位管理员
-      </p>
+      {!admin && (
+        <p
+          className={cn(
+            "mt-5 text-center text-sm text-muted-foreground",
+            library && "mt-6 border-t pt-5",
+            path && "min-[960px]:text-left"
+          )}
+        >
+          忘记密码？请联系单位管理员
+        </p>
+      )}
     </>
   )
 }

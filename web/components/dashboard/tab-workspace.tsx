@@ -30,8 +30,7 @@ import {
 } from "@/lib/dashboard-menu"
 import type { CurrentUser } from "@/lib/profile"
 
-const home = dashboardHome.href
-function title(path: string, profile: CurrentUser) {
+function dashboardTitle(path: string, profile: CurrentUser) {
   if (path === "/dashboard/profile") return "个人资料"
   const edit = /^\/dashboard\/exams\/papers\/([1-9]\d*)\/edit$/.exec(path)
   const page = dashboardPages.find(
@@ -59,22 +58,43 @@ export function TabWorkspace({
   profile: CurrentUser
   children: ReactNode
 }) {
-  const pathname = usePathname()
-  const router = useRouter()
-  const search = useSearchParams().toString()
+  const title = useCallback(
+    (path: string) => dashboardTitle(path, profile),
+    [profile]
+  )
   const key =
     "learnify.dashboard.tabs." +
     JSON.stringify([profile.organizationName, profile.id ?? profile.username])
+  return (
+    <WorkspaceTabs home={dashboardHome.href} storageKey={key} title={title}>
+      {children}
+    </WorkspaceTabs>
+  )
+}
+
+export function WorkspaceTabs({
+  home,
+  storageKey: key,
+  title,
+  children,
+}: {
+  home: string
+  storageKey: string
+  title: (path: string) => string | undefined
+  children: ReactNode
+}) {
+  const pathname = usePathname()
+  const router = useRouter()
+  const search = useSearchParams().toString()
   const [tabs, setTabs] = useState(() => {
     const restored = new Map<string, ReturnType<typeof pane>>()
     try {
       const saved: unknown = JSON.parse(sessionStorage.getItem(key) ?? "[]")
       if (Array.isArray(saved))
         for (const href of saved) {
-          if (typeof href !== "string" || !href.startsWith("/dashboard"))
-            continue
+          if (typeof href !== "string" || !href.startsWith(home)) continue
           const url = new URL(href, location.origin)
-          if (url.origin === location.origin && title(url.pathname, profile))
+          if (url.origin === location.origin && title(url.pathname))
             restored.set(
               url.pathname,
               pane(url.pathname, url.pathname + url.search + url.hash)
@@ -85,12 +105,12 @@ export function TabWorkspace({
     }
     return [...restored.values()]
   })
-  const allowed = Boolean(title(pathname, profile))
-  const visible = tabs.filter((t) => title(t.path, profile))
+  const allowed = Boolean(title(pathname))
+  const visible = tabs.filter((t) => title(t.path))
   const activeLink = useRef<HTMLAnchorElement>(null)
   const register = useCallback(
     (path: string, content: ReactNode) => {
-      if (!title(path, profile)) return
+      if (!title(path)) return
       setTabs((previous) => {
         const existing = previous.find((t) => t.path === path)
         if (existing?.content === content) return previous
@@ -99,7 +119,7 @@ export function TabWorkspace({
         return previous.map((t) => (t === existing ? { ...t, content } : t))
       })
     },
-    [profile]
+    [title]
   )
   useLayoutEffect(() => {
     if (!allowed) return
@@ -122,9 +142,7 @@ export function TabWorkspace({
     try {
       sessionStorage.setItem(
         key,
-        JSON.stringify(
-          tabs.filter((t) => title(t.path, profile)).map((t) => t.href)
-        )
+        JSON.stringify(tabs.filter((t) => title(t.path)).map((t) => t.href))
       )
     } catch {
       /* Storage is optional. */
@@ -135,7 +153,7 @@ export function TabWorkspace({
     }
     window.addEventListener("beforeunload", guard)
     return () => window.removeEventListener("beforeunload", guard)
-  }, [tabs, key, profile])
+  }, [tabs, key, title])
 
   async function approve(paths: string[], action: "刷新" | "关闭") {
     const dirty = visible.filter(
@@ -144,7 +162,7 @@ export function TabWorkspace({
     if (!dirty.length) return true
     const target =
       dirty.length === 1
-        ? `「${title(dirty[0].path, profile)}」`
+        ? `「${title(dirty[0].path)}」`
         : `这 ${dirty.length} 个页签`
     return dialog.confirm({
       type: "warning",
@@ -222,10 +240,10 @@ export function TabWorkspace({
                     className="py-[5px] pr-1.5 pl-2.5 text-sm focus-visible:outline-offset-[-2px]"
                     href={t.href}
                   >
-                    {title(t.path, profile)}
+                    {title(t.path)}
                   </Link>
                   <button
-                    aria-label={"关闭" + title(t.path, profile)}
+                    aria-label={"关闭" + title(t.path)}
                     className="mr-1 rounded-sm p-1 hover:bg-foreground/10"
                     onClick={() => close([t.path])}
                   >

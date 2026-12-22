@@ -146,16 +146,13 @@ export function Directory({
     list.reload()
   }
   return (
-    <div className="rounded-lg flex h-full min-h-[400px] flex-col gap-3 border bg-background p-3 md:p-4">
-      {!orgId && (
-        <div className="flex items-center justify-between">
-          <h1 className="text-lg font-semibold">{title}</h1>
-          {organizations && (
-            <Button onClick={() => edit({ kind: "create" })}>开通单位</Button>
-          )}
-        </div>
-      )}
+    <div className="flex h-full min-h-[400px] flex-col gap-3 rounded-md bg-card p-3 md:p-4">
       <DataGrid<Org | Person>
+        actions={
+          organizations && (
+            <Button onClick={() => edit({ kind: "create" })}>开通单位</Button>
+          )
+        }
         label={title}
         columns={
           (organizations ? orgColumns : users) as DataGridColumn<Org | Person>[]
@@ -179,7 +176,7 @@ export function Directory({
             }}
           >
             <Input
-              className="w-52"
+              className="w-full sm:w-52"
               name="keyword"
               type="search"
               placeholder={
@@ -189,7 +186,7 @@ export function Directory({
               onChange={(e) => setSearch(e.target.value)}
             />
             {!orgId && !organizations && (
-              <div className="w-40">
+              <div className="w-full sm:w-40">
                 <input
                   type="hidden"
                   name="organizationId"
@@ -218,7 +215,7 @@ export function Directory({
             <select
               name="status"
               aria-label="状态"
-              className="h-9 rounded-md border bg-background px-2"
+              className="h-8 rounded-sm border border-input bg-background px-2"
             >
               <option value="">全部状态</option>
               <option value={organizations ? "enabled" : 1}>已启用</option>
@@ -244,7 +241,7 @@ export function Unit({ id, ...props }: Actions & { id: string }) {
   if (!o) return error ? <ReadError error={error} retry={reload} /> : "加载中…"
   return (
     <div className="flex h-full flex-col gap-3">
-      <div className="rounded-lg grid gap-3 border bg-background p-4">
+      <div className="grid gap-3 rounded-md bg-card p-4">
         <div className="flex flex-wrap items-center gap-3">
           <h1 className="mr-auto text-lg font-semibold break-all">{o.name}</h1>
           <State enabled={o.enabled} />
@@ -280,7 +277,7 @@ export function Unit({ id, ...props }: Actions & { id: string }) {
           </Button>
         ))}
       </div>
-      <div className="min-h-0 flex-1">
+      <div className="min-h-[400px] flex-1">
         {logs ? (
           <Audit orgId={id} revision={props.revision} />
         ) : (
@@ -333,20 +330,19 @@ export function Audit({
     col("ip", "来源 IP", (x) => x.clientIp),
   ]
   return (
-    <div className="rounded-lg flex h-full min-h-[360px] flex-col gap-3 border bg-background p-4">
-      <h2 className="text-base font-semibold">
-        {recent ? "最近操作" : "操作日志"}
-      </h2>
+    <div className="flex h-full min-h-[360px] flex-col gap-3 rounded-md bg-card p-4">
       <DataGrid
         label="平台日志"
         columns={columns}
         rowKey={(x) => String(x.id)}
         list={list}
-        emptyText="暂无操作记录"
+        emptyText={keyword ? "没有匹配的记录" : "暂无操作记录"}
         filters={
-          !recent && (
+          recent ? (
+            <h2 className="text-base font-semibold">最近操作</h2>
+          ) : (
             <form
-              className="flex gap-2"
+              className="flex min-w-0 gap-2"
               onSubmit={(e) => {
                 e.preventDefault()
                 setKeyword(

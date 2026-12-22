@@ -65,6 +65,65 @@ export function DashboardNavigation({ children }: { children: ReactNode }) {
         ...allowedSections,
       ]
     : []
+  return (
+    <WorkspaceShell
+      home={dashboardHome.href}
+      homeLabel="青禾学院首页"
+      menuPath={menuPath}
+      sections={visibleSections}
+      account={<NavUser />}
+      extra={
+        <Link
+          href="/learn"
+          target="_blank"
+          rel="noopener noreferrer"
+          className={navItemClassName()}
+        >
+          学员端
+          <ExternalLinkIcon aria-hidden="true" className="ml-1 size-3.5" />
+        </Link>
+      }
+    >
+      {profile ? (
+        <TabWorkspace
+          key={JSON.stringify([
+            profile.organizationName,
+            profile.id ?? profile.username,
+          ])}
+          profile={profile}
+        >
+          {children}
+        </TabWorkspace>
+      ) : (
+        <div className="min-h-0 flex-1 overflow-auto p-3 md:p-4">
+          {children}
+        </div>
+      )}
+    </WorkspaceShell>
+  )
+}
+
+export function WorkspaceShell({
+  home,
+  homeLabel,
+  menuPath,
+  sections: visibleSections,
+  account,
+  extra,
+  children,
+}: {
+  home: string
+  homeLabel: string
+  menuPath: string
+  sections: {
+    title: string
+    items: { href: string; title: string; sidebarTitle?: string }[]
+    showSidebar: boolean
+  }[]
+  account: ReactNode
+  extra?: ReactNode
+  children: ReactNode
+}) {
   const activeSection = visibleSections.find((section) =>
     section.items.some(({ href }) => menuPath === href)
   )
@@ -83,8 +142,8 @@ export function DashboardNavigation({ children }: { children: ReactNode }) {
     >
       <header className="sticky top-0 z-20 grid h-(--dashboard-header-height) shrink-0 grid-cols-[auto_minmax(0,1fr)_auto] grid-rows-[3.25rem_minmax(0,1fr)] items-center gap-x-3 border-b border-border/40 bg-background px-3 md:grid-rows-1 md:gap-x-7 md:px-4">
         <Link
-          href={dashboardHome.href}
-          aria-label="青禾学院首页"
+          href={home}
+          aria-label={homeLabel}
           className="col-start-1 row-start-1 flex min-h-11 shrink-0 items-center gap-2 rounded-md font-semibold focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
         >
           <BrandLogo decorative />
@@ -119,19 +178,11 @@ export function DashboardNavigation({ children }: { children: ReactNode }) {
                 </Link>
               )
             })}
-            <Link
-              href="/learn"
-              target="_blank"
-              rel="noopener noreferrer"
-              className={navItemClassName()}
-            >
-              学员端
-              <ExternalLinkIcon aria-hidden="true" className="ml-1 size-3.5" />
-            </Link>
+            {extra}
           </nav>
         </div>
         <div className="col-start-3 row-start-1 justify-self-end">
-          <NavUser />
+          {account}
         </div>
       </header>
       <div className="flex min-h-0 min-w-0 flex-1">
@@ -139,21 +190,7 @@ export function DashboardNavigation({ children }: { children: ReactNode }) {
           <AppSidebar items={sideItems} pathname={menuPath} />
         )}
         <SidebarInset className="min-h-0 min-w-0 overflow-hidden bg-transparent">
-          {profile ? (
-            <TabWorkspace
-              key={JSON.stringify([
-                profile.organizationName,
-                profile.id ?? profile.username,
-              ])}
-              profile={profile}
-            >
-              {children}
-            </TabWorkspace>
-          ) : (
-            <div className="min-h-0 flex-1 overflow-auto p-3 md:p-4">
-              {children}
-            </div>
-          )}
+          {children}
         </SidebarInset>
       </div>
     </SidebarProvider>

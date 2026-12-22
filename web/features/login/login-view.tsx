@@ -68,7 +68,11 @@ export function LoginLoading() {
   )
 }
 
-export function LoginView() {
+export function LoginView({
+  form: Form = LoginForm,
+}: {
+  form?: typeof LoginForm
+}) {
   const id = useSearchParams().get("style")?.toLowerCase()
   const savedId = useSyncExternalStore(
     subscribeStyle,
@@ -87,7 +91,7 @@ export function LoginView() {
       <div aria-hidden="true" className={styles.art} />
       <div className={styles.content}>
         <div className={styles.panel}>
-          <LoginForm layout={current.layout} />
+          <Form layout={current.layout} />
         </div>
       </div>
       <DropdownMenu>

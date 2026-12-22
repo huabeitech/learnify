@@ -9,3 +9,8 @@ export const loginSchema = z.object({
   ),
   password: z.string().min(1, "请输入密码"),
 })
+
+export const adminLoginSchema = z.object({
+  email: z.string().trim().pipe(z.email("请输入有效的管理员邮箱")),
+  password: loginSchema.shape.password,
+})
