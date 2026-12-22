@@ -23,7 +23,6 @@ import {
 import { ChevronDown, HouseIcon, UserRoundIcon, LogOutIcon } from "lucide-react"
 
 export function NavUser() {
-  const router = useRouter()
   const {
     profile,
     avatar,
@@ -32,17 +31,6 @@ export function NavUser() {
     logout: endSession,
     loggingOut,
   } = useDashboardAccount()
-
-  async function logout() {
-    try {
-      await endSession()
-    } catch (error) {
-      toast.add({
-        type: "error",
-        title: errorMessage(error, "退出登录失败，请重试"),
-      })
-    }
-  }
 
   if (error) {
     return (
@@ -62,7 +50,47 @@ export function NavUser() {
   }
 
   const name = profile.displayName.trim() || profile.username || "用户"
-  const email = profile.email
+  return (
+    <AccountMenu
+      name={name}
+      email={profile.email}
+      avatar={avatar}
+      profileHref="/dashboard/profile"
+      endSession={endSession}
+      loggingOut={loggingOut}
+      learnerLink
+    />
+  )
+}
+export function AccountMenu({
+  name,
+  email,
+  avatar,
+  profileHref,
+  endSession,
+  loggingOut,
+  learnerLink,
+}: {
+  name: string
+  email?: string | null
+  avatar?: string
+  profileHref: string
+  endSession: () => Promise<void>
+  loggingOut: boolean
+  learnerLink?: boolean
+}) {
+  const router = useRouter()
+  async function logout() {
+    try {
+      await endSession()
+    } catch (error) {
+      toast.add({
+        type: "error",
+        title: errorMessage(error, "退出登录失败，请重试"),
+      })
+    }
+  }
+
   const initials = Array.from(name)
     .slice(0, /[\p{Script=Han}]/u.test(name) ? 1 : 2)
     .join("")
@@ -112,21 +140,23 @@ export function NavUser() {
         <DropdownMenuGroup>
           <DropdownMenuItem
             onClick={() => {
-              router.push("/dashboard/profile")
+              router.push(profileHref)
             }}
           >
             <UserRoundIcon />
             个人资料
           </DropdownMenuItem>
           <AccountThemeMenu />
-          <DropdownMenuItem
-            render={
-              <Link href="/learn" target="_blank" rel="noopener noreferrer" />
-            }
-          >
-            <HouseIcon aria-hidden="true" />
-            学员端
-          </DropdownMenuItem>
+          {learnerLink && (
+            <DropdownMenuItem
+              render={
+                <Link href="/learn" target="_blank" rel="noopener noreferrer" />
+              }
+            >
+              <HouseIcon aria-hidden="true" />
+              学员端
+            </DropdownMenuItem>
+          )}
         </DropdownMenuGroup>
         <DropdownMenuSeparator />
         <DropdownMenuItem

@@ -87,7 +87,7 @@ components:
 
 ## Overview
 
-Learnify 面向单位培训。学员需要快速找到任务、读懂内容并继续操作。单位管理人员需要高效筛选、编辑和核对数据。平台人员需要清楚识别租户和服务状态。官网、学员端和管理端共享品牌、图标和状态表达，各自使用独立的布局。平台运营沿用内部工作区。
+Learnify 面向单位培训。学员需要快速找到任务、读懂内容并继续操作。单位管理人员需要高效筛选、编辑和核对数据。平台人员需要清楚识别租户和服务状态。官网、学员端和管理端共享品牌、图标和状态表达，各自使用独立的布局。平台运营与单位管理端共享工作区布局，分别使用各自的身份、菜单和接口。
 
 | 平台 | 入口与用户 | 界面组织 |
 | --- | --- | --- |
@@ -163,7 +163,7 @@ web 使用 [PortalLayout](web/features/portal/layout.tsx) 提供页头、主内�
 
 ### 管理端工作区
 
-单位管理端复用 [DashboardNavigation](web/components/nav-main.tsx) 和 [TabWorkspace](web/components/dashboard/tab-workspace.tsx)。主内容区的四周内边距统一由页签内容容器提供，视口宽度 ≥ 768px 时为 16px，低于 768px 时为 12px。业务页面直接在这个范围内排版，卡片和表格内部间距按组件规范设置。页级操作放标题区，筛选与对应列表相邻，行内操作对应单条记录。窄屏允许操作区和筛选换行，宽表在容器内滚动。打开详情或切换页签后，返回时保留用户已经建立的查询上下文。
+单位管理端与平台运营共用 [WorkspaceShell](web/components/nav-main.tsx)、[WorkspaceTabs](web/components/dashboard/tab-workspace.tsx) 和 [AccountMenu](web/components/nav-user.tsx)。平台运营使用一级菜单，单位详情归属[单位管理](docs/images/platform-organizations.png)，[窄屏用户列表](docs/images/platform-users-mobile.png)的筛选控件按行排列，个人资料和主题切换位于账户菜单。页签按平台和账号分别保存。两个登录入口共用登录模板，平台运营仅允许管理员邮箱登录。主内容区的四周内边距统一由页签内容容器提供，视口宽度 ≥ 768px 时为 16px，低于 768px 时为 12px。业务页面直接在这个范围内排版，卡片和表格内部间距按组件规范设置。页级操作放标题区，筛选与对应列表相邻，行内操作对应单条记录。窄屏允许操作区和筛选换行，宽表在容器内滚动。打开详情或切换页签后，返回时保留用户已经建立的查询上下文。
 
 - 三端业务页面默认省略面包屑导航。页面位置通过顶部导航、侧栏选中态或页签表达。
 - Console 和 Admin 共用全局滚动条样式，采用细滚动条、透明轨道和随主题变化的滑块，系统强制配色下沿用原生样式。需要可拖动的自绘滚动条时，复用管理端 ScrollArea 组件。
@@ -229,7 +229,7 @@ web 使用 [PortalLayout](web/features/portal/layout.tsx) 提供页头、主内�
 
 ## Components
 
-| 场景 | web | console / admin |
+| 场景 | web（含 dashboard 和 admin） | 旧版 console |
 | --- | --- | --- |
 | 按钮 | 使用本地 `Button`。默认用于主要操作，`outline` 用于次要操作，`ghost` 用于账号等轻量入口。高度为 24 / 28 / 32 / 36px，主要触控入口按需扩大。 | 复用 Ant Design Button，尺寸跟随主题，常规控件高 32px。 |
 | 表单 | 使用本地 `Input`、`FieldLabel` 和门户表单布局。基础输入框高 32px，门户表单至少 40px，手机输入文字 16px，自 768px 起用 14px。 | 使用 Ant Design Form、全局填充式（filled）输入控件及原生校验反馈。编辑与创建复用字段和校验规则，暂存输入在错误后保留。 |
