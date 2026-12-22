@@ -16,6 +16,11 @@ import {
 import { Button } from "@/components/ui/button"
 import { MaximizeIcon, MinimizeIcon, XIcon } from "lucide-react"
 
+export const nestedDialogBackdrop = {
+  forceRender: true,
+  className: "bg-black/35 supports-backdrop-filter:backdrop-blur-none",
+}
+
 const dialogSizeClassName = {
   sm: "max-w-md sm:max-w-md",
   md: "max-w-xl sm:max-w-xl",

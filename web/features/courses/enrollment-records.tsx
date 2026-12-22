@@ -25,7 +25,10 @@ import {
   useDashboardPagedList,
   useResource,
 } from "@/hooks/use-dashboard-paged-list"
-import { ProjectDialog } from "@/components/project-dialog"
+import {
+  ProjectDialog,
+  nestedDialogBackdrop,
+} from "@/components/project-dialog"
 import { cn } from "@/lib/utils"
 import { Pager, ReadError } from "@/components/dashboard/list/list-feedback"
 import { useIsMobile } from "@/hooks/use-mobile"
@@ -146,10 +149,12 @@ function ProgressDetail({ record }: { record: Enrollment }) {
   )
 }
 
-function RecordProgress({
+export function RecordProgress({
   record,
   mobile = false,
+  nested = false,
 }: {
+  nested?: boolean
   record: Enrollment
   mobile?: boolean
 }) {
@@ -203,7 +208,12 @@ function RecordProgress({
         <ChevronRight className="size-4 shrink-0 text-muted-foreground group-hover:text-primary" />
       </button>
       {open && (
-        <ProjectDialog open title="学习详情" onOpenChange={setOpen}>
+        <ProjectDialog
+          open
+          backdropProps={nested ? nestedDialogBackdrop : undefined}
+          title="学习详情"
+          onOpenChange={setOpen}
+        >
           <ProgressDetail record={record} />
         </ProjectDialog>
       )}

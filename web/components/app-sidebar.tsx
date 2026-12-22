@@ -3,6 +3,7 @@
 import Link from "next/link"
 import {
   BookOpenIcon,
+  UserRoundCheckIcon,
   ClipboardListIcon,
   HistoryIcon,
   ClipboardPenLineIcon,
@@ -30,6 +31,7 @@ import {
 
 const icons = new Map([
   ["课程列表", BookOpenIcon],
+  ["课程指派", UserRoundCheckIcon],
   ["学习记录", HistoryIcon],
   ["考试记录", HistoryIcon],
   ["考试管理", ClipboardListIcon],

@@ -1,7 +1,10 @@
 import { useId, useMemo, useState, type ReactNode } from "react"
 import { ChevronDown, ChevronRight, Search, X } from "lucide-react"
 import { ReadError } from "@/components/dashboard/list/list-feedback"
-import { ProjectDialog } from "@/components/project-dialog"
+import {
+  ProjectDialog,
+  nestedDialogBackdrop,
+} from "@/components/project-dialog"
 import { Button } from "@/components/ui/button"
 import { Checkbox } from "@/components/ui/checkbox"
 import { Input } from "@/components/ui/input"
@@ -26,10 +29,6 @@ const tabs = [
 const tabClassName = "min-w-14 px-2 after:bg-primary"
 const panelClassName =
   "flex min-h-0 flex-col focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring [&[hidden]]:hidden"
-const audienceBackdrop = {
-  forceRender: true,
-  className: "bg-black/35 supports-backdrop-filter:backdrop-blur-none",
-}
 
 function useAudienceDirectory(sources: AudienceSources | undefined) {
   return useMemo(() => {
@@ -258,7 +257,7 @@ export function AudiencePicker({
       open
       title="选择参与对象"
       size="xl"
-      backdropProps={audienceBackdrop}
+      backdropProps={nestedDialogBackdrop}
       onOpenChange={(open) => {
         if (!open) close()
       }}
@@ -485,7 +484,7 @@ function AudienceRoster({
       open
       title="当前可参与名单"
       size="lg"
-      backdropProps={audienceBackdrop}
+      backdropProps={nestedDialogBackdrop}
       onOpenChange={(open) => {
         if (!open) close()
       }}

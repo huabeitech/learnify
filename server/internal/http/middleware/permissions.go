@@ -124,6 +124,17 @@ var orgRoutePermissions = map[string][]string{
 	"GET /api/v1/org/training/papers/:id/pdf":              {"training:content"},
 	"POST /api/v1/org/training/papers":                     {"training:content"},
 
+	"GET /api/v1/org/training/course-assignments":                        {"course:manage"},
+	"GET /api/v1/org/training/course-assignments/people":                 {"course:manage"},
+	"GET /api/v1/org/training/course-assignments/departments":            {"course:manage"},
+	"POST /api/v1/org/training/course-assignments/preview":               {"course:manage"},
+	"POST /api/v1/org/training/course-assignments":                       {"course:manage"},
+	"PUT /api/v1/org/training/course-assignments/:id":                    {"course:manage"},
+	"POST /api/v1/org/training/course-assignments/:id/revoke":            {"course:manage"},
+	"GET /api/v1/org/training/course-assignments/:id/members":            {"course:manage"},
+	"POST /api/v1/org/training/course-assignments/:id/members":           {"course:manage"},
+	"DELETE /api/v1/org/training/course-assignments/:id/members/:member": {"course:manage"},
+
 	"GET /api/v1/org/roles/options": {
 		constant.Permission_UserRoleAssign.Code,
 	},

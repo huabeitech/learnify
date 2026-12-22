@@ -7,6 +7,7 @@ import (
 
 	"gorm.io/gen"
 
+	"learnify/server/internal/model"
 	"learnify/server/internal/pkg/dto"
 	"learnify/server/internal/pkg/enums"
 	"learnify/server/internal/repositories"
@@ -21,7 +22,7 @@ func (s *Service) HomeSchedule() (dto.HomeSchedule, error) {
 	out := dto.HomeSchedule{ServerNow: now, Tasks: []dto.HomeTask{}}
 	add := func(t dto.HomeTask) {
 		out.Tasks = append(out.Tasks, t)
-		if t.At != nil && (out.RefreshAt == nil || t.At.Before(*out.RefreshAt)) {
+		if t.At != nil && t.At.After(now) && (out.RefreshAt == nil || t.At.Before(*out.RefreshAt)) {
 			out.RefreshAt = t.At
 		}
 	}
@@ -108,6 +109,13 @@ func (s *Service) HomeSchedule() (dto.HomeSchedule, error) {
 			)
 		}
 	}
+	required, err := s.requiredTasks()
+	if err != nil {
+		return out, err
+	}
+	for _, r := range required {
+		add(r)
+	}
 	// Preserve exam precedence and each query's stable ID order on ties.
 	slices.SortStableFunc(out.Tasks[start:], func(x, y dto.HomeTask) int {
 		if x.At == nil && y.At == nil {
@@ -140,12 +148,59 @@ func (s *Service) HomeSchedule() (dto.HomeSchedule, error) {
 	return out, nil
 }
 
+func (s *Service) requiredTasks() ([]dto.HomeTask, error) {
+	a, m, c, e := s.Q.CourseAssignment, s.Q.CourseAssignmentMember, s.Q.Course, s.Q.CourseEnrollment
+	var rows []struct {
+		ID        uint64
+		Title     string
+		StartedAt *time.Time
+	}
+	err := s.assignmentRoster().
+		Join(c, c.ID.EqCol(a.CourseID), c.OrganizationID.EqCol(m.OrganizationID)).
+		Where(m.UserID.Eq(s.User), a.RevokedAt.IsNull(), e.CompletedAt.IsNull(), c.Status.Eq(model.CourseStatusListed), c.DeletedAt.IsNull()).
+		Select(c.ID, c.Title, e.StartedAt).
+		Group(c.ID, c.Title, e.StartedAt).
+		Order(a.DeadlineAt.Min().IsNull(), a.DeadlineAt.Min(), c.ID).
+		Limit(homeLimit).
+		Scan(&rows)
+	if err != nil || len(rows) == 0 {
+		return nil, err
+	}
+	// Read the original timestamp, since MIN(timestamp) loses its type on SQLite.
+	ids := make([]uint64, 0, len(rows))
+	for _, r := range rows {
+		ids = append(ids, r.ID)
+	}
+	requirements, err := s.courseRequirements(ids)
+	if err != nil {
+		return nil, err
+	}
+	tasks := make([]dto.HomeTask, 0, len(rows))
+	for _, r := range rows {
+		group := requirements[r.ID]
+		if len(group) == 0 {
+			continue
+		}
+		tasks = append(
+			tasks,
+			dto.HomeTask{
+				Kind:    "course",
+				ID:      strconv.FormatUint(r.ID, 10),
+				At:      group[0].DeadlineAt,
+				Title:   r.Title,
+				Started: r.StartedAt != nil,
+			},
+		)
+	}
+	return tasks, nil
+}
+
 func (s *Service) HomeCourses() (dto.HomeCourses, error) {
 	page := dto.PageQuery{Page: 1, PageSize: 4}
-	rows, err := s.learningList("mine", "", 0, page, true, "")
+	rows, err := s.learningList("mine", "", 0, page, true, "", "")
 	mine := len(rows.Items) > 0
 	if err == nil && !mine {
-		rows, err = s.learningList("library", "", 0, page, true, "")
+		rows, err = s.learningList("library", "", 0, page, true, "", "")
 	}
 	return dto.HomeCourses{Mine: mine, Items: rows.Items}, err
 }

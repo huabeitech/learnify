@@ -68,17 +68,32 @@ func (s *Service) DeleteCourse(courseID uint64) error {
 }
 
 func (s *Service) SetCourseListed(courseID uint64, listed bool) error {
-	c := s.Q.Course
-	status := model.CourseStatusUnlisted
-	if listed {
-		status = model.CourseStatusListed
-	}
-	res, err := c.Where(c.ID.Eq(courseID), c.Status.Neq(model.CourseStatusDraft)).
-		UpdateSimple(c.Status.Value(status), c.UpdatedBy.Value(s.User))
-	if err == nil && res.RowsAffected == 0 {
-		return invalid("请选择已发布课程")
-	}
-	return err
+	return s.Tx(func(tx *Service) error {
+		c := tx.Q.Course
+		if !listed {
+			if _, err := c.Clauses(lock).Where(c.ID.Eq(courseID)).First(); err != nil {
+				return err
+			}
+			a := tx.Q.CourseAssignment
+			count, err := a.Where(a.CourseID.Eq(courseID), a.RevokedAt.IsNull()).Count()
+			if err != nil {
+				return err
+			}
+			if count > 0 {
+				return conflict("课程仍有有效指派，请先撤销指派再下架")
+			}
+		}
+		status := model.CourseStatusUnlisted
+		if listed {
+			status = model.CourseStatusListed
+		}
+		res, err := c.Where(c.ID.Eq(courseID), c.Status.Neq(model.CourseStatusDraft)).
+			UpdateSimple(c.Status.Value(status), c.UpdatedBy.Value(s.User))
+		if err == nil && res.RowsAffected == 0 {
+			return invalid("请选择已发布课程")
+		}
+		return err
+	})
 }
 
 func (s *Service) Course(courseID uint64) (dto.CourseDetail, error) {

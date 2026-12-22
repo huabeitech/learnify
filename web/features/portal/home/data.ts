@@ -5,6 +5,8 @@ import {
 } from "../practice/preferences"
 
 export type Course = {
+  library?: boolean
+  required?: boolean
   id: number
   title: string
   lessonCount: number
@@ -13,7 +15,7 @@ export type Course = {
 }
 export type CourseGroup = { items: Course[]; mine: boolean }
 type Entry = {
-  kind: "practice" | "exam"
+  kind: "practice" | "exam" | "course"
   id: string
   title: string
   at: string | null
@@ -33,7 +35,7 @@ export type Plan = {
   refreshAt?: string
 }
 export function coursePath(c: Course, mine = false) {
-  return mine
+  return mine && !c.library
     ? "/learn/courses/learning/" + c.id + "?tab=directory"
     : "/learn/courses/library/" + c.id
 }
@@ -41,6 +43,8 @@ export function coursePath(c: Course, mine = false) {
 function dateLabel(item: Entry, now: Date) {
   if (!item.at) return { time: "长期有效", urgent: false }
   const at = new Date(item.at)
+  if (item.kind === "course" && at < now)
+    return { time: "已逾期", urgent: true }
   const tomorrow = new Date(now)
   tomorrow.setDate(now.getDate() + 1)
   const day =
@@ -76,6 +80,16 @@ function homeTask(item: Entry, account: string, now: Date) {
     scheduled: item.scheduled,
     ...dateLabel(item, now),
   }
+  if (item.kind === "course")
+    return {
+      ...base,
+      kind: "必修课程",
+      active: !!item.started,
+      status: "必修课程",
+      info: item.started ? "学习中" : "未开始",
+      action: "查看课程",
+      path: "/learn/courses/library/" + item.id + "?tab=directory",
+    }
   if (item.kind === "practice") {
     const study =
       item.allowStudy &&

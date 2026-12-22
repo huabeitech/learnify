@@ -2,10 +2,12 @@
 import { useState } from "react"
 import {
   LearningStateSelect,
+  CourseFilter,
   ProgressMeter,
   studyStatus,
   duration,
 } from "@/features/courses/LearningProgress"
+import { dueLabel, overdue } from "@/features/courses/assignment"
 import type { Progress } from "@/features/courses/api"
 import Link from "next/link"
 import { useSearchParams } from "next/navigation"
@@ -37,6 +39,9 @@ type Item = Progress &
     id: number
     title: string
     listed: boolean
+    required: boolean
+    library?: boolean
+    deadlineAt?: string
     lessonCount: number
     coverUrl?: string
     summary?: string
@@ -44,16 +49,18 @@ type Item = Progress &
 function Group({
   group,
   state = "",
+  kind = "",
   keyword = "",
   categoryId = "",
 }: {
   group: "library" | "mine"
   state?: string
+  kind?: string
   categoryId?: string
   keyword?: string
 }) {
   const paging = useDashboardPagedList<Item>(
-    `/courses?group=${group}&state=${state}&keyword=${encodeURIComponent(keyword)}${categoryId ? "&categoryId=" + encodeURIComponent(categoryId) : ""}`
+    `/courses?group=${group}&state=${state}&kind=${kind}&keyword=${encodeURIComponent(keyword)}${categoryId ? "&categoryId=" + encodeURIComponent(categoryId) : ""}`
   )
   const library = group === "library"
   const title = library ? "开放课程" : "我的课程"
@@ -70,7 +77,7 @@ function Group({
               ? "未找到匹配的课程"
               : categoryId
                 ? "该分类暂无开放课程"
-                : state
+                : state || kind
                   ? "没有符合条件的课程"
                   : `暂无${title}`
           }
@@ -94,9 +101,9 @@ function Group({
       ) : (
         <ul className="divide-y px-4 md:px-6">
           {paging.rows.map((row) => {
-            const href = `/learn/courses/${library ? "library" : "learning"}/${row.id}`
+            const href = `/learn/courses/${library || row.library ? "library" : "learning"}/${row.id}`
             return (
-              <li key={row.id}>
+              <li key={(row.library ? "library" : "learning") + row.id}>
                 {library ? (
                   <div className="flex gap-3 py-4 md:gap-5">
                     <div className="relative w-24 shrink-0 md:w-36">
@@ -132,6 +139,9 @@ function Group({
                         <h3 className="min-w-0 font-semibold wrap-anywhere md:text-lg">
                           {row.title}
                         </h3>
+                        {row.required && (
+                          <LearnerStatus tone="active">必修</LearnerStatus>
+                        )}
                         <LearnerStatus
                           tone={
                             row.completedAt
@@ -146,7 +156,22 @@ function Group({
                         {!row.listed && <LearnerStatus>已下架</LearnerStatus>}
                       </div>
                       <span className="text-xs text-muted-foreground">
-                        {formatCourseStats(row)}
+                        {row.required ? (
+                          <span
+                            className={
+                              !row.completedAt && overdue(row.deadlineAt)
+                                ? "text-destructive"
+                                : undefined
+                            }
+                          >
+                            {!row.completedAt && overdue(row.deadlineAt)
+                              ? "已逾期 · "
+                              : ""}
+                            {dueLabel(row.deadlineAt, row.completedAt)}
+                          </span>
+                        ) : (
+                          formatCourseStats(row)
+                        )}
                         {row.startedAt &&
                           " · 已学习 " + duration(row.studySeconds)}
                       </span>
@@ -215,6 +240,7 @@ export function CourseList() {
     >
       <CourseNavigation
         library={params.get("tab") !== "mine"}
+        required={params.get("kind") === "required"}
         categoryId={params.get("categoryId") || ""}
         keyword={params.get("q") || ""}
       />
@@ -223,15 +249,18 @@ export function CourseList() {
 }
 
 function CourseNavigation({
+  required,
   library,
   categoryId,
   keyword,
 }: {
   library: boolean
+  required: boolean
   categoryId: string
   keyword: string
 }) {
   const [state, setState] = useState("")
+  const [kind, setKind] = useState(required ? "required" : "")
   const categories = useResource<{ id: number; name: string }[]>(
     "/courses/categories"
   )
@@ -287,7 +316,18 @@ function CourseNavigation({
               }
             />
           ) : (
-            <div className="pt-2 pb-3 md:py-0">
+            <div className="grid grid-cols-2 gap-2 pt-2 pb-3 md:py-0">
+              <CourseFilter
+                label="课程类型"
+                options={[
+                  { value: "", label: "全部类型" },
+                  { value: "required", label: "必修课程" },
+                  { value: "optional", label: "选修课程" },
+                ]}
+                value={kind}
+                onChange={setKind}
+                className="min-h-11 w-full md:min-h-9 md:w-34"
+              />
               <LearningStateSelect
                 value={state}
                 onChange={setState}
@@ -303,7 +343,7 @@ function CourseNavigation({
         {library ? (
           <Group group="library" categoryId={categoryId} keyword={keyword} />
         ) : (
-          <Group group="mine" state={state} />
+          <Group group="mine" state={state} kind={kind} />
         )}
       </LearnerSection>
     </>
