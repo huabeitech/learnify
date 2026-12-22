@@ -22,6 +22,7 @@ var Models = []any{
 	&CourseCategory{},
 	&CourseAssignment{}, &CourseAssignmentMember{},
 	&CourseDraft{},
+	&CourseScormPackage{}, &CourseScormProgress{},
 	&CourseChapter{}, &CourseEnrollment{}, &CourseChapterProgress{}, &CourseReadingPosition{},
 	&AIWorker{}, &AITask{}, &AITaskRun{}, &AITaskOperation{}, &AITaskEvent{}, &AIWorkspace{}, &AIWorkspaceFile{}, &AIWorkspaceState{}, &QuestionAsset{},
 	&PaperImport{}, &PaperImportSource{}, &PaperImportItem{},

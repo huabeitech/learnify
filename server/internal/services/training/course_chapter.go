@@ -71,6 +71,16 @@ func (s *Service) saveCourseChapters(
 				lesson.ID, lesson.SourceID = old.ID, old.SourceID
 			}
 		}
+		if node.Kind == enums.LessonKindScorm {
+			lesson.ScormRule = node.ScormRule
+			if node.ScormPackageID != 0 {
+				q := s.Q.CourseScormPackage
+				if _, e := q.Clauses(lock).Where(q.ID.Eq(node.ScormPackageID)).First(); e != nil {
+					return invalid("课件不存在或不属于本单位")
+				}
+				lesson.ScormPackageID = &node.ScormPackageID
+			}
+		}
 		if node.Kind == enums.LessonKindText {
 			lesson.ContentHTML = ptr(node.Content)
 		}

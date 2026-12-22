@@ -2,6 +2,8 @@ package http
 
 import (
 	"io"
+	"learnify/server/internal/config"
+	"learnify/server/internal/pkg/scorm"
 	"net/http"
 
 	"learnify/server/internal/http/handler/admin"
@@ -272,6 +274,32 @@ func NewRouter() http.Handler {
 		orgProtected.POST("/training/courses/:id/publish", handle(training.PublishCourse))
 		orgProtected.DELETE("/training/courses/:id/draft", handle(training.DiscardCourseDraft))
 		orgProtected.GET("/training/course-covers/:id", handle(training.CourseCover))
+		orgProtected.GET("/training/scorm-options", handle(training.ScormOptions))
+		if config.Scorm().PlayerOrigin != "" {
+			orgProtected.POST("/training/course-scorm-packages", handle(training.UploadScorm))
+			orgProtected.GET("/training/course-scorm-packages/:id", handle(training.ScormPackage))
+			orgProtected.GET(
+				"/training/course-scorm-packages/:id/source",
+				handle(training.ScormPackage),
+			)
+			orgProtected.POST(
+				"/training/course-scorm-packages/:id/retry",
+				handle(training.ScormPackage),
+			)
+			orgProtected.POST(
+				"/training/course-scorm-packages/:id/preview",
+				handle(training.LaunchScorm),
+			)
+			courseLearning.POST(
+				"/learning/:id/chapters/:chapter/scorm/launch",
+				handle(training.LaunchScorm),
+			)
+			courseLearning.PUT(
+				"/learning/:id/chapters/:chapter/scorm/progress",
+				middleware.BodyLimit(3<<20),
+				handle(training.SaveScorm),
+			)
+		}
 		orgProtected.POST("/training/course-documents", handle(training.UploadCourseDocument))
 		orgProtected.GET("/training/course-documents/:id", handle(training.CourseDocument))
 		orgProtected.POST(
@@ -322,5 +350,5 @@ func NewRouter() http.Handler {
 		orgProtected.PUT("/roles/:id/permissions", handle(auth.UpdateRolePermissions))
 		orgProtected.GET("/permissions", handle(auth.ListPermissions))
 	}
-	return router
+	return scorm.WithPlayer(router, config.Scorm().PlayerOrigin)
 }

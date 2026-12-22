@@ -53,6 +53,11 @@ func run(path string) error {
 		go scheduler.RunImports(ctx, db)
 		go scheduler.RunAgentCleanup(ctx, db)
 		go scheduler.RunExams(ctx, db)
+		if cfg.Scorm.PlayerOrigin != "" {
+			for range cfg.Scorm.Workers {
+				go scheduler.RunScorm(ctx, db)
+			}
+		}
 	}
 	result := make(chan error, 1)
 	go func() { result <- srv.ListenAndServe() }()

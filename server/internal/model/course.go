@@ -67,9 +67,11 @@ type CourseChapter struct {
 	CourseID            uint64  `gorm:"not null;uniqueIndex:uk_course_chapter_position"`               // 课程ID
 	IsDraft             bool    `gorm:"not null;default:false;uniqueIndex:uk_course_chapter_position"` // 是否为草稿章节
 	SourceID            *uint64 // 草稿对应的原章节ID，发布时沿用该ID
-	Position            int     `gorm:"not null;uniqueIndex:uk_course_chapter_position"`                 // 章节顺序
-	Title               string  `gorm:"not null"`                                                        // 章节标题
-	Kind                string  `gorm:"not null;check:course_chapter_kind_check,kind IN ('text','pdf')"` // 章节类型
+	Position            int     `gorm:"not null;uniqueIndex:uk_course_chapter_position"`                      // 章节顺序
+	Title               string  `gorm:"not null"`                                                             // 章节标题
+	Kind                string  `gorm:"not null;check:ck_course_chapter_kind,kind IN ('text','pdf','scorm')"` // 章节类型
+	ScormPackageID      *uint64 `gorm:"index"`                                                                // 课件包 ID
+	ScormRule           string  // 课件完成条件
 	RequiredSeconds     *int    // 最低学习时长（秒），为空时继承课程设置
 	ContentHTML         *string // 图文章节正文
 	AttachmentID        *uint64 `gorm:"index"` // 源文件附件ID

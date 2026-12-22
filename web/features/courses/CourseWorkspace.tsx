@@ -1,5 +1,6 @@
 import { useRef, useState } from "react"
-import { Eye, FileText, Files, PanelLeft, Upload } from "lucide-react"
+import { ScormEditor } from "./scorm/ScormEditor"
+import { Package, Eye, FileText, Files, PanelLeft, Upload } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { Field, FieldLabel, FieldError } from "@/components/ui/field"
 import { Input } from "@/components/ui/input"
@@ -29,6 +30,8 @@ export function CourseWorkspace({
   onSelect,
   onRename,
   onText,
+  onScorm,
+  scormLimit,
   onUpload,
   onRemove,
   onReorder,
@@ -46,6 +49,8 @@ export function CourseWorkspace({
   busy: boolean
   onSelect: (key: string) => void
   onRename: (key: string) => void
+  onScorm: () => void
+  scormLimit: number
   onText: () => void
   onUpload: (file: File, replace: boolean) => void
   onRemove: (lesson: EditableLesson) => void
@@ -92,9 +97,19 @@ export function CourseWorkspace({
     return (
       <div className="flex min-h-0 flex-1 overflow-auto p-5">
         {input}
-        <div className="m-auto w-full max-w-xl text-center">
+        <div
+          className={cn(
+            "m-auto w-full text-center",
+            scormLimit ? "max-w-3xl" : "max-w-xl"
+          )}
+        >
           <h3 className="mb-6 text-xl font-semibold">添加第一章</h3>
-          <div className="grid gap-3 sm:grid-cols-2 sm:gap-5">
+          <div
+            className={cn(
+              "grid gap-3 sm:gap-5",
+              scormLimit ? "sm:grid-cols-3" : "sm:grid-cols-2"
+            )}
+          >
             <Button
               id="course-add-lesson"
               variant="outline"
@@ -119,6 +134,19 @@ export function CourseWorkspace({
                 PDF 或 DOCX，最大 10 MiB
               </span>
             </Button>
+            {scormLimit > 0 && (
+              <Button
+                variant="outline"
+                onClick={onScorm}
+                className="h-auto flex-col gap-2 px-3 py-6 hover:border-primary hover:bg-[var(--nav-selected-bg)] sm:py-10"
+              >
+                <Package className="mb-2 size-7 text-[var(--nav-selected-text)]" />
+                <span className="text-base font-semibold">SCORM 课件</span>
+                <span className="text-sm font-normal text-muted-foreground">
+                  导入 1.2 或 2004 课件包
+                </span>
+              </Button>
+            )}
           </div>
         </div>
       </div>
@@ -143,6 +171,14 @@ export function CourseWorkspace({
         setOpen(false)
         onRemove(item)
       }}
+      onScorm={
+        scormLimit
+          ? () => {
+              setOpen(false)
+              onScorm()
+            }
+          : undefined
+      }
       onText={() => {
         setOpen(false)
         onText()
@@ -194,6 +230,7 @@ export function CourseWorkspace({
             showLabel
             disabled={busy}
             onText={onText}
+            onScorm={scormLimit ? onScorm : undefined}
             onDocument={() => pick()}
           />
           <Sheet open={open} onOpenChange={setOpen}>
@@ -222,14 +259,23 @@ export function CourseWorkspace({
           className="min-h-0 min-w-0 overflow-auto overscroll-contain"
         >
           <div className="flex min-h-full w-full flex-col gap-3 p-3 md:gap-5 md:p-4">
-            <div className="flex items-center justify-between gap-1">
+            <div className="flex flex-wrap items-center justify-between gap-1">
               <div
                 role="group"
                 aria-label="章节类型"
                 className="flex gap-1 rounded-md bg-muted p-1"
               >
-                {([LessonKind.Text, LessonKind.PDF] as const).map((kind) => {
-                  const Icon = kind === LessonKind.Text ? FileText : Files
+                {[
+                  LessonKind.Text,
+                  LessonKind.PDF,
+                  ...(scormLimit ? [LessonKind.Scorm] : []),
+                ].map((kind) => {
+                  const Icon =
+                    kind === LessonKind.Scorm
+                      ? Package
+                      : kind === LessonKind.Text
+                        ? FileText
+                        : Files
                   return (
                     <Button
                       key={kind}
@@ -244,7 +290,11 @@ export function CourseWorkspace({
                       )}
                     >
                       <Icon />
-                      {kind === LessonKind.Text ? "图文" : "文档"}
+                      {kind === LessonKind.Scorm
+                        ? "SCORM"
+                        : kind === LessonKind.Text
+                          ? "图文"
+                          : "文档"}
                     </Button>
                   )
                 })}
@@ -261,7 +311,8 @@ export function CourseWorkspace({
             <div
               className={cn(
                 "grid min-w-0 items-start gap-3 md:gap-5",
-                defaultSeconds !== undefined &&
+                node.kind !== LessonKind.Scorm &&
+                  defaultSeconds !== undefined &&
                   "md:grid-cols-[minmax(0,1fr)_14rem]"
               )}
             >
@@ -290,36 +341,46 @@ export function CourseWorkspace({
                   {titleError}
                 </FieldError>
               </Field>
-              {defaultSeconds !== undefined && (
-                <Field>
-                  <div className="flex items-center justify-between gap-2">
-                    <FieldLabel htmlFor="chapter-duration">
-                      本章学习时长
-                    </FieldLabel>
-                    {node.requiredSeconds === undefined ? (
-                      <span className="text-xs text-muted-foreground">
-                        继承课程默认值
-                      </span>
-                    ) : (
-                      <Button
-                        type="button"
-                        variant="link"
-                        className="relative h-5 px-0 text-xs max-md:after:absolute max-md:after:inset-x-0 max-md:after:-inset-y-2"
-                        onClick={() => onEdit({ requiredSeconds: undefined })}
-                      >
-                        恢复默认
-                      </Button>
-                    )}
-                  </div>
-                  <DurationInput
-                    id="chapter-duration"
-                    value={node.requiredSeconds ?? defaultSeconds}
-                    onChange={(requiredSeconds) => onEdit({ requiredSeconds })}
-                  />
-                </Field>
-              )}
+              {node.kind !== LessonKind.Scorm &&
+                defaultSeconds !== undefined && (
+                  <Field>
+                    <div className="flex items-center justify-between gap-2">
+                      <FieldLabel htmlFor="chapter-duration">
+                        本章学习时长
+                      </FieldLabel>
+                      {node.requiredSeconds === undefined ? (
+                        <span className="text-xs text-muted-foreground">
+                          继承课程默认值
+                        </span>
+                      ) : (
+                        <Button
+                          type="button"
+                          variant="link"
+                          className="relative h-5 px-0 text-xs max-md:after:absolute max-md:after:inset-x-0 max-md:after:-inset-y-2"
+                          onClick={() => onEdit({ requiredSeconds: undefined })}
+                        >
+                          恢复默认
+                        </Button>
+                      )}
+                    </div>
+                    <DurationInput
+                      id="chapter-duration"
+                      value={node.requiredSeconds ?? defaultSeconds}
+                      onChange={(requiredSeconds) =>
+                        onEdit({ requiredSeconds })
+                      }
+                    />
+                  </Field>
+                )}
             </div>
-            {isDocument ? (
+            {node.kind === LessonKind.Scorm ? (
+              <ScormEditor
+                limit={scormLimit}
+                node={node}
+                onEdit={onEdit}
+                issue={pdfError}
+              />
+            ) : isDocument ? (
               <Field
                 className="flex-1"
                 data-invalid={!!pdfError || undefined}

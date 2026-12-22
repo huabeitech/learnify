@@ -99,8 +99,11 @@ type ReadingPosition struct {
 }
 
 type CourseLesson struct {
-	RequiredSeconds *int `json:"requiredSeconds"`
-	Locked          bool `json:"locked,omitempty"`
+	Scorm           *ScormPackage `json:"scorm,omitempty"`
+	ScormRule       string        `json:"scormRule,omitempty"`
+	ScormResults    []ScormResult `json:"scormResults,omitempty"`
+	RequiredSeconds *int          `json:"requiredSeconds"`
+	Locked          bool          `json:"locked,omitempty"`
 	ChapterProgress
 
 	ConvertStatus string           `json:"convertStatus,omitempty"`
@@ -131,7 +134,9 @@ type CourseDraftInput struct {
 }
 
 type CourseLessonInput struct {
-	RequiredSeconds *int `json:"requiredSeconds"`
+	ScormPackageID  uint64 `json:"scormPackageId"`
+	ScormRule       string `json:"scormRule"`
+	RequiredSeconds *int   `json:"requiredSeconds"`
 
 	ID           uint64           `json:"id"`
 	Title        string           `json:"title"`

@@ -1,8 +1,10 @@
 package config
 
 import (
+	"encoding/base64"
 	"errors"
 	"fmt"
+	"net/url"
 	"os"
 	"path/filepath"
 
@@ -15,7 +17,16 @@ import (
 	"github.com/subosito/gotenv"
 )
 
+type ScormConfig struct {
+	TokenKey     string `yaml:"tokenKey"     json:"-"`
+	PlayerOrigin string `yaml:"playerOrigin"`
+	MaxUploadMB  int64  `yaml:"maxUploadMB"`
+	MaxExtractMB int64  `yaml:"maxExtractMB"`
+	MaxFiles     int    `yaml:"maxFiles"`
+	Workers      int    `yaml:"workers"`
+}
 type Config struct {
+	Scorm   ScormConfig    `yaml:"scorm"`
 	Agent   AgentConfig    `yaml:"agent"`
 	Storage StorageConfig  `yaml:"storage"`
 	AppEnv  string         `yaml:"appEnv"`
@@ -108,6 +119,9 @@ func Load(path string) (Config, error) {
 		return Config{}, err
 	}
 
+	if err := cfg.Scorm.validate(); err != nil {
+		return Config{}, err
+	}
 	cfg.Agent = cfg.Agent.Limits()
 	return cfg, nil
 }
@@ -145,6 +159,12 @@ func loadDotEnv(configPath string) {
 }
 
 func bindConfigDefaults(v *viper.Viper) {
+	v.SetDefault("scorm.playerOrigin", "")
+	v.SetDefault("scorm.tokenKey", "")
+	v.SetDefault("scorm.maxUploadMB", 500)
+	v.SetDefault("scorm.maxExtractMB", 2048)
+	v.SetDefault("scorm.maxFiles", 10000)
+	v.SetDefault("scorm.workers", 2)
 	v.SetDefault("storage.provider", "local")
 	v.SetDefault("storage.local.dir", "data/attachments")
 	v.SetDefault("storage.oss.accessId", "")
@@ -175,6 +195,12 @@ func bindConfigDefaults(v *viper.Viper) {
 }
 
 func bindEnvironmentVariables(v *viper.Viper) {
+	_ = v.BindEnv("scorm.playerOrigin", "SCORM_PLAYER_ORIGIN")
+	_ = v.BindEnv("scorm.tokenKey", "SCORM_TOKEN_KEY")
+	_ = v.BindEnv("scorm.maxUploadMB", "SCORM_MAX_UPLOAD_MB")
+	_ = v.BindEnv("scorm.maxExtractMB", "SCORM_MAX_EXTRACT_MB")
+	_ = v.BindEnv("scorm.maxFiles", "SCORM_MAX_FILES")
+	_ = v.BindEnv("scorm.workers", "SCORM_WORKERS")
 	_ = v.BindEnv("storage.provider", "STORAGE_PROVIDER")
 	_ = v.BindEnv("storage.local.dir", "STORAGE_LOCAL_DIR", "ATTACHMENT_DIR")
 	_ = v.BindEnv("storage.oss.accessId", "STORAGE_OSS_ACCESS_ID")
@@ -202,4 +228,47 @@ func bindEnvironmentVariables(v *viper.Viper) {
 	_ = v.BindEnv("auth.sessionTTLHours", "AUTH_SESSION_TTL_HOURS")
 	_ = v.BindEnv("auth.externalLoginOrigin", "AUTH_EXTERNAL_LOGIN_ORIGIN")
 	_ = v.BindEnv("auth.externalLoginKey", "AUTH_EXTERNAL_LOGIN_KEY")
+}
+
+func (s *ScormConfig) validate() error {
+	s.PlayerOrigin = strings.ToLower(strings.TrimSuffix(strings.TrimSpace(s.PlayerOrigin), "/"))
+	if s.PlayerOrigin == "" {
+		return nil
+	}
+	u, err := url.Parse(s.PlayerOrigin)
+	if err != nil || u.Hostname() == "" || u.User != nil ||
+		u.Scheme+"://"+u.Host != s.PlayerOrigin ||
+		(u.Scheme != "https" && !(u.Scheme == "http" && (u.Hostname() == "localhost" || strings.HasSuffix(u.Hostname(), ".localhost") || u.Hostname() == "127.0.0.1"))) ||
+		strings.ContainsAny(u.Host, "*;") {
+		return errors.New("SCORM_PLAYER_ORIGIN 必须为独立的 HTTPS 域名，本地调试可用 localhost")
+	}
+	if u.Port() == "443" && u.Scheme == "https" || u.Port() == "80" && u.Scheme == "http" {
+		s.PlayerOrigin = u.Scheme + "://" + u.Hostname()
+	}
+	if _, err := s.TokenKeyBytes(); err != nil {
+		return err
+	}
+	if s.MaxUploadMB < 1 || s.MaxUploadMB > 16384 || s.MaxExtractMB < 1 || s.MaxExtractMB > 65536 ||
+		s.MaxFiles < 1 ||
+		s.MaxFiles > 100000 ||
+		s.Workers < 1 ||
+		s.Workers > 16 {
+		return errors.New("SCORM 资源限制或并发数无效")
+	}
+	return nil
+}
+
+func (s ScormConfig) TokenKeyBytes() ([]byte, error) {
+	key, err := base64.StdEncoding.Strict().DecodeString(strings.TrimSpace(s.TokenKey))
+	if err != nil || len(key) != 32 {
+		return nil, errors.New("SCORM_TOKEN_KEY 必须是经 Base64 编码的 32 字节密钥")
+	}
+	return key, nil
+}
+
+func Scorm() ScormConfig {
+	if current == nil {
+		return ScormConfig{}
+	}
+	return current.Scorm
 }

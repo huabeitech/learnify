@@ -106,7 +106,11 @@ export function StudyBar({
         last = activity = Date.now()
       }
     }
-    void request(url + "/open", { method: "POST" })
+    void (
+      lesson.kind === "scorm"
+        ? Promise.resolve()
+        : request(url + "/open", { method: "POST" })
+    )
       .then(() => {
         if (disposed) return
         opened = true
@@ -128,6 +132,7 @@ export function StudyBar({
         void send()
     }, 1000)
     const events = [
+      "scorm-activity",
       "pointerdown",
       "pointermove",
       "keydown",
@@ -154,6 +159,7 @@ export function StudyBar({
     ready,
     done,
     lesson.studySeconds,
+    lesson.kind,
     required,
     onRefresh,
     onGo,
@@ -163,7 +169,7 @@ export function StudyBar({
     <div
       className={cn(
         "flex shrink-0 flex-wrap items-center justify-between gap-3 border-t bg-background py-4 text-sm",
-        lesson.kind === "pdf" ? "px-4 md:px-8" : "mt-6"
+        lesson.kind !== "text" ? "px-4 md:px-8" : "mt-6"
       )}
     >
       <div
@@ -230,6 +236,12 @@ export function StudyBar({
             返回我的课程
           </Link>
         )
+      ) : lesson.kind === "scorm" ? (
+        <span className="text-xs text-muted-foreground">
+          {lesson.scormRule === "passed"
+            ? "课件考核通过后自动完成"
+            : "学完课件后自动完成"}
+        </span>
       ) : required ? (
         <span className="text-xs text-muted-foreground tabular-nums">
           {seconds >= required

@@ -31,6 +31,8 @@ func newCourseChapter(db *gorm.DB, opts ...gen.DOOption) courseChapter {
 	_courseChapter.Position = field.NewInt(tableName, "position")
 	_courseChapter.Title = field.NewString(tableName, "title")
 	_courseChapter.Kind = field.NewString(tableName, "kind")
+	_courseChapter.ScormPackageID = field.NewUint64(tableName, "scorm_package_id")
+	_courseChapter.ScormRule = field.NewString(tableName, "scorm_rule")
 	_courseChapter.RequiredSeconds = field.NewInt(tableName, "required_seconds")
 	_courseChapter.ContentHTML = field.NewString(tableName, "content_html")
 	_courseChapter.AttachmentID = field.NewUint64(tableName, "attachment_id")
@@ -55,6 +57,8 @@ type courseChapter struct {
 	Position            field.Int
 	Title               field.String
 	Kind                field.String
+	ScormPackageID      field.Uint64
+	ScormRule           field.String
 	RequiredSeconds     field.Int
 	ContentHTML         field.String
 	AttachmentID        field.Uint64
@@ -85,6 +89,8 @@ func (c *courseChapter) updateTableName(table string) *courseChapter {
 	c.Position = field.NewInt(table, "position")
 	c.Title = field.NewString(table, "title")
 	c.Kind = field.NewString(table, "kind")
+	c.ScormPackageID = field.NewUint64(table, "scorm_package_id")
+	c.ScormRule = field.NewString(table, "scorm_rule")
 	c.RequiredSeconds = field.NewInt(table, "required_seconds")
 	c.ContentHTML = field.NewString(table, "content_html")
 	c.AttachmentID = field.NewUint64(table, "attachment_id")
@@ -107,7 +113,7 @@ func (c *courseChapter) GetFieldByName(fieldName string) (field.OrderExpr, bool)
 }
 
 func (c *courseChapter) fillFieldMap() {
-	c.fieldMap = make(map[string]field.Expr, 14)
+	c.fieldMap = make(map[string]field.Expr, 16)
 	c.fieldMap["id"] = c.ID
 	c.fieldMap["organization_id"] = c.OrganizationID
 	c.fieldMap["course_id"] = c.CourseID
@@ -116,6 +122,8 @@ func (c *courseChapter) fillFieldMap() {
 	c.fieldMap["position"] = c.Position
 	c.fieldMap["title"] = c.Title
 	c.fieldMap["kind"] = c.Kind
+	c.fieldMap["scorm_package_id"] = c.ScormPackageID
+	c.fieldMap["scorm_rule"] = c.ScormRule
 	c.fieldMap["required_seconds"] = c.RequiredSeconds
 	c.fieldMap["content_html"] = c.ContentHTML
 	c.fieldMap["attachment_id"] = c.AttachmentID

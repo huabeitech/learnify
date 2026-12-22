@@ -1,11 +1,13 @@
 "use client"
 
+import { ScormPlayer } from "./scorm/ScormPlayer"
 import { ProgressMeter } from "./LearningProgress"
 import { StudyBar } from "./CourseStudy"
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react"
 import {
   CheckCircle2,
   Lock,
+  Package,
   ArrowUp,
   ChevronDown,
   ChevronLeft,
@@ -101,6 +103,12 @@ function Directory({
             <span className="min-w-0 flex-1 leading-5 break-words">
               {lesson.title}
             </span>
+            {lesson.kind === LessonKind.Scorm && (
+              <Package
+                className="mt-0.5 size-3.5 shrink-0"
+                aria-label="SCORM 课件"
+              />
+            )}
             {lesson.kind === LessonKind.PDF && (
               <FileText
                 aria-label="文档章节"
@@ -281,8 +289,10 @@ export function CourseReader({
       window.removeEventListener("resize", update)
     }
   }, [outline])
+  const flush = useRef<(() => Promise<boolean>) | null>(null)
   const go = useCallback(
-    (next: number) => {
+    async (next: number) => {
+      if (flush.current && !(await flush.current())) return
       setOpen(false)
       if (next === id) return
       setReady(undefined)
@@ -308,7 +318,8 @@ export function CourseReader({
         </main>
       </CourseReaderLayout>
     )
-  const pdf = lesson.kind === LessonKind.PDF
+  const ViewerIcon = lesson.kind === LessonKind.Scorm ? Package : FileText
+  const usesViewer = lesson.kind !== LessonKind.Text
   const directory = (
     <Directory
       showProgress={!!studyPath}
@@ -413,27 +424,30 @@ export function CourseReader({
           <div
             className={cn(
               "mx-auto grid min-w-0 items-start",
-              !pdf &&
+              !usesViewer &&
                 "max-w-[1184px] @7xl/reader:grid-cols-[minmax(0,1fr)_208px]"
             )}
           >
             <article
               className={cn(
                 "mx-auto w-full min-w-0",
-                pdf
+                usesViewer
                   ? "flex h-[calc(var(--course-viewport-height)-var(--course-header-height))] flex-col"
                   : "max-w-[52rem] px-5 pt-8 pb-12 @3xl/reader:px-10 @3xl/reader:pt-12 @3xl/reader:pb-16 @7xl/reader:px-12"
               )}
             >
               <header
-                className={
-                  pdf
+                className={cn(
+                  usesViewer
                     ? "flex shrink-0 items-center gap-3 border-b px-4 py-3 @5xl/reader:px-10"
-                    : "mb-8"
-                }
+                    : "mb-8",
+                  embedded &&
+                    lesson.kind === LessonKind.Scorm &&
+                    "pr-16 @5xl/reader:pr-16"
+                )}
               >
-                {pdf && (
-                  <FileText
+                {usesViewer && (
+                  <ViewerIcon
                     aria-hidden
                     className="size-5 shrink-0 text-muted-foreground"
                   />
@@ -443,16 +457,16 @@ export function CourseReader({
                   tabIndex={-1}
                   className={cn(
                     "font-semibold tracking-tight outline-none",
-                    pdf
+                    usesViewer
                       ? "truncate text-base"
                       : "text-2xl leading-snug text-balance break-words @3xl/reader:text-[28px]"
                   )}
-                  title={pdf ? lesson.title : undefined}
+                  title={usesViewer ? lesson.title : undefined}
                 >
                   {lesson.title}
                 </h1>
               </header>
-              {!pdf && outline.length > 0 && (
+              {!usesViewer && outline.length > 0 && (
                 <Collapsible
                   key={`toc-${id}`}
                   className="mb-7 border-y py-2 @7xl/reader:hidden"
@@ -483,19 +497,30 @@ export function CourseReader({
                   </CollapsibleContent>
                 </Collapsible>
               )}
-              <LessonPreview
-                key={`lesson-${id}`}
-                lesson={lesson}
-                onOpen={studyPath ? setReady : undefined}
-                pdfUrl={pdfUrl?.(lesson.id)}
-                position={positions[lesson.id] ?? lesson.position}
-                onPosition={(next) =>
-                  setPositions((old) => ({ ...old, [lesson.id]: next }))
-                }
-                reading
-                frameRef={contentFrame}
-                onOutlineChange={setOutline}
-              />
+              {lesson.kind === LessonKind.Scorm ? (
+                <ScormPlayer
+                  key={`scorm-${id}`}
+                  path={studyPath}
+                  lesson={lesson}
+                  onRefresh={refreshStudy}
+                  onReady={setReady}
+                  flush={flush}
+                />
+              ) : (
+                <LessonPreview
+                  key={`lesson-${id}`}
+                  lesson={lesson}
+                  onOpen={studyPath ? setReady : undefined}
+                  pdfUrl={pdfUrl?.(lesson.id)}
+                  position={positions[lesson.id] ?? lesson.position}
+                  onPosition={(next) =>
+                    setPositions((old) => ({ ...old, [lesson.id]: next }))
+                  }
+                  reading
+                  frameRef={contentFrame}
+                  onOutlineChange={setOutline}
+                />
+              )}
               {studyPath && (
                 <StudyBar
                   finalExam={settings?.finalExam}
@@ -504,6 +529,7 @@ export function CourseReader({
                   lesson={lesson}
                   ready={ready === lesson.id}
                   required={
+                    lesson.kind !== LessonKind.Scorm &&
                     settings?.completionMode === "duration"
                       ? (lesson.requiredSeconds ??
                         settings.defaultRequiredSeconds)
@@ -521,7 +547,7 @@ export function CourseReader({
                 />
               )}
             </article>
-            {!pdf && outline.length > 0 && (
+            {!usesViewer && outline.length > 0 && (
               <aside
                 aria-label="本章导航"
                 className="sticky top-[calc(var(--course-header-height)+2rem)] hidden h-[calc(var(--course-viewport-height)-var(--course-header-height)-8rem)] min-w-0 flex-col pt-1 pr-6 @7xl/reader:flex"

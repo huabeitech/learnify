@@ -1,6 +1,7 @@
 package config
 
 import (
+	"encoding/base64"
 	"os"
 	"path/filepath"
 	"testing"
@@ -134,5 +135,36 @@ func TestAgentLimits(t *testing.T) {
 	}
 	if cfg.Agent.MaxTokens != 12500 || cfg.Agent.MaxMinutes != 45 || cfg.Agent.WorkspaceMiB != 64 {
 		t.Fatal(cfg.Agent)
+	}
+}
+
+func TestScormOptions(t *testing.T) {
+	t.Setenv("ENV_FILE", "/dev/null")
+	t.Setenv("SCORM_PLAYER_ORIGIN", "")
+	t.Setenv("SCORM_TOKEN_KEY", "")
+	cfg, err := Load("")
+	if err != nil || cfg.Scorm.PlayerOrigin != "" {
+		t.Fatal("unexpected SCORM activation", err)
+	}
+	t.Setenv("SCORM_PLAYER_ORIGIN", "https://player.example/")
+	for _, key := range []string{"", "invalid!", base64.StdEncoding.EncodeToString(make([]byte, 16))} {
+		t.Setenv("SCORM_TOKEN_KEY", key)
+		if _, err := Load(""); err == nil {
+			t.Error("accepted invalid SCORM key")
+		}
+	}
+	t.Setenv("SCORM_TOKEN_KEY", base64.StdEncoding.EncodeToString(make([]byte, 32)))
+	t.Setenv("SCORM_MAX_UPLOAD_MB", "200")
+	cfg, err = Load("")
+	if err != nil || cfg.Scorm.PlayerOrigin != "https://player.example" ||
+		cfg.Scorm.MaxUploadMB != 200 ||
+		cfg.Scorm.Workers != 2 {
+		t.Fatal("unexpected SCORM config", err)
+	}
+	for _, v := range []string{"http://player.example", "https://player.example/path", "https://*.example", "https://user@player.example"} {
+		t.Setenv("SCORM_PLAYER_ORIGIN", v)
+		if _, err = Load(""); err == nil {
+			t.Error(v)
+		}
 	}
 }
