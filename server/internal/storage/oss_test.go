@@ -1,6 +1,7 @@
 package storage
 
 import (
+	"bytes"
 	"errors"
 	"io"
 	"io/fs"
@@ -10,6 +11,7 @@ import (
 	"strings"
 	"sync"
 	"testing"
+	"time"
 
 	"learnify/server/internal/config"
 )
@@ -49,7 +51,7 @@ func TestOSSStorageWithExistingLocalFiles(t *testing.T) {
 				_, _ = io.WriteString(w, "<Error><Code>NoSuchKey</Code></Error>")
 				return
 			}
-			_, _ = w.Write(data)
+			http.ServeContent(w, r, "object", time.Time{}, bytes.NewReader(data))
 		case http.MethodDelete:
 			delete(objects, r.URL.Path)
 			w.WriteHeader(http.StatusNoContent)
@@ -106,6 +108,22 @@ func TestOSSStorageWithExistingLocalFiles(t *testing.T) {
 	}
 	assertContent(existing, "local file")
 	assertContent(uploaded, "OSS file")
+	for _, location := range []Location{uploaded, existing} {
+		file, err := location.OpenSeekable(ctx)
+		if err != nil {
+			t.Fatal(err)
+		}
+		size, err := file.Seek(-4, io.SeekEnd)
+		if err != nil || size < 1 {
+			t.Fatalf("seek: %v %v", size, err)
+		}
+		b := make([]byte, 4)
+		_, err = io.ReadFull(file, b)
+		file.Close()
+		if err != nil || string(b) != "file" {
+			t.Fatalf("range: %s %v", b, err)
+		}
+	}
 	remote, e := Reserve(
 		UploadOptions{Purpose: AgentWorkspace, OrganizationID: 1, Extension: "png"},
 	)

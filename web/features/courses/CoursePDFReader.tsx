@@ -12,7 +12,8 @@ import {
   PopoverContent,
   PopoverTrigger,
 } from "@/components/ui/popover"
-import { request } from "@/api/client"
+import { chunkSize, openPDF } from "./pdf-range"
+import { ApiError, request, errorMessage } from "@/api/client"
 import type { ReadingPosition } from "./api"
 import {
   Ellipsis,
@@ -41,6 +42,9 @@ pdfjs.GlobalWorkerOptions.workerSrc = new URL(
 
 const assets = `/pdfjs/${pdfjs.version}/`
 const options = {
+  disableAutoFetch: true,
+  disableStream: true,
+  rangeChunkSize: chunkSize,
   cMapUrl: assets + "cmaps/",
   iccUrl: assets + "iccs/",
   standardFontDataUrl: assets + "standard_fonts/",
@@ -153,6 +157,27 @@ export default function CoursePDFReader({
   attachmentId?: number
 }) {
   const reading = Boolean(download)
+  const [file, setFile] = useState<Awaited<ReturnType<typeof openPDF>>>()
+  const [failure, setFailure] = useState<{ message: string; stale: boolean }>()
+  useEffect(() => {
+    if (!reading) return
+    const controller = new AbortController()
+    const fail = (error: unknown) => {
+      if (controller.signal.aborted) return
+      setFailure({
+        message: errorMessage(error, "文档加载失败，请重试"),
+        stale:
+          error instanceof ApiError && [404, 412].includes(error.status ?? 0),
+      })
+      controller.abort()
+    }
+    void openPDF(url, controller, fail)
+      .then((data) => {
+        if (!controller.signal.aborted) setFile(data)
+      })
+      .catch(fail)
+    return () => controller.abort()
+  }, [url, reading])
   const compact = useIsMobile(1023)
   const viewport = useRef<HTMLDivElement>(null)
   const pages = useRef<HTMLDivElement>(null)
@@ -318,6 +343,14 @@ export default function CoursePDFReader({
     setDraftPage(null)
   }
 
+  if (failure?.stale && positionURL)
+    return (
+      <div role="alert" className="grid justify-items-center gap-3 p-6">
+        课程内容已更新，请刷新目录查看最新章节。
+        <Button onClick={() => window.location.reload()}>刷新目录</Button>
+      </div>
+    )
+  if (failure) return <ReadError error={failure.message} retry={retry} />
   const narrow = availableWidth < 440
   const small = availableWidth < 340
   const zoomControl = (
@@ -401,7 +434,8 @@ export default function CoursePDFReader({
             </p>
           ) : (
             <Document
-              file={url}
+              file={reading ? (file ?? null) : url}
+              noData={<CoursePDFLoading />}
               options={options}
               suspense={false}
               onLoadSuccess={(doc) => {

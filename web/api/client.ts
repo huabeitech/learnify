@@ -92,17 +92,26 @@ function handleUnauthorized(token: string | null) {
   }
 }
 
-export async function requestDownload(path: string, timeout = 10_000) {
+export async function requestFile(
+  path: string,
+  init: RequestInit,
+  timeout: number
+) {
   const { response, token } = await requestResponse(
     path,
-    { redirect: "error", cache: "no-store" },
+    { ...init, redirect: "error" },
     timeout
   )
   if (response.status === 401) handleUnauthorized(token)
-  if (!response.ok) {
+  if (!response.ok && response.status !== 304) {
     const body = await response.json().catch(() => null)
     throw new ApiError(body?.message || "下载失败，请重试", response.status)
   }
+  return response
+}
+
+export async function requestDownload(path: string, timeout = 10_000) {
+  const response = await requestFile(path, { cache: "no-store" }, timeout)
   return response.blob()
 }
 

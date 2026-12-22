@@ -2,7 +2,9 @@ package training
 
 import (
 	"bytes"
+	"crypto/sha256"
 	"encoding/json"
+	"fmt"
 	"io"
 	"mime"
 	"net/http"
@@ -215,16 +217,26 @@ func CoursePDF(c *gin.Context) error {
 
 func streamCourseFile(c *gin.Context, file *model.Attachment) error {
 	location := storage.Location{Provider: file.StorageType, ObjectKey: file.ObjectKey}
-	content, err := location.Open(c.Request.Context())
+	content, err := location.OpenSeekable(c.Request.Context())
 	if err != nil {
 		return err
 	}
 	defer content.Close()
-	c.Writer.Header().Set("Cache-Control", "no-store")
-	c.Writer.Header().Set("X-Content-Type-Options", "nosniff")
-	c.Writer.Header().Set("Content-Disposition",
-		mime.FormatMediaType("attachment", map[string]string{"filename": file.Name}))
-	return httpx.Stream(c, http.StatusOK, file.ContentType, content)
+	h := c.Writer.Header()
+	h.Set("Cache-Control", "private, no-cache, must-revalidate")
+	h.Set("ETag", fmt.Sprintf(`"%x"`, sha256.Sum256([]byte(file.ObjectKey))))
+	h.Set("X-Content-Type-Options", "nosniff")
+	h.Set("Content-Type", file.ContentType)
+	h.Set(
+		"Content-Disposition",
+		mime.FormatMediaType("attachment", map[string]string{"filename": file.Name}),
+	)
+	// A single range covers PDF.js. Avoid unbounded seeks for multipart ranges.
+	if strings.Contains(c.GetHeader("Range"), ",") {
+		c.Request.Header.Del("Range")
+	}
+	http.ServeContent(c.Writer, c.Request, file.Name, time.Time{}, content)
+	return nil
 }
 
 func SetCourseListed(c *gin.Context) error {

@@ -21,6 +21,7 @@ const (
 type Store interface {
 	Write(ctx context.Context, key string, data []byte) error
 	Open(ctx context.Context, key string) (io.ReadCloser, error)
+	OpenSeekable(ctx context.Context, key string) (io.ReadSeekCloser, error)
 	Delete(ctx context.Context, key string) error
 }
 
@@ -117,7 +118,11 @@ func (l local) WriteStream(ctx context.Context, key string, src io.Reader, size 
 	}
 	return nil
 }
-func (l local) Open(_ context.Context, key string) (io.ReadCloser, error) {
+func (l local) Open(ctx context.Context, key string) (io.ReadCloser, error) {
+	return l.OpenSeekable(ctx, key)
+}
+
+func (l local) OpenSeekable(_ context.Context, key string) (io.ReadSeekCloser, error) {
 	if err := validateKey(key); err != nil {
 		return nil, err
 	}

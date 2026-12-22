@@ -108,3 +108,19 @@ func (s *ossStore) Stat(ctx context.Context, key string) (int64, error) {
 	}
 	return res.ContentLength, nil
 }
+
+func (l Location) OpenSeekable(ctx context.Context) (io.ReadSeekCloser, error) {
+	store, err := For(l.Provider)
+	if err != nil {
+		return nil, err
+	}
+	return store.OpenSeekable(ctx, l.ObjectKey)
+}
+
+// Direct mode opens an OSS range at the seek offset on the first read.
+func (s *ossStore) OpenSeekable(ctx context.Context, key string) (io.ReadSeekCloser, error) {
+	if err := validateKey(key); err != nil {
+		return nil, err
+	}
+	return s.client.OpenFile(ctx, s.bucket, key)
+}
