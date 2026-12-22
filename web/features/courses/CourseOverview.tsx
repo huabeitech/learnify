@@ -18,6 +18,7 @@ import type { CourseStats, Lesson, CourseDetail, Progress } from "./api"
 import { cleanIntroductionHtml } from "./course-introduction"
 import { CourseCover } from "./media"
 import { dueLabel, overdue } from "./assignment"
+import { FinalExamAction, FinalExamRow } from "./FinalExamAction"
 import { ProgressSummary } from "./LearningProgress"
 
 export type CourseOverviewData = Progress & {
@@ -105,20 +106,26 @@ export function CourseOverview({
               <h1 className="min-w-0 text-2xl leading-9 font-semibold wrap-anywhere max-md:py-1">
                 {data.title}
               </h1>
-              <Button
-                className="h-11 gap-2 px-3.5 md:h-9"
-                disabled={busy || !lessons.length}
-                onClick={onStart}
-              >
-                <Play aria-hidden />
-                {busy
-                  ? "正在打开…"
-                  : data.completedAt
-                    ? "查看课程"
-                    : data.startedAt
-                      ? "继续学习"
-                      : "开始学习"}
-              </Button>
+              {data.finalExam &&
+              data.finalExam.state !== "locked" &&
+              !data.completedAt ? (
+                <FinalExamAction exam={data.finalExam} />
+              ) : (
+                <Button
+                  className="h-11 gap-2 px-3.5 md:h-9"
+                  disabled={busy || !lessons.length}
+                  onClick={onStart}
+                >
+                  <Play aria-hidden />
+                  {busy
+                    ? "正在打开…"
+                    : data.completedAt
+                      ? "查看课程"
+                      : data.startedAt
+                        ? "继续学习"
+                        : "开始学习"}
+                </Button>
+              )}
             </div>
             {error && (
               <p role="alert" className="text-sm text-destructive">
@@ -268,6 +275,9 @@ export function CourseOverview({
               <p className="px-4 py-12 text-center text-sm text-muted-foreground">
                 暂无课程章节
               </p>
+            )}
+            {data.finalExam && (
+              <FinalExamRow exam={data.finalExam} review={onStart} />
             )}
           </TabsContent>
         </Tabs>

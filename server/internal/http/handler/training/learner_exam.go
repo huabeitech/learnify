@@ -22,7 +22,9 @@ func ExamRecords(c *gin.Context) error {
 		return httpx.NewError(httpx.CodeInvalidParam, "考试记录状态无效")
 	}
 	c.Header("Cache-Control", "no-store")
-	result, err := newTrainingService(c).ExamRecords(page, c.Query("keyword"), status)
+	result, err := newTrainingService(
+		c,
+	).ExamRecords(page, c.Query("keyword"), status, c.Query("source"))
 	if err != nil {
 		return err
 	}

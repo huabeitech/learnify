@@ -1,5 +1,5 @@
 import { cn } from "@/lib/utils"
-import type { Progress, Study } from "./api"
+import type { Progress } from "./api"
 import {
   Select,
   SelectContent,
@@ -12,6 +12,7 @@ const states = [
   { value: "", label: "全部状态" },
   { value: "pending", label: "未开始" },
   { value: "active", label: "学习中" },
+  { value: "exam", label: "待考核" },
   { value: "done", label: "已完成" },
 ]
 
@@ -76,16 +77,29 @@ export function duration(seconds = 0) {
   )
 }
 
-export function studyStatus(data: Study) {
+export const finalStates = {
+  locked: "未解锁",
+  pending: "待考核",
+  in_progress: "考核中",
+  grading: "待阅卷",
+  failed: "未通过",
+  exhausted: "次数用尽",
+  passed: "已通过",
+}
+export function studyStatus(data: Progress) {
+  if (data.finalExam && data.finalExam.state !== "locked" && !data.completedAt)
+    return finalStates[data.finalExam.state]
   return data.completedAt ? "已完成" : data.startedAt ? "学习中" : "未开始"
 }
 
 export function ProgressMeter({
   value,
   label = "课程学习进度",
+  complete = value >= 100,
 }: {
   value: number
   label?: string
+  complete?: boolean
 }) {
   return (
     <span
@@ -97,7 +111,7 @@ export function ProgressMeter({
       <span
         className={cn(
           "block h-full rounded-full transition-[width] motion-reduce:transition-none",
-          value >= 100 ? "bg-success" : "bg-primary"
+          complete ? "bg-success" : "bg-primary"
         )}
         style={{ width: value + "%" }}
       />
@@ -118,8 +132,8 @@ export function ProgressSummary({
     <div className="grid gap-2 text-sm tabular-nums">
       <div className="flex items-baseline justify-between gap-x-3">
         <span className="text-muted-foreground">
-          已完成 {data.completedChapterCount}/{data.chapterCount} 章
-          {inlineDuration && " · " + studyTime}
+          {data.finalExam ? "章节进度" : "已完成"} {data.completedChapterCount}/
+          {data.chapterCount} 章{inlineDuration && " · " + studyTime}
         </span>
         <span
           className={cn(
@@ -130,7 +144,7 @@ export function ProgressSummary({
           {value}%
         </span>
       </div>
-      <ProgressMeter value={value} />
+      <ProgressMeter value={value} complete={!!data.completedAt} />
       {!inlineDuration && (
         <span className="text-xs text-muted-foreground">{studyTime}</span>
       )}

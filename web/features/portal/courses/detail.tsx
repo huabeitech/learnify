@@ -47,7 +47,9 @@ function Overview({
   }, [path])
   const pathname = usePathname()
   const searchParams = useSearchParams()
-  const directory = searchParams.get("tab") === "directory"
+  const directory =
+    searchParams.get("tab") === "directory" ||
+    (!searchParams.has("tab") && !!data.finalExam)
   function changeSection(showDirectory: boolean) {
     const params = new URLSearchParams(searchParams)
     params.set("tab", showDirectory ? "directory" : "introduction")
@@ -100,6 +102,12 @@ function Overview({
 
 function Loaded({ path, preview, reading }: Props) {
   const res = useResource<Detail>(path)
+  const { reload } = res
+  useEffect(() => {
+    if (!res.data?.finalExam) return
+    window.addEventListener("focus", reload)
+    return () => window.removeEventListener("focus", reload)
+  }, [res.data?.finalExam, reload])
   useLearnerPageTitle(res.error ? undefined : res.data?.title)
   if (res.error || !res.data) {
     const feedback = res.error ? (

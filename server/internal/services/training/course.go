@@ -58,6 +58,9 @@ func (s *Service) DeleteCourse(courseID uint64) error {
 		if course.Status == model.CourseStatusListed {
 			return conflict("请先下架课程，再删除")
 		}
+		if err = tx.deleteFinalDraft(courseID); err != nil {
+			return err
+		}
 		l := tx.Q.CourseChapter
 		if _, err = l.Where(l.CourseID.Eq(courseID)).Delete(); err != nil {
 			return err

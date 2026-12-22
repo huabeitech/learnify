@@ -6,6 +6,8 @@ import (
 
 	"github.com/gin-gonic/gin"
 
+	"learnify/server/internal/http/middleware"
+	"learnify/server/internal/pkg/constant"
 	"learnify/server/internal/pkg/dto"
 	"learnify/server/internal/pkg/httpx"
 	"learnify/server/internal/pkg/httpx/params"
@@ -44,6 +46,19 @@ func CourseEnrollments(c *gin.Context) error {
 	if err != nil {
 		return err
 	}
+	if !courseScoresVisible(c) {
+		for i := range result.Items {
+			if x := result.Items[i].FinalExam; x != nil {
+				x.Score = nil
+			}
+		}
+	}
 	c.Header("Cache-Control", "private, no-store")
 	return httpx.WriteJSON(c, result)
+}
+
+func courseScoresVisible(c *gin.Context) bool {
+	user, _ := middleware.CurrentUser(c)
+	return constant.HasPermission(user.IsOrgAdmin, user.Permissions, "exam:results") ||
+		constant.HasPermission(user.IsOrgAdmin, user.Permissions, "exam:grade")
 }

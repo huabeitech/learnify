@@ -15,15 +15,16 @@ const (
 )
 
 type CourseContent struct {
-	Title                  string `gorm:"not null"` // 课程标题
-	Summary                string // 课程摘要
-	Introduction           string // 课程介绍
-	CoverURL               string // 封面地址
-	CoverStorageType       string // 封面存储类型
-	CoverObjectKey         string // 封面对象存储键
-	Sequential             bool   `gorm:"not null;default:false"`  // 是否按顺序学习
-	CompletionMode         string `gorm:"not null;default:manual"` // 章节完成方式
-	DefaultRequiredSeconds int    `gorm:"not null;default:300"`    // 默认章节最低学习时长（秒）
+	Title                  string  `gorm:"not null"` // 课程标题
+	Summary                string  // 课程摘要
+	Introduction           string  // 课程介绍
+	CoverURL               string  // 封面地址
+	CoverStorageType       string  // 封面存储类型
+	CoverObjectKey         string  // 封面对象存储键
+	Sequential             bool    `gorm:"not null;default:false"`  // 是否按顺序学习
+	CompletionMode         string  `gorm:"not null;default:manual"` // 章节完成方式
+	DefaultRequiredSeconds int     `gorm:"not null;default:300"`    // 默认章节最低学习时长（秒）
+	FinalExamID            *string `gorm:"type:uuid"`               // 结业考核ID，空表示无需考核
 }
 
 type Course struct {
@@ -84,6 +85,8 @@ type CourseEnrollment struct {
 	UserID              string     `gorm:"type:uuid;not null;index:idx_course_learning_owner;uniqueIndex:uk_course_enrollment_user_course"` // 学员ID
 	CourseID            uint64     `gorm:"not null;uniqueIndex:uk_course_enrollment_user_course"`                                           // 课程ID
 	StartedAt           *time.Time // 首次学习时间
+	ChaptersCompletedAt *time.Time // 学完全部章节的时间
+	PassedAttemptID     *string    `gorm:"type:uuid"` // 结业考核通过记录ID
 	CompletedAt         *time.Time // 课程完成时间
 	LastOpenedChapterID *uint64    // 最近打开的章节ID
 	LastOpenedAt        *time.Time // 最近打开章节的时间

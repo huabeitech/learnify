@@ -96,7 +96,8 @@ function Roster({
   const counts = [
     ["应学", task.total],
     ["未开始", task.total - task.started],
-    ["学习中", task.started - task.completed],
+    ["学习中", task.started - task.completed - task.examReady],
+    ...(task.examReady ? [["待考核", task.examReady]] : []),
     ["已完成", task.completed],
     ["已逾期", expired && !task.revokedAt ? task.total - task.completed : 0],
   ]
@@ -155,7 +156,14 @@ function Roster({
           )}
         </div>
         <div className="grid gap-4 rounded-md bg-muted/50 px-3 py-4 sm:px-5">
-          <dl className="grid grid-cols-5 gap-1 text-center">
+          <dl
+            className={cn(
+              "grid gap-1 text-center",
+              task.examReady
+                ? "grid-cols-3 gap-y-3 sm:grid-cols-6"
+                : "grid-cols-5"
+            )}
+          >
             {counts.map(([k, v]) => (
               <div key={k}>
                 <dt className="text-xs text-muted-foreground">{k}</dt>

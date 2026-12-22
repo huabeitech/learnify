@@ -43,6 +43,13 @@ func AssignmentMembers(c *gin.Context) error {
 	if err != nil {
 		return err
 	}
+	if !courseScoresVisible(c) {
+		for i := range result.Items {
+			if x := result.Items[i].FinalExam; x != nil {
+				x.Score = nil
+			}
+		}
+	}
 	return httpx.WriteJSON(c, result)
 }
 

@@ -245,6 +245,15 @@ func (s *Service) learningDetail(scope string, id uint64) (dto.LearningDetail, e
 	if err != nil {
 		return out, err
 	}
+	if row == nil && course.FinalExamID != nil {
+		x := s.Q.Exam
+		exam, err := x.Where(x.ID.Eq(*course.FinalExamID), x.CourseID.Eq(course.ID), x.PublishedAt.IsNotNull()).
+			First()
+		if err != nil {
+			return out, err
+		}
+		out.FinalExam = lockedFinal(exam)
+	}
 	out.Requirements = requirements[course.ID]
 	out.CourseStats = renders.CourseStats(course)
 	out.CourseDetail, err = s.courseDetail(course.ID, course.CourseContent, false)

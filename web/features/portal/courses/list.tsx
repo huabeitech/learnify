@@ -179,14 +179,17 @@ function Group({
                     <div className="grid gap-2 text-xs tabular-nums">
                       <div className="flex flex-wrap items-baseline justify-between gap-x-1">
                         <span className="text-muted-foreground">
-                          已完成 {row.completedChapterCount}/{row.lessonCount}{" "}
-                          章
+                          {row.finalExam ? "章节进度" : "已完成"}{" "}
+                          {row.completedChapterCount}/{row.lessonCount} 章
                         </span>
                         <span className="font-semibold">
                           {Math.floor(row.progress ?? 0)}%
                         </span>
                       </div>
-                      <ProgressMeter value={row.progress ?? 0} />
+                      <ProgressMeter
+                        value={row.progress ?? 0}
+                        complete={!!row.completedAt}
+                      />
                     </div>
                     {row.listed && (
                       <Button

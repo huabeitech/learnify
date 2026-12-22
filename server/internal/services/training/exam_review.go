@@ -6,6 +6,7 @@ import (
 	"time"
 
 	"gorm.io/gen/field"
+	"gorm.io/gorm/clause"
 
 	"learnify/server/internal/model"
 	"learnify/server/internal/pkg/dto"
@@ -31,6 +32,15 @@ func (s *Service) SaveExamReview(examID, attemptID string, in dto.ExamReviewInpu
 		if in.StandardItemID != 0 || in.Standard != "" {
 			if !exam.AIGrading || in.Complete || len(in.Items) > 0 {
 				return invalid("请单独提交本场考试的评分标准")
+			}
+			if exam.CourseID != nil {
+				c := tx.Q.Course
+				if _, err := c.Clauses(clause.Locking{Strength: "SHARE"}).Where(c.ID.Eq(*exam.CourseID), c.FinalExamID.Eq(examID)).First(); err != nil {
+					if missing(err) {
+						return conflict("历史考核不能修改评分标准")
+					}
+					return err
+				}
 			}
 			return tx.regradeStandard(examID, attemptID, in)
 		}
@@ -76,7 +86,14 @@ func (s *Service) SaveExamReview(examID, attemptID string, in dto.ExamReviewInpu
 			)
 		}
 		_, err = a.Where(a.ID.Eq(attemptID)).UpdateSimple(updates...)
-		return err
+		if err != nil || !in.Complete {
+			return err
+		}
+		attempt, err = a.Where(a.ID.Eq(attemptID)).First()
+		if err != nil {
+			return err
+		}
+		return tx.creditFinal(exam, attempt)
 	})
 }
 
@@ -212,5 +229,11 @@ func (s *Service) regradeStandard(examID, attemptID string, in dto.ExamReviewInp
 	}
 	_, err = a.Where(a.ID.In(ids...)).
 		UpdateSimple(a.ReviewRevision.Add(1), a.GradingState.Value(gradeRunning), a.GradingNextAt.Value(now), a.Score.Null(), a.Passed.Null(), a.ReviewedAt.Null(), a.ReviewedBy.Null())
+	if err != nil {
+		return err
+	}
+	e := s.Q.CourseEnrollment
+	_, err = e.Where(e.PassedAttemptID.In(ids...)).
+		UpdateSimple(e.PassedAttemptID.Null(), e.CompletedAt.Null())
 	return err
 }

@@ -44,7 +44,7 @@ func (s *Service) Exams(
 ) (dto.PageResult[dto.ExamSummary], error) {
 	now := time.Now()
 	e := s.Q.Exam
-	query := e.Where()
+	query := e.Where(e.CourseID.IsNull())
 	if publishedOnly {
 		query = query.Where(e.PublishedAt.IsNotNull())
 	}
@@ -150,7 +150,7 @@ func (s *Service) examCounts(ids []string) (map[string]*dto.ExamCounts, error) {
 
 func (s *Service) Exam(id string) (dto.ExamDetail, error) {
 	e, a, r := s.Q.Exam, s.Q.ExamAudience, s.Q.ExamRule
-	exam, err := e.Where(e.ID.Eq(id)).First()
+	exam, err := e.Where(e.ID.Eq(id), e.CourseID.IsNull()).First()
 	if err != nil {
 		return dto.ExamDetail{}, err
 	}
@@ -209,7 +209,7 @@ func (s *Service) SaveExam(id string, in dto.ExamInput) (string, error) {
 		e, r, a := tx.Q.Exam, tx.Q.ExamRule, tx.Q.ExamAudience
 		exam := &model.Exam{UpdatedBy: s.User, CreatedBy: s.User}
 		if id != "" {
-			current, err := e.Clauses(lock).Where(e.ID.Eq(id)).First()
+			current, err := e.Clauses(lock).Where(e.ID.Eq(id), e.CourseID.IsNull()).First()
 			if err != nil {
 				return err
 			}
@@ -369,7 +369,7 @@ func (s *Service) validateExamDraftReferences(rule dto.ExamRuleInput) error {
 func (s *Service) SetExamEnabled(id string, enabled bool) error {
 	return s.Tx(func(tx *Service) error {
 		e := tx.Q.Exam
-		exam, err := e.Clauses(lock).Where(e.ID.Eq(id)).First()
+		exam, err := e.Clauses(lock).Where(e.ID.Eq(id), e.CourseID.IsNull()).First()
 		if err != nil {
 			return err
 		}

@@ -42,8 +42,10 @@ import { ReviewPaper } from "./review-paper"
 import { IntegrityReview, seconds } from "./integrity-review"
 import { integrityLabels, type IntegrityStatus } from "../integrity"
 const decisions = { any: "全部复核状态", ...integrityLabels }
+const sources = { any: "全部来源", exam: "普通考试", course: "课程考核" }
 const submitTypes = { any: "全部交卷方式", ...ExamSubmitTypeLabels }
 type RecordRow = ExamAttempt & {
+  courseId?: number
   traceCode?: string
   switching?: boolean
   leaveCount?: number
@@ -97,7 +99,9 @@ export function ManagedExamRecords({
   const [decision, setDecision] = useState<keyof typeof decisions>("any")
   const [submitType, setSubmitType] = useState<keyof typeof submitTypes>("any")
   const [review, setReview] = useState<RecordRow>()
+  const [source, setSource] = useState<keyof typeof sources>("any")
   function clearIntegrity() {
+    setSource("any")
     setTrace("")
     setDecision("any")
     setSubmitType("any")
@@ -134,6 +138,7 @@ export function ManagedExamRecords({
   }
   function search() {
     const q = new URLSearchParams()
+    if (source !== "any") q.set("source", source)
     if (trace.trim()) q.set("traceCode", trace.trim())
     if (decision !== "any") q.set("integrityStatus", decision)
     if (submitType !== "any") q.set("submitType", submitType)
@@ -323,7 +328,8 @@ export function ManagedExamRecords({
             >
               {expanded ? "收起筛选" : "更多筛选"}
               {!expanded &&
-                (status !== "any" ||
+                (source !== "any" ||
+                  status !== "any" ||
                   passed !== "any" ||
                   decision !== "any" ||
                   submitType !== "any" ||
@@ -332,6 +338,12 @@ export function ManagedExamRecords({
                 " · 已选"}
             </Button>
             <div className={expanded ? "contents" : "hidden sm:contents"}>
+              <ExamSelect
+                value={source}
+                options={sources}
+                label="考试来源"
+                change={setSource}
+              />
               <ExamSelect
                 value={status}
                 options={statuses}

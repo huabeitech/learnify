@@ -60,16 +60,17 @@ func (s *Service) Assignments(
 	}
 	m, e := s.Q.CourseAssignmentMember, s.Q.CourseEnrollment
 	var counts []struct {
-		AssignmentID              uint64
-		Total, Started, Completed int64
+		AssignmentID                       uint64
+		Total, Started, Studied, Completed int64
 	}
 	err = s.assignmentRoster().Where(m.AssignmentID.In(ids...)).Group(m.AssignmentID).
-		Select(m.AssignmentID, m.ID.Count().As("total"), e.StartedAt.Count().As("started"), e.CompletedAt.Count().As("completed")).
+		Select(m.AssignmentID, m.ID.Count().As("total"), e.StartedAt.Count().As("started"), e.ChaptersCompletedAt.Count().As("studied"), e.CompletedAt.Count().As("completed")).
 		Scan(&counts)
 	for _, r := range counts {
 		x := byID[r.AssignmentID]
 		x.Total = r.Total
 		x.Started = r.Started
+		x.ExamReady = max(0, r.Studied-r.Completed)
 		x.Completed = r.Completed
 	}
 	return out, err

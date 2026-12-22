@@ -27,7 +27,10 @@ func (s *Service) HomeSchedule() (dto.HomeSchedule, error) {
 		}
 	}
 	e, a, g := s.Q.Exam, s.Q.ExamAttempt, s.Q.PracticeProgress
-	attempts := a.Where(a.UserID.Eq(s.User), a.Columns(a.ExamID).In(s.learnerExams().Select(e.ID)))
+	attempts := a.Where(
+		a.UserID.Eq(s.User),
+		a.Columns(a.ExamID).In(s.learnerExams().Where(e.CourseID.IsNull()).Select(e.ID)),
+	)
 	n, err := attempts.Count()
 	if err != nil {
 		return out, err
@@ -66,7 +69,7 @@ func (s *Service) HomeSchedule() (dto.HomeSchedule, error) {
 			a.UserID.Eq(s.User),
 			a.OrganizationID.EqCol(e.OrganizationID),
 		)
-		return s.learnerExams().Not(gen.Exists(history)).
+		return s.learnerExams().Where(e.CourseID.IsNull()).Not(gen.Exists(history)).
 			Where(e.Where(e.EndAt.IsNull()).Or(e.EndAt.Gt(now)))
 	}
 	open, err := unseen().Where(e.Where(e.StartAt.IsNull()).Or(e.StartAt.Lte(now))).
@@ -151,15 +154,16 @@ func (s *Service) HomeSchedule() (dto.HomeSchedule, error) {
 func (s *Service) requiredTasks() ([]dto.HomeTask, error) {
 	a, m, c, e := s.Q.CourseAssignment, s.Q.CourseAssignmentMember, s.Q.Course, s.Q.CourseEnrollment
 	var rows []struct {
-		ID        uint64
-		Title     string
-		StartedAt *time.Time
+		ID                  uint64
+		Title               string
+		ChaptersCompletedAt *time.Time
+		StartedAt           *time.Time
 	}
 	err := s.assignmentRoster().
 		Join(c, c.ID.EqCol(a.CourseID), c.OrganizationID.EqCol(m.OrganizationID)).
 		Where(m.UserID.Eq(s.User), a.RevokedAt.IsNull(), e.CompletedAt.IsNull(), c.Status.Eq(model.CourseStatusListed), c.DeletedAt.IsNull()).
-		Select(c.ID, c.Title, e.StartedAt).
-		Group(c.ID, c.Title, e.StartedAt).
+		Select(c.ID, c.Title, e.StartedAt, e.ChaptersCompletedAt).
+		Group(c.ID, c.Title, e.StartedAt, e.ChaptersCompletedAt).
 		Order(a.DeadlineAt.Min().IsNull(), a.DeadlineAt.Min(), c.ID).
 		Limit(homeLimit).
 		Scan(&rows)
@@ -188,7 +192,7 @@ func (s *Service) requiredTasks() ([]dto.HomeTask, error) {
 				ID:      strconv.FormatUint(r.ID, 10),
 				At:      group[0].DeadlineAt,
 				Title:   r.Title,
-				Started: r.StartedAt != nil,
+				Started: r.StartedAt != nil, ExamReady: r.ChaptersCompletedAt != nil,
 			},
 		)
 	}

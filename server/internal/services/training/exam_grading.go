@@ -349,8 +349,10 @@ func (s *Service) completeGrading(
 		updates = append(updates, a.ReviewedBy.Value(reviewer))
 	}
 	attempt.GradingState = gradeDone
-	_, err := a.Where(a.ID.Eq(attempt.ID)).UpdateSimple(updates...)
-	return err
+	if _, err := a.Where(a.ID.Eq(attempt.ID)).UpdateSimple(updates...); err != nil {
+		return err
+	}
+	return s.creditFinal(exam, attempt)
 }
 
 // Saving a human edit takes ownership of unfinished questions. A scheduler

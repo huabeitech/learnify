@@ -3,10 +3,11 @@ package training
 import (
 	"time"
 
+	"gorm.io/gen"
+	"gorm.io/gen/field"
+
 	"learnify/server/internal/model"
 	"learnify/server/internal/pkg/dto"
-
-	"gorm.io/gen"
 )
 
 func (s *Service) progressConditions(state string) ([]gen.Condition, error) {
@@ -17,7 +18,13 @@ func (s *Service) progressConditions(state string) ([]gen.Condition, error) {
 	case "pending":
 		return []gen.Condition{e.StartedAt.IsNull()}, nil
 	case "active":
-		return []gen.Condition{e.StartedAt.IsNotNull(), e.CompletedAt.IsNull()}, nil
+		return []gen.Condition{
+			e.StartedAt.IsNotNull(),
+			e.ChaptersCompletedAt.IsNull(),
+			e.CompletedAt.IsNull(),
+		}, nil
+	case "exam":
+		return []gen.Condition{e.ChaptersCompletedAt.IsNotNull(), e.CompletedAt.IsNull()}, nil
 	case "done":
 		return []gen.Condition{e.CompletedAt.IsNotNull()}, nil
 	default:
@@ -54,6 +61,9 @@ func (s *Service) progressTotals(ids []uint64) (map[uint64]dto.LearningProgress,
 			x.Progress = 100 * float64(r.Done) / float64(r.Total)
 		}
 		out[r.ID] = x
+	}
+	if err == nil {
+		err = s.attachFinals(ids, out)
 	}
 	return out, err
 }
@@ -238,8 +248,13 @@ func (s *Service) recordStudy(id, chapter uint64, in *dto.StudyInput) (dto.Study
 				return err
 			}
 			if totals[id].CompletedChapterCount == totals[id].ChapterCount {
-				result.CourseCompleted = true
-				if _, err = e.Where(e.ID.Eq(id)).UpdateSimple(e.CompletedAt.Value(now)); err != nil {
+				result.CourseCompleted = course.FinalExamID == nil ||
+					enrollment.PassedAttemptID != nil
+				fields := []field.AssignExpr{e.ChaptersCompletedAt.Value(now)}
+				if result.CourseCompleted {
+					fields = append(fields, e.CompletedAt.Value(now))
+				}
+				if _, err = e.Where(e.ID.Eq(id)).UpdateSimple(fields...); err != nil {
 					return err
 				}
 			}
@@ -251,7 +266,7 @@ func (s *Service) recordStudy(id, chapter uint64, in *dto.StudyInput) (dto.Study
 }
 
 // Called under the course publication lock after stable chapter IDs are restored.
-func (s *Service) refreshProgress(id uint64, old []*model.CourseChapter) error {
+func (s *Service) refreshProgress(id uint64, old []*model.CourseChapter, requiresExam bool) error {
 	l, p, r, e := s.Q.CourseChapter, s.Q.CourseChapterProgress, s.Q.CourseReadingPosition, s.Q.CourseEnrollment
 	current, err := l.Select(l.ID, l.AttachmentID).
 		Where(l.CourseID.Eq(id), l.IsDraft.Is(false)).
@@ -263,11 +278,10 @@ func (s *Service) refreshProgress(id uint64, old []*model.CourseChapter) error {
 	for _, c := range current {
 		kept[c.ID] = c
 	}
-	changed := len(current) != len(old)
+
 	for _, c := range old {
 		next := kept[c.ID]
 		if next == nil {
-			changed = true
 			if _, err = p.Where(p.ChapterID.Eq(c.ID)).Delete(); err != nil {
 				return err
 			}
@@ -280,17 +294,29 @@ func (s *Service) refreshProgress(id uint64, old []*model.CourseChapter) error {
 			}
 		}
 	}
-	if !changed {
-		return nil
+	// Preserve previous completions when enabling an exam on an existing course.
+	if _, err = e.Where(e.CourseID.Eq(id), e.CompletedAt.IsNotNull(), e.ChaptersCompletedAt.IsNull()).UpdateSimple(e.ChaptersCompletedAt.SetCol(e.CompletedAt)); err != nil {
+		return err
 	}
 	completed := p.Select(p.EnrollmentID).
 		Where(p.CompletedAt.IsNotNull(), p.Columns(p.ChapterID).In(l.Select(l.ID).Where(l.CourseID.Eq(id), l.IsDraft.Is(false)))).
 		Group(p.EnrollmentID).
 		Having(p.ID.Count().Eq(len(current)))
-	if _, err = e.Where(e.CourseID.Eq(id), e.CompletedAt.IsNotNull(), e.Columns(e.ID).NotIn(completed)).UpdateSimple(e.CompletedAt.Null()); err != nil {
+	if _, err = e.Where(e.CourseID.Eq(id), e.ChaptersCompletedAt.IsNotNull(), e.Columns(e.ID).NotIn(completed)).UpdateSimple(e.ChaptersCompletedAt.Null(), e.CompletedAt.Null()); err != nil {
 		return err
 	}
-	_, err = e.Where(e.CourseID.Eq(id), e.CompletedAt.IsNull(), e.Columns(e.ID).In(completed)).
-		UpdateSimple(e.CompletedAt.Value(time.Now()))
+	now := time.Now()
+	if _, err = e.Where(e.CourseID.Eq(id), e.ChaptersCompletedAt.IsNull(), e.Columns(e.ID).In(completed)).UpdateSimple(e.ChaptersCompletedAt.Value(now)); err != nil {
+		return err
+	}
+	eligible := e.Where(
+		e.CourseID.Eq(id),
+		e.ChaptersCompletedAt.IsNotNull(),
+		e.CompletedAt.IsNull(),
+	)
+	if requiresExam {
+		eligible = eligible.Where(e.PassedAttemptID.IsNotNull())
+	}
+	_, err = eligible.UpdateSimple(e.CompletedAt.Value(now))
 	return err
 }

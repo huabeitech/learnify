@@ -30,7 +30,7 @@ export function CoursePreview({
   onRead?: (id: number) => void
 }) {
   const [reading, setReading] = useState(initialReadingId !== undefined)
-  const [directory, setDirectory] = useState(false)
+  const [directory, setDirectory] = useState(!!course.finalExam)
   const [lessonId, setLessonId] = useState(initialReadingId)
   const lesson =
     course.lessons.find((lesson) => lesson.id === lessonId) ?? course.lessons[0]

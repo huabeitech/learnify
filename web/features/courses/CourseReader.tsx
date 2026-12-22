@@ -35,11 +35,13 @@ import { CourseReaderLayout } from "./CourseReaderLayout"
 
 function Directory({
   showProgress,
+  graduated,
   lessons,
   current,
   select,
 }: {
   showProgress: boolean
+  graduated: boolean
   lessons: Lesson[]
   current?: number
   select: (id: number) => void
@@ -53,12 +55,12 @@ function Directory({
       {showProgress && (
         <div className="mx-3 mb-2 grid gap-2 border-b pt-2 pb-4 text-sm">
           <div className="flex items-center justify-between gap-2">
-            <span className="font-medium">课程进度</span>
+            <span className="font-medium">章节进度</span>
             <span className="text-xs text-muted-foreground tabular-nums">
               {completed}/{lessons.length} 章 · {percent}%
             </span>
           </div>
-          <ProgressMeter value={percent} />
+          <ProgressMeter value={percent} complete={graduated} />
         </div>
       )}
       {lessons.map((lesson, index) => {
@@ -193,7 +195,15 @@ export function CourseReader({
   studyPath?: string
   rules?: CourseDetail
 }) {
-  const [updated, setUpdated] = useState<CourseDetail>()
+  const [refresh, setRefresh] = useState<{
+    base?: CourseDetail
+    data: CourseDetail
+  }>()
+  const refreshStudy = useCallback(
+    (data: CourseDetail) => setRefresh({ base: rules, data }),
+    [rules]
+  )
+  const updated = refresh?.base === rules ? refresh?.data : undefined
   const chapters = updated?.lessons ?? initial
   const settings = updated ?? rules
   const [ready, setReady] = useState<number>()
@@ -302,6 +312,7 @@ export function CourseReader({
   const directory = (
     <Directory
       showProgress={!!studyPath}
+      graduated={!!settings?.completedAt}
       lessons={chapters}
       current={id}
       select={go}
@@ -487,6 +498,7 @@ export function CourseReader({
               />
               {studyPath && (
                 <StudyBar
+                  finalExam={settings?.finalExam}
                   key={lesson.id}
                   path={studyPath}
                   lesson={lesson}
@@ -504,7 +516,7 @@ export function CourseReader({
                     chapters.find((l) => l.id !== lesson.id && !l.completedAt)
                       ?.id
                   }
-                  onRefresh={setUpdated}
+                  onRefresh={refreshStudy}
                   onGo={go}
                 />
               )}

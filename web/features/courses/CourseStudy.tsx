@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from "react"
 import Link from "next/link"
 import { ArrowRight, CheckCircle2, Clock3 } from "lucide-react"
 import { cn } from "@/lib/utils"
+import { FinalExamAction } from "./FinalExamAction"
 import { ProgressMeter } from "./LearningProgress"
 import { errorMessage, request } from "@/api/client"
 import { Button } from "@/components/ui/button"
@@ -14,6 +15,7 @@ function clockTime(seconds: number) {
 }
 
 export function StudyBar({
+  finalExam,
   path,
   lesson,
   required,
@@ -22,6 +24,7 @@ export function StudyBar({
   onRefresh,
   onGo,
 }: {
+  finalExam?: CourseDetail["finalExam"]
   path: string
   lesson: Lesson
   required?: number
@@ -178,7 +181,15 @@ export function StudyBar({
           ) : (
             <Clock3 className="size-4" aria-hidden />
           )}
-          <span>{done ? (next ? "本章已完成" : "课程已完成") : "已学习"}</span>
+          <span>
+            {done
+              ? next
+                ? "本章已完成"
+                : finalExam && finalExam.state !== "passed"
+                  ? "全部章节已完成"
+                  : "课程已完成"
+              : "已学习"}
+          </span>
           <span className="font-medium text-foreground">
             {clockTime(seconds)}
           </span>
@@ -207,6 +218,8 @@ export function StudyBar({
             下一章
             <ArrowRight />
           </Button>
+        ) : finalExam && finalExam.state !== "passed" ? (
+          <FinalExamAction exam={finalExam} />
         ) : (
           <Link
             className="inline-flex min-h-11 items-center font-medium text-primary hover:underline md:min-h-9"

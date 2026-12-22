@@ -11,13 +11,22 @@ import (
 
 func (s *Service) ExamRecords(
 	page dto.PageQuery,
-	keyword, status string,
+	keyword, status, source string,
 ) (dto.PageResult[dto.LearnerExamRecord], error) {
 	a, e := s.Q.ExamAttempt, s.Q.Exam
 	now := time.Now()
 	visible := s.learnerExams().Select(e.ID)
 	query := a.Join(e, e.ID.EqCol(a.ExamID), e.OrganizationID.EqCol(a.OrganizationID)).
 		Where(a.UserID.Eq(s.User), a.Columns(a.ExamID).In(visible))
+	switch source {
+	case "course":
+		query = query.Where(e.CourseID.IsNotNull())
+	case "exam":
+		query = query.Where(e.CourseID.IsNull())
+	case "":
+	default:
+		return dto.PageResult[dto.LearnerExamRecord]{}, invalid("考试来源无效")
+	}
 	if keyword = strings.TrimSpace(keyword); keyword != "" {
 		query = query.Where(repositories.SearchContains(e.Title, keyword))
 	}
@@ -37,7 +46,7 @@ func (s *Service) ExamRecords(
 	if err != nil || int64(page.Offset()) >= total {
 		return out, err
 	}
-	err = query.Select(a.ID, a.ExamID, a.AttemptNo, a.Status, a.StartedAt, a.DeadlineAt, a.SubmittedAt, a.SubmitType, a.IntegrityStatus, a.LeaveCount, a.GradingState, a.Score, a.Passed, e.Title, e.TotalScore, e.EndAt).
+	err = query.Select(a.ID, a.ExamID, a.AttemptNo, a.Status, a.StartedAt, a.DeadlineAt, a.SubmittedAt, a.SubmitType, a.IntegrityStatus, a.LeaveCount, a.GradingState, a.Score, a.Passed, e.CourseID, e.Title, e.TotalScore, e.EndAt).
 		Order(a.StartedAt.Desc(), a.ID.Desc()).
 		Limit(page.PageSize).
 		Offset(page.Offset()).
@@ -54,7 +63,7 @@ func (s *Service) ExamRecords(
 			r.GradingState != gradeDone
 		r.AwaitingAutoSubmit = r.Status == enums.ExamAttemptStatusInProgress &&
 			!r.DeadlineAt.After(now)
-		if r.EndAt == nil || r.EndAt.After(now) {
+		if r.CourseID == nil && (r.EndAt == nil || r.EndAt.After(now)) {
 			r.Score, r.Passed = nil, nil
 			r.GradingState = ""
 		}
