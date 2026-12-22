@@ -69,7 +69,8 @@ func (s *Service) LaunchScorm(id, ch, pkg uint64, item, origin string) (dto.Scor
 			return e
 		}
 		var m scorm.Manifest
-		if row.Status != "ready" || json.Unmarshal([]byte(row.Manifest), &m) != nil || len(m.Items) == 0 {
+		if row.Status != "ready" || json.Unmarshal([]byte(row.Manifest), &m) != nil ||
+			len(m.Items) == 0 {
 			return invalid("课件尚未就绪")
 		}
 		if item == "" {
@@ -104,7 +105,7 @@ func (s *Service) LaunchScorm(id, ch, pkg uint64, item, origin string) (dto.Scor
 				}
 			}
 		}
-		out.Session = scorm.Start(
+		out.Session, e = scorm.Start(
 			scorm.Session{
 				PriorSeconds: priorSeconds,
 				Origin:       origin,
@@ -113,13 +114,20 @@ func (s *Service) LaunchScorm(id, ch, pkg uint64, item, origin string) (dto.Scor
 				Enrollment:   id,
 				Chapter:      ch,
 				Package:      pkg,
-				Item:         m.Items[idx],
+				ItemID:       m.Items[idx].ID,
+				Entry:        m.Items[idx].Entry,
 				Version:      m.Version,
 				ItemCount:    len(m.Items),
 				Review:       out.Review,
-				Location:     storage.Location{Provider: file.StorageType, ObjectKey: file.ObjectKey + ".files/"},
+				Location: storage.Location{
+					Provider:  file.StorageType,
+					ObjectKey: file.ObjectKey + ".files/",
+				},
 			},
 		)
+		if e != nil {
+			return e
+		}
 		out.URL = config.Scorm().PlayerOrigin + "/play/" + out.Session + "/"
 		return nil
 	})
@@ -146,11 +154,16 @@ func (s *Service) SaveScorm(id, ch uint64, in dto.ScormSave) (dto.StudyResult, e
 			return conflict("课件已更新，请重新加载课程")
 		}
 		sp, p := tx.Q.CourseScormProgress, tx.Q.CourseChapterProgress
-		rows, e := sp.Omit(sp.RuntimeData).Where(sp.EnrollmentID.Eq(id), sp.ChapterID.Eq(ch), sp.PackageID.Eq(sess.Package)).Find()
+		rows, e := sp.Omit(sp.RuntimeData).
+			Where(sp.EnrollmentID.Eq(id), sp.ChapterID.Eq(ch), sp.PackageID.Eq(sess.Package)).
+			Find()
 		if e != nil {
 			return e
 		}
-		idx := slices.IndexFunc(rows, func(r *model.CourseScormProgress) bool { return r.ItemID == sess.Item.ID })
+		idx := slices.IndexFunc(
+			rows,
+			func(r *model.CourseScormProgress) bool { return r.ItemID == sess.ItemID },
+		)
 		if idx < 0 {
 			return invalid("学习记录不存在")
 		}

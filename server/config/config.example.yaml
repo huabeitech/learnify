@@ -55,6 +55,8 @@ agent:
 # 可选。使用独立的课件域名，留空关闭 SCORM。
 scorm:
   playerOrigin: ""
+  # 启用后所有实例使用同一份独立密钥，用 openssl rand -base64 32 生成。
+  tokenKey: ""
   maxUploadMB: 500
   maxExtractMB: 2048
   maxFiles: 10000

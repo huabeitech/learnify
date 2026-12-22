@@ -33,7 +33,8 @@ func coursePublishIssue(detail dto.CourseDetail) string {
 	for _, lesson := range detail.Lessons {
 		switch lesson.Kind {
 		case enums.LessonKindScorm:
-			if config.Scorm().PlayerOrigin == "" || lesson.Scorm == nil || lesson.Scorm.Status != "ready" {
+			if config.Scorm().PlayerOrigin == "" || lesson.Scorm == nil ||
+				lesson.Scorm.Status != "ready" {
 				return "「" + lesson.Title + "」SCORM 未启用或课件尚未就绪"
 			}
 		case enums.LessonKindPDF:

@@ -64,7 +64,7 @@ func WithPlayer(app http.Handler, origin string) http.Handler {
 		switch file {
 		case "":
 			data, _ := json.Marshal(
-				map[string]string{"origin": s.Origin, "entry": s.Item.Entry, "version": s.Version},
+				map[string]string{"origin": s.Origin, "entry": s.Entry, "version": s.Version},
 			)
 			h.Set("Content-Type", "text/html; charset=utf-8")
 			_, _ = w.Write([]byte(strings.Replace(string(shell), "__CONFIG__", string(data), 1)))

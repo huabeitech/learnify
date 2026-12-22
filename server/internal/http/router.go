@@ -278,11 +278,27 @@ func NewRouter() http.Handler {
 		if config.Scorm().PlayerOrigin != "" {
 			orgProtected.POST("/training/course-scorm-packages", handle(training.UploadScorm))
 			orgProtected.GET("/training/course-scorm-packages/:id", handle(training.ScormPackage))
-			orgProtected.GET("/training/course-scorm-packages/:id/source", handle(training.ScormPackage))
-			orgProtected.POST("/training/course-scorm-packages/:id/retry", handle(training.ScormPackage))
-			orgProtected.POST("/training/course-scorm-packages/:id/preview", handle(training.LaunchScorm))
-			courseLearning.POST("/learning/:id/chapters/:chapter/scorm/launch", handle(training.LaunchScorm))
-			courseLearning.PUT("/learning/:id/chapters/:chapter/scorm/progress", middleware.BodyLimit(3<<20), handle(training.SaveScorm))
+			orgProtected.GET(
+				"/training/course-scorm-packages/:id/source",
+				handle(training.ScormPackage),
+			)
+			orgProtected.POST(
+				"/training/course-scorm-packages/:id/retry",
+				handle(training.ScormPackage),
+			)
+			orgProtected.POST(
+				"/training/course-scorm-packages/:id/preview",
+				handle(training.LaunchScorm),
+			)
+			courseLearning.POST(
+				"/learning/:id/chapters/:chapter/scorm/launch",
+				handle(training.LaunchScorm),
+			)
+			courseLearning.PUT(
+				"/learning/:id/chapters/:chapter/scorm/progress",
+				middleware.BodyLimit(3<<20),
+				handle(training.SaveScorm),
+			)
 		}
 		orgProtected.POST("/training/course-documents", handle(training.UploadCourseDocument))
 		orgProtected.GET("/training/course-documents/:id", handle(training.CourseDocument))

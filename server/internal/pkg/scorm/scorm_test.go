@@ -67,7 +67,8 @@ func TestRuntime(t *testing.T) {
 			`{"cmi":{"core":{"lesson_status":"passed","session_time":"01:03:08.5","score":{"raw":"0","max":"100"}}}}`,
 		),
 	)
-	if e != nil || v.Completion != "completed" || v.Success != "passed" || v.Seconds != 3788 || v.Raw == nil ||
+	if e != nil || v.Completion != "completed" || v.Success != "passed" || v.Seconds != 3788 ||
+		v.Raw == nil ||
 		*v.Raw != 0 ||
 		v.Min != nil {
 		t.Fatal(v, e)
@@ -78,7 +79,8 @@ func TestRuntime(t *testing.T) {
 			`{"cmi":{"completion_status":"completed","success_status":"failed","session_time":"PT2M1S","score":{"scaled":"0.47"}}}`,
 		),
 	)
-	if e != nil || v.Success != "failed" || v.Completion != "completed" || v.Seconds != 121 || v.Scaled == nil ||
+	if e != nil || v.Success != "failed" || v.Completion != "completed" || v.Seconds != 121 ||
+		v.Scaled == nil ||
 		*v.Scaled != 0.47 {
 		t.Fatal(v, e)
 	}

@@ -65,7 +65,11 @@ func ProcessScorm(ctx context.Context, db *gorm.DB) error {
 	if title == "" {
 		title = strings.TrimSuffix(file.Name, ".zip")
 	}
-	_, err = update.UpdateSimple(p.Title.Value(title), p.Version.Value(manifest.Version), p.Status.Value("ready"))
+	_, err = update.UpdateSimple(
+		p.Title.Value(title),
+		p.Version.Value(manifest.Version),
+		p.Status.Value("ready"),
+	)
 	return err
 }
 
@@ -113,7 +117,10 @@ func extractScorm(
 		if f.FileInfo().IsDir() {
 			continue
 		}
-		dst := storage.Location{Provider: file.StorageType, ObjectKey: file.ObjectKey + ".files/" + f.Name}
+		dst := storage.Location{
+			Provider:  file.StorageType,
+			ObjectKey: file.ObjectKey + ".files/" + f.Name,
+		}
 		if e = writeResource(ctx, dst, f); e != nil {
 			return m, "", e
 		}

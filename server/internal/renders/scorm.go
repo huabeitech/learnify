@@ -23,7 +23,11 @@ func ScormPackage(row *model.CourseScormPackage, file *model.Attachment) (dto.Sc
 		Items:   manifest.Items,
 	}, err
 }
-func coursePackages(q *repositories.Query, chapters []*model.CourseChapter) (map[uint64]*dto.ScormPackage, error) {
+
+func coursePackages(
+	q *repositories.Query,
+	chapters []*model.CourseChapter,
+) (map[uint64]*dto.ScormPackage, error) {
 	ids := []uint64{}
 	for _, ch := range chapters {
 		if ch.ScormPackageID != nil {

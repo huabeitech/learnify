@@ -130,11 +130,12 @@ AI_API_KEY=
 
 ### SCORM 课件（可选）
 
-默认关闭。启用前为播放器准备独立的 HTTPS 主机名和证书，在部署环境中设置 `SCORM_PLAYER_ORIGIN=https://player.example.net`，再重建 Server 容器。地址只包含协议和主机（可含端口）。与主站只区分路径或端口无法隔离 Cookie。建议使用独立注册域，确保业务 Cookie 不会发送到播放器。关闭后已有课件无法播放，请先处理在学课程。
+默认关闭。启用前为播放器准备独立的 HTTPS 主机名和证书，在部署环境中设置 `SCORM_PLAYER_ORIGIN=https://player.example.net`，并用 `openssl rand -base64 32` 生成一次独立密钥，作为 `SCORM_TOKEN_KEY` 注入所有 Server 实例，再重建 Server 容器。启用播放域名时缺少密钥或格式不正确会导致启动失败。地址只包含协议和主机（可含端口）。与主站只区分路径或端口无法隔离 Cookie。建议使用独立注册域，确保业务 Cookie 不会发送到播放器。关闭后已有课件无法播放，请先处理在学课程。
 
 | 环境变量 | 默认值 | 用途 |
 | --- | --- | --- |
 | `SCORM_PLAYER_ORIGIN` | 空 | 播放器源，留空隐藏新增入口并关闭课件接口 |
+| `SCORM_TOKEN_KEY` | 空 | 32 字节随机密钥的标准 Base64 编码。关闭功能时无需设置，不要提交到版本库 |
 | `SCORM_MAX_UPLOAD_MB` | 500 | 单个 ZIP 的 MiB 上限 |
 | `SCORM_MAX_EXTRACT_MB` | 2048 | 单包解压后的 MiB 上限 |
 | `SCORM_MAX_FILES` | 10000 | 单包文件数量上限 |
@@ -150,6 +151,9 @@ server {
     ssl_certificate_key /etc/nginx/player/privkey.pem;
     location /play/ {
         access_log off;
+        # CSP 响应头会多次引用包含加密凭证的资源路径。
+        proxy_buffer_size 32k;
+        proxy_buffers 8 16k;
         proxy_set_header Host $http_host;
         proxy_set_header Cookie "";
         proxy_set_header Authorization "";
@@ -159,7 +163,11 @@ server {
 }
 ```
 
-在主站为上传路径 `/api/v1/org/training/course-scorm-packages` 放宽请求体限制，默认配置下可设 `client_max_body_size 501m`，给 multipart 边界留出空间。主站代理应保留 Origin，若设置 CSP，需允许 iframe 加载播放器域名。为并发解包预留临时磁盘空间。播放会话在 Server 进程内有效 4 小时，启动、保存和资源请求必须到同一实例。重启或过期后重新打开章节，从数据库中最后成功保存的位置继续。
+在主站为上传路径 `/api/v1/org/training/course-scorm-packages` 放宽请求体限制，默认配置下可设 `client_max_body_size 501m`，给 multipart 边界留出空间。主站代理应保留 Origin，若设置 CSP，需允许 iframe 加载播放器域名。为并发解包预留临时磁盘空间。
+
+多实例部署需使用一致的 `APP_ENV`、播放器域名和密钥，共享数据库及课件存储（同一对象存储或共享挂载目录）。启动、资源读取和进度保存可落到不同实例，无需会话粘性。播放凭证使用 AES-256-GCM 加密，有效期 4 小时。密钥与域名保持不变时，实例重启不影响凭证。过期后重新打开章节即可从最后成功保存的位置继续。
+
+已签发的资源链接无法单独撤销，保存进度时仍校验登录身份和学习权限。更换密钥会使旧凭证失效，请同步更新所有实例并通知学员重新打开章节。
 
 在单位后台课程编辑中添加 SCORM 章节，上传根目录包含 `imsmanifest.xml` 的 ZIP。支持 SCORM 1.2 和 2004 基础运行时，多个学习单元按清单顺序展示。复杂编排和依赖外部网络的资源不在支持范围内。各课件共享播放器源，只导入可信来源的包。预览不会写入学习记录。发布前确认每个单元均能上报所选的完成或通过状态，单纯达到学习时长不会完成章节。需要考试合格时选择「课件考核通过」。续学位置取决于课件主动保存的信息。成绩由课件脚本上报，不宜作为高风险考试的唯一凭据。
 

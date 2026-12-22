@@ -36,12 +36,15 @@ func validateCourseLessons(
 		if node.Kind != enums.LessonKindPDF && (node.AttachmentID != 0 || node.UploadKey != "") {
 			return invalid("只有文档章节可以包含附件")
 		}
-		if node.Kind != enums.LessonKindScorm && (node.ScormPackageID != 0 || node.ScormRule != "") {
+		if node.Kind != enums.LessonKindScorm &&
+			(node.ScormPackageID != 0 || node.ScormRule != "") {
 			return invalid("章节类型与课件不匹配")
 		}
 		switch node.Kind {
 		case enums.LessonKindScorm:
-			if config.Scorm().PlayerOrigin == "" || node.Content != "" || node.RequiredSeconds != nil || (node.ScormRule != "passed" && node.ScormRule != "completed") {
+			if config.Scorm().PlayerOrigin == "" || node.Content != "" ||
+				node.RequiredSeconds != nil ||
+				(node.ScormRule != "passed" && node.ScormRule != "completed") {
 				return invalid("SCORM 未启用或章节设置无效")
 			}
 		case enums.LessonKindText:

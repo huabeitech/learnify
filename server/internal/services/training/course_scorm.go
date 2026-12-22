@@ -33,7 +33,11 @@ func (s *Service) UploadScorm(h *multipart.FileHeader) (dto.ScormPackage, error)
 	}
 	defer r.Close()
 	loc, err := storage.Reserve(
-		storage.UploadOptions{OrganizationID: tenant.ID(s.DB), Purpose: storage.CourseScorm, Extension: "zip"},
+		storage.UploadOptions{
+			OrganizationID: tenant.ID(s.DB),
+			Purpose:        storage.CourseScorm,
+			Extension:      "zip",
+		},
 	)
 	if err != nil {
 		return out, err

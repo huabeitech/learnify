@@ -124,7 +124,10 @@ func (s *Service) EnrollmentDetail(id uint64) ([]dto.CourseLesson, error) {
 		return nil, err
 	}
 	sp := s.Q.CourseScormProgress
-	results, err := sp.Omit(sp.RuntimeData).Where(sp.EnrollmentID.Eq(id)).Order(sp.PackageID.Desc(), sp.ID).Find()
+	results, err := sp.Omit(sp.RuntimeData).
+		Where(sp.EnrollmentID.Eq(id)).
+		Order(sp.PackageID.Desc(), sp.ID).
+		Find()
 	if err != nil {
 		return nil, err
 	}
@@ -329,7 +332,13 @@ func (s *Service) refreshProgress(id uint64, old []*model.CourseChapter, require
 	return err
 }
 
-func (tx *Service) completeChapter(course *model.Course, enrollment *model.CourseEnrollment, row *model.CourseChapterProgress, now time.Time, result *dto.StudyResult) error {
+func (tx *Service) completeChapter(
+	course *model.Course,
+	enrollment *model.CourseEnrollment,
+	row *model.CourseChapterProgress,
+	now time.Time,
+	result *dto.StudyResult,
+) error {
 	p, e := tx.Q.CourseChapterProgress, tx.Q.CourseEnrollment
 	id := enrollment.ID
 	updates := p.Where(p.ID.Eq(row.ID))

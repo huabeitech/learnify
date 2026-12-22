@@ -15,10 +15,17 @@ import (
 
 func ScormOptions(c *gin.Context) error {
 	cfg := config.Scorm()
-	return httpx.WriteJSON(c, gin.H{"enabled": cfg.PlayerOrigin != "", "maxUploadMB": cfg.MaxUploadMB})
+	return httpx.WriteJSON(
+		c,
+		gin.H{"enabled": cfg.PlayerOrigin != "", "maxUploadMB": cfg.MaxUploadMB},
+	)
 }
 func UploadScorm(c *gin.Context) error {
-	c.Request.Body = http.MaxBytesReader(c.Writer, c.Request.Body, (config.Scorm().MaxUploadMB+1)<<20)
+	c.Request.Body = http.MaxBytesReader(
+		c.Writer,
+		c.Request.Body,
+		(config.Scorm().MaxUploadMB+1)<<20,
+	)
 	h, e := c.FormFile("file")
 	if e != nil {
 		return httpx.NewError(httpx.CodeInvalidParam, "请选择符合大小限制的 ZIP 文件")
@@ -59,7 +66,8 @@ func LaunchScorm(c *gin.Context) error {
 	}
 	app, err := url.Parse(in.Origin)
 	player, _ := url.Parse(config.Scorm().PlayerOrigin)
-	if err != nil || app.Hostname() == "" || app.User != nil || app.Scheme != "https" && app.Scheme != "http" ||
+	if err != nil || app.Hostname() == "" || app.User != nil ||
+		app.Scheme != "https" && app.Scheme != "http" ||
 		app.Scheme+"://"+app.Host != in.Origin ||
 		strings.ContainsAny(in.Origin, ";* ") ||
 		strings.EqualFold(app.Hostname(), player.Hostname()) {
