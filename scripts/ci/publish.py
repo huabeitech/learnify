@@ -5,6 +5,7 @@ import os
 import re
 import subprocess
 import sys
+import time
 
 env = os.environ
 sha = env["GITHUB_SHA"]
@@ -58,12 +59,66 @@ def tags(image):
                     yield alias
 
 
+RETRY_DELAYS = (10, 30, 60)
+TRANSIENT = re.compile(
+    r"unknown blob|blob unknown|blob_unknown|unexpected EOF|connection (?:reset|aborted|refused)|"
+    r"broken pipe|timed? out|timeout|temporary failure|context deadline exceeded|"
+    r"\b(?:status(?: code)?|HTTP(?:/[\d.]+)?)[\s:]+5\d\d\b|"
+    r"\b5\d\d (?:Internal Server Error|Bad Gateway|Service Unavailable|Gateway Timeout)",
+    re.I,
+)
+AUTH_ERROR = re.compile(r"unauthorized|denied|forbidden|authentication required|\b(?:401|403)\b", re.I)
+
+
+def push_diagnostics(ref, started):
+    commands = [
+        ["docker", "version", "--format", "Docker client={{.Client.Version}} server={{.Server.Version}}"],
+        ["docker", "image", "inspect", "--format", "{{.Id}} {{.Os}}/{{.Architecture}} size={{.Size}}", ref],
+        ["sudo", "-n", "journalctl", "-u", "docker", "--since", f"@{started}",
+         "--no-pager", "-n", "30", "-o", "cat"],
+    ]
+    for command in commands:
+        try:
+            result = subprocess.run(command, capture_output=True, text=True, timeout=10, check=True)
+        except (OSError, subprocess.SubprocessError) as error:
+            print(f"Diagnostics unavailable ({command[0]}): {error}", flush=True)
+            continue
+        if command[0] == "docker":
+            print(result.stdout.strip(), flush=True)
+            continue
+        # Only expose error categories and digests, never raw journal entries or signed URLs.
+        for line in result.stdout.splitlines():
+            if re.search(r"push|upload|blob|ghcr\.io", line, re.I):
+                details = re.findall(r"sha256:[a-f0-9]{64}|\b[45]\d\d\b", line)
+                reason = TRANSIENT.search(line) or AUTH_ERROR.search(line)
+                if reason or details:
+                    print("dockerd:", reason[0] if reason else "", *details, flush=True)
+
+
+def push(ref):
+    for attempt in range(len(RETRY_DELAYS) + 1):
+        started = int(time.time())
+        result = subprocess.run(["docker", "push", ref], stdout=subprocess.PIPE,
+                                stderr=subprocess.STDOUT, text=True)
+        output = re.sub(r"https?://\S+", "[URL]", result.stdout)
+        print(output, end="", flush=True)
+        if result.returncode == 0:
+            return
+        print(f"Push failed for {ref} (attempt {attempt + 1})", flush=True)
+        push_diagnostics(ref, started)
+        if attempt == len(RETRY_DELAYS) or AUTH_ERROR.search(output) or not TRANSIENT.search(output):
+            result.check_returncode()
+        delay = RETRY_DELAYS[attempt]
+        print(f"Retrying push in {delay}s", flush=True)
+        time.sleep(delay)
+
+
 def stage(component, image, arch):
     if arch not in architectures:
         sys.exit("Unexpected platform")
     ref = f"{image}:build-{run}-{arch}"
     subprocess.run(["docker", "tag", f"learnify-ci:{component}", ref], check=True)
-    subprocess.run(["docker", "push", ref], check=True)
+    push(ref)
 
 
 def publish(image, names):
