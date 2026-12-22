@@ -1,4 +1,8 @@
 "use client"
+import {
+  notifyLearningChange,
+  useLearningRefresh,
+} from "../use-learning-refresh"
 import { useEffect, useRef, useState } from "react"
 import { usePathname, useSearchParams } from "next/navigation"
 import { request, errorMessage } from "@/api/client"
@@ -74,7 +78,10 @@ function Overview({
           data.enrollmentId ??
           (await request<number>(path + "/join", { method: "POST" }))
         dest = `/courses/learning/${enrollmentId}`
-        if (!data.enrollmentId) reload()
+        if (!data.enrollmentId) {
+          notifyLearningChange(path)
+          reload()
+        }
       }
       studyTab.location.replace(`/learn${dest}?read=1`)
     } catch (e) {
@@ -103,11 +110,14 @@ function Overview({
 function Loaded({ path, preview, reading }: Props) {
   const res = useResource<Detail>(path)
   const { reload } = res
-  useEffect(() => {
-    if (!res.data?.finalExam) return
-    window.addEventListener("focus", reload)
-    return () => window.removeEventListener("focus", reload)
-  }, [res.data?.finalExam, reload])
+  const enrollment = res.data?.enrollmentId
+  const studyPath = enrollment ? "/courses/learning/" + enrollment : path
+  const exam = res.data?.finalExam
+  useLearningRefresh(
+    reload,
+    reading ? undefined : studyPath,
+    exam ? "/exams/" + exam.id : undefined
+  )
   useLearnerPageTitle(res.error ? undefined : res.data?.title)
   if (res.error || !res.data) {
     const feedback = res.error ? (

@@ -1,6 +1,7 @@
 package training
 
 import (
+	"cmp"
 	"slices"
 	"strconv"
 	"time"
@@ -77,7 +78,6 @@ func (s *Service) HomeSchedule() (dto.HomeSchedule, error) {
 	if err != nil {
 		return out, err
 	}
-	start := len(out.Tasks)
 	for _, x := range open {
 		add(
 			dto.HomeTask{
@@ -120,7 +120,10 @@ func (s *Service) HomeSchedule() (dto.HomeSchedule, error) {
 		add(r)
 	}
 	// Preserve exam precedence and each query's stable ID order on ties.
-	slices.SortStableFunc(out.Tasks[start:], func(x, y dto.HomeTask) int {
+	slices.SortStableFunc(out.Tasks, func(x, y dto.HomeTask) int {
+		if order := cmp.Compare(taskPriority(x), taskPriority(y)); order != 0 {
+			return order
+		}
 		if x.At == nil && y.At == nil {
 			return 0
 		}
@@ -151,25 +154,69 @@ func (s *Service) HomeSchedule() (dto.HomeSchedule, error) {
 	return out, nil
 }
 
+// Keep resumable attempts first and leave non-actionable finals behind open tasks.
+func taskPriority(t dto.HomeTask) int {
+	switch {
+	case t.AttemptID != "" || t.ExamState == "in_progress":
+		return 0
+	case t.Kind == "practice" && t.Started:
+		return 1
+	case t.ExamState == "grading" || t.ExamState == "exhausted":
+		return 3
+	default:
+		return 2
+	}
+}
+
 func (s *Service) requiredTasks() ([]dto.HomeTask, error) {
 	a, m, c, e := s.Q.CourseAssignment, s.Q.CourseAssignmentMember, s.Q.Course, s.Q.CourseEnrollment
-	var rows []struct {
-		ID                  uint64
-		Title               string
-		ChaptersCompletedAt *time.Time
-		StartedAt           *time.Time
+	type candidate struct {
+		ID           uint64
+		Title        string
+		EnrollmentID uint64
+		FinalExamID  *string
+		StartedAt    *time.Time
+		task         dto.HomeTask
 	}
+	var rows []candidate
 	err := s.assignmentRoster().
 		Join(c, c.ID.EqCol(a.CourseID), c.OrganizationID.EqCol(m.OrganizationID)).
 		Where(m.UserID.Eq(s.User), a.RevokedAt.IsNull(), e.CompletedAt.IsNull(), c.Status.Eq(model.CourseStatusListed), c.DeletedAt.IsNull()).
-		Select(c.ID, c.Title, e.StartedAt, e.ChaptersCompletedAt).
-		Group(c.ID, c.Title, e.StartedAt, e.ChaptersCompletedAt).
+		Select(c.ID, c.Title, e.StartedAt, e.ID.As("enrollment_id"), c.FinalExamID).
+		Group(c.ID, c.Title, e.StartedAt, e.ID, c.FinalExamID).
 		Order(a.DeadlineAt.Min().IsNull(), a.DeadlineAt.Min(), c.ID).
-		Limit(homeLimit).
 		Scan(&rows)
 	if err != nil || len(rows) == 0 {
 		return nil, err
 	}
+	// Rank before limiting so waiting for review cannot hide a later actionable course.
+	var enrollments []uint64
+	for _, r := range rows {
+		if r.EnrollmentID != 0 && r.FinalExamID != nil {
+			enrollments = append(enrollments, r.EnrollmentID)
+		}
+	}
+	progress, err := s.progressTotals(enrollments)
+	if err != nil {
+		return nil, err
+	}
+	for i := range rows {
+		r := &rows[i]
+		r.task = dto.HomeTask{
+			Kind:    "course",
+			ID:      strconv.FormatUint(r.ID, 10),
+			Title:   r.Title,
+			Started: r.StartedAt != nil,
+		}
+		if exam := progress[r.EnrollmentID].FinalExam; exam != nil {
+			r.task.ExamState = exam.State
+		}
+	}
+	slices.SortStableFunc(rows, func(x, y candidate) int {
+		return cmp.Compare(taskPriority(x.task), taskPriority(y.task))
+	})
+	rows = rows[:min(homeLimit, len(rows))]
+
 	// Read the original timestamp, since MIN(timestamp) loses its type on SQLite.
 	ids := make([]uint64, 0, len(rows))
 	for _, r := range rows {
@@ -181,20 +228,10 @@ func (s *Service) requiredTasks() ([]dto.HomeTask, error) {
 	}
 	tasks := make([]dto.HomeTask, 0, len(rows))
 	for _, r := range rows {
-		group := requirements[r.ID]
-		if len(group) == 0 {
-			continue
+		if group := requirements[r.ID]; len(group) > 0 {
+			r.task.At = group[0].DeadlineAt
+			tasks = append(tasks, r.task)
 		}
-		tasks = append(
-			tasks,
-			dto.HomeTask{
-				Kind:    "course",
-				ID:      strconv.FormatUint(r.ID, 10),
-				At:      group[0].DeadlineAt,
-				Title:   r.Title,
-				Started: r.StartedAt != nil, ExamReady: r.ChaptersCompletedAt != nil,
-			},
-		)
 	}
 	return tasks, nil
 }
