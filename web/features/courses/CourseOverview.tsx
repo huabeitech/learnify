@@ -100,8 +100,8 @@ export function CourseOverview({
         <div className="grid items-start gap-5 p-4 md:grid-cols-[minmax(0,0.85fr)_minmax(0,1.5fr)] md:gap-7 md:p-7 xl:grid-cols-[380px_minmax(0,1fr)] xl:gap-8 xl:p-8">
           <CourseCover source={data.coverUrl} className="w-full" />
           <div className="flex min-w-0 flex-col gap-4 md:self-center">
-            <div className="flex flex-wrap items-start gap-x-6 gap-y-2">
-              <h1 className="min-w-0 flex-auto text-2xl leading-9 font-semibold text-balance wrap-anywhere max-md:py-1 md:flex-1">
+            <div className="flex items-start gap-x-6 gap-y-2 max-md:flex-wrap">
+              <h1 className="min-w-0 text-2xl leading-9 font-semibold wrap-anywhere max-md:py-1">
                 {data.title}
               </h1>
               <Button
@@ -125,7 +125,7 @@ export function CourseOverview({
               </p>
             )}
             {data.summary && (
-              <p className="max-w-3xl text-sm leading-7 break-words whitespace-pre-line text-muted-foreground">
+              <p className="text-sm leading-7 wrap-break-word whitespace-pre-line text-muted-foreground">
                 {data.summary}
               </p>
             )}
