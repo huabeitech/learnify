@@ -218,6 +218,28 @@ func NewRouter() http.Handler {
 		orgProtected.PUT("/training/knowledge-points/:id/move", handle(training.MoveKnowledgePoint))
 		orgProtected.DELETE("/training/knowledge-points/:id", handle(training.DeleteKnowledgePoint))
 		orgProtected.POST("/training/questions", handle(training.SaveQuestions))
+		orgProtected.GET("/training/course-assignments", handle(training.CourseAssignments))
+		orgProtected.GET("/training/course-assignments/people", handle(training.ExamPeople))
+		orgProtected.GET("/training/course-assignments/departments", handle(training.Departments))
+		orgProtected.POST(
+			"/training/course-assignments/preview",
+			handle(training.PreviewAssignment),
+		)
+		orgProtected.POST("/training/course-assignments", handle(training.AssignCourse))
+		orgProtected.PUT("/training/course-assignments/:id", handle(training.UpdateAssignment))
+		orgProtected.POST(
+			"/training/course-assignments/:id/revoke",
+			handle(training.RevokeAssignment),
+		)
+		orgProtected.GET(
+			"/training/course-assignments/:id/members",
+			handle(training.AssignmentMembers),
+		)
+		orgProtected.POST("/training/course-assignments/:id/members", handle(training.AssignCourse))
+		orgProtected.DELETE(
+			"/training/course-assignments/:id/members/:member",
+			handle(training.RemoveAssignmentMember),
+		)
 		orgProtected.GET("/training/course-enrollments/:id", handle(training.EnrollmentDetail))
 		orgProtected.GET("/training/course-enrollments", handle(training.CourseEnrollments))
 		orgProtected.GET("/training/course-categories", handle(training.CourseCategories))

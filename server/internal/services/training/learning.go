@@ -27,20 +27,20 @@ func (s *Service) LearningCategories() ([]dto.NamedItem, error) {
 func (s *Service) LearningList(
 	group, keyword string,
 	categoryID uint64,
-	page dto.PageQuery, state string,
+	page dto.PageQuery, state, kind string,
 ) (dto.PageResult[dto.LearningItem], error) {
-	return s.learningList(group, keyword, categoryID, page, false, state)
+	return s.learningList(group, keyword, categoryID, page, false, state, kind)
 }
 
 func (s *Service) learningList(
 	group, keyword string,
 	categoryID uint64,
 	page dto.PageQuery,
-	home bool, state string,
+	home bool, state, kind string,
 ) (dto.PageResult[dto.LearningItem], error) {
 	c, e := s.Q.Course, s.Q.CourseEnrollment
 	var courses []*model.Course
-	var enrollments []*model.CourseEnrollment
+	enrolled := map[uint64]uint64{}
 	var total int64
 	var err error
 	var ids []uint64
@@ -60,25 +60,51 @@ func (s *Service) learningList(
 			ids = append(ids, row.ID)
 		}
 	case "mine":
-		course := c.Where(c.ID.EqCol(e.CourseID), c.OrganizationID.EqCol(e.OrganizationID))
+		assigned := s.myAssignments().Where(s.Q.CourseAssignment.CourseID.EqCol(c.ID))
+		query := c.LeftJoin(
+			e,
+			e.CourseID.EqCol(c.ID),
+			e.OrganizationID.EqCol(c.OrganizationID),
+			e.UserID.Eq(s.User),
+		)
+		switch kind {
+		case "required":
+			query = query.Where(gen.Exists(assigned))
+		case "optional":
+			query = query.Where(e.ID.IsNotNull()).Not(gen.Exists(assigned))
+		case "":
+			query = query.Where(c.Where(e.ID.IsNotNull()).Or(gen.Exists(assigned)))
+		default:
+			return out, invalid("课程类型无效")
+		}
 		if home {
-			course = course.Where(c.Status.Eq(model.CourseStatusListed))
+			query = query.Where(c.Status.Eq(model.CourseStatusListed))
 		}
-		var q repositories.ICourseEnrollmentDo
-		q, err = filterProgress(e.Where(e.UserID.Eq(s.User), gen.Exists(course)), s.Q, state)
-		if err != nil {
-			return out, err
+		conditions, filterErr := s.progressConditions(state)
+		if filterErr != nil {
+			return out, filterErr
 		}
-		enrollments, total, err = q.
-			Order(e.LastOpenedAt.IsNull(), e.LastOpenedAt.Desc(), e.CreatedAt.Desc(), e.ID.Desc()).
-			FindByPage(page.Offset(), page.PageSize)
-		for _, row := range enrollments {
-			ids = append(ids, row.CourseID)
+		query = query.Where(conditions...)
+		total, err = query.Count()
+		if err != nil || int64(page.Offset()) >= total {
+			return dto.NewPageResult[dto.LearningItem](nil, total), err
 		}
-		if err == nil && len(ids) > 0 {
-			courses, err = c.Select(c.ID, c.Title, c.Status, c.CoverURL, c.ViewCount, c.LearnerCount).
-				Where(c.ID.In(ids...)).
-				Find()
+		var rows []struct {
+			model.Course
+			EnrollmentID uint64
+		}
+		err = query.Select(c.ID, c.Title, c.Status, c.CoverURL, c.ViewCount, c.LearnerCount, e.ID.As("enrollment_id")).
+			Order(e.LastOpenedAt.IsNull(), e.LastOpenedAt.Desc(), e.CreatedAt.IsNull(), e.CreatedAt.Desc(), c.ID.Desc()).
+			Offset(page.Offset()).
+			Limit(page.PageSize).
+			Scan(&rows)
+		for i := range rows {
+			r := &rows[i]
+			courses = append(courses, &r.Course)
+			ids = append(ids, r.ID)
+			if r.EnrollmentID != 0 {
+				enrolled[r.ID] = r.EnrollmentID
+			}
 		}
 	default:
 		return out, invalid("课程分组无效")
@@ -95,48 +121,69 @@ func (s *Service) learningList(
 		return out, err
 	}
 	var enrollmentIDs []uint64
-	for _, row := range enrollments {
-		enrollmentIDs = append(enrollmentIDs, row.ID)
+	for _, id := range enrolled {
+		enrollmentIDs = append(enrollmentIDs, id)
 	}
 	totals, err := s.progressTotals(enrollmentIDs)
 	if err != nil {
 		return out, err
 	}
-	byID := make(map[uint64]*model.Course, len(courses))
-	add := func(course *model.Course, scope string, id uint64) {
+	req, err := s.courseRequirements(ids)
+	if err != nil {
+		return out, err
+	}
+	for _, course := range courses {
+		id := enrolled[course.ID]
 		item := dto.LearningItem{
-			CourseStats: renders.CourseStats(course),
-			ID:          id,
-			Title:       course.Title,
-			Listed:      course.Status == model.CourseStatusListed,
-			LessonCount: sizes[course.ID],
+			CourseStats:      renders.CourseStats(course),
+			LearningProgress: totals[id],
+			ID:               id,
+			Title:            course.Title,
+			Listed:           course.Status == model.CourseStatusListed,
+			LessonCount:      sizes[course.ID],
 		}
-		if scope == "library" {
+		scope := "learning"
+		if id == 0 {
+			item.ChapterCount = sizes[course.ID]
+			item.ID = course.ID
+			item.Library = true
+			scope = "library"
+		}
+		if group == "library" {
 			item.Summary = course.Summary
 			if !home {
 				item.Introduction = course.Introduction
 			}
 		}
-		if course.CoverURL != "" && (scope == "library" || home) {
-			item.CoverURL = fmt.Sprintf("/courses/%s/%d/cover", scope, id)
+		if course.CoverURL != "" && (group == "library" || home) {
+			item.CoverURL = fmt.Sprintf("/courses/%s/%d/cover", scope, item.ID)
+		}
+		if tasks := req[course.ID]; len(tasks) > 0 {
+			item.Required = true
+			item.DeadlineAt = tasks[0].DeadlineAt
 		}
 		items = append(items, item)
 	}
-	for _, row := range courses {
-		if group == "library" {
-			add(row, "library", row.ID)
-		} else {
-			byID[row.ID] = row
-		}
-	}
-	for _, row := range enrollments {
-		if course := byID[row.CourseID]; course != nil &&
-			(!home || course.Status == model.CourseStatusListed) {
-			add(course, "learning", row.ID)
-			items[len(items)-1].LearningProgress = totals[row.ID]
-		}
-	}
 	return dto.NewPageResult(items, total), nil
+}
+
+func (s *Service) myAssignments() repositories.ICourseAssignmentDo {
+	a, m := s.Q.CourseAssignment, s.Q.CourseAssignmentMember
+	return a.Join(m, m.AssignmentID.EqCol(a.ID), m.OrganizationID.EqCol(a.OrganizationID)).
+		Where(m.UserID.Eq(s.User), m.RemovedAt.IsNull(), a.RevokedAt.IsNull())
+}
+
+func (s *Service) courseRequirements(ids []uint64) (map[uint64][]dto.CourseRequirement, error) {
+	a := s.Q.CourseAssignment
+	var rows []dto.CourseRequirement
+	err := s.myAssignments().Where(a.CourseID.In(ids...)).
+		Select(a.CourseID, a.Title, a.Description, a.DeadlineAt).
+		Order(a.DeadlineAt.IsNull(), a.DeadlineAt, a.ID).Scan(&rows)
+	out := make(map[uint64][]dto.CourseRequirement)
+	for _, r := range rows {
+		out[r.CourseID] = append(out[r.CourseID], r)
+	}
+	return out, err
 }
 
 func (s *Service) learningCourse(
@@ -194,6 +241,11 @@ func (s *Service) learningDetail(scope string, id uint64) (dto.LearningDetail, e
 	if err != nil {
 		return out, err
 	}
+	requirements, err := s.courseRequirements([]uint64{course.ID})
+	if err != nil {
+		return out, err
+	}
+	out.Requirements = requirements[course.ID]
 	out.CourseStats = renders.CourseStats(course)
 	out.CourseDetail, err = s.courseDetail(course.ID, course.CourseContent, false)
 	if err != nil {

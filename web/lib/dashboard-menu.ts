@@ -12,7 +12,12 @@ export const courseRecords = {
   permissions: courses.permissions,
 }
 
-export const courseItems = [courses, courseRecords]
+export const courseAssignments = {
+  title: "课程指派",
+  href: `${dashboardPath}/courses/assignments`,
+  permissions: courses.permissions,
+}
+export const courseItems = [courses, courseAssignments, courseRecords]
 
 export const examManagement = {
   title: "考试管理",

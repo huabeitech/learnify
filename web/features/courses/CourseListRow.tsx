@@ -1,4 +1,4 @@
-import { BookOpen, Ellipsis, Eye, Undo2, Trash2 } from "lucide-react"
+import { BookOpen, UserPlus, Ellipsis, Eye, Undo2, Trash2 } from "lucide-react"
 
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
@@ -15,7 +15,8 @@ import { courseStatusLabels, formatCourseStats, type Course } from "./api"
 import { CourseCover } from "./media"
 
 export type CourseAction = {
-  mode: "detail" | "edit" | "publish" | "discard" | "relist" | "delete"
+  mode:
+    "assign" | "detail" | "edit" | "publish" | "discard" | "relist" | "delete"
   course: Course
 }
 
@@ -146,6 +147,12 @@ export function CourseListRow({
             </DropdownMenuTrigger>
             <DropdownMenuContent align="end">
               <DropdownMenuGroup>
+                {listed && (
+                  <DropdownMenuItem onClick={() => open("assign")}>
+                    <UserPlus />
+                    指派学习
+                  </DropdownMenuItem>
+                )}
                 {editing && (
                   <DropdownMenuItem onClick={() => open("publish")}>
                     <Eye />

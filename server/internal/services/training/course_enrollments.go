@@ -31,10 +31,11 @@ func (s *Service) CourseEnrollments(
 	if !filter.Until.IsZero() {
 		query = query.Where(e.CreatedAt.Lt(filter.Until))
 	}
-	query, err := filterProgress(query, s.Q, filter.State)
+	conditions, err := s.progressConditions(filter.State)
 	if err != nil {
 		return dto.PageResult[dto.CourseEnrollmentRecord]{}, err
 	}
+	query = query.Where(conditions...)
 	if !filter.CompletedFrom.IsZero() {
 		query = query.Where(e.CompletedAt.Gte(filter.CompletedFrom))
 	}

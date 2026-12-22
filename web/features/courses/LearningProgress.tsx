@@ -15,11 +15,22 @@ const states = [
   { value: "done", label: "已完成" },
 ]
 
-export function LearningStateSelect({
+export function LearningStateSelect(props: {
+  value: string
+  onChange: (value: string) => void
+  className?: string
+}) {
+  return <CourseFilter {...props} label="学习状态" options={states} />
+}
+export function CourseFilter({
+  label,
+  options,
   value,
   onChange,
   className,
 }: {
+  label: string
+  options: typeof states
   value: string
   onChange: (value: string) => void
   className?: string
@@ -31,13 +42,13 @@ export function LearningStateSelect({
         if (v !== null) onChange(v)
       }}
     >
-      <SelectTrigger aria-label="学习状态" className={cn("w-28", className)}>
+      <SelectTrigger aria-label={label} className={cn("w-28", className)}>
         <SelectValue>
-          {states.find((s) => s.value === value)?.label}
+          {options.find((s) => s.value === value)?.label}
         </SelectValue>
       </SelectTrigger>
       <SelectContent align="end" alignItemWithTrigger={false}>
-        {states.map((s) => (
+        {options.map((s) => (
           <SelectItem
             className="min-h-11 md:min-h-8"
             key={s.value}

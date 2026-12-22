@@ -27,6 +27,8 @@ var (
 	AIWorkspaceState          *aIWorkspaceState
 	Attachment                *attachment
 	Course                    *course
+	CourseAssignment          *courseAssignment
+	CourseAssignmentMember    *courseAssignmentMember
 	CourseCategory            *courseCategory
 	CourseChapter             *courseChapter
 	CourseChapterProgress     *courseChapterProgress
@@ -88,6 +90,8 @@ func SetDefault(db *gorm.DB, opts ...gen.DOOption) {
 	AIWorkspaceState = &Q.AIWorkspaceState
 	Attachment = &Q.Attachment
 	Course = &Q.Course
+	CourseAssignment = &Q.CourseAssignment
+	CourseAssignmentMember = &Q.CourseAssignmentMember
 	CourseCategory = &Q.CourseCategory
 	CourseChapter = &Q.CourseChapter
 	CourseChapterProgress = &Q.CourseChapterProgress
@@ -150,6 +154,8 @@ func Use(db *gorm.DB, opts ...gen.DOOption) *Query {
 		AIWorkspaceState:          newAIWorkspaceState(db, opts...),
 		Attachment:                newAttachment(db, opts...),
 		Course:                    newCourse(db, opts...),
+		CourseAssignment:          newCourseAssignment(db, opts...),
+		CourseAssignmentMember:    newCourseAssignmentMember(db, opts...),
 		CourseCategory:            newCourseCategory(db, opts...),
 		CourseChapter:             newCourseChapter(db, opts...),
 		CourseChapterProgress:     newCourseChapterProgress(db, opts...),
@@ -213,6 +219,8 @@ type Query struct {
 	AIWorkspaceState          aIWorkspaceState
 	Attachment                attachment
 	Course                    course
+	CourseAssignment          courseAssignment
+	CourseAssignmentMember    courseAssignmentMember
 	CourseCategory            courseCategory
 	CourseChapter             courseChapter
 	CourseChapterProgress     courseChapterProgress
@@ -279,6 +287,8 @@ func (q *Query) clone(db *gorm.DB) *Query {
 		AIWorkspaceState:          q.AIWorkspaceState.clone(db),
 		Attachment:                q.Attachment.clone(db),
 		Course:                    q.Course.clone(db),
+		CourseAssignment:          q.CourseAssignment.clone(db),
+		CourseAssignmentMember:    q.CourseAssignmentMember.clone(db),
 		CourseCategory:            q.CourseCategory.clone(db),
 		CourseChapter:             q.CourseChapter.clone(db),
 		CourseChapterProgress:     q.CourseChapterProgress.clone(db),
@@ -350,6 +360,8 @@ func (q *Query) ReplaceDB(db *gorm.DB) *Query {
 		AIWorkspaceState:          q.AIWorkspaceState.replaceDB(db),
 		Attachment:                q.Attachment.replaceDB(db),
 		Course:                    q.Course.replaceDB(db),
+		CourseAssignment:          q.CourseAssignment.replaceDB(db),
+		CourseAssignmentMember:    q.CourseAssignmentMember.replaceDB(db),
 		CourseCategory:            q.CourseCategory.replaceDB(db),
 		CourseChapter:             q.CourseChapter.replaceDB(db),
 		CourseChapterProgress:     q.CourseChapterProgress.replaceDB(db),
@@ -411,6 +423,8 @@ type queryCtx struct {
 	AIWorkspaceState          IAIWorkspaceStateDo
 	Attachment                IAttachmentDo
 	Course                    ICourseDo
+	CourseAssignment          ICourseAssignmentDo
+	CourseAssignmentMember    ICourseAssignmentMemberDo
 	CourseCategory            ICourseCategoryDo
 	CourseChapter             ICourseChapterDo
 	CourseChapterProgress     ICourseChapterProgressDo
@@ -472,6 +486,8 @@ func (q *Query) WithContext(ctx context.Context) *queryCtx {
 		AIWorkspaceState:          q.AIWorkspaceState.WithContext(ctx),
 		Attachment:                q.Attachment.WithContext(ctx),
 		Course:                    q.Course.WithContext(ctx),
+		CourseAssignment:          q.CourseAssignment.WithContext(ctx),
+		CourseAssignmentMember:    q.CourseAssignmentMember.WithContext(ctx),
 		CourseCategory:            q.CourseCategory.WithContext(ctx),
 		CourseChapter:             q.CourseChapter.WithContext(ctx),
 		CourseChapterProgress:     q.CourseChapterProgress.WithContext(ctx),

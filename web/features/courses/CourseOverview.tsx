@@ -17,12 +17,13 @@ import { cn } from "@/lib/utils"
 import type { CourseStats, Lesson, CourseDetail, Progress } from "./api"
 import { cleanIntroductionHtml } from "./course-introduction"
 import { CourseCover } from "./media"
+import { dueLabel, overdue } from "./assignment"
 import { ProgressSummary } from "./LearningProgress"
 
-export type CourseOverviewData = Progress & { enrollmentId?: number } & Pick<
-    CourseDetail,
-    "title" | "summary" | "introduction" | "lessons"
-  > & {
+export type CourseOverviewData = Progress & {
+  enrollmentId?: number
+  requirements?: { title: string; deadlineAt?: string; description: string }[]
+} & Pick<CourseDetail, "title" | "summary" | "introduction" | "lessons"> & {
     coverUrl: string | File
   }
 const panel = "rounded-md bg-card"
@@ -171,6 +172,38 @@ export function CourseOverview({
                 </dd>
               </div>
             </dl>
+            {data.requirements?.map((task, i) => (
+              <div key={i} className="grid gap-1.5 text-sm">
+                <div className="flex flex-wrap items-center gap-2">
+                  <Badge variant="secondary" className="text-primary">
+                    必修
+                  </Badge>
+                  {task.title !== data.title && (
+                    <span className="font-medium wrap-anywhere">
+                      {task.title}
+                    </span>
+                  )}
+                  <span
+                    className={cn(
+                      "text-xs text-muted-foreground",
+                      !data.completedAt &&
+                        overdue(task.deadlineAt) &&
+                        "text-destructive"
+                    )}
+                  >
+                    {!data.completedAt && overdue(task.deadlineAt)
+                      ? "已逾期 · "
+                      : ""}
+                    {dueLabel(task.deadlineAt, data.completedAt)}
+                  </span>
+                </div>
+                {task.description && (
+                  <p className="text-sm leading-6 wrap-anywhere whitespace-pre-line text-muted-foreground">
+                    {task.description}
+                  </p>
+                )}
+              </div>
+            ))}
             {data.enrollmentId && (
               <ProgressSummary data={data} inlineDuration />
             )}

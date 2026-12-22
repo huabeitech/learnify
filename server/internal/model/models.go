@@ -20,6 +20,7 @@ var Models = []any{
 	&Attachment{},
 	&Course{},
 	&CourseCategory{},
+	&CourseAssignment{}, &CourseAssignmentMember{},
 	&CourseDraft{},
 	&CourseChapter{}, &CourseEnrollment{}, &CourseChapterProgress{}, &CourseReadingPosition{},
 	&AIWorker{}, &AITask{}, &AITaskRun{}, &AITaskOperation{}, &AITaskEvent{}, &AIWorkspace{}, &AIWorkspaceFile{}, &AIWorkspaceState{}, &QuestionAsset{},

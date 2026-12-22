@@ -5,24 +5,21 @@ import (
 
 	"learnify/server/internal/model"
 	"learnify/server/internal/pkg/dto"
-	"learnify/server/internal/repositories"
+
+	"gorm.io/gen"
 )
 
-func filterProgress(
-	q repositories.ICourseEnrollmentDo,
-	db *repositories.Query,
-	state string,
-) (repositories.ICourseEnrollmentDo, error) {
-	e := db.CourseEnrollment
+func (s *Service) progressConditions(state string) ([]gen.Condition, error) {
+	e := s.Q.CourseEnrollment
 	switch state {
 	case "":
-		return q, nil
+		return nil, nil
 	case "pending":
-		return q.Where(e.StartedAt.IsNull()), nil
+		return []gen.Condition{e.StartedAt.IsNull()}, nil
 	case "active":
-		return q.Where(e.StartedAt.IsNotNull(), e.CompletedAt.IsNull()), nil
+		return []gen.Condition{e.StartedAt.IsNotNull(), e.CompletedAt.IsNull()}, nil
 	case "done":
-		return q.Where(e.CompletedAt.IsNotNull()), nil
+		return []gen.Condition{e.CompletedAt.IsNotNull()}, nil
 	default:
 		return nil, invalid("学习状态无效")
 	}

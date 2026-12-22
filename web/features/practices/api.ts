@@ -43,7 +43,7 @@ export type AudienceSources = {
 
 export function useAudienceSources(
   enabled = true,
-  scope: "practice" | "exam" = "practice"
+  scope: "practice" | "exam" | "assignment" = "practice"
 ) {
   const [sources, setSources] = useState<AudienceSources>()
   const [error, setError] = useState("")
@@ -52,15 +52,17 @@ export function useAudienceSources(
   useEffect(() => {
     if (!enabled) return
     let active = true
+    const prefix =
+      scope === "assignment"
+        ? "/training/course-assignments"
+        : "/training/exams"
     Promise.all([
       getAllPages<AudienceSources["people"][number]>(
-        scope === "exam"
-          ? "/training/exams/people"
-          : "/training/practice-people"
+        scope !== "practice" ? prefix + "/people" : "/training/practice-people"
       ),
       getAllPages<Department>(
-        scope === "exam"
-          ? "/training/exams/departments"
+        scope !== "practice"
+          ? prefix + "/departments"
           : "/training/practice-departments"
       ),
     ])

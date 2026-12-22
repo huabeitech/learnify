@@ -139,6 +139,9 @@ type CourseLessonInput struct {
 }
 
 type LearningItem struct {
+	Library    bool       `json:"library,omitempty"`
+	Required   bool       `json:"required"`
+	DeadlineAt *time.Time `json:"deadlineAt,omitempty"`
 	LearningProgress
 	CourseStats
 	Listed       bool   `json:"listed"`
@@ -150,6 +153,7 @@ type LearningItem struct {
 	LessonCount  int    `json:"lessonCount"`
 }
 type LearningDetail struct {
+	Requirements []CourseRequirement `json:"requirements,omitempty"`
 	LearningProgress
 	LastChapterID uint64 `json:"lastChapterId,omitempty"`
 	CourseStats

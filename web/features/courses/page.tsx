@@ -31,6 +31,7 @@ import { CourseListPagination } from "./CourseListPagination"
 import { write } from "@/features/exams/api"
 import { toast } from "@/components/ui/toast"
 import { errorMessage } from "@/api/client"
+import { AssignmentForm } from "./AssignmentForm"
 import { CourseEditor } from "./CourseEditor"
 import { CoursePreview } from "./CoursePreview"
 import { CourseCategorySidebar } from "./CourseCategories"
@@ -349,7 +350,9 @@ function CourseList() {
           {!list.error && <CourseListPagination list={list} />}
         </section>
       </SplitPanel>
-      {action === "new" ? (
+      {action && action !== "new" && action.mode === "assign" ? (
+        <AssignmentForm course={action.course} close={close} saved={reload} />
+      ) : action === "new" ? (
         <CourseEditor
           categories={categories.data?.categories}
           initialCategoryId={selectedCategory ?? 0}

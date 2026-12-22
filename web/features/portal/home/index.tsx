@@ -143,12 +143,18 @@ function Schedule({ rows }: { rows: Task[] }) {
       title="学习安排"
       actions={
         more.length > 0 && (
-          <div className="flex gap-2">
+          <div className="flex flex-wrap gap-x-2">
             {more.map((kind) => (
               <MoreLink
                 key={kind}
                 label={"全部" + kind}
-                href={kind === "考试" ? "/learn/exams" : "/learn/practice"}
+                href={
+                  kind === "必修课程"
+                    ? "/learn/courses?tab=mine&kind=required"
+                    : kind === "考试"
+                      ? "/learn/exams"
+                      : "/learn/practice"
+                }
               />
             ))}
           </div>
@@ -177,7 +183,7 @@ function Courses({ items, mine }: CourseGroup) {
     >
       <ul className="divide-y px-4 md:px-6">
         {items.slice(0, 3).map((c) => (
-          <li key={c.id}>
+          <li key={(c.library ? "library" : "learning") + c.id}>
             <Link
               href={coursePath(c, mine)}
               target={mine ? undefined : "_blank"}
@@ -190,6 +196,11 @@ function Courses({ items, mine }: CourseGroup) {
               />
               <div className="min-w-0 flex-1">
                 <h3 className="font-semibold wrap-anywhere group-hover:text-(--learner-accent)">
+                  {c.required && (
+                    <LearnerStatus className="mr-2" tone="active">
+                      必修
+                    </LearnerStatus>
+                  )}
                   {c.title}
                 </h3>
                 <p className="mt-1 text-sm text-muted-foreground">

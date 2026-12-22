@@ -29,7 +29,7 @@ func LearningList(c *gin.Context) error {
 	}
 	result, err := newTrainingService(
 		c,
-	).LearningList(c.Query("group"), strings.TrimSpace(c.Query("keyword")), categoryID, page, c.Query("state"))
+	).LearningList(c.Query("group"), strings.TrimSpace(c.Query("keyword")), categoryID, page, c.Query("state"), c.Query("kind"))
 	if err != nil {
 		return err
 	}
