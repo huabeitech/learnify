@@ -78,7 +78,7 @@ export function CourseReaderLayout({
                     {title}
                   </p>
                 </div>
-                <div className="ml-auto flex h-14 shrink-0 items-center @3xl/reader:h-16">
+                <div className="ml-auto flex h-14 shrink-0 items-center @3xl/reader:h-16 max-[375px]:[&_a>span.truncate]:hidden">
                   {headerAction}
                 </div>
               </div>

@@ -128,6 +128,41 @@ AI_API_KEY=
 
 仅做文档转换时，按下方「独立部署与升级」启动 Server 和 Agent，可以同时留空 `AI_ENDPOINT`、`AI_MODEL` 和 `AI_API_KEY`，此时 Agent 只领取文档转换任务。课程转换不调用模型。字体替换可能影响分页和表格排版，发布前可在后台核对预览。
 
+### SCORM 课件（可选）
+
+默认关闭。启用前为播放器准备独立的 HTTPS 主机名和证书，在部署环境中设置 `SCORM_PLAYER_ORIGIN=https://player.example.net`，再重建 Server 容器。地址只包含协议和主机（可含端口）。与主站只区分路径或端口无法隔离 Cookie。建议使用独立注册域，确保业务 Cookie 不会发送到播放器。关闭后已有课件无法播放，请先处理在学课程。
+
+| 环境变量 | 默认值 | 用途 |
+| --- | --- | --- |
+| `SCORM_PLAYER_ORIGIN` | 空 | 播放器源，留空隐藏新增入口并关闭课件接口 |
+| `SCORM_MAX_UPLOAD_MB` | 500 | 单个 ZIP 的 MiB 上限 |
+| `SCORM_MAX_EXTRACT_MB` | 2048 | 单包解压后的 MiB 上限 |
+| `SCORM_MAX_FILES` | 10000 | 单包文件数量上限 |
+| `SCORM_WORKERS` | 2 | 每个 Server 的解析并发数 |
+
+播放器域名的 Nginx 示例（按实际证书和 Server 端口修改）如下。不要在这个域名代理 Web 或业务 API。播放地址含临时凭据，在网关和监控中关闭路径记录和缓存。存储桶及解压目录保持私有。
+
+```nginx
+server {
+    listen 443 ssl;
+    server_name player.example.net;
+    ssl_certificate /etc/nginx/player/fullchain.pem;
+    ssl_certificate_key /etc/nginx/player/privkey.pem;
+    location /play/ {
+        access_log off;
+        proxy_set_header Host $http_host;
+        proxy_set_header Cookie "";
+        proxy_set_header Authorization "";
+        proxy_pass http://127.0.0.1:8080;
+    }
+    location / { return 404; }
+}
+```
+
+在主站为上传路径 `/api/v1/org/training/course-scorm-packages` 放宽请求体限制，默认配置下可设 `client_max_body_size 501m`，给 multipart 边界留出空间。主站代理应保留 Origin，若设置 CSP，需允许 iframe 加载播放器域名。为并发解包预留临时磁盘空间。播放会话在 Server 进程内有效 4 小时，启动、保存和资源请求必须到同一实例。重启或过期后重新打开章节，从数据库中最后成功保存的位置继续。
+
+在单位后台课程编辑中添加 SCORM 章节，上传根目录包含 `imsmanifest.xml` 的 ZIP。支持 SCORM 1.2 和 2004 基础运行时，多个学习单元按清单顺序展示。复杂编排和依赖外部网络的资源不在支持范围内。各课件共享播放器源，只导入可信来源的包。预览不会写入学习记录。发布前确认每个单元均能上报所选的完成或通过状态，单纯达到学习时长不会完成章节。需要考试合格时选择「课件考核通过」。续学位置取决于课件主动保存的信息。成绩由课件脚本上报，不宜作为高风险考试的唯一凭据。
+
 ### 试卷 AI 导入
 
 在单位后台「考试管理 → 试卷导入」一次提交同一份试卷的题面、答案和解析。上传时不用指定文件角色。支持最多 10 个 DOCX 或 PDF，每个不超过 10 MiB，合计不超过 50 MiB，可另贴一段文本。后台处理结束后由创建人校对、保存、预览和发布。发布会同时写入题库和试卷，考试须另行创建。

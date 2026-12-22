@@ -116,15 +116,31 @@ func (s *Service) EnrollmentDetail(id uint64) ([]dto.CourseLesson, error) {
 		return nil, err
 	}
 	var out dto.LearningDetail
-	chapters, err := l.Select(l.ID, l.Title).
+	chapters, err := l.Select(l.ID, l.Title, l.Kind, l.ScormPackageID).
 		Where(l.CourseID.Eq(row.CourseID), l.IsDraft.Is(false)).
 		Order(l.Position).
 		Find()
 	if err != nil {
 		return nil, err
 	}
+	sp := s.Q.CourseScormProgress
+	results, err := sp.Omit(sp.RuntimeData).Where(sp.EnrollmentID.Eq(id)).Order(sp.PackageID.Desc(), sp.ID).Find()
+	if err != nil {
+		return nil, err
+	}
+	byChapter := make(map[uint64][]*model.CourseScormProgress)
+	for _, r := range results {
+		byChapter[r.ChapterID] = append(byChapter[r.ChapterID], r)
+	}
 	for _, chapter := range chapters {
-		out.Lessons = append(out.Lessons, dto.CourseLesson{ID: chapter.ID, Title: chapter.Title})
+		lesson := dto.CourseLesson{ID: chapter.ID, Title: chapter.Title}
+		for _, r := range byChapter[chapter.ID] {
+			lesson.ScormResults = append(lesson.ScormResults, dto.ScormResult{
+				Title: r.Title, Previous: chapter.ScormPackageID == nil || *chapter.ScormPackageID != r.PackageID,
+				Completion: r.CompletionStatus, Success: r.SuccessStatus, Score: r.ScoreRaw, Max: r.ScoreMax, CompletedAt: r.CompletedAt,
+			})
+		}
+		out.Lessons = append(out.Lessons, lesson)
 	}
 	err = s.annotateProgress(id, &out)
 	return out.Lessons, err
@@ -179,7 +195,7 @@ func (s *Service) recordStudy(id, chapter uint64, in *dto.StudyInput) (dto.Study
 		if err != nil {
 			return err
 		}
-		lesson, err := l.Select(l.RequiredSeconds, l.ID).
+		lesson, err := l.Select(l.RequiredSeconds, l.ID, l.Kind).
 			Where(l.ID.Eq(chapter), l.CourseID.Eq(course.ID), l.IsDraft.Is(false)).
 			First()
 		if err != nil {
@@ -228,7 +244,11 @@ func (s *Service) recordStudy(id, chapter uint64, in *dto.StudyInput) (dto.Study
 			required = *lesson.RequiredSeconds
 		}
 		complete := in != nil && in.Complete
-		if course.CompletionMode == model.CourseCompletionDuration {
+		if lesson.Kind == "scorm" {
+			if complete {
+				return invalid("SCORM 章节由课件自动完成")
+			}
+		} else if course.CompletionMode == model.CourseCompletionDuration {
 			complete = row.StudySeconds >= int64(required)
 			if !complete && in != nil && in.Complete && row.CompletedAt == nil {
 				return conflict("尚未达到规定学习时长")
@@ -238,25 +258,9 @@ func (s *Service) recordStudy(id, chapter uint64, in *dto.StudyInput) (dto.Study
 		if _, err = updates.UpdateSimple(p.StudySeconds.Value(row.StudySeconds), p.LastStudiedAt.Value(now)); err != nil {
 			return err
 		}
-		if complete && row.CompletedAt == nil {
-			row.CompletedAt = &now
-			if _, err = updates.UpdateSimple(p.CompletedAt.Value(now)); err != nil {
+		if complete {
+			if err = tx.completeChapter(course, enrollment, row, now, &result); err != nil {
 				return err
-			}
-			totals, err := tx.progressTotals([]uint64{id})
-			if err != nil {
-				return err
-			}
-			if totals[id].CompletedChapterCount == totals[id].ChapterCount {
-				result.CourseCompleted = course.FinalExamID == nil ||
-					enrollment.PassedAttemptID != nil
-				fields := []field.AssignExpr{e.ChaptersCompletedAt.Value(now)}
-				if result.CourseCompleted {
-					fields = append(fields, e.CompletedAt.Value(now))
-				}
-				if _, err = e.Where(e.ID.Eq(id)).UpdateSimple(fields...); err != nil {
-					return err
-				}
 			}
 		}
 		result.ChapterProgress = chapterProgress(row)
@@ -282,6 +286,10 @@ func (s *Service) refreshProgress(id uint64, old []*model.CourseChapter, require
 	for _, c := range old {
 		next := kept[c.ID]
 		if next == nil {
+			sp := s.Q.CourseScormProgress
+			if _, err = sp.Where(sp.ChapterID.Eq(c.ID)).Delete(); err != nil {
+				return err
+			}
 			if _, err = p.Where(p.ChapterID.Eq(c.ID)).Delete(); err != nil {
 				return err
 			}
@@ -319,4 +327,33 @@ func (s *Service) refreshProgress(id uint64, old []*model.CourseChapter, require
 	}
 	_, err = eligible.UpdateSimple(e.CompletedAt.Value(now))
 	return err
+}
+
+func (tx *Service) completeChapter(course *model.Course, enrollment *model.CourseEnrollment, row *model.CourseChapterProgress, now time.Time, result *dto.StudyResult) error {
+	p, e := tx.Q.CourseChapterProgress, tx.Q.CourseEnrollment
+	id := enrollment.ID
+	updates := p.Where(p.ID.Eq(row.ID))
+	var err error
+	if row.CompletedAt == nil {
+		row.CompletedAt = &now
+		if _, err = updates.UpdateSimple(p.CompletedAt.Value(now)); err != nil {
+			return err
+		}
+		totals, err := tx.progressTotals([]uint64{id})
+		if err != nil {
+			return err
+		}
+		if totals[id].CompletedChapterCount == totals[id].ChapterCount {
+			result.CourseCompleted = course.FinalExamID == nil ||
+				enrollment.PassedAttemptID != nil
+			fields := []field.AssignExpr{e.ChaptersCompletedAt.Value(now)}
+			if result.CourseCompleted {
+				fields = append(fields, e.CompletedAt.Value(now))
+			}
+			if _, err = e.Where(e.ID.Eq(id)).UpdateSimple(fields...); err != nil {
+				return err
+			}
+		}
+	}
+	return nil
 }

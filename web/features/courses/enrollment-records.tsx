@@ -135,6 +135,27 @@ function ProgressDetail({ record }: { record: Enrollment }) {
                       {studyStatus(l)}
                       {l.completedAt && " · " + formatTime(l.completedAt)}
                     </p>
+                    {l.scormResults?.map((r, i) => (
+                      <p
+                        className="mt-1 text-xs leading-5 wrap-anywhere text-muted-foreground"
+                        key={i}
+                      >
+                        {r.previous && "旧课件 · "}
+                        {r.title} ·{" "}
+                        {r.success === "passed"
+                          ? "已通过"
+                          : r.success === "failed"
+                            ? "未通过"
+                            : r.completion === "completed"
+                              ? "已完成"
+                              : "学习中"}
+                        {r.score !== null &&
+                          " · " +
+                            r.score +
+                            (r.max !== null ? "/" + r.max : "") +
+                            " 分"}
+                      </p>
+                    ))}
                   </div>
                   <span className="shrink-0 tabular-nums">
                     {l.startedAt ? duration(l.studySeconds) : "—"}

@@ -8,6 +8,8 @@ export type EditableLesson = {
   requiredSeconds?: number
   key: string
   lessonId?: number
+  scorm?: Lesson["scorm"]
+  scormRule?: Lesson["scormRule"]
   title: string
   kind: LessonKind
   content: string
@@ -57,6 +59,8 @@ export function editable(
   return lessons.map((lesson, index) => ({
     key: previous?.[index]?.key ?? `saved-${lesson.id}`,
     lessonId: lesson.id,
+    scorm: lesson.scorm,
+    scormRule: lesson.scormRule,
     requiredSeconds: lesson.requiredSeconds ?? undefined,
     title: lesson.title,
     kind: lesson.kind,
@@ -101,7 +105,20 @@ export function chapterPublishIssues(nodes: EditableLesson[]): EditorIssue[] {
         message: `${chapter}缺少标题`,
       })
     }
-    if (node.kind === LessonKind.PDF) {
+    if (node.kind === LessonKind.Scorm) {
+      if (node.scorm?.status !== "ready")
+        issues.push({
+          key: node.key,
+          field: "course-pdf-picker",
+          message:
+            chapter +
+            (!node.scorm
+              ? "缺少 SCORM 课件"
+              : node.scorm.status === "failed"
+                ? "课件处理失败"
+                : "课件正在处理中"),
+        })
+    } else if (node.kind === LessonKind.PDF) {
       if (
         node.convertStatus === "processing" ||
         node.convertStatus === "failed"
@@ -147,6 +164,8 @@ export function draftBody(
   const lessons = nodes.map((node) => {
     return {
       id: node.lessonId,
+      scormPackageId: node.scorm?.id,
+      scormRule: node.scormRule,
       requiredSeconds: node.requiredSeconds,
       title: node.title,
       kind: node.kind,
@@ -215,6 +234,8 @@ export function hasLessonChanges(
         item.requiredSeconds !== (original.requiredSeconds ?? undefined) ||
         item.title !== original.title ||
         item.kind !== original.kind ||
+        item.scorm?.id !== original.scorm?.id ||
+        item.scormRule !== original.scormRule ||
         item.content !== (original.content ?? "") ||
         item.attachmentId !== (original.attachmentId ?? undefined)
       )

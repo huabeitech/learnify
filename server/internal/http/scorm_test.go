@@ -1,0 +1,189 @@
+package http
+
+import (
+	"archive/zip"
+	"bytes"
+	"encoding/json"
+	"fmt"
+	"mime/multipart"
+	"net/http"
+	"net/http/httptest"
+	"strings"
+	"testing"
+	"time"
+
+	"learnify/server/internal/config"
+	"learnify/server/internal/pkg/dto"
+	"learnify/server/internal/pkg/enums"
+	"learnify/server/internal/services/training"
+	"learnify/server/internal/task"
+)
+
+func TestScormLifecycle(t *testing.T) {
+	f := newExamTestSetup(t)
+	check := func(e error) {
+		t.Helper()
+		if e != nil {
+			t.Fatal(e)
+		}
+	}
+	disabled := NewRouter()
+	old := config.Current()
+	t.Cleanup(func() { config.SetCurrent(&old) })
+	cfg := old
+	cfg.AppEnv = "test"
+	cfg.Storage.Local.Dir = t.TempDir()
+	cfg.Scorm = config.ScormConfig{PlayerOrigin: "https://player.example", MaxUploadMB: 1, MaxExtractMB: 1, MaxFiles: 10, Workers: 1}
+	config.SetCurrent(&cfg)
+	router := NewRouter()
+	const root = "/api/v1/org/training/course-scorm-packages"
+	const app = "https://app.example"
+	request := func(handler http.Handler, method, path, token string, body *bytes.Buffer, content string, status int, out any) {
+		t.Helper()
+		if body == nil {
+			body = new(bytes.Buffer)
+		}
+		req := httptest.NewRequest(method, path, body)
+		if token != "" {
+			req.Header.Set("Authorization", "Bearer "+token)
+		}
+		req.Header.Set("Content-Type", content)
+		w := httptest.NewRecorder()
+		handler.ServeHTTP(w, req)
+		if w.Code != status {
+			t.Fatalf("%s %s got %d want %d %.180s", method, path, w.Code, status, w.Body.String())
+		}
+		if out != nil {
+			check(json.Unmarshal(w.Body.Bytes(), &struct {
+				Data any `json:"data"`
+			}{Data: out}))
+		}
+	}
+	request(disabled, "POST", root, f.token, nil, "", 404, nil)
+	request(router, "POST", root, f.peerToken, nil, "", 403, nil)
+	upload := func() dto.ScormPackage {
+		var buf bytes.Buffer
+		form := multipart.NewWriter(&buf)
+		part, e := form.CreateFormFile("file", "互动课件.zip")
+		check(e)
+		z := zip.NewWriter(part)
+		entry, e := z.Create("imsmanifest.xml")
+		check(e)
+		_, e = entry.Write([]byte(`<manifest><metadata><schemaversion>2004 3rd Edition</schemaversion></metadata><organizations><organization identifier="org"><title>模拟课</title><item identifier="a" identifierref="r"><title>讲解</title></item><item identifier="b" identifierref="r"><title>考核</title></item></organization></organizations><resources><resource identifier="r" scormType="sco" href="index.html"/></resources></manifest>`))
+		check(e)
+		entry, e = z.Create("index.html")
+		check(e)
+		_, e = entry.Write([]byte("hello"))
+		check(e)
+		check(z.Close())
+		check(form.Close())
+		var pkg dto.ScormPackage
+		request(router, "POST", root, f.token, &buf, form.FormDataContentType(), 200, &pkg)
+		check(task.ProcessScorm(t.Context(), f.db))
+		request(router, "GET", fmt.Sprintf("%s/%d", root, pkg.ID), f.token, nil, "", 200, &pkg)
+		if pkg.Status != "ready" || len(pkg.Items) != 2 {
+			t.Fatal(pkg)
+		}
+		return pkg
+	}
+	pkg := upload()
+	info := fmt.Sprintf("%s/%d", root, pkg.ID)
+	request(router, "GET", info, f.otherToken, nil, "", 404, nil)
+	request(router, "POST", info+"/preview", f.token, bytes.NewBufferString(`{"origin":"https://player.example"}`), "application/json", 400, nil)
+	preview, e := f.svc.LaunchScorm(0, 0, pkg.ID, "", app)
+	check(e)
+	request(router, "GET", preview.URL+"files/index.html", "", nil, "", 200, nil)
+	request(router, "GET", strings.Replace(preview.URL, "player.", "app.", 1)+"files/index.html", "", nil, "", 404, nil)
+	request(router, "GET", cfg.Scorm.PlayerOrigin+"/api/v1/system/health", "", nil, "", 404, nil)
+	request(router, "GET", preview.URL+"files/../index.html", "", nil, "", 404, nil)
+	in := dto.CourseDraftInput{Title: "培训", Summary: "自测", Sequential: true, Lessons: []dto.CourseLessonInput{
+		{Title: "第一章", Kind: enums.LessonKindScorm, ScormPackageID: pkg.ID, ScormRule: "passed"},
+		{Title: "第二章", Kind: enums.LessonKindText, Content: "内容"},
+	}}
+	draft, e := f.svc.SaveCourseDraft(0, in, nil, nil)
+	check(e)
+	check(f.svc.PublishCourse(draft.CourseID, draft.UpdatedAt))
+	id, e := f.svc.JoinCourse(draft.CourseID)
+	check(e)
+	ch := draft.Lessons[0].ID
+	next := draft.Lessons[1].ID
+	check(f.svc.OpenChapter(id, ch))
+	if _, e = f.svc.StudyChapter(id, ch, dto.StudyInput{Complete: true}); e == nil {
+		t.Fatal("manual completion")
+	}
+	if e = f.svc.OpenChapter(id, next); e == nil {
+		t.Fatal("sequence bypassed")
+	}
+	launch := func(item string) dto.ScormLaunch {
+		l, e := f.svc.LaunchScorm(id, ch, pkg.ID, item, app)
+		check(e)
+		return l
+	}
+	save := func(l dto.ScormLaunch, success string) (dto.StudyResult, error) {
+		return f.svc.SaveScorm(id, ch, dto.ScormSave{Session: l.Session, Revision: l.Revision, Data: json.RawMessage(`{"cmi":{"completion_status":"completed","location":"3","suspend_data":"abc","score":{"raw":"84"},"success_status":"` + success + `"}}`)})
+	}
+	if _, e = save(preview, "passed"); e == nil {
+		t.Fatal("preview saved")
+	}
+	a := launch("a")
+	res, e := save(a, "unknown")
+	check(e)
+	if res.CompletedAt != nil {
+		t.Fatal("first item alone completed chapter")
+	}
+	if _, e = save(a, "passed"); e == nil {
+		t.Fatal("stale revision accepted")
+	}
+	resumed := launch("")
+	if resumed.Item != "a" || !strings.Contains(string(resumed.Data), "abc") {
+		t.Fatal("resume failed")
+	}
+	res, e = save(launch("b"), "failed")
+	check(e)
+	if res.CompletedAt != nil {
+		t.Fatal("failed test unlocked chapter")
+	}
+	final := launch("b")
+	res, e = save(final, "passed")
+	check(e)
+	if res.CompletedAt == nil || !launch("b").Review {
+		t.Fatal("not completed")
+	}
+	check(f.svc.OpenChapter(id, next))
+	if _, e = save(launch("a"), "failed"); e == nil {
+		t.Fatal("review overwrote progress")
+	}
+	second := upload()
+	edit, e := f.svc.EditableCourse(draft.CourseID)
+	check(e)
+	in.BaseUpdatedAt = edit.UpdatedAt
+	in.Lessons[0].ID = ch
+	in.Lessons[1].ID = next
+	in.Lessons[0].ScormPackageID = second.ID
+	changed, e := f.svc.SaveCourseDraft(draft.CourseID, in, nil, nil)
+	check(e)
+	check(f.svc.PublishCourse(draft.CourseID, changed.UpdatedAt))
+	final.Revision++
+	if _, e = save(final, "passed"); e == nil {
+		t.Fatal("old package updated new chapter")
+	}
+	fresh, e := f.svc.LaunchScorm(id, ch, second.ID, "", app)
+	check(e)
+	if !fresh.Review || len(fresh.Data) > 0 {
+		t.Fatal("replacement inherited old resume data")
+	}
+	rows, e := f.svc.EnrollmentDetail(id)
+	check(e)
+	if len(rows[0].ScormResults) != 2 || !rows[0].ScormResults[0].Previous {
+		t.Fatal("missing old results")
+	}
+	p := f.svc.Q.CourseScormPackage
+	_, e = p.Where(p.ID.In(pkg.ID, second.ID)).UpdateColumn(p.UpdatedAt, time.Now().Add(-48*time.Hour))
+	check(e)
+	check(training.CleanupScorm(t.Context(), f.db))
+	if _, _, e = f.svc.ScormFile(pkg.ID); e == nil {
+		t.Fatal("orphan package retained")
+	}
+	_, _, e = f.svc.ScormFile(second.ID)
+	check(e)
+}

@@ -1,6 +1,7 @@
 import { request } from "@/api/client"
 import type { LessonKind } from "@/src/generated/enums"
 
+export const packages = "/training/course-scorm-packages"
 export const coursesURL = "/training/courses"
 export const courseCategoriesURL = "/training/course-categories"
 export const courseDraftURL = (id: number) => `${coursesURL}/${id}/draft`
@@ -95,7 +96,28 @@ export type Rules = {
   completionMode: "manual" | "duration"
   defaultRequiredSeconds: number
 }
+export type ScormPackage = {
+  id: number
+  title: string
+  version: string
+  name: string
+  size: number
+  items: { id: string; title: string }[] | null
+  status: "pending" | "processing" | "ready" | "failed"
+  error?: string
+}
 export type Lesson = Study & {
+  scorm?: ScormPackage
+  scormRule?: "completed" | "passed"
+  scormResults?: {
+    title: string
+    previous: boolean
+    completion: string
+    success: string
+    score: number | null
+    max: number | null
+    completedAt?: string
+  }[]
   requiredSeconds?: number | null
   locked?: boolean
   convertStatus?: "processing" | "ready" | "failed"

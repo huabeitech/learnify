@@ -136,3 +136,24 @@ func TestAgentLimits(t *testing.T) {
 		t.Fatal(cfg.Agent)
 	}
 }
+
+func TestScormOptions(t *testing.T) {
+	t.Setenv("ENV_FILE", "/dev/null")
+	t.Setenv("SCORM_PLAYER_ORIGIN", "")
+	cfg, err := Load("")
+	if err != nil || cfg.Scorm.PlayerOrigin != "" {
+		t.Fatal("unexpected SCORM activation", err)
+	}
+	t.Setenv("SCORM_PLAYER_ORIGIN", "https://player.example/")
+	t.Setenv("SCORM_MAX_UPLOAD_MB", "200")
+	cfg, err = Load("")
+	if err != nil || cfg.Scorm.PlayerOrigin != "https://player.example" || cfg.Scorm.MaxUploadMB != 200 || cfg.Scorm.Workers != 2 {
+		t.Fatal(cfg.Scorm, err)
+	}
+	for _, v := range []string{"http://player.example", "https://player.example/path", "https://*.example", "https://user@player.example"} {
+		t.Setenv("SCORM_PLAYER_ORIGIN", v)
+		if _, err = Load(""); err == nil {
+			t.Error(v)
+		}
+	}
+}

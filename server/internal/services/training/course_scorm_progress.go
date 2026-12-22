@@ -1,0 +1,196 @@
+package training
+
+import (
+	"encoding/json"
+	"slices"
+	"time"
+
+	"learnify/server/internal/config"
+	"learnify/server/internal/model"
+	"learnify/server/internal/pkg/dto"
+	"learnify/server/internal/pkg/scorm"
+	"learnify/server/internal/storage"
+	"learnify/server/internal/tenant"
+)
+
+func (s *Service) scormLesson(
+	id, ch uint64,
+) (*model.Course, *model.CourseEnrollment, *model.CourseChapter, error) {
+	course, _, err := s.learningCourse("learning", id)
+	if err != nil {
+		return nil, nil, nil, err
+	}
+	e, l := s.Q.CourseEnrollment, s.Q.CourseChapter
+	row, err := e.Clauses(lock).Where(e.ID.Eq(id), e.UserID.Eq(s.User)).First()
+	if err != nil {
+		return nil, nil, nil, err
+	}
+	lesson, err := l.Where(l.ID.Eq(ch), l.CourseID.Eq(course.ID), l.IsDraft.Is(false), l.Kind.Eq("scorm"), l.ScormPackageID.IsNotNull()).
+		First()
+	if err != nil {
+		return nil, nil, nil, err
+	}
+	return course, row, lesson, s.checkSequence(id, ch, course)
+}
+func (s *Service) LaunchScorm(id, ch, pkg uint64, item, origin string) (dto.ScormLaunch, error) {
+	var out dto.ScormLaunch
+	err := s.Tx(func(tx *Service) error {
+		var priorSeconds int64
+		var saved *model.CourseScormProgress
+		if id != 0 {
+			_, _, lesson, err := tx.scormLesson(id, ch)
+			if err != nil {
+				return err
+			}
+			if pkg != *lesson.ScormPackageID {
+				return conflict("课件已更新，请重新加载课程")
+			}
+			cp := tx.Q.CourseChapterProgress
+			chapter, err := cp.Where(cp.EnrollmentID.Eq(id), cp.ChapterID.Eq(ch)).First()
+			if err != nil && !missing(err) {
+				return err
+			}
+			out.Review = chapter != nil && chapter.CompletedAt != nil
+			sp := tx.Q.CourseScormProgress
+			query := sp.Where(sp.EnrollmentID.Eq(id), sp.ChapterID.Eq(ch), sp.PackageID.Eq(pkg))
+			if item != "" {
+				query = query.Where(sp.ItemID.Eq(item))
+			}
+			saved, err = query.Order(sp.LastOpenedAt.Desc()).First()
+			if err != nil && !missing(err) {
+				return err
+			}
+			if saved != nil {
+				item = saved.ItemID
+			}
+		}
+		row, file, e := tx.ScormFile(pkg)
+		if e != nil {
+			return e
+		}
+		var m scorm.Manifest
+		if row.Status != "ready" || json.Unmarshal([]byte(row.Manifest), &m) != nil || len(m.Items) == 0 {
+			return invalid("课件尚未就绪")
+		}
+		if item == "" {
+			item = m.Items[0].ID
+		}
+		idx := slices.IndexFunc(m.Items, func(i scorm.Item) bool { return i.ID == item })
+		if idx < 0 {
+			return invalid("学习单元不存在")
+		}
+		out.Item = item
+		if id != 0 {
+			now := time.Now()
+			sp := tx.Q.CourseScormProgress
+			if saved != nil {
+				priorSeconds = saved.TotalSeconds
+				out.Revision = saved.Revision
+				out.Data = json.RawMessage(saved.RuntimeData)
+				if !out.Review {
+					_, e = sp.Where(sp.ID.Eq(saved.ID)).UpdateSimple(sp.LastOpenedAt.Value(now))
+					if e != nil {
+						return e
+					}
+				}
+			} else if !out.Review {
+				e = sp.Create(&model.CourseScormProgress{
+					EnrollmentID: id, ChapterID: ch, PackageID: pkg, ItemID: item,
+					Title: m.Items[idx].Title, StartedAt: now, LastOpenedAt: now,
+					RuntimeData: "{}", CompletionStatus: "incomplete", SuccessStatus: "unknown",
+				})
+				if e != nil {
+					return e
+				}
+			}
+		}
+		out.Session = scorm.Start(
+			scorm.Session{
+				PriorSeconds: priorSeconds,
+				Origin:       origin,
+				User:         s.User,
+				Organization: tenant.ID(s.DB),
+				Enrollment:   id,
+				Chapter:      ch,
+				Package:      pkg,
+				Item:         m.Items[idx],
+				Version:      m.Version,
+				ItemCount:    len(m.Items),
+				Review:       out.Review,
+				Location:     storage.Location{Provider: file.StorageType, ObjectKey: file.ObjectKey + ".files/"},
+			},
+		)
+		out.URL = config.Scorm().PlayerOrigin + "/play/" + out.Session + "/"
+		return nil
+	})
+	return out, err
+}
+
+func (s *Service) SaveScorm(id, ch uint64, in dto.ScormSave) (dto.StudyResult, error) {
+	var out dto.StudyResult
+	sess, ok := scorm.Lookup(in.Session)
+	if !ok || sess.Review || sess.Enrollment != id || sess.Chapter != ch || sess.User != s.User ||
+		sess.Organization != tenant.ID(s.DB) {
+		return out, conflict("播放会话已失效，请重新打开课件")
+	}
+	v, err := scorm.Decode(sess.Version, in.Data)
+	if err != nil {
+		return out, invalid(err.Error())
+	}
+	err = s.Tx(func(tx *Service) error {
+		course, enrollment, lesson, e := tx.scormLesson(id, ch)
+		if e != nil {
+			return e
+		}
+		if *lesson.ScormPackageID != sess.Package {
+			return conflict("课件已更新，请重新加载课程")
+		}
+		sp, p := tx.Q.CourseScormProgress, tx.Q.CourseChapterProgress
+		rows, e := sp.Omit(sp.RuntimeData).Where(sp.EnrollmentID.Eq(id), sp.ChapterID.Eq(ch), sp.PackageID.Eq(sess.Package)).Find()
+		if e != nil {
+			return e
+		}
+		idx := slices.IndexFunc(rows, func(r *model.CourseScormProgress) bool { return r.ItemID == sess.Item.ID })
+		if idx < 0 {
+			return invalid("学习记录不存在")
+		}
+		row := rows[idx]
+		if row.Revision != in.Revision {
+			return conflict("学习记录已在其他窗口更新，请重新打开课件")
+		}
+		now := time.Now()
+		row.RuntimeData = string(in.Data)
+		row.Revision++
+		row.CompletionStatus, row.SuccessStatus = v.Completion, v.Success
+		row.ScoreRaw, row.ScoreMin, row.ScoreMax, row.ScoreScaled, row.ProgressMeasure = v.Raw, v.Min, v.Max, v.Scaled, v.Measure
+		row.TotalSeconds = max(row.TotalSeconds, sess.PriorSeconds+v.Seconds)
+		if row.CompletedAt == nil && v.Completion == "completed" {
+			row.CompletedAt = &now
+		}
+		if row.PassedAt == nil && v.Success == "passed" {
+			row.PassedAt = &now
+		}
+		if _, e = sp.Where(sp.ID.Eq(row.ID)).Select(sp.ALL).Omit(sp.ID, sp.OrganizationID).Updates(row); e != nil {
+			return e
+		}
+		chapter, e := p.Where(p.EnrollmentID.Eq(id), p.ChapterID.Eq(ch)).First()
+		if e != nil {
+			return e
+		}
+		done, passed, failed := sess.ItemCount == len(rows), false, false
+		for _, r := range rows {
+			done = done && r.CompletionStatus == "completed"
+			passed = passed || r.SuccessStatus == "passed"
+			failed = failed || r.SuccessStatus == "failed"
+		}
+		out.CourseCompleted = enrollment.CompletedAt != nil
+		if done && (lesson.ScormRule == "completed" || passed && !failed) {
+			if e = tx.completeChapter(course, enrollment, chapter, now, &out); e != nil {
+				return e
+			}
+		}
+		out.ChapterProgress = chapterProgress(chapter)
+		return nil
+	})
+	return out, err
+}

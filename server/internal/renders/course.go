@@ -112,6 +112,10 @@ func CourseDetail(
 			pdfs[file.ID] = file.ContentType == "application/pdf"
 		}
 	}
+	packages, err := coursePackages(q, lessons)
+	if err != nil {
+		return dto.CourseDetail{}, err
+	}
 	items := make([]dto.CourseLesson, 0, len(lessons))
 	for _, row := range lessons {
 		lesson := dto.CourseLesson{
@@ -120,9 +124,13 @@ func CourseDetail(
 			Title:           row.Title,
 			Kind:            enums.LessonKind(row.Kind),
 			Content:         row.ContentHTML,
+			ScormRule:       row.ScormRule,
 			AttachmentID:    row.AttachmentID,
 			ConvertStatus:   row.ConvertStatus,
 			ConvertError:    row.ConvertError,
+		}
+		if row.ScormPackageID != nil {
+			lesson.Scorm = packages[*row.ScormPackageID]
 		}
 		if row.AttachmentID != nil {
 			lesson.AttachmentName = names[*row.AttachmentID]

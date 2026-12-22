@@ -62,6 +62,10 @@ func (s *Service) DeleteCourse(courseID uint64) error {
 			return err
 		}
 		l := tx.Q.CourseChapter
+		sp := tx.Q.CourseScormProgress
+		if _, err = sp.Where(sp.Columns(sp.ChapterID).In(l.Select(l.ID).Where(l.CourseID.Eq(courseID)))).Delete(); err != nil {
+			return err
+		}
 		if _, err = l.Where(l.CourseID.Eq(courseID)).Delete(); err != nil {
 			return err
 		}

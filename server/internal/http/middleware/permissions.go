@@ -100,6 +100,14 @@ var orgRoutePermissions = map[string][]string{
 	"PUT /api/v1/org/training/courses/:id/draft":           {"course:manage"},
 	"POST /api/v1/org/training/courses/:id/publish":        {"course:manage"},
 	"GET /api/v1/org/training/course-covers/:id":           {"course:manage"},
+
+	"GET /api/v1/org/training/scorm-options":                      {"course:manage"},
+	"POST /api/v1/org/training/course-scorm-packages":             {"course:manage"},
+	"GET /api/v1/org/training/course-scorm-packages/:id":          {"course:manage"},
+	"GET /api/v1/org/training/course-scorm-packages/:id/source":   {"course:manage"},
+	"POST /api/v1/org/training/course-scorm-packages/:id/retry":   {"course:manage"},
+	"POST /api/v1/org/training/course-scorm-packages/:id/preview": {"course:manage"},
+
 	"POST /api/v1/org/training/course-documents":           {"course:manage"},
 	"GET /api/v1/org/training/course-documents/:id":        {"course:manage"},
 	"POST /api/v1/org/training/course-documents/:id/retry": {"course:manage"},

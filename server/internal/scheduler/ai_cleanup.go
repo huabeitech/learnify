@@ -19,6 +19,9 @@ func RunAgentCleanup(ctx context.Context, db *gorm.DB) {
 		if err := aitask.Cleanup(ctx, db); err != nil && ctx.Err() == nil {
 			slog.Error("agent cleanup", "error", err)
 		}
+		if err := training.CleanupScorm(ctx, db); err != nil && ctx.Err() == nil {
+			slog.Error("clean unused SCORM resources", "error", err)
+		}
 		if err := training.CleanupCourseDocuments(ctx, db); err != nil && ctx.Err() == nil {
 			slog.Error("clean unused course documents", "error", err)
 		}

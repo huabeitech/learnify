@@ -7,6 +7,7 @@
 | 独立内容编辑器 | [web/content-editor，Apache-2.0](web/content-editor/LICENSE) |
 | Tablecn 组件 | [web/components/data-grid/tablecn，MIT](web/components/data-grid/tablecn/LICENSE) |
 | KaTeX 公式渲染、样式和字体 | [共享渲染脚本](shared/question/math/katex.min.js)与[服务端资源，MIT](server/internal/pkg/questioncontent/view/katex/LICENSE) |
+| [scorm-again 3.9.2](https://github.com/jcputney/scorm-again) | [播放器运行时，MIT](server/internal/pkg/scorm/player/LICENSE) |
 | Noto Sans SC 字体 | [试卷导出字体，SIL OFL 1.1](server/internal/services/training/fonts/OFL.txt) |
 
 官方 Agent 作为独立镜像提供，自有 shared 代码另行授权给官方 Agent 使用。公开仓库中 shared 的许可保持 AGPL-3.0-only。镜像内的二进制使用许可和 Go 依赖声明分别位于 `/app/LICENSE.txt` 和 `/app/licenses/`。

@@ -82,6 +82,9 @@ export function CoursePreview({
                 onClick={() => (reading ? setReading(false) : startReading())}
                 className={cn(
                   "absolute right-4 bottom-[max(1rem,env(safe-area-inset-bottom))] z-30 size-14 flex-col gap-0.5 rounded-full p-0 shadow-md ring-1 ring-background/70 @3xl/preview:right-6 @3xl/preview:bottom-6",
+                  reading &&
+                    lesson?.kind === LessonKind.Scorm &&
+                    "top-1 bottom-auto size-10 @3xl/preview:bottom-auto",
                   pdf &&
                     "@max-3xl/preview:bottom-[calc(4rem+env(safe-area-inset-bottom))]"
                 )}

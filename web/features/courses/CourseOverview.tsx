@@ -6,6 +6,7 @@ import {
   Eye,
   FileText,
   Layers,
+  Package,
   Play,
   Users,
 } from "lucide-react"
@@ -32,7 +33,12 @@ function OverviewDirectory({ lessons }: { lessons: Lesson[] }) {
   return (
     <ol className="grid px-4 pb-3 md:px-8 md:pb-5">
       {lessons.map((lesson, index) => {
-        const ContentIcon = lesson.kind === LessonKind.PDF ? FileText : BookOpen
+        const ContentIcon =
+          lesson.kind === LessonKind.Scorm
+            ? Package
+            : lesson.kind === LessonKind.PDF
+              ? FileText
+              : BookOpen
         return (
           <li
             key={lesson.id}
@@ -50,7 +56,11 @@ function OverviewDirectory({ lessons }: { lessons: Lesson[] }) {
               </span>
               <span className="flex items-center gap-1.5 text-xs text-muted-foreground">
                 <ContentIcon className="size-3.5" aria-hidden />
-                {lesson.kind === LessonKind.PDF ? "文档" : "图文"}
+                {lesson.kind === LessonKind.Scorm
+                  ? "SCORM"
+                  : lesson.kind === LessonKind.PDF
+                    ? "文档"
+                    : "图文"}
               </span>
             </div>
             {lesson.completedAt ? (
@@ -94,6 +104,7 @@ export function CourseOverview({
   error?: string
 }) {
   const lessons = data.lessons
+  const scorm = lessons.filter((x) => x.kind === LessonKind.Scorm).length
   const pdf = lessons.filter((x) => x.kind === LessonKind.PDF).length
   const introduction = cleanIntroductionHtml(data.introduction).trim()
   return (
@@ -154,7 +165,11 @@ export function CourseOverview({
                     内容形式
                   </dt>
                   <dd className="font-medium">
-                    {[lessons.length > pdf && "图文", pdf > 0 && "文档"]
+                    {[
+                      lessons.length > pdf + scorm && "图文",
+                      pdf > 0 && "文档",
+                      scorm > 0 && "SCORM",
+                    ]
                       .filter(Boolean)
                       .join("、")}
                   </dd>
@@ -250,7 +265,14 @@ export function CourseOverview({
               </TabsTrigger>
             </TabsList>
             <span className="hidden text-xs text-muted-foreground sm:block">
-              {lessons.length - pdf} 节图文 · {pdf} 节文档
+              {[
+                lessons.length > pdf + scorm &&
+                  `${lessons.length - pdf - scorm} 节图文`,
+                pdf > 0 && `${pdf} 节文档`,
+                scorm > 0 && `${scorm} 节 SCORM`,
+              ]
+                .filter(Boolean)
+                .join(" · ")}
             </span>
           </div>
           <TabsContent

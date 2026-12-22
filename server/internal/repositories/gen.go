@@ -35,6 +35,8 @@ var (
 	CourseDraft               *courseDraft
 	CourseEnrollment          *courseEnrollment
 	CourseReadingPosition     *courseReadingPosition
+	CourseScormPackage        *courseScormPackage
+	CourseScormProgress       *courseScormProgress
 	Department                *department
 	Exam                      *exam
 	ExamAttempt               *examAttempt
@@ -99,6 +101,8 @@ func SetDefault(db *gorm.DB, opts ...gen.DOOption) {
 	CourseDraft = &Q.CourseDraft
 	CourseEnrollment = &Q.CourseEnrollment
 	CourseReadingPosition = &Q.CourseReadingPosition
+	CourseScormPackage = &Q.CourseScormPackage
+	CourseScormProgress = &Q.CourseScormProgress
 	Department = &Q.Department
 	Exam = &Q.Exam
 	ExamAttempt = &Q.ExamAttempt
@@ -164,6 +168,8 @@ func Use(db *gorm.DB, opts ...gen.DOOption) *Query {
 		CourseDraft:               newCourseDraft(db, opts...),
 		CourseEnrollment:          newCourseEnrollment(db, opts...),
 		CourseReadingPosition:     newCourseReadingPosition(db, opts...),
+		CourseScormPackage:        newCourseScormPackage(db, opts...),
+		CourseScormProgress:       newCourseScormProgress(db, opts...),
 		Department:                newDepartment(db, opts...),
 		Exam:                      newExam(db, opts...),
 		ExamAttempt:               newExamAttempt(db, opts...),
@@ -230,6 +236,8 @@ type Query struct {
 	CourseDraft               courseDraft
 	CourseEnrollment          courseEnrollment
 	CourseReadingPosition     courseReadingPosition
+	CourseScormPackage        courseScormPackage
+	CourseScormProgress       courseScormProgress
 	Department                department
 	Exam                      exam
 	ExamAttempt               examAttempt
@@ -299,6 +307,8 @@ func (q *Query) clone(db *gorm.DB) *Query {
 		CourseDraft:               q.CourseDraft.clone(db),
 		CourseEnrollment:          q.CourseEnrollment.clone(db),
 		CourseReadingPosition:     q.CourseReadingPosition.clone(db),
+		CourseScormPackage:        q.CourseScormPackage.clone(db),
+		CourseScormProgress:       q.CourseScormProgress.clone(db),
 		Department:                q.Department.clone(db),
 		Exam:                      q.Exam.clone(db),
 		ExamAttempt:               q.ExamAttempt.clone(db),
@@ -373,6 +383,8 @@ func (q *Query) ReplaceDB(db *gorm.DB) *Query {
 		CourseDraft:               q.CourseDraft.replaceDB(db),
 		CourseEnrollment:          q.CourseEnrollment.replaceDB(db),
 		CourseReadingPosition:     q.CourseReadingPosition.replaceDB(db),
+		CourseScormPackage:        q.CourseScormPackage.replaceDB(db),
+		CourseScormProgress:       q.CourseScormProgress.replaceDB(db),
 		Department:                q.Department.replaceDB(db),
 		Exam:                      q.Exam.replaceDB(db),
 		ExamAttempt:               q.ExamAttempt.replaceDB(db),
@@ -437,6 +449,8 @@ type queryCtx struct {
 	CourseDraft               ICourseDraftDo
 	CourseEnrollment          ICourseEnrollmentDo
 	CourseReadingPosition     ICourseReadingPositionDo
+	CourseScormPackage        ICourseScormPackageDo
+	CourseScormProgress       ICourseScormProgressDo
 	Department                IDepartmentDo
 	Exam                      IExamDo
 	ExamAttempt               IExamAttemptDo
@@ -501,6 +515,8 @@ func (q *Query) WithContext(ctx context.Context) *queryCtx {
 		CourseDraft:               q.CourseDraft.WithContext(ctx),
 		CourseEnrollment:          q.CourseEnrollment.WithContext(ctx),
 		CourseReadingPosition:     q.CourseReadingPosition.WithContext(ctx),
+		CourseScormPackage:        q.CourseScormPackage.WithContext(ctx),
+		CourseScormProgress:       q.CourseScormProgress.WithContext(ctx),
 		Department:                q.Department.WithContext(ctx),
 		Exam:                      q.Exam.WithContext(ctx),
 		ExamAttempt:               q.ExamAttempt.WithContext(ctx),

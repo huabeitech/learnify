@@ -1,6 +1,7 @@
 package training
 
 import (
+	"learnify/server/internal/config"
 	"strings"
 	"time"
 	"unicode/utf8"
@@ -31,6 +32,10 @@ func coursePublishIssue(detail dto.CourseDetail) string {
 	}
 	for _, lesson := range detail.Lessons {
 		switch lesson.Kind {
+		case enums.LessonKindScorm:
+			if config.Scorm().PlayerOrigin == "" || lesson.Scorm == nil || lesson.Scorm.Status != "ready" {
+				return "「" + lesson.Title + "」SCORM 未启用或课件尚未就绪"
+			}
 		case enums.LessonKindPDF:
 			if lesson.ConvertStatus == "failed" {
 				return "「" + lesson.Title + "」文档转换失败，请重试或更换文件"

@@ -17,6 +17,7 @@ type Purpose string
 const (
 	AgentWorkspace Purpose = "ai/workspace"
 	UserAvatar     Purpose = "user/avatar"
+	CourseScorm    Purpose = "course/scorm"
 	CourseCover    Purpose = "course/cover"
 	CourseMaterial Purpose = "course/material"
 	QuestionImport Purpose = "question/import"
@@ -65,6 +66,8 @@ func (o UploadOptions) key(now time.Time) (string, error) {
 	switch o.Purpose {
 	case UserAvatar:
 		valid = ext == "png"
+	case CourseScorm:
+		valid = ext == "zip"
 	case CourseCover:
 		valid = ext == "jpg"
 	case CourseMaterial:

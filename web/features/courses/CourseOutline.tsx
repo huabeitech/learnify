@@ -10,6 +10,7 @@ import {
   DropdownMenuItem,
 } from "@/components/ui/dropdown-menu"
 import {
+  Package,
   Ellipsis,
   Plus,
   FileText,
@@ -27,11 +28,13 @@ type DropTarget = { key: string; position: DropPosition }
 
 export function AddChapterMenu({
   disabled,
+  onScorm,
   onText,
   onDocument,
   showLabel = false,
 }: {
   disabled: boolean
+  onScorm?: () => void
   onText: () => void
   onDocument: () => void
   showLabel?: boolean
@@ -63,6 +66,12 @@ export function AddChapterMenu({
             <Files />
             文档章节
           </DropdownMenuItem>
+          {onScorm && (
+            <DropdownMenuItem className="max-md:min-h-11" onClick={onScorm}>
+              <Package />
+              SCORM 课件
+            </DropdownMenuItem>
+          )}
         </DropdownMenuGroup>
       </DropdownMenuContent>
     </DropdownMenu>
@@ -75,6 +84,7 @@ export function CourseOutline({
   disabled,
   issues,
   onSelect,
+  onScorm,
   onText,
   onDocument,
   onRename,
@@ -86,6 +96,7 @@ export function CourseOutline({
   disabled: boolean
   issues: EditorIssue[]
   onSelect: (key: string) => void
+  onScorm?: () => void
   onText: () => void
   onDocument: () => void
   onRename: (key: string) => void
@@ -254,6 +265,7 @@ export function CourseOutline({
         <AddChapterMenu
           disabled={disabled}
           onText={onText}
+          onScorm={onScorm}
           onDocument={onDocument}
         />
       </div>
@@ -264,7 +276,12 @@ export function CourseOutline({
               const active = selected === node.key
               const placement =
                 drop?.key === node.key ? drop.position : undefined
-              const Icon = node.kind === LessonKind.PDF ? Files : FileText
+              const Icon =
+                node.kind === LessonKind.Scorm
+                  ? Package
+                  : node.kind === LessonKind.PDF
+                    ? Files
+                    : FileText
               const title = lessonTitle(node)
               const problem = incomplete.get(node.key)
               return (
@@ -321,7 +338,11 @@ export function CourseOutline({
                       <span className="truncate">{title}</span>
                       <span className="flex items-center gap-1 text-xs font-normal text-muted-foreground">
                         <Icon className="size-3" />
-                        {node.kind === LessonKind.PDF ? "文档" : "图文"}
+                        {node.kind === LessonKind.Scorm
+                          ? "SCORM"
+                          : node.kind === LessonKind.PDF
+                            ? "文档"
+                            : "图文"}
                         {problem && (
                           <span className="truncate" title={problem}>
                             ·{" "}

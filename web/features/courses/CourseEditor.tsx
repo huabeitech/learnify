@@ -1,3 +1,5 @@
+import { useResource } from "@/hooks/use-dashboard-paged-list"
+import { ScormPoll } from "./scorm/ScormEditor"
 import { MessageDialog } from "@/components/dialog"
 import {
   useCallback,
@@ -146,6 +148,20 @@ function useEditorFocus() {
   return setFocusRequest
 }
 
+function withPackage(
+  item: EditableLesson,
+  scorm: NonNullable<EditableLesson["scorm"]>
+): EditableLesson {
+  const generated = !item.title.trim() || item.title === item.scorm?.title
+  return {
+    ...item,
+    scorm,
+    title: generated
+      ? Array.from(scorm.title).slice(0, 200).join("")
+      : item.title,
+  }
+}
+
 export function CourseEditor({
   categories,
   initialCategoryId = 0,
@@ -163,6 +179,10 @@ export function CourseEditor({
   onClose: () => void
   onSaved: () => void
 }) {
+  const { data: scormOptions } = useResource<{
+    enabled: boolean
+    maxUploadMB: number
+  }>("/training/scorm-options")
   const [confirm, setConfirm] = useState<Confirmation>()
   const [closing, setClosing] = useState(false)
   const [operation, setOperation] = useState<Operation | null>(null)
@@ -349,7 +369,11 @@ export function CourseEditor({
     setIssue(undefined)
     setLessons((current) =>
       current.map((item) =>
-        item.key === node.key ? { ...item, ...changes } : item
+        item.key === node.key
+          ? changes.scorm
+            ? withPackage(item, changes.scorm)
+            : { ...item, ...changes }
+          : item
       )
     )
   }
@@ -357,13 +381,14 @@ export function CourseEditor({
     setSelected(key)
     focus({ field: "course-lesson-title", selectText: true })
   }
-  function addChapter(doc?: CourseDocument) {
+  function addChapter(doc?: CourseDocument, scorm = false) {
     const key = "new-" + ++nextKey.current
     const item: EditableLesson = {
       key,
       title: "",
       content: "",
-      kind: LessonKind.Text,
+      kind: scorm ? LessonKind.Scorm : LessonKind.Text,
+      scormRule: scorm ? "completed" : undefined,
     }
     setIssue(undefined)
     setLessons((current) => [
@@ -438,6 +463,10 @@ export function CourseEditor({
     const apply = () =>
       changeNode({
         kind,
+        scorm: undefined,
+        scormRule: kind === LessonKind.Scorm ? "completed" : undefined,
+        requiredSeconds:
+          kind === LessonKind.Scorm ? undefined : node.requiredSeconds,
         content: "",
         attachmentId: undefined,
         attachmentName: undefined,
@@ -445,16 +474,13 @@ export function CourseEditor({
         convertHint: undefined,
         convertError: undefined,
       })
-    if (!node.attachmentId && !hasContent(node)) {
+    if (!node.scorm && !node.attachmentId && !hasContent(node)) {
       apply()
       return
     }
     setConfirm({
       title: "更改章节类型？",
-      description:
-        kind === LessonKind.Text
-          ? "更改后将移除本章的文档附件。"
-          : "更改后将清空本章的图文正文。",
+      description: "更改后将移除本章原有的内容和附件。",
       action: "更改类型",
       accept: apply,
     })
@@ -686,6 +712,8 @@ export function CourseEditor({
           id: index + 1,
           title: item.title.trim() || "未命名章节",
           kind: item.kind,
+          scorm: item.scorm,
+          scormRule: item.scormRule,
           content: item.content,
           attachmentId: item.attachmentId ?? null,
           attachmentName: item.attachmentName ?? "",
@@ -754,6 +782,21 @@ export function CourseEditor({
         />
       }
     >
+      {lessons.map((item) =>
+        item.scorm && ["pending", "processing"].includes(item.scorm.status) ? (
+          <ScormPoll
+            key={item.scorm.id + "-" + item.key}
+            id={item.scorm.id}
+            update={(pkg) =>
+              setLessons((old) =>
+                old.map((l) =>
+                  l.scorm?.id === pkg.id ? withPackage(l, pkg) : l
+                )
+              )
+            }
+          />
+        ) : null
+      )}
       {lessons.map((item) =>
         item.attachmentId && item.convertStatus === "processing" ? (
           <ConversionWatcher
@@ -834,6 +877,8 @@ export function CourseEditor({
             onSelect={setSelected}
             onRename={rename}
             onText={() => addChapter()}
+            scormLimit={scormOptions?.enabled ? scormOptions.maxUploadMB : 0}
+            onScorm={() => addChapter(undefined, true)}
             onUpload={upload}
             onRemove={remove}
             onReorder={updateLessons}

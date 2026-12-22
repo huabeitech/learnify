@@ -43,10 +43,12 @@ export const ExamSubmitTypeLabels: Record<ExamSubmitType, string> = {
 export enum LessonKind {
   Text = 'text',
   PDF = 'pdf',
+  Scorm = 'scorm',
 }
 export const LessonKindLabels: Record<LessonKind, string> = {
   [LessonKind.Text]: '图文',
   [LessonKind.PDF]: 'PDF',
+  [LessonKind.Scorm]: 'SCORM',
 };
 
 export enum QuestionKind {
