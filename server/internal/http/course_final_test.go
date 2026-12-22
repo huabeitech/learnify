@@ -147,7 +147,8 @@ func testCourseFinal(t *testing.T, mode string) {
 			}
 			return
 		}
-		if len(home.Tasks) != 1 || home.Tasks[0].Kind != "course" || home.Tasks[0].ExamState != state {
+		if len(home.Tasks) != 1 || home.Tasks[0].Kind != "course" ||
+			home.Tasks[0].ExamState != state {
 			t.Fatalf("want final state %q, got %+v", state, home.Tasks)
 		}
 	}
