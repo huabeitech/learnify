@@ -29,7 +29,7 @@ func LearningList(c *gin.Context) error {
 	}
 	result, err := newTrainingService(
 		c,
-	).LearningList(c.Query("group"), strings.TrimSpace(c.Query("keyword")), categoryID, page)
+	).LearningList(c.Query("group"), strings.TrimSpace(c.Query("keyword")), categoryID, page, c.Query("state"))
 	if err != nil {
 		return err
 	}
@@ -148,4 +148,31 @@ func SaveReadingPosition(c *gin.Context) error {
 		return err
 	}
 	return httpx.WriteJSON(c, nil)
+}
+
+func StudyChapter(c *gin.Context) error {
+	id, ch, err := chapterIDs(c)
+	if err != nil {
+		return err
+	}
+	var in dto.StudyInput
+	if err = params.ReadJSON(c, &in); err != nil {
+		return err
+	}
+	result, err := newTrainingService(c).StudyChapter(id, ch, in)
+	if err != nil {
+		return err
+	}
+	return httpx.WriteJSON(c, result)
+}
+func EnrollmentDetail(c *gin.Context) error {
+	id, err := httpx.GetPathUint64(c, "id")
+	if err != nil {
+		return err
+	}
+	result, err := newTrainingService(c).EnrollmentDetail(id)
+	if err != nil {
+		return err
+	}
+	return httpx.WriteJSON(c, result)
 }

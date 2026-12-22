@@ -18,6 +18,7 @@ func CourseEnrollments(c *gin.Context) error {
 		return err
 	}
 	filter := dto.CourseEnrollmentFilter{
+		State:      q.Get("state"),
 		Learner:    strings.TrimSpace(q.Get("learner")),
 		Title:      strings.TrimSpace(q.Get("title")),
 		Department: strings.TrimSpace(q.Get("department")),
@@ -25,15 +26,19 @@ func CourseEnrollments(c *gin.Context) error {
 	timestamp := func(raw string) (time.Time, error) {
 		value, err := time.Parse(time.RFC3339, raw)
 		if err != nil {
-			return value, httpx.NewError(httpx.CodeInvalidParam, "报名日期范围无效")
+			return value, httpx.NewError(httpx.CodeInvalidParam, "日期范围无效")
 		}
 		return value, nil
 	}
-	if err := q.ReadFilters(params.Filter("from", &filter.From, timestamp), params.Filter("until", &filter.Until, timestamp)); err != nil {
+	if err := q.ReadFilters(params.Filter("completedFrom", &filter.CompletedFrom, timestamp), params.Filter("completedUntil", &filter.CompletedUntil, timestamp), params.Filter("from", &filter.From, timestamp), params.Filter("until", &filter.Until, timestamp)); err != nil {
 		return err
 	}
 	if !filter.From.IsZero() && !filter.Until.IsZero() && !filter.From.Before(filter.Until) {
 		return httpx.NewError(httpx.CodeInvalidParam, "报名日期范围无效")
+	}
+	if !filter.CompletedFrom.IsZero() && !filter.CompletedUntil.IsZero() &&
+		!filter.CompletedFrom.Before(filter.CompletedUntil) {
+		return httpx.NewError(httpx.CodeInvalidParam, "完成日期范围无效")
 	}
 	result, err := newTrainingService(c).CourseEnrollments(page, filter)
 	if err != nil {

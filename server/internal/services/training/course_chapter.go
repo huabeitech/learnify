@@ -48,12 +48,16 @@ func (s *Service) saveCourseChapters(
 		return err
 	}
 	for position, node := range nodes {
+		if node.RequiredSeconds != nil && *node.RequiredSeconds <= 0 {
+			return invalid("章节学习时长必须大于零")
+		}
 		lesson := &model.CourseChapter{
-			CourseID: courseID,
-			IsDraft:  pending,
-			Position: position + 1,
-			Title:    strings.TrimSpace(node.Title),
-			Kind:     string(node.Kind),
+			RequiredSeconds: node.RequiredSeconds,
+			CourseID:        courseID,
+			IsDraft:         pending,
+			Position:        position + 1,
+			Title:           strings.TrimSpace(node.Title),
+			Kind:            string(node.Kind),
 		}
 		if node.ID != 0 {
 			old := previous[node.ID]

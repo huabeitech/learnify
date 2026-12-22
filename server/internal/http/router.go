@@ -161,6 +161,7 @@ func NewRouter() http.Handler {
 			courseLearning.GET("/"+scope+"/:id/cover", handle(training.LearningCover(scope)))
 		}
 		courseLearning.POST("/library/:id/join", handle(training.JoinCourse))
+		courseLearning.POST("/learning/:id/chapters/:chapter/study", handle(training.StudyChapter))
 		courseLearning.POST("/learning/:id/chapters/:chapter/open", handle(training.OpenChapter))
 		courseLearning.PUT(
 			"/learning/:id/chapters/:chapter/position",
@@ -217,6 +218,7 @@ func NewRouter() http.Handler {
 		orgProtected.PUT("/training/knowledge-points/:id/move", handle(training.MoveKnowledgePoint))
 		orgProtected.DELETE("/training/knowledge-points/:id", handle(training.DeleteKnowledgePoint))
 		orgProtected.POST("/training/questions", handle(training.SaveQuestions))
+		orgProtected.GET("/training/course-enrollments/:id", handle(training.EnrollmentDetail))
 		orgProtected.GET("/training/course-enrollments", handle(training.CourseEnrollments))
 		orgProtected.GET("/training/course-categories", handle(training.CourseCategories))
 		orgProtected.POST("/training/course-categories", handle(training.CreateCourseCategory))

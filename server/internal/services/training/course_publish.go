@@ -104,17 +104,24 @@ func (s *Service) PublishCourse(id uint64, updated time.Time) error {
 
 func (s *Service) publishCourseChapters(id uint64) error {
 	l := s.Q.CourseChapter
+	old, err := l.Select(l.ID, l.AttachmentID).Where(l.CourseID.Eq(id), l.IsDraft.Is(false)).Find()
+	if err != nil {
+		return err
+	}
 	if _, err := l.Where(l.CourseID.Eq(id), l.IsDraft.Is(false)).Delete(); err != nil {
 		return err
 	}
 	// Promote the entire outline atomically, including reordered and newly added chapters.
-	_, err := l.Where(l.CourseID.Eq(id), l.IsDraft.Is(true), l.SourceID.IsNotNull()).
+	_, err = l.Where(l.CourseID.Eq(id), l.IsDraft.Is(true), l.SourceID.IsNotNull()).
 		UpdateSimple(l.ID.SetCol(l.SourceID), l.SourceID.Null())
 	if err != nil {
 		return err
 	}
 	_, err = l.Where(l.CourseID.Eq(id), l.IsDraft.Is(true)).UpdateSimple(l.IsDraft.Value(false))
-	return err
+	if err != nil {
+		return err
+	}
+	return s.refreshProgress(id, old)
 }
 
 func (s *Service) clearCourseDraft(id uint64) error {

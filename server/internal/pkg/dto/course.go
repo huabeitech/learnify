@@ -26,6 +26,7 @@ type CourseListItem struct {
 }
 
 type CourseEnrollmentRecord struct {
+	LearningProgress
 	ID                     uint64     `json:"id"`
 	Avatar                 string     `json:"avatar"`
 	Name                   string     `json:"name"`
@@ -37,11 +38,13 @@ type CourseEnrollmentRecord struct {
 }
 
 type CourseEnrollmentFilter struct {
-	Learner    string
-	Title      string
-	Department string
-	From       time.Time
-	Until      time.Time
+	State                         string
+	CompletedFrom, CompletedUntil time.Time
+	Learner                       string
+	Title                         string
+	Department                    string
+	From                          time.Time
+	Until                         time.Time
 }
 
 type CourseCategory struct {
@@ -57,6 +60,10 @@ type CourseCategoryOverview struct {
 }
 
 type CourseDetail struct {
+	Sequential             bool   `json:"sequential"`
+	CompletionMode         string `json:"completionMode"`
+	DefaultRequiredSeconds int    `json:"defaultRequiredSeconds"`
+
 	Title        string         `json:"title"`
 	CoverURL     string         `json:"coverUrl"`
 	Summary      string         `json:"summary"`
@@ -90,6 +97,10 @@ type ReadingPosition struct {
 }
 
 type CourseLesson struct {
+	RequiredSeconds *int `json:"requiredSeconds"`
+	Locked          bool `json:"locked,omitempty"`
+	ChapterProgress
+
 	ConvertStatus string           `json:"convertStatus,omitempty"`
 	ConvertError  string           `json:"convertError,omitempty"`
 	Position      *ReadingPosition `json:"position,omitempty"`
@@ -103,6 +114,10 @@ type CourseLesson struct {
 }
 
 type CourseDraftInput struct {
+	Sequential             bool   `json:"sequential"`
+	CompletionMode         string `json:"completionMode"`
+	DefaultRequiredSeconds int    `json:"defaultRequiredSeconds"`
+
 	CategoryID    *uint64             `json:"categoryId"`
 	Summary       string              `json:"summary"`
 	Introduction  *string             `json:"introduction"`
@@ -113,6 +128,8 @@ type CourseDraftInput struct {
 }
 
 type CourseLessonInput struct {
+	RequiredSeconds *int `json:"requiredSeconds"`
+
 	ID           uint64           `json:"id"`
 	Title        string           `json:"title"`
 	Kind         enums.LessonKind `json:"kind"`
@@ -122,6 +139,7 @@ type CourseLessonInput struct {
 }
 
 type LearningItem struct {
+	LearningProgress
 	CourseStats
 	Listed       bool   `json:"listed"`
 	ID           uint64 `json:"id"`
@@ -132,8 +150,29 @@ type LearningItem struct {
 	LessonCount  int    `json:"lessonCount"`
 }
 type LearningDetail struct {
+	LearningProgress
 	LastChapterID uint64 `json:"lastChapterId,omitempty"`
 	CourseStats
 	CourseDetail
 	EnrollmentID uint64 `json:"enrollmentId,omitempty"`
+}
+
+type ChapterProgress struct {
+	StudySeconds int64      `json:"studySeconds"`
+	StartedAt    *time.Time `json:"startedAt,omitempty"`
+	CompletedAt  *time.Time `json:"completedAt,omitempty"`
+}
+type LearningProgress struct {
+	ChapterProgress
+	ChapterCount          int     `json:"chapterCount"`
+	CompletedChapterCount int     `json:"completedChapterCount"`
+	Progress              float64 `json:"progress"`
+}
+type StudyInput struct {
+	Seconds  int  `json:"seconds"`
+	Complete bool `json:"complete"`
+}
+type StudyResult struct {
+	ChapterProgress
+	CourseCompleted bool `json:"courseCompleted"`
 }

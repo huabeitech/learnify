@@ -1,0 +1,299 @@
+package training
+
+import (
+	"time"
+
+	"learnify/server/internal/model"
+	"learnify/server/internal/pkg/dto"
+	"learnify/server/internal/repositories"
+)
+
+func filterProgress(
+	q repositories.ICourseEnrollmentDo,
+	db *repositories.Query,
+	state string,
+) (repositories.ICourseEnrollmentDo, error) {
+	e := db.CourseEnrollment
+	switch state {
+	case "":
+		return q, nil
+	case "pending":
+		return q.Where(e.StartedAt.IsNull()), nil
+	case "active":
+		return q.Where(e.StartedAt.IsNotNull(), e.CompletedAt.IsNull()), nil
+	case "done":
+		return q.Where(e.CompletedAt.IsNotNull()), nil
+	default:
+		return nil, invalid("学习状态无效")
+	}
+}
+
+// Aggregate the current published outline for a page of enrollments.
+func (s *Service) progressTotals(ids []uint64) (map[uint64]dto.LearningProgress, error) {
+	out := map[uint64]dto.LearningProgress{}
+	if len(ids) == 0 {
+		return out, nil
+	}
+	e, l, p := s.Q.CourseEnrollment, s.Q.CourseChapter, s.Q.CourseChapterProgress
+	var rows []struct {
+		ID                     uint64
+		StartedAt, CompletedAt *time.Time
+		Total, Done            int
+		Seconds                *int64
+	}
+	err := e.LeftJoin(l, l.CourseID.EqCol(e.CourseID), l.OrganizationID.EqCol(e.OrganizationID), l.IsDraft.Is(false)).
+		LeftJoin(p, p.EnrollmentID.EqCol(e.ID), p.ChapterID.EqCol(l.ID), p.OrganizationID.EqCol(e.OrganizationID)).
+		Where(e.ID.In(ids...)).
+		Select(e.ID, e.StartedAt, e.CompletedAt, l.ID.Count().As("total"), p.CompletedAt.Count().As("done"), p.StudySeconds.Sum().As("seconds")).
+		Group(e.ID, e.StartedAt, e.CompletedAt).
+		Scan(&rows)
+	for _, r := range rows {
+		x := dto.LearningProgress{ChapterCount: r.Total, CompletedChapterCount: r.Done}
+		x.StartedAt, x.CompletedAt = r.StartedAt, r.CompletedAt
+		if r.Seconds != nil {
+			x.StudySeconds = *r.Seconds
+		}
+		if r.Total > 0 {
+			x.Progress = 100 * float64(r.Done) / float64(r.Total)
+		}
+		out[r.ID] = x
+	}
+	return out, err
+}
+
+func chapterProgress(r *model.CourseChapterProgress) dto.ChapterProgress {
+	return dto.ChapterProgress{
+		StartedAt:    &r.StartedAt,
+		CompletedAt:  r.CompletedAt,
+		StudySeconds: r.StudySeconds,
+	}
+}
+
+func (s *Service) annotateProgress(id uint64, out *dto.LearningDetail) error {
+	p := s.Q.CourseChapterProgress
+	rows, err := p.Where(p.EnrollmentID.Eq(id)).Find()
+	if err != nil {
+		return err
+	}
+	byID := map[uint64]dto.ChapterProgress{}
+	for _, r := range rows {
+		byID[r.ChapterID] = chapterProgress(r)
+	}
+	totals, err := s.progressTotals([]uint64{id})
+	if err != nil {
+		return err
+	}
+	out.LearningProgress = totals[id]
+	blocked := false
+	for i := range out.Lessons {
+		l := &out.Lessons[i]
+		l.ChapterProgress = byID[l.ID]
+		if l.CompletedAt != nil {
+			continue
+		}
+		if blocked {
+			l.Locked = true
+			l.Content = nil
+			l.AttachmentID = nil
+			l.Position = nil
+		}
+		blocked = out.Sequential
+	}
+	return nil
+}
+
+func (s *Service) EnrollmentDetail(id uint64) ([]dto.CourseLesson, error) {
+	e, l := s.Q.CourseEnrollment, s.Q.CourseChapter
+	row, err := e.Where(e.ID.Eq(id)).First()
+	if err != nil {
+		return nil, err
+	}
+	var out dto.LearningDetail
+	chapters, err := l.Select(l.ID, l.Title).
+		Where(l.CourseID.Eq(row.CourseID), l.IsDraft.Is(false)).
+		Order(l.Position).
+		Find()
+	if err != nil {
+		return nil, err
+	}
+	for _, chapter := range chapters {
+		out.Lessons = append(out.Lessons, dto.CourseLesson{ID: chapter.ID, Title: chapter.Title})
+	}
+	err = s.annotateProgress(id, &out)
+	return out.Lessons, err
+}
+
+func (s *Service) checkSequence(id, chapter uint64, course *model.Course) error {
+	if !course.Sequential {
+		return nil
+	}
+	l, p := s.Q.CourseChapter, s.Q.CourseChapterProgress
+	target, err := l.Select(l.Position).
+		Where(l.CourseID.Eq(course.ID), l.ID.Eq(chapter), l.IsDraft.Is(false)).
+		First()
+	if err != nil {
+		return err
+	}
+	done := p.Select(p.ChapterID).Where(p.EnrollmentID.Eq(id), p.CompletedAt.IsNotNull())
+	count, err := p.Where(p.EnrollmentID.Eq(id), p.ChapterID.Eq(chapter), p.CompletedAt.IsNotNull()).
+		Count()
+	if err != nil || count > 0 {
+		return err
+	}
+	n, err := l.Where(l.CourseID.Eq(course.ID), l.IsDraft.Is(false), l.Position.Lt(target.Position), l.Columns(l.ID).NotIn(done)).
+		Count()
+	if err != nil || n == 0 {
+		return err
+	}
+	return conflict("请先完成前面的章节")
+}
+
+func (s *Service) OpenChapter(id, chapter uint64) error {
+	_, err := s.recordStudy(id, chapter, nil)
+	return err
+}
+
+func (s *Service) StudyChapter(id, chapter uint64, in dto.StudyInput) (dto.StudyResult, error) {
+	if in.Seconds < 0 || in.Seconds > 30 {
+		return dto.StudyResult{}, invalid("学习时间无效")
+	}
+	return s.recordStudy(id, chapter, &in)
+}
+
+func (s *Service) recordStudy(id, chapter uint64, in *dto.StudyInput) (dto.StudyResult, error) {
+	var result dto.StudyResult
+	err := s.Tx(func(tx *Service) error {
+		course, _, err := tx.learningCourse("learning", id)
+		if err != nil {
+			return err
+		}
+		e, l, p := tx.Q.CourseEnrollment, tx.Q.CourseChapter, tx.Q.CourseChapterProgress
+		enrollment, err := e.Clauses(lock).Where(e.ID.Eq(id), e.UserID.Eq(tx.User)).First()
+		if err != nil {
+			return err
+		}
+		lesson, err := l.Select(l.RequiredSeconds, l.ID).
+			Where(l.ID.Eq(chapter), l.CourseID.Eq(course.ID), l.IsDraft.Is(false)).
+			First()
+		if err != nil {
+			return err
+		}
+		if err = tx.checkSequence(id, chapter, course); err != nil {
+			return err
+		}
+		now := time.Now()
+		row, err := p.Where(p.EnrollmentID.Eq(id), p.ChapterID.Eq(chapter)).First()
+		if missing(err) {
+			if in != nil {
+				return conflict("请重新打开章节")
+			}
+			row = &model.CourseChapterProgress{
+				EnrollmentID:  id,
+				ChapterID:     chapter,
+				StartedAt:     now,
+				LastStudiedAt: now,
+			}
+			err = p.Create(row)
+		}
+		if err != nil {
+			return err
+		}
+		result.CourseCompleted = enrollment.CompletedAt != nil
+		if in == nil {
+			started := enrollment.StartedAt
+			if started == nil {
+				started = &now
+			}
+			if _, err = e.Where(e.ID.Eq(id)).UpdateSimple(e.StartedAt.Value(*started), e.LastOpenedChapterID.Value(chapter), e.LastOpenedAt.Value(now)); err != nil {
+				return err
+			}
+		} else {
+			// Serialize heartbeats across tabs. Only the interval since the latest
+			// accepted activity anywhere in this enrollment can be credited.
+			latest, err := p.Select(p.LastStudiedAt).Where(p.EnrollmentID.Eq(id)).Order(p.LastStudiedAt.Desc()).First()
+			if err != nil {
+				return err
+			}
+			row.StudySeconds += max(0, min(int64(in.Seconds), int64(now.Sub(latest.LastStudiedAt)/time.Second)))
+		}
+		required := course.DefaultRequiredSeconds
+		if lesson.RequiredSeconds != nil {
+			required = *lesson.RequiredSeconds
+		}
+		complete := in != nil && in.Complete
+		if course.CompletionMode == model.CourseCompletionDuration {
+			complete = row.StudySeconds >= int64(required)
+			if !complete && in != nil && in.Complete && row.CompletedAt == nil {
+				return conflict("尚未达到规定学习时长")
+			}
+		}
+		updates := p.Where(p.ID.Eq(row.ID))
+		if _, err = updates.UpdateSimple(p.StudySeconds.Value(row.StudySeconds), p.LastStudiedAt.Value(now)); err != nil {
+			return err
+		}
+		if complete && row.CompletedAt == nil {
+			row.CompletedAt = &now
+			if _, err = updates.UpdateSimple(p.CompletedAt.Value(now)); err != nil {
+				return err
+			}
+			totals, err := tx.progressTotals([]uint64{id})
+			if err != nil {
+				return err
+			}
+			if totals[id].CompletedChapterCount == totals[id].ChapterCount {
+				result.CourseCompleted = true
+				if _, err = e.Where(e.ID.Eq(id)).UpdateSimple(e.CompletedAt.Value(now)); err != nil {
+					return err
+				}
+			}
+		}
+		result.ChapterProgress = chapterProgress(row)
+		return nil
+	})
+	return result, err
+}
+
+// Called under the course publication lock after stable chapter IDs are restored.
+func (s *Service) refreshProgress(id uint64, old []*model.CourseChapter) error {
+	l, p, r, e := s.Q.CourseChapter, s.Q.CourseChapterProgress, s.Q.CourseReadingPosition, s.Q.CourseEnrollment
+	current, err := l.Select(l.ID, l.AttachmentID).
+		Where(l.CourseID.Eq(id), l.IsDraft.Is(false)).
+		Find()
+	if err != nil {
+		return err
+	}
+	kept := map[uint64]*model.CourseChapter{}
+	for _, c := range current {
+		kept[c.ID] = c
+	}
+	changed := len(current) != len(old)
+	for _, c := range old {
+		next := kept[c.ID]
+		if next == nil {
+			changed = true
+			if _, err = p.Where(p.ChapterID.Eq(c.ID)).Delete(); err != nil {
+				return err
+			}
+		}
+		if next == nil ||
+			c.AttachmentID != nil &&
+				(next.AttachmentID == nil || *next.AttachmentID != *c.AttachmentID) {
+			if _, err = r.Where(r.ChapterID.Eq(c.ID)).Delete(); err != nil {
+				return err
+			}
+		}
+	}
+	if !changed {
+		return nil
+	}
+	completed := p.Select(p.EnrollmentID).
+		Where(p.CompletedAt.IsNotNull(), p.Columns(p.ChapterID).In(l.Select(l.ID).Where(l.CourseID.Eq(id), l.IsDraft.Is(false)))).
+		Group(p.EnrollmentID).
+		Having(p.ID.Count().Eq(len(current)))
+	if _, err = e.Where(e.CourseID.Eq(id), e.CompletedAt.IsNotNull(), e.Columns(e.ID).NotIn(completed)).UpdateSimple(e.CompletedAt.Null()); err != nil {
+		return err
+	}
+	_, err = e.Where(e.CourseID.Eq(id), e.CompletedAt.IsNull(), e.Columns(e.ID).In(completed)).
+		UpdateSimple(e.CompletedAt.Value(time.Now()))
+	return err
+}

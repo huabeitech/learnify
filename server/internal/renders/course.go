@@ -115,13 +115,14 @@ func CourseDetail(
 	items := make([]dto.CourseLesson, 0, len(lessons))
 	for _, row := range lessons {
 		lesson := dto.CourseLesson{
-			ID:            row.ID,
-			Title:         row.Title,
-			Kind:          enums.LessonKind(row.Kind),
-			Content:       row.ContentHTML,
-			AttachmentID:  row.AttachmentID,
-			ConvertStatus: row.ConvertStatus,
-			ConvertError:  row.ConvertError,
+			RequiredSeconds: row.RequiredSeconds,
+			ID:              row.ID,
+			Title:           row.Title,
+			Kind:            enums.LessonKind(row.Kind),
+			Content:         row.ContentHTML,
+			AttachmentID:    row.AttachmentID,
+			ConvertStatus:   row.ConvertStatus,
+			ConvertError:    row.ConvertError,
 		}
 		if row.AttachmentID != nil {
 			lesson.AttachmentName = names[*row.AttachmentID]
@@ -133,11 +134,14 @@ func CourseDetail(
 		items = append(items, lesson)
 	}
 	return dto.CourseDetail{
-		Title:        content.Title,
-		Lessons:      items,
-		CoverURL:     content.CoverURL,
-		Summary:      content.Summary,
-		Introduction: content.Introduction,
-		LessonCount:  len(items),
+		Title:                  content.Title,
+		Sequential:             content.Sequential,
+		CompletionMode:         content.CompletionMode,
+		DefaultRequiredSeconds: content.DefaultRequiredSeconds,
+		Lessons:                items,
+		CoverURL:               content.CoverURL,
+		Summary:                content.Summary,
+		Introduction:           content.Introduction,
+		LessonCount:            len(items),
 	}, nil
 }

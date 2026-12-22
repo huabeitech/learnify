@@ -142,10 +142,10 @@ func (s *Service) HomeSchedule() (dto.HomeSchedule, error) {
 
 func (s *Service) HomeCourses() (dto.HomeCourses, error) {
 	page := dto.PageQuery{Page: 1, PageSize: 4}
-	rows, err := s.learningList("mine", "", 0, page, true)
+	rows, err := s.learningList("mine", "", 0, page, true, "")
 	mine := len(rows.Items) > 0
 	if err == nil && !mine {
-		rows, err = s.learningList("library", "", 0, page, true)
+		rows, err = s.learningList("library", "", 0, page, true, "")
 	}
 	return dto.HomeCourses{Mine: mine, Items: rows.Items}, err
 }

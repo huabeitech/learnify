@@ -18,7 +18,9 @@ import { CourseTextEditor } from "./CourseTextEditor"
 import { DocumentEditorPreview, type CourseDocument } from "./course-document"
 import type { EditableLesson, EditorIssue } from "./course-authoring"
 
+import { DurationInput } from "./DurationInput"
 export function CourseWorkspace({
+  defaultSeconds,
   lessons,
   node,
   issues,
@@ -36,6 +38,7 @@ export function CourseWorkspace({
   onPreview,
   onWrite,
 }: {
+  defaultSeconds?: number
   lessons: EditableLesson[]
   node?: EditableLesson
   issues: EditorIssue[]
@@ -255,31 +258,67 @@ export function CourseWorkspace({
                 预览本章
               </Button>
             </div>
-            <Field data-invalid={!!titleError || undefined}>
-              <FieldLabel htmlFor="course-lesson-title">章节标题</FieldLabel>
-              <Input
-                id="course-lesson-title"
-                placeholder="输入章节标题"
-                required
-                maxLength={200}
-                value={node.title}
-                className="h-11 font-medium md:h-10 md:text-base"
-                aria-invalid={!!titleError}
-                aria-describedby={
-                  titleError ? "course-lesson-title-error" : undefined
-                }
-                onChange={(e) => onEdit({ title: e.target.value })}
-                onKeyDown={(e) => {
-                  if (e.key === "Enter" && !e.nativeEvent.isComposing) {
-                    e.preventDefault()
-                    onWrite()
+            <div
+              className={cn(
+                "grid min-w-0 items-start gap-3 md:gap-5",
+                defaultSeconds !== undefined &&
+                  "md:grid-cols-[minmax(0,1fr)_14rem]"
+              )}
+            >
+              <Field data-invalid={!!titleError || undefined}>
+                <FieldLabel htmlFor="course-lesson-title">章节标题</FieldLabel>
+                <Input
+                  id="course-lesson-title"
+                  placeholder="输入章节标题"
+                  required
+                  maxLength={200}
+                  value={node.title}
+                  className="h-11 font-medium md:h-10 md:text-base"
+                  aria-invalid={!!titleError}
+                  aria-describedby={
+                    titleError ? "course-lesson-title-error" : undefined
                   }
-                }}
-              />
-              <FieldError id="course-lesson-title-error">
-                {titleError}
-              </FieldError>
-            </Field>
+                  onChange={(e) => onEdit({ title: e.target.value })}
+                  onKeyDown={(e) => {
+                    if (e.key === "Enter" && !e.nativeEvent.isComposing) {
+                      e.preventDefault()
+                      onWrite()
+                    }
+                  }}
+                />
+                <FieldError id="course-lesson-title-error">
+                  {titleError}
+                </FieldError>
+              </Field>
+              {defaultSeconds !== undefined && (
+                <Field>
+                  <div className="flex items-center justify-between gap-2">
+                    <FieldLabel htmlFor="chapter-duration">
+                      本章学习时长
+                    </FieldLabel>
+                    {node.requiredSeconds === undefined ? (
+                      <span className="text-xs text-muted-foreground">
+                        继承课程默认值
+                      </span>
+                    ) : (
+                      <Button
+                        type="button"
+                        variant="link"
+                        className="relative h-5 px-0 text-xs max-md:after:absolute max-md:after:inset-x-0 max-md:after:-inset-y-2"
+                        onClick={() => onEdit({ requiredSeconds: undefined })}
+                      >
+                        恢复默认
+                      </Button>
+                    )}
+                  </div>
+                  <DurationInput
+                    id="chapter-duration"
+                    value={node.requiredSeconds ?? defaultSeconds}
+                    onChange={(requiredSeconds) => onEdit({ requiredSeconds })}
+                  />
+                </Field>
+              )}
+            </div>
             {isDocument ? (
               <Field
                 className="flex-1"

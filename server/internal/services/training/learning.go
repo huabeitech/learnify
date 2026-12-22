@@ -27,16 +27,16 @@ func (s *Service) LearningCategories() ([]dto.NamedItem, error) {
 func (s *Service) LearningList(
 	group, keyword string,
 	categoryID uint64,
-	page dto.PageQuery,
+	page dto.PageQuery, state string,
 ) (dto.PageResult[dto.LearningItem], error) {
-	return s.learningList(group, keyword, categoryID, page, false)
+	return s.learningList(group, keyword, categoryID, page, false, state)
 }
 
 func (s *Service) learningList(
 	group, keyword string,
 	categoryID uint64,
 	page dto.PageQuery,
-	home bool,
+	home bool, state string,
 ) (dto.PageResult[dto.LearningItem], error) {
 	c, e := s.Q.Course, s.Q.CourseEnrollment
 	var courses []*model.Course
@@ -64,7 +64,12 @@ func (s *Service) learningList(
 		if home {
 			course = course.Where(c.Status.Eq(model.CourseStatusListed))
 		}
-		enrollments, total, err = e.Where(e.UserID.Eq(s.User), gen.Exists(course)).
+		var q repositories.ICourseEnrollmentDo
+		q, err = filterProgress(e.Where(e.UserID.Eq(s.User), gen.Exists(course)), s.Q, state)
+		if err != nil {
+			return out, err
+		}
+		enrollments, total, err = q.
 			Order(e.LastOpenedAt.IsNull(), e.LastOpenedAt.Desc(), e.CreatedAt.Desc(), e.ID.Desc()).
 			FindByPage(page.Offset(), page.PageSize)
 		for _, row := range enrollments {
@@ -86,6 +91,14 @@ func (s *Service) learningList(
 		return dto.NewPageResult(items, total), nil
 	}
 	sizes, err := renders.CourseChapterCounts(s.Q, ids)
+	if err != nil {
+		return out, err
+	}
+	var enrollmentIDs []uint64
+	for _, row := range enrollments {
+		enrollmentIDs = append(enrollmentIDs, row.ID)
+	}
+	totals, err := s.progressTotals(enrollmentIDs)
 	if err != nil {
 		return out, err
 	}
@@ -120,6 +133,7 @@ func (s *Service) learningList(
 		if course := byID[row.CourseID]; course != nil &&
 			(!home || course.Status == model.CourseStatusListed) {
 			add(course, "learning", row.ID)
+			items[len(items)-1].LearningProgress = totals[row.ID]
 		}
 	}
 	return dto.NewPageResult(items, total), nil
@@ -200,6 +214,9 @@ func (s *Service) learningDetail(scope string, id uint64) (dto.LearningDetail, e
 		}
 	}
 	if row != nil {
+		if err := s.annotateProgress(row.ID, &out); err != nil {
+			return out, err
+		}
 		out.EnrollmentID = row.ID
 	}
 	return out, nil
@@ -246,6 +263,9 @@ func (s *Service) learningChapterQuery(id, chapter uint64) (repositories.ICourse
 		return nil, err
 	}
 	l := s.Q.CourseChapter
+	if err = s.checkSequence(id, chapter, course); err != nil {
+		return nil, err
+	}
 	return l.Where(l.CourseID.Eq(course.ID), l.ID.Eq(chapter), l.IsDraft.Is(false)), nil
 }
 

@@ -7,18 +7,23 @@ import (
 )
 
 const (
-	CourseStatusDraft    = "draft"
-	CourseStatusListed   = "listed"
-	CourseStatusUnlisted = "unlisted"
+	CourseCompletionManual   = "manual"
+	CourseCompletionDuration = "duration"
+	CourseStatusDraft        = "draft"
+	CourseStatusListed       = "listed"
+	CourseStatusUnlisted     = "unlisted"
 )
 
 type CourseContent struct {
-	Title            string `gorm:"not null"` // 课程标题
-	Summary          string // 课程摘要
-	Introduction     string // 课程介绍
-	CoverURL         string // 封面地址
-	CoverStorageType string // 封面存储类型
-	CoverObjectKey   string // 封面对象存储键
+	Title                  string `gorm:"not null"` // 课程标题
+	Summary                string // 课程摘要
+	Introduction           string // 课程介绍
+	CoverURL               string // 封面地址
+	CoverStorageType       string // 封面存储类型
+	CoverObjectKey         string // 封面对象存储键
+	Sequential             bool   `gorm:"not null;default:false"`  // 是否按顺序学习
+	CompletionMode         string `gorm:"not null;default:manual"` // 章节完成方式
+	DefaultRequiredSeconds int    `gorm:"not null;default:300"`    // 默认章节最低学习时长（秒）
 }
 
 type Course struct {
@@ -64,6 +69,7 @@ type CourseChapter struct {
 	Position            int     `gorm:"not null;uniqueIndex:uk_course_chapter_position"`                 // 章节顺序
 	Title               string  `gorm:"not null"`                                                        // 章节标题
 	Kind                string  `gorm:"not null;check:course_chapter_kind_check,kind IN ('text','pdf')"` // 章节类型
+	RequiredSeconds     *int    // 最低学习时长（秒），为空时继承课程设置
 	ContentHTML         *string // 图文章节正文
 	AttachmentID        *uint64 `gorm:"index"` // 源文件附件ID
 	PreviewAttachmentID *uint64 // DOCX转换后的预览附件ID，PDF直接使用源文件
@@ -77,10 +83,23 @@ type CourseEnrollment struct {
 	OrganizationID      uint64     `gorm:"not null;index:idx_course_learning_owner"`                                                        // 所属单位ID
 	UserID              string     `gorm:"type:uuid;not null;index:idx_course_learning_owner;uniqueIndex:uk_course_enrollment_user_course"` // 学员ID
 	CourseID            uint64     `gorm:"not null;uniqueIndex:uk_course_enrollment_user_course"`                                           // 课程ID
+	StartedAt           *time.Time // 首次学习时间
+	CompletedAt         *time.Time // 课程完成时间
 	LastOpenedChapterID *uint64    // 最近打开的章节ID
 	LastOpenedAt        *time.Time // 最近打开章节的时间
 	CreatedAt           time.Time  // 创建时间
 	UpdatedAt           time.Time  // 更新时间
+}
+
+type CourseChapterProgress struct {
+	ID             uint64     `gorm:"primaryKey"`                                                                         // 章节学习记录ID
+	OrganizationID uint64     `gorm:"not null;index:idx_progress_org_chapter"`                                            // 所属单位ID
+	EnrollmentID   uint64     `gorm:"not null;uniqueIndex:uk_progress_enrollment_chapter"`                                // 选课记录ID
+	ChapterID      uint64     `gorm:"not null;uniqueIndex:uk_progress_enrollment_chapter;index:idx_progress_org_chapter"` // 章节ID
+	StudySeconds   int64      `gorm:"not null;default:0"`                                                                 // 累计有效学习时长（秒）
+	StartedAt      time.Time  `gorm:"not null"`                                                                           // 首次学习时间
+	LastStudiedAt  time.Time  `gorm:"not null"`                                                                           // 最近学习时间
+	CompletedAt    *time.Time // 章节完成时间
 }
 
 // CourseReadingPosition is scoped to the learner's enrollment and source revision.

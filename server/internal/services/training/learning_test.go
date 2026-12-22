@@ -50,7 +50,7 @@ func TestLearningAccessAndPublication(t *testing.T) {
 	}
 	check(s.PublishCourse(draft.CourseID, draft.UpdatedAt))
 	page := dto.PageQuery{Page: 1, PageSize: 10}
-	list, err := s.LearningList("library", "学习", 0, page)
+	list, err := s.LearningList("library", "学习", 0, page, "")
 	check(err)
 	if list.Total != 1 || list.Items[0].LessonCount != 2 || list.Items[0].Summary != in.Summary {
 		t.Fatalf("catalog: %+v", list)
@@ -80,7 +80,7 @@ func TestLearningAccessAndPublication(t *testing.T) {
 	}{
 		{category.ID, "学习", 1}, {category.ID + 1, "", 0}, {category.ID, "不存在", 0},
 	} {
-		filtered, err := s.LearningList("library", tc.keyword, tc.id, page)
+		filtered, err := s.LearningList("library", tc.keyword, tc.id, page, "")
 		check(err)
 		if filtered.Total != tc.total {
 			t.Fatalf("filtered: %+v", filtered)
@@ -116,10 +116,10 @@ func TestLearningAccessAndPublication(t *testing.T) {
 		!before.UpdatedAt.Equal(after.UpdatedAt) {
 		t.Fatalf("unexpected course counters or modification time: %+v", after)
 	}
-	if _, err := s.LearningList("required", "", 0, page); err == nil {
+	if _, err := s.LearningList("required", "", 0, page, ""); err == nil {
 		t.Fatal("retired assignment group still available")
 	}
-	mine, err := s.LearningList("mine", "", 0, page)
+	mine, err := s.LearningList("mine", "", 0, page, "")
 	check(err)
 	if mine.Total != 1 || mine.Items[0].ID != id || mine.Items[0].ViewCount != 2 ||
 		mine.Items[0].LearnerCount != 1 {
@@ -130,7 +130,7 @@ func TestLearningAccessAndPublication(t *testing.T) {
 		t.Fatal("counted closed course")
 	}
 	for _, group := range []string{"mine"} {
-		mine, err := s.LearningList(group, "", 0, page)
+		mine, err := s.LearningList(group, "", 0, page, "")
 		check(err)
 		if mine.Total != 1 || mine.Items[0].Listed {
 			t.Fatalf("hidden enrollment in %s: %+v", group, mine)
@@ -143,7 +143,7 @@ func TestLearningAccessAndPublication(t *testing.T) {
 			t.Fatal("read unlisted cover")
 		}
 	}
-	catalog, err := s.LearningList("library", "", 0, page)
+	catalog, err := s.LearningList("library", "", 0, page, "")
 	check(err)
 	if catalog.Total != 0 {
 		t.Fatal("unlisted course in library")
@@ -219,7 +219,7 @@ func TestLearningAccessAndPublication(t *testing.T) {
 	}
 	check(s.DeleteCourse(draft.CourseID))
 	for _, group := range []string{"library", "mine"} {
-		hidden, err := s.LearningList(group, "", 0, page)
+		hidden, err := s.LearningList(group, "", 0, page, "")
 		check(err)
 		if hidden.Total != 0 || len(hidden.Items) != 0 {
 			t.Fatalf("deleted course in %s: %+v", group, hidden)

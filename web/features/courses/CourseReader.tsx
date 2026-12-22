@@ -1,7 +1,11 @@
 "use client"
 
-import { useEffect, useRef, useState, type ReactNode } from "react"
+import { ProgressMeter } from "./LearningProgress"
+import { StudyBar } from "./CourseStudy"
+import { useCallback, useEffect, useRef, useState, type ReactNode } from "react"
 import {
+  CheckCircle2,
+  Lock,
   ArrowUp,
   ChevronDown,
   ChevronLeft,
@@ -25,29 +29,55 @@ import {
 } from "@/components/ui/sheet"
 import { cn } from "@/lib/utils"
 import { LessonKind } from "@/src/generated/enums"
-import type { Lesson, ReadingPosition } from "./api"
+import type { CourseDetail, Lesson, ReadingPosition } from "./api"
 import { LessonPreview, type LessonHeading } from "./lesson-preview"
 import { CourseReaderLayout } from "./CourseReaderLayout"
 
 function Directory({
+  showProgress,
   lessons,
   current,
   select,
 }: {
+  showProgress: boolean
   lessons: Lesson[]
   current?: number
   select: (id: number) => void
 }) {
+  const completed = lessons.filter((l) => l.completedAt).length
+  const percent = lessons.length
+    ? Math.floor((100 * completed) / lessons.length)
+    : 0
   return (
     <nav aria-label="课程章节" className="grid gap-1 px-3 pb-5">
+      {showProgress && (
+        <div className="mx-3 mb-2 grid gap-2 border-b pt-2 pb-4 text-sm">
+          <div className="flex items-center justify-between gap-2">
+            <span className="font-medium">课程进度</span>
+            <span className="text-xs text-muted-foreground tabular-nums">
+              {completed}/{lessons.length} 章 · {percent}%
+            </span>
+          </div>
+          <ProgressMeter value={percent} />
+        </div>
+      )}
       {lessons.map((lesson, index) => {
         const active = current === lesson.id
         return (
           <button
             key={lesson.id}
+            disabled={lesson.locked}
+            aria-label={
+              lesson.title +
+              (lesson.locked
+                ? "，未解锁"
+                : lesson.completedAt
+                  ? "，已完成"
+                  : "")
+            }
             aria-current={active ? "page" : undefined}
             className={cn(
-              "flex min-h-11 w-full items-start gap-3 rounded-md px-3 py-3 text-left text-sm transition-colors outline-none hover:bg-muted/60 focus-visible:ring-2 focus-visible:ring-ring",
+              "flex min-h-11 w-full items-start gap-3 rounded-md px-3 py-3 text-left text-sm transition-colors outline-none hover:bg-muted/60 focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-65 disabled:hover:bg-transparent",
               active
                 ? "bg-(--nav-selected-bg) font-medium text-(--nav-selected-text)"
                 : "text-muted-foreground hover:text-foreground"
@@ -58,7 +88,13 @@ function Directory({
               aria-hidden
               className="flex h-5 w-5 shrink-0 items-center justify-center text-xs tabular-nums"
             >
-              {String(index + 1).padStart(2, "0")}
+              {lesson.locked ? (
+                <Lock className="size-4" />
+              ) : lesson.completedAt ? (
+                <CheckCircle2 className="size-4 text-success" />
+              ) : (
+                String(index + 1).padStart(2, "0")
+              )}
             </span>
             <span className="min-w-0 flex-1 leading-5 break-words">
               {lesson.title}
@@ -136,14 +172,15 @@ function ChapterContents({
 
 export function CourseReader({
   title,
-  lessons: chapters,
+  lessons: initial,
+  studyPath,
+  rules,
   pdfUrl,
   headerAction,
   embedded = false,
   navigationHost,
   initialLessonId,
   onLessonChange,
-  onLessonOpen,
 }: {
   title: string
   lessons: Lesson[]
@@ -153,11 +190,26 @@ export function CourseReader({
   navigationHost?: HTMLElement | null
   initialLessonId?: number
   onLessonChange?: (id: number) => void
-  onLessonOpen?: (id: number) => void
+  studyPath?: string
+  rules?: CourseDetail
 }) {
+  const [updated, setUpdated] = useState<CourseDetail>()
+  const chapters = updated?.lessons ?? initial
+  const settings = updated ?? rules
+  const [ready, setReady] = useState<number>()
   const viewportRef = useRef<HTMLDivElement>(null)
   const header = useRef<HTMLElement>(null)
-  const [id, setId] = useState(initialLessonId ?? chapters[0]?.id)
+  const [id, setId] = useState(() => {
+    const last = chapters.find((l) => l.id === initialLessonId)
+    return studyPath
+      ? (
+          (last && !last.completedAt && !last.locked
+            ? last
+            : (chapters.find((l) => !l.completedAt && !l.locked) ?? last)) ??
+          chapters[0]
+        )?.id
+      : (initialLessonId ?? chapters[0]?.id)
+  })
   const [positions, setPositions] = useState<Record<number, ReadingPosition>>(
     {}
   )
@@ -219,16 +271,20 @@ export function CourseReader({
       window.removeEventListener("resize", update)
     }
   }, [outline])
-  function go(next: number) {
-    setOpen(false)
-    if (next === id) return
-    setId(next)
-    onLessonChange?.(next)
-    setOutline([])
-    setActiveHeading("")
-    const viewport = viewportRef.current ?? document.documentElement
-    viewport.scrollTo({ top: 0 })
-  }
+  const go = useCallback(
+    (next: number) => {
+      setOpen(false)
+      if (next === id) return
+      setReady(undefined)
+      setId(next)
+      onLessonChange?.(next)
+      setOutline([])
+      setActiveHeading("")
+      const viewport = viewportRef.current ?? document.documentElement
+      viewport.scrollTo({ top: 0 })
+    },
+    [id, onLessonChange]
+  )
   if (!lesson)
     return (
       <CourseReaderLayout
@@ -243,7 +299,14 @@ export function CourseReader({
       </CourseReaderLayout>
     )
   const pdf = lesson.kind === LessonKind.PDF
-  const directory = <Directory lessons={chapters} current={id} select={go} />
+  const directory = (
+    <Directory
+      showProgress={!!studyPath}
+      lessons={chapters}
+      current={id}
+      select={go}
+    />
+  )
   function scrollToHeading(item: LessonHeading) {
     const frame = contentFrame.current
     const target = frame?.contentDocument?.getElementById(item.id)
@@ -412,7 +475,7 @@ export function CourseReader({
               <LessonPreview
                 key={`lesson-${id}`}
                 lesson={lesson}
-                onOpen={onLessonOpen}
+                onOpen={studyPath ? setReady : undefined}
                 pdfUrl={pdfUrl?.(lesson.id)}
                 position={positions[lesson.id] ?? lesson.position}
                 onPosition={(next) =>
@@ -422,6 +485,29 @@ export function CourseReader({
                 frameRef={contentFrame}
                 onOutlineChange={setOutline}
               />
+              {studyPath && (
+                <StudyBar
+                  key={lesson.id}
+                  path={studyPath}
+                  lesson={lesson}
+                  ready={ready === lesson.id}
+                  required={
+                    settings?.completionMode === "duration"
+                      ? (lesson.requiredSeconds ??
+                        settings.defaultRequiredSeconds)
+                      : undefined
+                  }
+                  next={
+                    chapters.find(
+                      (l) => l.id !== lesson.id && !l.completedAt && !l.locked
+                    )?.id ??
+                    chapters.find((l) => l.id !== lesson.id && !l.completedAt)
+                      ?.id
+                  }
+                  onRefresh={setUpdated}
+                  onGo={go}
+                />
+              )}
             </article>
             {!pdf && outline.length > 0 && (
               <aside

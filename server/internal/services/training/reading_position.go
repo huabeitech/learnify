@@ -1,31 +1,11 @@
 package training
 
 import (
-	"time"
-
 	"learnify/server/internal/model"
 	"learnify/server/internal/pkg/dto"
 
 	"gorm.io/gorm/clause"
 )
-
-// Opening a chapter and saving a document position are separate events.
-// A final PDF save can arrive after the learner has opened another chapter.
-func (s *Service) OpenChapter(id, chapter uint64) error {
-	return s.Tx(func(tx *Service) error {
-		query, err := tx.learningChapterQuery(id, chapter)
-		if err != nil {
-			return err
-		}
-		if _, err := query.Select(tx.Q.CourseChapter.ID).First(); err != nil {
-			return err
-		}
-		e := tx.Q.CourseEnrollment
-		_, err = e.Where(e.ID.Eq(id), e.UserID.Eq(tx.User)).
-			UpdateSimple(e.LastOpenedChapterID.Value(chapter), e.LastOpenedAt.Value(time.Now()))
-		return err
-	})
-}
 
 func (s *Service) SaveReadingPosition(id, chapter uint64, in dto.ReadingPosition) error {
 	if in.AttachmentID == 0 || in.Page < 1 || in.Page > 1000000 || in.Offset < 0 || in.Offset > 1 {
