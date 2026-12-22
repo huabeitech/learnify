@@ -11,23 +11,24 @@ import (
 
 // User 表示系统用户实体。
 type User struct {
-	ID                string              `gorm:"type:uuid;primaryKey"`                                                                                                                                           // 用户ID
-	OrganizationID    *uint64             `gorm:"index;check:ck_user_identity_v2,(user_type='user' AND coalesce(organization_id,0)>0) OR (user_type='admin' AND (organization_id IS NULL OR organization_id>0))"` // 所属单位ID，普通用户必填，平台管理员可选
-	DepartmentID      *uint64             `gorm:"index"`                                                                                                                                                          // 所属部门ID
-	UserType          enums.UserType      `gorm:"type:varchar(16);not null;default:user;index"`                                                                                                                   // 用户类型
-	Username          string              `gorm:"type:varchar(64);not null;uniqueIndex:uk_user_username"`                                                                                                         // 登录用户名
-	Email             *string             `gorm:"type:varchar(128);uniqueIndex:uk_user_email"`                                                                                                                    // 用户邮箱
-	Phone             string              `gorm:"type:varchar(32);index:idx_user_phone"`                                                                                                                          // 手机号
-	DisplayName       string              `gorm:"type:varchar(128);not null;default:''"`                                                                                                                          // 显示名称
-	PasswordHash      string              `gorm:"type:varchar(255);not null"`                                                                                                                                     // 密码哈希
-	AvatarURL         string              `gorm:"type:varchar(512);not null;default:''"`                                                                                                                          // 头像地址
-	AvatarStorageType string              `gorm:"not null;default:''"`                                                                                                                                            // 头像存储类型
-	AvatarObjectKey   string              `gorm:"not null;default:''"`                                                                                                                                            // 头像对象存储键
-	Status            constant.UserStatus `gorm:"not null;default:1;index:idx_user_status"`                                                                                                                       // 账号状态（1启用，2停用）
-	LastLoginAt       *time.Time          // 最近登录时间
-	PasswordChangedAt *time.Time          // 最近修改密码的时间
-	CreatedAt         time.Time           // 创建时间
-	UpdatedAt         time.Time           // 更新时间
+	ID                 string              `gorm:"type:uuid;primaryKey"`                                                                                                                                           // 用户ID
+	OrganizationID     *uint64             `gorm:"index;check:ck_user_identity_v2,(user_type='user' AND coalesce(organization_id,0)>0) OR (user_type='admin' AND (organization_id IS NULL OR organization_id>0))"` // 所属单位ID，普通用户必填，平台管理员可选
+	DepartmentID       *uint64             `gorm:"index"`                                                                                                                                                          // 所属部门ID
+	UserType           enums.UserType      `gorm:"type:varchar(16);not null;default:user;index"`                                                                                                                   // 用户类型
+	Username           string              `gorm:"type:varchar(64);not null;uniqueIndex:uk_user_username"`                                                                                                         // 登录用户名
+	Email              *string             `gorm:"type:varchar(128);uniqueIndex:uk_user_email"`                                                                                                                    // 用户邮箱
+	Phone              string              `gorm:"type:varchar(32);index:idx_user_phone"`                                                                                                                          // 手机号
+	DisplayName        string              `gorm:"type:varchar(128);not null;default:''"`                                                                                                                          // 显示名称
+	MustChangePassword bool                `gorm:"not null;default:false"`                                                                                                                                         // 登录后需修改密码
+	PasswordHash       string              `gorm:"type:varchar(255);not null"`                                                                                                                                     // 密码哈希
+	AvatarURL          string              `gorm:"type:varchar(512);not null;default:''"`                                                                                                                          // 头像地址
+	AvatarStorageType  string              `gorm:"not null;default:''"`                                                                                                                                            // 头像存储类型
+	AvatarObjectKey    string              `gorm:"not null;default:''"`                                                                                                                                            // 头像对象存储键
+	Status             constant.UserStatus `gorm:"not null;default:1;index:idx_user_status"`                                                                                                                       // 账号状态（1启用，2停用）
+	LastLoginAt        *time.Time          // 最近登录时间
+	PasswordChangedAt  *time.Time          // 最近修改密码的时间
+	CreatedAt          time.Time           // 创建时间
+	UpdatedAt          time.Time           // 更新时间
 }
 
 // Role 表示单位内的内置或自定义角色。
@@ -72,6 +73,7 @@ type RolePermission struct {
 
 // LoginSession 表示登录会话实体，支持用户会话管理与注销控制。
 type LoginSession struct {
+	Entry              string     `gorm:"type:varchar(16);not null;default:''"`                               // 登录入口
 	ID                 uint64     `gorm:"primaryKey;autoIncrement"`                                           // 会话ID
 	UserID             string     `gorm:"type:uuid;not null;index:idx_login_session_user"`                    // 用户ID
 	ExternalIdentityID *uint64    `gorm:"index"`                                                              // 外部登录身份ID

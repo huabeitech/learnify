@@ -4,6 +4,7 @@ export const profileUpdatedEvent = "learnify.profile-updated"
 export const avatarFileTypes = "image/jpeg,image/png,image/webp"
 
 export type CurrentUser = {
+  mustChangePassword?: boolean
   displayName: string
   username: string
   email: string | null

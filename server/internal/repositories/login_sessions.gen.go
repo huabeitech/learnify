@@ -23,6 +23,7 @@ func newLoginSession(db *gorm.DB, opts ...gen.DOOption) loginSession {
 
 	tableName := _loginSession.loginSessionDo.TableName()
 	_loginSession.ALL = field.NewAsterisk(tableName)
+	_loginSession.Entry = field.NewString(tableName, "entry")
 	_loginSession.ID = field.NewUint64(tableName, "id")
 	_loginSession.UserID = field.NewString(tableName, "user_id")
 	_loginSession.ExternalIdentityID = field.NewUint64(tableName, "external_identity_id")
@@ -43,6 +44,7 @@ type loginSession struct {
 	loginSessionDo
 
 	ALL                field.Asterisk
+	Entry              field.String
 	ID                 field.Uint64
 	UserID             field.String
 	ExternalIdentityID field.Uint64
@@ -69,6 +71,7 @@ func (l loginSession) As(alias string) *loginSession {
 
 func (l *loginSession) updateTableName(table string) *loginSession {
 	l.ALL = field.NewAsterisk(table)
+	l.Entry = field.NewString(table, "entry")
 	l.ID = field.NewUint64(table, "id")
 	l.UserID = field.NewString(table, "user_id")
 	l.ExternalIdentityID = field.NewUint64(table, "external_identity_id")
@@ -95,7 +98,8 @@ func (l *loginSession) GetFieldByName(fieldName string) (field.OrderExpr, bool) 
 }
 
 func (l *loginSession) fillFieldMap() {
-	l.fieldMap = make(map[string]field.Expr, 10)
+	l.fieldMap = make(map[string]field.Expr, 11)
+	l.fieldMap["entry"] = l.Entry
 	l.fieldMap["id"] = l.ID
 	l.fieldMap["user_id"] = l.UserID
 	l.fieldMap["external_identity_id"] = l.ExternalIdentityID

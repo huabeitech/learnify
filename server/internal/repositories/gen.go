@@ -62,6 +62,7 @@ var (
 	PaperItem                 *paperItem
 	PaperVersion              *paperVersion
 	Permission                *permission
+	PlatformOperationLog      *platformOperationLog
 	Practice                  *practice
 	PracticeAnswer            *practiceAnswer
 	PracticeAudience          *practiceAudience
@@ -125,6 +126,7 @@ func SetDefault(db *gorm.DB, opts ...gen.DOOption) {
 	PaperItem = &Q.PaperItem
 	PaperVersion = &Q.PaperVersion
 	Permission = &Q.Permission
+	PlatformOperationLog = &Q.PlatformOperationLog
 	Practice = &Q.Practice
 	PracticeAnswer = &Q.PracticeAnswer
 	PracticeAudience = &Q.PracticeAudience
@@ -189,6 +191,7 @@ func Use(db *gorm.DB, opts ...gen.DOOption) *Query {
 		PaperItem:                 newPaperItem(db, opts...),
 		PaperVersion:              newPaperVersion(db, opts...),
 		Permission:                newPermission(db, opts...),
+		PlatformOperationLog:      newPlatformOperationLog(db, opts...),
 		Practice:                  newPractice(db, opts...),
 		PracticeAnswer:            newPracticeAnswer(db, opts...),
 		PracticeAudience:          newPracticeAudience(db, opts...),
@@ -254,6 +257,7 @@ type Query struct {
 	PaperItem                 paperItem
 	PaperVersion              paperVersion
 	Permission                permission
+	PlatformOperationLog      platformOperationLog
 	Practice                  practice
 	PracticeAnswer            practiceAnswer
 	PracticeAudience          practiceAudience
@@ -322,6 +326,7 @@ func (q *Query) clone(db *gorm.DB) *Query {
 		PaperItem:                 q.PaperItem.clone(db),
 		PaperVersion:              q.PaperVersion.clone(db),
 		Permission:                q.Permission.clone(db),
+		PlatformOperationLog:      q.PlatformOperationLog.clone(db),
 		Practice:                  q.Practice.clone(db),
 		PracticeAnswer:            q.PracticeAnswer.clone(db),
 		PracticeAudience:          q.PracticeAudience.clone(db),
@@ -395,6 +400,7 @@ func (q *Query) ReplaceDB(db *gorm.DB) *Query {
 		PaperItem:                 q.PaperItem.replaceDB(db),
 		PaperVersion:              q.PaperVersion.replaceDB(db),
 		Permission:                q.Permission.replaceDB(db),
+		PlatformOperationLog:      q.PlatformOperationLog.replaceDB(db),
 		Practice:                  q.Practice.replaceDB(db),
 		PracticeAnswer:            q.PracticeAnswer.replaceDB(db),
 		PracticeAudience:          q.PracticeAudience.replaceDB(db),
@@ -458,6 +464,7 @@ type queryCtx struct {
 	PaperItem                 IPaperItemDo
 	PaperVersion              IPaperVersionDo
 	Permission                IPermissionDo
+	PlatformOperationLog      IPlatformOperationLogDo
 	Practice                  IPracticeDo
 	PracticeAnswer            IPracticeAnswerDo
 	PracticeAudience          IPracticeAudienceDo
@@ -521,6 +528,7 @@ func (q *Query) WithContext(ctx context.Context) *queryCtx {
 		PaperItem:                 q.PaperItem.WithContext(ctx),
 		PaperVersion:              q.PaperVersion.WithContext(ctx),
 		Permission:                q.Permission.WithContext(ctx),
+		PlatformOperationLog:      q.PlatformOperationLog.WithContext(ctx),
 		Practice:                  q.Practice.WithContext(ctx),
 		PracticeAnswer:            q.PracticeAnswer.WithContext(ctx),
 		PracticeAudience:          q.PracticeAudience.WithContext(ctx),

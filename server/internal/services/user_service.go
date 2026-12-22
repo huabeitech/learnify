@@ -41,7 +41,7 @@ var (
 	ErrCannotDisableSelf = httpx.NewError(httpx.CodeInvalidParam, "cannot disable current user")
 	ErrLastEnabledAdmin  = httpx.NewError(
 		httpx.CodeInvalidParam,
-		"cannot disable the last enabled admin",
+		"不能停用单位最后一名可用管理员",
 	)
 )
 
@@ -114,6 +114,17 @@ func (s *userService) loginWithAccount(
 	if byEmail {
 		match = q.User.Email.Eq(account)
 	}
+	if userType == enums.UserTypeAdmin {
+		l := q.LoginCredentialLog
+		failures, e := l.Where(l.Account.Eq(account), l.Success.Is(false), l.CreatedAt.Gt(time.Now().Add(-time.Minute))).
+			Count()
+		if e != nil {
+			return dto.LoginResponse{}, e
+		}
+		if failures >= 8 {
+			return dto.LoginResponse{}, httpx.NewError(httpx.CodeTooManyRequests, "尝试次数过多，请一分钟后重试")
+		}
+	}
 	user, err := q.User.Where(match).Where(entry...).First()
 	// Resolve a username first, even when it looks like an email address.
 	// Never retry another identity after a status or password failure.
@@ -162,7 +173,7 @@ func (s *userService) issueSession(
 	expiresAt := now.Add(config.Current().SessionTTL())
 	err = s.db().WithContext(ctx).Transaction(func(tx *gorm.DB) error {
 		q := repositories.Use(tx)
-		session := model.LoginSession{
+		session := model.LoginSession{Entry: string(userType),
 			ExternalIdentityID: externalIdentityID, UserID: user.ID, TokenHash: hashToken(token), UserAgent: meta.UserAgent,
 			ClientIP: meta.ClientIP, ExpiresAt: expiresAt,
 		}
@@ -213,7 +224,7 @@ func (s *userService) CurrentUserForType(
 		}
 		return dto.UserResponse{}, nil, err
 	}
-	if userType == enums.UserTypeAdmin && session.ExternalIdentityID != nil {
+	if session.Entry == "" || userType == enums.UserTypeAdmin && session.ExternalIdentityID != nil {
 		return dto.UserResponse{}, nil, ErrUnauthorized
 	}
 	user, err := q.User.Where(q.User.ID.Eq(session.UserID)).First()
@@ -248,7 +259,10 @@ func (s *userService) ChangePassword(userID string, currentPassword, newPassword
 	if bcrypt.CompareHashAndPassword([]byte(user.PasswordHash), []byte(currentPassword)) != nil {
 		return ErrInvalidCredentials
 	}
-	return s.updatePassword(userID, newPassword)
+	if user.MustChangePassword && newPassword == currentPassword {
+		return httpx.NewError(httpx.CodeInvalidParam, "新密码不能与初始密码相同")
+	}
+	return s.updatePassword(userID, newPassword, false)
 }
 
 func (s *userService) ListUsers() ([]dto.UserResponse, error) {
@@ -485,7 +499,7 @@ func (s *userService) resetPassword(userID string, password string) error {
 	if user.UserType == enums.UserTypeAdmin {
 		return permissionDenied()
 	}
-	return s.updatePassword(userID, password)
+	return s.updatePassword(userID, password, true)
 }
 
 func (s *userService) GetRole(id uint64) (*model.Role, error) {
@@ -627,7 +641,7 @@ func (s *userService) userDetail(user model.User, withPermissions bool) (dto.Use
 	}
 	if user.UserType == enums.UserTypeAdmin && user.TenantID() == 0 {
 		return dto.UserResponse{
-			ID:           user.ID,
+			AvatarURL: user.AvatarURL, ID: user.ID,
 			UserType:     user.UserType,
 			Username:     user.Username,
 			Email:        user.Email,
@@ -656,22 +670,22 @@ func (s *userService) userDetail(user model.User, withPermissions bool) (dto.Use
 		return dto.UserResponse{}, err
 	}
 	detail := dto.UserResponse{
-		OrganizationName: org.Name,
-		OrganizationID:   user.OrganizationID,
-		UserType:         user.UserType,
-		RoleNames:        []string{},
-		ID:               user.ID,
-		Username:         user.Username,
-		Email:            user.Email,
-		Phone:            user.Phone,
-		DepartmentID:     user.DepartmentID,
-		DisplayName:      user.DisplayName,
-		AvatarURL:        user.AvatarURL,
-		Status:           user.Status,
-		LastLoginAt:      user.LastLoginAt,
-		RoleIDs:          make([]uint64, 0, len(roles)),
-		Permissions:      []string{},
-		CreatedAt:        user.CreatedAt,
+		MustChangePassword: user.MustChangePassword, OrganizationName: org.Name,
+		OrganizationID: user.OrganizationID,
+		UserType:       user.UserType,
+		RoleNames:      []string{},
+		ID:             user.ID,
+		Username:       user.Username,
+		Email:          user.Email,
+		Phone:          user.Phone,
+		DepartmentID:   user.DepartmentID,
+		DisplayName:    user.DisplayName,
+		AvatarURL:      user.AvatarURL,
+		Status:         user.Status,
+		LastLoginAt:    user.LastLoginAt,
+		RoleIDs:        make([]uint64, 0, len(roles)),
+		Permissions:    []string{},
+		CreatedAt:      user.CreatedAt,
 	}
 	for _, role := range roles {
 		detail.RoleIDs = append(detail.RoleIDs, role.ID)
@@ -713,7 +727,7 @@ func uniqueTrimmedValues(values []string) []string {
 	return result
 }
 
-func (s *userService) updatePassword(userID string, password string) error {
+func (s *userService) updatePassword(userID string, password string, force bool) error {
 	hash, err := bcrypt.GenerateFromPassword([]byte(password), bcrypt.DefaultCost)
 	if err != nil {
 		return err
@@ -722,7 +736,7 @@ func (s *userService) updatePassword(userID string, password string) error {
 	return s.db().Transaction(func(tx *gorm.DB) error {
 		q := repositories.Use(tx)
 		if _, err := q.User.Where(q.User.ID.Eq(userID)).UpdateSimple(
-			q.User.PasswordHash.Value(string(hash)),
+			q.User.PasswordHash.Value(string(hash)), q.User.MustChangePassword.Value(force),
 			q.User.PasswordChangedAt.Value(now),
 		); err != nil {
 			return err

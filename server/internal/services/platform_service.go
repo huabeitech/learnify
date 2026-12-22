@@ -23,12 +23,22 @@ type platformService struct{}
 func (s *platformService) Organizations(
 	ctx context.Context,
 	page dto.PageQuery,
-	keyword string,
+	keyword, status string,
 ) ([]*model.Organization, int64, error) {
 	q := repositories.Use(sqls.DB())
 	query := q.Organization.WithContext(ctx)
 	if keyword = strings.TrimSpace(keyword); keyword != "" {
-		query = query.Where(q.Organization.Name.Like("%" + keyword + "%"))
+		query = query.Where(
+			q.Organization.WithContext(ctx).
+				Where(q.Organization.Name.Like("%" + keyword + "%")).
+				Or(q.Organization.Code.Like("%" + keyword + "%")),
+		)
+	}
+	if status != "" {
+		if status != "enabled" && status != "disabled" {
+			return nil, 0, httpx.NewError(httpx.CodeInvalidParam, "单位状态错误")
+		}
+		query = query.Where(q.Organization.Enabled.Is(status == "enabled"))
 	}
 	return query.Order(q.Organization.ID.Desc()).FindByPage(page.Offset(), page.PageSize)
 }
@@ -66,7 +76,7 @@ func (s *platformService) SetOrganizationEnabled(
 		if enabled {
 			return nil
 		}
-		users, err := q.User.Where(q.User.OrganizationID.Eq(id), q.User.UserType.Eq(string(enums.UserTypeUser))).
+		users, err := q.User.Where(q.User.OrganizationID.Eq(id)).
 			Find()
 		if err != nil {
 			return err
@@ -78,7 +88,7 @@ func (s *platformService) SetOrganizationEnabled(
 		if len(ids) == 0 {
 			return nil
 		}
-		_, err = q.LoginSession.Where(q.LoginSession.UserID.In(ids...), q.LoginSession.RevokedAt.IsNull()).
+		_, err = q.LoginSession.Where(q.LoginSession.UserID.In(ids...), q.LoginSession.Entry.Eq(string(enums.UserTypeUser)), q.LoginSession.RevokedAt.IsNull()).
 			UpdateSimple(q.LoginSession.RevokedAt.Value(time.Now()))
 		return err
 	})

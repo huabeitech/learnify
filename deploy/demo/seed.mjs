@@ -1,6 +1,6 @@
 import { setTimeout as sleep } from "node:timers/promises";
 
-const origin = "http://web:3000/api/v1";
+const origin = "http://server:8080/api/v1";
 const admin = {
   username: "admin",
   displayName: "陈老师",
@@ -14,9 +14,9 @@ const learner = {
   password: process.env.DEMO_LEARNER_PASSWORD,
 };
 
-async function request(path, token, body) {
+async function request(path, token, body, method) {
   const response = await fetch(origin + path, {
-    method: body === undefined ? "GET" : "POST",
+    method: method ?? (body === undefined ? "GET" : "POST"),
     headers: {
       "Content-Type": "application/json",
       ...(token && { Authorization: "Bearer " + token }),
@@ -152,7 +152,18 @@ await session(
       console.log("已有单位，保留当前账号和数据，跳过初始化。");
       return;
     }
-    await api("/organizations", { code: "demo", name: "青禾体验中心", admin });
+    const temporary = "Tmp9" + crypto.randomUUID();
+    await api("/organizations", {
+      code: "demo", name: "青禾体验中心",
+      admin: { ...admin, password: temporary },
+    });
+    const { accessToken } = await request("/org/auth/login", null, {
+      email: admin.email, password: temporary,
+    });
+    // Changing the initial password revokes the bootstrap session.
+    await request("/org/auth/password", accessToken, {
+      currentPassword: temporary, newPassword: admin.password,
+    }, "PUT");
     await session("org", admin, seed);
     await session("org", learner, (api) => api("/auth/me"));
   },
