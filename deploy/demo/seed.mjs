@@ -1,6 +1,6 @@
 import { setTimeout as sleep } from "node:timers/promises";
 
-const origin = "http://server:8080/api/v1";
+const origin = new URL("/api/v1", process.env.LEARNIFY_API_ORIGIN || "http://server:8080").href;
 const admin = {
   username: "admin",
   displayName: "陈老师",
