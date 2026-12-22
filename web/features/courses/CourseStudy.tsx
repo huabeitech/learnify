@@ -1,3 +1,4 @@
+import { notifyLearningChange } from "@/features/portal/use-learning-refresh"
 import { useEffect, useRef, useState } from "react"
 import Link from "next/link"
 import { ArrowRight, CheckCircle2, Clock3 } from "lucide-react"
@@ -74,6 +75,7 @@ export function StudyBar({
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({ seconds: delta, complete }),
         })
+        if (result.completedAt && !done) notifyLearningChange(path)
         if (disposed) return
         credited = result.studySeconds ?? 0
         setSeconds(credited)

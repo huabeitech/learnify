@@ -1,5 +1,6 @@
 "use client"
 
+import { notifyLearningChange } from "../use-learning-refresh"
 import { MessageDialog } from "@/components/dialog"
 import { useEffect, useRef, useState } from "react"
 import {
@@ -93,6 +94,7 @@ function PracticeSession({
   )
   const [revision, setRevision] = useState(0)
   const [busy, setBusy] = useState(false)
+  const menuTrigger = useRef<HTMLButtonElement>(null)
   const [restartOpen, setRestartOpen] = useState(false)
   const actionPending = useRef(false)
   const modeLabel =
@@ -243,11 +245,9 @@ function PracticeSession({
         mode: "answer",
         answer: undefined,
       })
+      notifyLearningChange("/practice-records")
       setRestartOpen(false)
       openMode("answer")
-    } catch (error) {
-      if (restartOpen) throw error
-      toast.add({ title: errorMessage(error, "重新开始失败"), type: "error" })
     } finally {
       actionPending.current = false
       setBusy(false)
@@ -289,6 +289,7 @@ function PracticeSession({
   const menu = (canSwitchMode || canRestart) && (
     <DropdownMenu>
       <DropdownMenuTrigger
+        ref={menuTrigger}
         disabled={busy}
         render={
           <Button
@@ -319,9 +320,7 @@ function PracticeSession({
             <DropdownMenuItem
               variant={detail.completed ? "default" : "destructive"}
               className="min-h-11 gap-2 px-2 md:min-h-8"
-              onClick={() =>
-                detail.completed ? void restart() : setRestartOpen(true)
-              }
+              onClick={() => setRestartOpen(true)}
             >
               <RotateCcw aria-hidden="true" />
               {detail.completed ? "再练一次" : "重新开始"}
@@ -464,10 +463,15 @@ function PracticeSession({
       )}
       {restartOpen && (
         <MessageDialog
-          type="warning"
-          title="重新开始练习？"
-          content="当前作答将被清除，新一轮将从第 1 题开始。"
-          confirmText="重新开始"
+          type="danger"
+          finalFocus={menuTrigger}
+          title={detail.completed ? "再练一次？" : "重新开始练习？"}
+          content={
+            detail.completed
+              ? `开始第 ${detail.round + 1} 轮后，将清除本轮答案，无法再回看本轮解析。首次完成记录会保留。`
+              : "当前作答将被清除，新一轮将从第 1 题开始。"
+          }
+          confirmText={detail.completed ? "开始新一轮" : "重新开始"}
           loadingText="正在开始…"
           busy={busy}
           onCancel={() => setRestartOpen(false)}

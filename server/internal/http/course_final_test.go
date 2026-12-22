@@ -131,6 +131,28 @@ func testCourseFinal(t *testing.T, mode string) {
 		t.Fatal("unlisted course accepted a new attempt")
 	}
 	check(s.SetCourseListed(id, true))
+	_, err = s.AssignCourse(0, dto.AssignmentInput{
+		AssignmentFields: dto.AssignmentFields{Title: "必修培训"},
+		CourseID:         id,
+		Audience:         dto.ExamAudience{Audience: dto.Audience{All: true}},
+	})
+	check(err)
+	checkHome := func(state string) {
+		t.Helper()
+		home, err := s.HomeSchedule()
+		check(err)
+		if state == "" {
+			if len(home.Tasks) != 0 {
+				t.Fatalf("completed course still in schedule: %+v", home.Tasks)
+			}
+			return
+		}
+		if len(home.Tasks) != 1 || home.Tasks[0].Kind != "course" ||
+			home.Tasks[0].ExamState != state {
+			t.Fatalf("want final state %q, got %+v", state, home.Tasks)
+		}
+	}
+	checkHome("pending")
 	check(s.StartLearnerExam(exam, 1))
 	check(s.StartLearnerExam(exam, 1))
 	if n, err := s.Q.ExamParticipant.Count(); err != nil || n != 1 {
@@ -148,6 +170,7 @@ func testCourseFinal(t *testing.T, mode string) {
 	if n, err := s.Q.Exam.Count(); err != nil || n != 1 {
 		t.Fatal("leaked draft", n, err)
 	}
+	checkHome("in_progress")
 	first, err := s.LearnerExam(exam)
 	check(err)
 	if mode == "timeout" {
@@ -157,6 +180,24 @@ func testCourseFinal(t *testing.T, mode string) {
 		check(err)
 		_, err = s.LearnerExam(exam)
 		check(err)
+		checkHome("exhausted")
+		// An earlier course without attempts left must not consume a slot
+		// before the per-source limit is applied.
+		for i := 1; i <= 5; i++ {
+			other := f.courseDraft(t, fmt.Sprintf("必修课程 %d", i))
+			check(s.PublishCourse(other.CourseID, other.UpdatedAt))
+			_, err := s.AssignCourse(0, dto.AssignmentInput{
+				AssignmentFields: dto.AssignmentFields{Title: fmt.Sprintf("必修培训 %d", i)},
+				CourseID:         other.CourseID,
+				Audience:         dto.ExamAudience{Audience: dto.Audience{All: true}},
+			})
+			check(err)
+		}
+		home, err := s.HomeSchedule()
+		check(err)
+		if len(home.Tasks) != 5 || home.Tasks[4].Title != "必修课程 5" {
+			t.Fatalf("unexpected schedule: %+v", home.Tasks)
+		}
 		if d := detail(); d.CompletedAt != nil || d.FinalExam.State != "exhausted" ||
 			s.StartLearnerExam(exam, 2) == nil {
 			t.Fatal(d)
@@ -164,6 +205,7 @@ func testCourseFinal(t *testing.T, mode string) {
 		return
 	}
 	check(s.SubmitLearnerExam(exam, first.Active.ID))
+	checkHome("failed")
 	if d := detail(); d.CompletedAt != nil || d.FinalExam.State != "failed" {
 		t.Fatal(d)
 	}
@@ -187,6 +229,7 @@ func testCourseFinal(t *testing.T, mode string) {
 	check(err)
 	check(s.SubmitLearnerExam(exam, second.Active.ID))
 	if mode == "manual" {
+		checkHome("grading")
 		if d := detail(); d.CompletedAt != nil || d.FinalExam.State != "grading" ||
 			s.StartLearnerExam(exam, 3) == nil {
 			t.Fatal(d)
@@ -210,6 +253,7 @@ func testCourseFinal(t *testing.T, mode string) {
 			),
 		)
 	}
+	checkHome("")
 	done := detail()
 	if done.CompletedAt == nil || done.FinalExam.State != "passed" || *done.FinalExam.Score != 100 {
 		t.Fatal(done)

@@ -14,6 +14,7 @@ import {
   LearnerFilters,
   LearnerSection,
 } from "../learner-section"
+import { useLearningRefresh } from "../use-learning-refresh"
 import { CourseFilter } from "@/features/courses/LearningProgress"
 import { ExamRecordRow, PracticeRecordRow, type ExamRecord } from "./record-row"
 import { Button } from "@/components/ui/button"
@@ -140,15 +141,7 @@ function LearnerRecordList({ exam }: { exam: boolean }) {
   const { data, error, loading, reload } = useResource<
     PageResult<LearnerRecord>
   >(`/${section}?${query}`)
-  useEffect(() => {
-    if (!exam) return
-    function refreshOnReturn() {
-      if (document.visibilityState === "visible") reload()
-    }
-    document.addEventListener("visibilitychange", refreshOnReturn)
-    return () =>
-      document.removeEventListener("visibilitychange", refreshOnReturn)
-  }, [exam, reload])
+  useLearningRefresh(reload, "/" + section)
   const total = data?.total ?? 0
   const last = Math.max(1, Math.ceil(total / size))
   const outOfRange = !loading && Boolean(data) && page > last

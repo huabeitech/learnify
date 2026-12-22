@@ -1,5 +1,6 @@
 "use client"
 
+import { useLearningRefresh } from "../use-learning-refresh"
 import { integrityLabels, integritySummary } from "@/features/exams/integrity"
 import { MessageDialog } from "@/components/dialog"
 import Link from "next/link"
@@ -64,6 +65,7 @@ function ExamOverview({
   const [confirm, setConfirm] = useState(false)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState("")
+  useLearningRefresh(reload, confirm ? undefined : path)
   const starting = useRef(false)
   const attemptPath = `/learn${path}/attempt?from=detail`
   const startLabel = exam.attempts.length ? "再次开考" : "开始考试"

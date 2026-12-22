@@ -1,5 +1,6 @@
 "use client"
 
+import { useEffect } from "react"
 import Link from "next/link"
 import { useSearchParams } from "next/navigation"
 import { Check, TriangleAlert } from "lucide-react"
@@ -18,6 +19,7 @@ import {
 import { GuardedExam } from "./guarded-exam"
 import { ActiveExam } from "./active"
 import type { ExamAttempt, LearnerExamDetail } from "./api"
+import { notifyLearningChange } from "../use-learning-refresh"
 import { ExamBack } from "./back"
 import { useLearnerPageTitle } from "../use-learner-page-title"
 
@@ -118,6 +120,10 @@ function ExamReceipt({
   attempt: ExamAttempt
   fromRecords: boolean
 }) {
+  // The receipt covers manual, timed and forced submissions.
+  useEffect(() => {
+    notifyLearningChange("/exams/" + exam.id)
+  }, [exam.id, attempt.id])
   const released = attempt.score !== null || attempt.gradingState === "done"
   const fromDetail = useSearchParams().get("from") === "detail"
   const back = exam.courseId

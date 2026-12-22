@@ -1,3 +1,4 @@
+import { finalStates } from "@/features/courses/LearningProgress"
 import { formatExamMinutes } from "../exams/api"
 import {
   practicePreferenceKey,
@@ -24,7 +25,7 @@ type Entry = {
   attemptNo?: number
   duration?: number
   started?: boolean
-  examReady?: boolean
+  examState?: keyof typeof finalStates
   allowStudy?: boolean
   count: number
   answered: number
@@ -74,6 +75,14 @@ function dateLabel(item: Entry, now: Date) {
       (item.scheduled ? " 开放" : " 截止"),
   }
 }
+function courseInfo(item: Entry) {
+  const state = item.examState
+  if (!state || state === "locked") return item.started ? "学习中" : "未开始"
+  if (state === "exhausted") return finalStates[state] + " · 可复习课程"
+  if (state === "failed") return finalStates[state] + " · 可重新考核"
+  return finalStates[state]
+}
+
 function homeTask(item: Entry, account: string, now: Date) {
   const base = {
     title: item.title,
@@ -81,16 +90,19 @@ function homeTask(item: Entry, account: string, now: Date) {
     scheduled: item.scheduled,
     ...dateLabel(item, now),
   }
-  if (item.kind === "course")
+  if (item.kind === "course") {
+    const state = item.examState
+    const blocked = state === "grading" || state === "exhausted"
     return {
       ...base,
       kind: "必修课程",
-      active: !!item.started,
+      active: !!item.started && !blocked,
       status: "必修课程",
-      info: item.examReady ? "待考核" : item.started ? "学习中" : "未开始",
-      action: "查看课程",
+      info: courseInfo(item),
+      action: blocked ? "查看考核" : "查看课程",
       path: "/learn/courses/library/" + item.id + "?tab=directory",
     }
+  }
   if (item.kind === "practice") {
     const study =
       item.allowStudy &&
@@ -133,7 +145,5 @@ export type Task = ReturnType<typeof homeTask>
 
 export function homeTasks(plan: Plan, account: string) {
   const now = new Date(plan.serverNow)
-  return plan.tasks
-    .map((item) => homeTask(item, account, now))
-    .sort((a, b) => Number(b.active) - Number(a.active))
+  return plan.tasks.map((item) => homeTask(item, account, now))
 }
