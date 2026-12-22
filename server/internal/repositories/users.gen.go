@@ -31,6 +31,7 @@ func newUser(db *gorm.DB, opts ...gen.DOOption) user {
 	_user.Email = field.NewString(tableName, "email")
 	_user.Phone = field.NewString(tableName, "phone")
 	_user.DisplayName = field.NewString(tableName, "display_name")
+	_user.MustChangePassword = field.NewBool(tableName, "must_change_password")
 	_user.PasswordHash = field.NewString(tableName, "password_hash")
 	_user.AvatarURL = field.NewString(tableName, "avatar_url")
 	_user.AvatarStorageType = field.NewString(tableName, "avatar_storage_type")
@@ -49,24 +50,25 @@ func newUser(db *gorm.DB, opts ...gen.DOOption) user {
 type user struct {
 	userDo
 
-	ALL               field.Asterisk
-	ID                field.String
-	OrganizationID    field.Uint64
-	DepartmentID      field.Uint64
-	UserType          field.String
-	Username          field.String
-	Email             field.String
-	Phone             field.String
-	DisplayName       field.String
-	PasswordHash      field.String
-	AvatarURL         field.String
-	AvatarStorageType field.String
-	AvatarObjectKey   field.String
-	Status            field.Int16
-	LastLoginAt       field.Time
-	PasswordChangedAt field.Time
-	CreatedAt         field.Time
-	UpdatedAt         field.Time
+	ALL                field.Asterisk
+	ID                 field.String
+	OrganizationID     field.Uint64
+	DepartmentID       field.Uint64
+	UserType           field.String
+	Username           field.String
+	Email              field.String
+	Phone              field.String
+	DisplayName        field.String
+	MustChangePassword field.Bool
+	PasswordHash       field.String
+	AvatarURL          field.String
+	AvatarStorageType  field.String
+	AvatarObjectKey    field.String
+	Status             field.Int16
+	LastLoginAt        field.Time
+	PasswordChangedAt  field.Time
+	CreatedAt          field.Time
+	UpdatedAt          field.Time
 
 	fieldMap map[string]field.Expr
 }
@@ -91,6 +93,7 @@ func (u *user) updateTableName(table string) *user {
 	u.Email = field.NewString(table, "email")
 	u.Phone = field.NewString(table, "phone")
 	u.DisplayName = field.NewString(table, "display_name")
+	u.MustChangePassword = field.NewBool(table, "must_change_password")
 	u.PasswordHash = field.NewString(table, "password_hash")
 	u.AvatarURL = field.NewString(table, "avatar_url")
 	u.AvatarStorageType = field.NewString(table, "avatar_storage_type")
@@ -116,7 +119,7 @@ func (u *user) GetFieldByName(fieldName string) (field.OrderExpr, bool) {
 }
 
 func (u *user) fillFieldMap() {
-	u.fieldMap = make(map[string]field.Expr, 17)
+	u.fieldMap = make(map[string]field.Expr, 18)
 	u.fieldMap["id"] = u.ID
 	u.fieldMap["organization_id"] = u.OrganizationID
 	u.fieldMap["department_id"] = u.DepartmentID
@@ -125,6 +128,7 @@ func (u *user) fillFieldMap() {
 	u.fieldMap["email"] = u.Email
 	u.fieldMap["phone"] = u.Phone
 	u.fieldMap["display_name"] = u.DisplayName
+	u.fieldMap["must_change_password"] = u.MustChangePassword
 	u.fieldMap["password_hash"] = u.PasswordHash
 	u.fieldMap["avatar_url"] = u.AvatarURL
 	u.fieldMap["avatar_storage_type"] = u.AvatarStorageType

@@ -5,7 +5,7 @@ import { errorMessage, request } from "@/api/client"
 
 export type PageResult<T> = { items: T[]; total: number }
 
-export function useResource<T>(path: string) {
+export function useResource<T>(path: string, load: typeof request = request) {
   const [revision, setRevision] = useState(0)
   const reload = useCallback(() => setRevision((value) => value + 1), [])
   const [result, setResult] = useState<{
@@ -17,7 +17,7 @@ export function useResource<T>(path: string) {
   useEffect(() => {
     if (!path) return
     const controller = new AbortController()
-    request<T>(path, { signal: controller.signal, cache: "no-store" })
+    load<T>(path, { signal: controller.signal, cache: "no-store" })
       .then((data) => {
         if (!controller.signal.aborted) setResult({ path, revision, data })
       })
@@ -30,7 +30,7 @@ export function useResource<T>(path: string) {
           })
       })
     return () => controller.abort()
-  }, [path, revision])
+  }, [path, revision, load])
 
   const current = result?.path === path ? result : undefined
   return {
@@ -44,13 +44,14 @@ export function useResource<T>(path: string) {
 export function useDashboardPagedList<
   T,
   Result extends PageResult<T> = PageResult<T>,
->(path: string, initialPageSize = 10) {
+>(path: string, initialPageSize = 10, load: typeof request = request) {
   const [paging, setPaging] = useState({ path, page: 1, size: initialPageSize })
   const { size } = paging
   const page = paging.path === path ? paging.page : 1
   if (paging.path !== path) setPaging({ path, page, size })
   const resource = useResource<Result>(
-    `${path}${path.includes("?") ? "&" : "?"}page=${page}&pageSize=${size}`
+    `${path}${path.includes("?") ? "&" : "?"}page=${page}&pageSize=${size}`,
+    load
   )
   const total = resource.data?.total ?? 0
   const last = Math.max(1, Math.ceil(total / size))

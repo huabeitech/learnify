@@ -37,9 +37,16 @@ func authenticateType(c *gin.Context, userType enums.UserType) {
 		httpx.Abort(c, httpx.NewError(httpx.CodeUnauthorized, "未登录或登录已过期"))
 		return
 	}
-	if (userType == enums.UserTypeAdmin && user.UserType != enums.UserTypeAdmin) ||
+	if session.Entry != string(userType) ||
+		(userType == enums.UserTypeAdmin && user.UserType != enums.UserTypeAdmin) ||
 		(userType == enums.UserTypeUser && user.OrganizationID == nil) {
 		httpx.Abort(c, httpx.NewError(httpx.CodeForbidden, "账号类型无权访问此入口"))
+		return
+	}
+	if user.MustChangePassword && c.FullPath() != "/api/v1/org/auth/me" &&
+		c.FullPath() != "/api/v1/org/auth/logout" &&
+		c.FullPath() != "/api/v1/org/auth/password" {
+		httpx.Abort(c, httpx.NewError(httpx.CodeForbidden, "请先修改初始密码"))
 		return
 	}
 	if userType == enums.UserTypeUser {

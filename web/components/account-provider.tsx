@@ -17,6 +17,7 @@ import {
   requestAvatar,
   subscribeAccessToken,
 } from "@/api/client"
+import { InitialPassword } from "./initial-password"
 import { profileUpdatedEvent, type CurrentUser } from "@/lib/profile"
 
 type AccountState = {
@@ -117,6 +118,8 @@ export function AccountProvider({ children }: { children: ReactNode }) {
 
   // Never display the previous user's data while a different session is loading.
   const current = token && state?.token === token ? state : null
+  if (current?.profile?.mustChangePassword)
+    return <InitialPassword logout={logout} />
   return (
     <AccountContext.Provider
       value={{

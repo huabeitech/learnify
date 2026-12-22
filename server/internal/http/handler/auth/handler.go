@@ -3,6 +3,7 @@ package auth
 import (
 	"errors"
 	"fmt"
+	"log/slog"
 	"net/http"
 	"net/mail"
 	"strings"
@@ -56,11 +57,17 @@ func login(c *gin.Context, userType enums.UserType) error {
 		)
 	}
 	if err != nil {
+		if e, ok := err.(*httpx.CodeError); ok {
+			return e
+		}
 		if errors.Is(err, services.ErrInvalidCredentials) ||
 			errors.Is(err, services.ErrAccountDisabled) {
 			return httpx.NewError(httpx.CodeUnauthorized, "账号或密码错误")
 		}
 		return internalError(err)
+	}
+	if userType == enums.UserTypeAdmin {
+		auditAccount(c, result.User, "login")
 	}
 	return httpx.WriteJSON(c, result)
 }
@@ -362,11 +369,18 @@ func RoleOptions(c *gin.Context) error {
 	return httpx.WriteJSON(c, dto.RolesFromModels(roles))
 }
 
+func auditAccount(c *gin.Context, user dto.UserResponse, action string) {
+	if err := services.PlatformService.Record(user, 0, action, user.ID, c.ClientIP(), true); err != nil {
+		slog.Error("平台日志写入失败", "error", err)
+	}
+}
 func AdminLogout(c *gin.Context) error {
+	user, _ := middleware.CurrentUser(c)
 	id, _ := middleware.CurrentSessionID(c)
 	if err := services.UserService.Logout(id); err != nil {
 		return internalError(err)
 	}
+	auditAccount(c, user, "logout")
 	return httpx.WriteJSON(c, nil)
 }
 func AdminChangePassword(c *gin.Context) error {
@@ -376,8 +390,12 @@ func AdminChangePassword(c *gin.Context) error {
 	}
 	user, _ := middleware.CurrentUser(c)
 	if err := services.UserService.ChangePassword(user.ID, input.CurrentPassword, input.NewPassword); err != nil {
+		if errors.Is(err, services.ErrInvalidCredentials) {
+			return httpx.NewError(httpx.CodeInvalidParam, "当前密码错误")
+		}
 		return err
 	}
+	auditAccount(c, user, "password:change")
 	return httpx.WriteJSON(c, nil)
 }
 

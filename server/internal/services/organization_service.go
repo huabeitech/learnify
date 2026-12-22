@@ -4,9 +4,12 @@ import (
 	"context"
 	"errors"
 	"learnify/server/internal/pkg/enums"
+	"learnify/server/internal/pkg/httpx"
+	"net/mail"
 	"regexp"
 	"strings"
 	"time"
+	"unicode"
 
 	"learnify/server/internal/model"
 	"learnify/server/internal/pkg/constant"
@@ -38,12 +41,26 @@ func (s *organizationService) Create(
 	code = strings.TrimSpace(code)
 	name = strings.TrimSpace(name)
 	admin.Username = strings.TrimSpace(admin.Username)
+	admin.Email = strings.TrimSpace(admin.Email)
+	admin.DisplayName = strings.TrimSpace(admin.DisplayName)
+	admin.Phone = strings.TrimSpace(admin.Phone)
+	if admin.Email != "" {
+		addr, e := mail.ParseAddress(admin.Email)
+		if e != nil || addr.Address != admin.Email {
+			return nil, httpx.NewError(httpx.CodeInvalidParam, "管理员邮箱格式错误")
+		}
+	}
+	if strings.ContainsFunc(admin.Username, unicode.IsSpace) ||
+		len([]rune(admin.DisplayName)) > 64 ||
+		len([]rune(admin.Phone)) > 32 {
+		return nil, httpx.NewError(httpx.CodeInvalidParam, "请检查用户名、姓名和手机号")
+	}
 	if !organizationCodePattern.MatchString(code) || len(code) > 64 || name == "" ||
 		len([]rune(name)) > 128 ||
 		admin.Username == "" ||
 		len([]rune(admin.Username)) > 64 ||
 		len(admin.Email) > 128 {
-		return nil, errors.New("organization code, name and administrator username are required")
+		return nil, httpx.NewError(httpx.CodeInvalidParam, "请检查单位名称、编码及管理员用户名")
 	}
 	if err := validatePassword(admin.Password); err != nil {
 		return nil, err
@@ -61,7 +78,7 @@ func (s *organizationService) Create(
 		q = repositories.Use(tenant.DB(tx, tenant.WithOrganization(ctx, org.ID)))
 		now := time.Now()
 		user := &model.User{
-			Username:          admin.Username,
+			Username: admin.Username, MustChangePassword: admin.MustChangePassword,
 			DisplayName:       admin.DisplayName,
 			PasswordHash:      string(hash),
 			Status:            constant.UserStatusEnabled,

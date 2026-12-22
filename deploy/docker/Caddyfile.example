@@ -1,0 +1,10 @@
+# Caddy 与 Web、Server 位于同一 Compose 网络。替换主站域名。
+learnify.example.com {
+	encode gzip
+	@private path /api/v1/admin* /internal/*
+	respond @private 404
+	reverse_proxy /api/* server:8080
+	reverse_proxy web:3000 {
+		header_up X-Real-IP {remote_host}
+	}
+}

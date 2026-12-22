@@ -1,6 +1,7 @@
 package admin
 
 import (
+	"fmt"
 	"log/slog"
 	"net/http"
 
@@ -23,6 +24,13 @@ func organizationIDFromPath(c *gin.Context) (uint64, error) {
 }
 func logPlatformAudit(c *gin.Context, operation string, target any, err error) {
 	actor, _ := middleware.CurrentUser(c)
+	orgID, _ := httpx.GetPathUint64(c, "id")
+	if id, ok := target.(uint64); ok {
+		orgID = id
+	}
+	if e := services.PlatformService.Record(actor, orgID, operation, fmt.Sprint(target), c.ClientIP(), err == nil); e != nil {
+		slog.Error("平台日志写入失败", "error", e)
+	}
 	slog.Info(
 		"platform audit",
 		"actorId",
@@ -46,27 +54,39 @@ func ListOrganizations(c *gin.Context) error {
 	items, total, err := services.PlatformService.Organizations(
 		c.Request.Context(),
 		page,
-		query.Get("keyword"),
+		query.Get("keyword"), query.Get("status"),
 	)
 	if err != nil {
 		return err
 	}
-	return httpx.WriteJSON(c, renders.PlatformOrganizations(items, total))
+	result := renders.PlatformOrganizations(items, total)
+	if err := services.PlatformService.OrganizationStats(c.Request.Context(), result.Items); err != nil {
+		return err
+	}
+	return httpx.WriteJSON(c, result)
 }
 func CreateOrganization(c *gin.Context) error {
 	var input dto.PlatformOrganizationRequest
 	if err := params.ReadBody(c, &input); err != nil {
 		return err
 	}
+	input.Admin.MustChangePassword = true
 	value, err := services.OrganizationService.Create(
 		c.Request.Context(),
 		input.Code,
 		input.Name,
 		input.Admin,
 	)
-	logPlatformAudit(c, "organization:create", 0, err)
+	var id uint64
+	if value != nil {
+		id = value.ID
+	}
+	logPlatformAudit(c, "organization:create", id, err)
 	if err != nil {
-		return httpx.NewError(httpx.CodeInvalidParam, "创建失败，请检查租户编码、账号、邮箱是否重复及密码是否至少8位且包含字母数字")
+		if e, ok := err.(*httpx.CodeError); ok {
+			return e
+		}
+		return httpx.NewError(httpx.CodeInvalidParam, "开通失败，请检查单位编码、登录账号或邮箱是否重复")
 	}
 	return httpx.WriteHTTPStatusJSON(c, http.StatusCreated, renders.PlatformOrganization(value))
 }
@@ -79,7 +99,11 @@ func Organization(c *gin.Context) error {
 	if err != nil {
 		return err
 	}
-	return httpx.WriteJSON(c, renders.PlatformOrganization(value))
+	items := []dto.PlatformOrganizationResponse{renders.PlatformOrganization(value)}
+	if err := services.PlatformService.OrganizationStats(c.Request.Context(), items); err != nil {
+		return err
+	}
+	return httpx.WriteJSON(c, items[0])
 }
 func UpdateOrganization(c *gin.Context) error {
 	valueID, err := organizationIDFromPath(c)
@@ -111,7 +135,11 @@ func SetOrganizationStatus(c *gin.Context) error {
 		valueID,
 		*input.Enabled,
 	)
-	logPlatformAudit(c, "organization:status", valueID, err)
+	action := "organization:disable"
+	if *input.Enabled {
+		action = "organization:enable"
+	}
+	logPlatformAudit(c, action, valueID, err)
 	if err != nil {
 		return err
 	}

@@ -1151,6 +1151,90 @@ func TestPlatformAuthenticationAndTenantManagement(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	if !otherTenantLogin.User.MustChangePassword {
+		t.Fatal("missing password challenge")
+	}
+	call("GET", recordsPath, otherTenantLogin.AccessToken, "", 403, httpx.CodeForbidden)
+	call(
+		"PUT",
+		"/api/v1/org/auth/password",
+		otherTenantLogin.AccessToken,
+		`{"currentPassword":"Tenant-123!","newPassword":"Tenant-123!"}`,
+		400,
+		httpx.CodeInvalidParam,
+	)
+	call(
+		"PUT",
+		"/api/v1/org/auth/password",
+		otherTenantLogin.AccessToken,
+		`{"currentPassword":"Tenant-123!","newPassword":"Updated-456!"}`,
+		200,
+		0,
+	)
+	call(
+		"GET",
+		"/api/v1/org/auth/me",
+		otherTenantLogin.AccessToken,
+		"",
+		401,
+		httpx.CodeUnauthorized,
+	)
+	otherTenantLogin, err = services.UserService.Login(
+		ctx,
+		"admin-b",
+		"Updated-456!",
+		dto.RequestMeta{},
+	)
+	if err != nil || otherTenantLogin.User.MustChangePassword {
+		t.Fatal("password challenge not cleared", err)
+	}
+	call("GET", "/api/v1/admin/overview", root.AccessToken, "", 200, 0)
+	var photo bytes.Buffer
+	if err := png.Encode(&photo, image.NewRGBA(image.Rect(0, 0, 8, 8))); err != nil {
+		t.Fatal(err)
+	}
+	var avatarURL string
+	if err := json.Unmarshal(call("PUT", "/api/v1/admin/auth/avatar", root.AccessToken, photo.String(), 200, 0), &avatarURL); err != nil {
+		t.Fatal(err)
+	}
+	photoReq := httptest.NewRequest("GET", strings.Replace(avatarURL, "/org/", "/admin/", 1), nil)
+	photoReq.Header.Set("Authorization", "Bearer "+root.AccessToken)
+	pic := httptest.NewRecorder()
+	router.ServeHTTP(pic, photoReq)
+	if pic.Code != 200 || pic.Header().Get("Content-Type") != "image/png" {
+		t.Fatal("platform avatar unavailable", pic.Code)
+	}
+	call("GET", "/api/v1/admin/logs", root.AccessToken, "", 200, 0)
+	call(
+		"GET",
+		"/api/v1/admin/overview",
+		otherTenantLogin.AccessToken,
+		"",
+		403,
+		httpx.CodeForbidden,
+	)
+	memberPath := fmt.Sprintf(
+		"/api/v1/admin/organizations/%d/users/%s",
+		*otherTenantLogin.User.OrganizationID,
+		otherTenantLogin.User.ID,
+	)
+	call("GET", memberPath, root.AccessToken, "", 200, 0)
+	call(
+		"PATCH",
+		memberPath+"/status",
+		root.AccessToken,
+		`{"status":2}`,
+		400,
+		httpx.CodeInvalidParam,
+	)
+	call(
+		"GET",
+		orgPath+"/users/"+otherTenantLogin.User.ID,
+		root.AccessToken,
+		"",
+		404,
+		httpx.CodeNotFound,
+	)
 	var otherRecords dto.PageResult[dto.CourseEnrollmentRecord]
 	rawRecords := call("GET", recordsPath, otherTenantLogin.AccessToken, "", 200, httpx.CodeOK)
 	if err := json.Unmarshal(rawRecords, &otherRecords); err != nil || otherRecords.Total != 0 ||
@@ -1270,9 +1354,9 @@ func TestPlatformAdminWithTenantUsesEntryPermissions(t *testing.T) {
 		len(platformLogin.User.Permissions) != 0 {
 		t.Fatalf("platform permissions: %+v", platformLogin.User)
 	}
-	// Both sessions use the requested entry's scope; no tenant is injected into platform APIs.
-	call("GET", "/api/v1/org/auth/me", platformLogin.AccessToken, "", 200)
-	call("GET", "/api/v1/admin/auth/me", tenantLogin.AccessToken, "", 200)
+	// Even a dual-role account needs a separate login for each entry.
+	call("GET", "/api/v1/org/auth/me", platformLogin.AccessToken, "", 403)
+	call("GET", "/api/v1/admin/auth/me", tenantLogin.AccessToken, "", 403)
 	call("GET", "/api/v1/admin/organizations", platformLogin.AccessToken, "", 200)
 	otherRole, err := q.Role.Where(q.Role.OrganizationID.Eq(other.ID)).First()
 	if err != nil {

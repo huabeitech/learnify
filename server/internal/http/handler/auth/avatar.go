@@ -18,7 +18,11 @@ func UpdateAvatar(c *gin.Context) error {
 		return httpx.NewError(httpx.CodeInvalidParam, "无法读取头像或图片超过 1 MB")
 	}
 	user, _ := middleware.CurrentUser(c)
-	url, err := services.UserService.WithContext(c.Request.Context()).UpdateAvatar(user, data)
+	service := services.UserService
+	if user.OrganizationID != nil {
+		service = service.WithContext(c.Request.Context())
+	}
+	url, err := service.UpdateAvatar(user, data)
 	if err != nil {
 		return err
 	}
@@ -27,8 +31,11 @@ func UpdateAvatar(c *gin.Context) error {
 
 func Avatar(c *gin.Context) error {
 	user, _ := middleware.CurrentUser(c)
-	file, err := services.UserService.WithContext(c.Request.Context()).
-		OpenAvatar(user, c.Param("id"))
+	service := services.UserService
+	if user.OrganizationID != nil {
+		service = service.WithContext(c.Request.Context())
+	}
+	file, err := service.OpenAvatar(user, c.Param("id"))
 	if err != nil {
 		return err
 	}
