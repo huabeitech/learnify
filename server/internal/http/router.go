@@ -283,6 +283,8 @@ func NewRouter() http.Handler {
 			orgProtected.POST("/training/courseware/:id/image", handle(training.Courseware))
 			orgProtected.POST("/training/courseware/:id/preview", handle(training.Courseware))
 			orgProtected.POST("/training/courseware/:id/rewrite", handle(training.Courseware))
+			orgProtected.POST("/training/courseware/:id/chat", handle(training.Courseware))
+			orgProtected.POST("/training/courseware/:id/snapshot", handle(training.Courseware))
 			orgProtected.POST("/training/courseware/:id/package", handle(training.Courseware))
 			orgProtected.POST("/training/courseware/:id/cancel", handle(training.Courseware))
 			orgProtected.POST("/training/courseware/:id/retry", handle(training.Courseware))

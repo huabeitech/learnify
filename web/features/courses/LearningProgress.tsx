@@ -132,8 +132,15 @@ export function ProgressSummary({
     <div className="grid gap-2 text-sm tabular-nums">
       <div className="flex items-baseline justify-between gap-x-3">
         <span className="text-muted-foreground">
-          {data.finalExam ? "章节进度" : "已完成"} {data.completedChapterCount}/
-          {data.chapterCount} 章{inlineDuration && " · " + studyTime}
+          {data.standalone ? (
+            "课件进度"
+          ) : (
+            <>
+              {data.finalExam ? "章节进度" : "已完成"}{" "}
+              {data.completedChapterCount}/{data.chapterCount} 章
+            </>
+          )}
+          {inlineDuration && " · " + studyTime}
         </span>
         <span
           className={cn(

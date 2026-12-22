@@ -62,6 +62,7 @@ func Courseware(c *gin.Context) error {
 	s := newTrainingService(c)
 	var in struct {
 		Revision    int        `json:"revision"`
+		Restore     int        `json:"restore"`
 		Content     cw.Content `json:"content"`
 		Page        string     `json:"page"`
 		Instruction string     `json:"instruction"`
@@ -89,12 +90,14 @@ func Courseware(c *gin.Context) error {
 		switch op {
 		case "preview":
 			result, e = s.PreviewCourseware(id, in.Content)
-		case "rewrite":
-			e = s.RewritePage(id, in.Revision, in.Page, in.Instruction, in.Key)
+		case "snapshot":
+			result, e = s.Snapshot(id, in.Revision)
+		case "rewrite", "chat":
+			e = s.RewritePage(id, in.Revision, in.Page, in.Instruction, in.Key, op == "chat")
 		case "package":
 			result, e = s.PackCourseware(id, in.Revision)
 		case ":id":
-			e = s.SaveCourseware(id, in.Revision, in.Content)
+			e = s.SaveCourseware(id, in.Revision, in.Content, in.Restore)
 		}
 	}
 	if e != nil {

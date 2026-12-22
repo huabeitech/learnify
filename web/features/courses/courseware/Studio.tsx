@@ -1,4 +1,6 @@
-import { useEffect, useRef, useState } from "react"
+import { SplitPanel } from "@/components/split-panel"
+import { Preview } from "./Preview"
+import { useCallback, useEffect, useRef, useState } from "react"
 import {
   ChevronLeft,
   Download,
@@ -17,15 +19,7 @@ import {
 import { dialog } from "@/components/dialog"
 import { cn } from "@/lib/utils"
 import { packages, type ScormPackage } from "../api"
-import {
-  base,
-  busy,
-  kinds,
-  post,
-  quiz,
-  type Content,
-  type RecordItem,
-} from "./data"
+import { base, busy, post, quiz, type Content, type RecordItem } from "./data"
 import { Generate } from "./Generate"
 import { PageFields } from "./PageFields"
 
@@ -33,7 +27,11 @@ type Props = {
   title: string
   pkg?: ScormPackage
   disabled: boolean
-  apply: (pkg: ScormPackage, graded: boolean) => void
+  apply: (
+    pkg: ScormPackage,
+    graded: boolean,
+    content: Content
+  ) => void | Promise<void>
 }
 export function CoursewareLauncher(props: Props) {
   const [mode, setMode] = useState<"new" | "history" | "edit">()
@@ -67,63 +65,14 @@ export function CoursewareLauncher(props: Props) {
     </div>
   )
 }
-function Preview({
-  id,
-  content,
-  index,
-}: {
-  id: number
-  content: Content
-  index: number
-}) {
-  const [html, setHtml] = useState("")
-  const [error, setError] = useState("")
-  useEffect(() => {
-    const controller = new AbortController()
-    const timer = setTimeout(() => {
-      post<string>(
-        "/" + id + "/preview",
-        { content },
-        "POST",
-        controller.signal
-      )
-        .then((data) => {
-          if (!controller.signal.aborted) {
-            setHtml(data)
-            setError("")
-          }
-        })
-        .catch((e) => {
-          if (!controller.signal.aborted)
-            setError(errorMessage(e, "预览加载失败"))
-        })
-    }, 350)
-    return () => {
-      clearTimeout(timer)
-      controller.abort()
-    }
-  }, [content, id])
-  if (error) return <p className="p-4 text-destructive">{error}</p>
-  return html ? (
-    <iframe
-      key={index}
-      name={String(index + 1)}
-      title="课件实时预览"
-      className="size-full rounded-md border-0 bg-white"
-      sandbox="allow-scripts"
-      srcDoc={html}
-    />
-  ) : (
-    <p className="p-4">加载预览…</p>
-  )
-}
-function Studio({
+export function Studio({
   title,
   pkg,
   apply,
   close,
-  mode,
+  mode: initialMode,
 }: Props & { mode: string; close: () => void }) {
+  const [mode, setMode] = useState(initialMode)
   const [history, setHistory] = useState<RecordItem[]>([])
   const [record, setRecord] = useState<RecordItem>()
   const [content, setContent] = useState<Content>()
@@ -132,12 +81,38 @@ function Studio({
   const [working, setWorking] = useState(false)
   const [error, setError] = useState("")
   const [dirty, setDirty] = useState(false)
-  const [editing, setEditing] = useState(false)
+  const [manual, setManual] = useState(false)
+  const [phone, setPhone] = useState(false)
+  const [prompt, setPrompt] = useState("")
+  const [sent, setSent] = useState("")
+  const [snapshot, setSnapshot] = useState<{
+    revision: number
+    content: Content
+  }>()
+  const [jump, setJump] = useState<number>()
+  const [excerpt, setExcerpt] = useState("")
+  const [versions, setVersions] = useState(false)
+  const pageStrip = useRef<HTMLElement>(null)
+  useEffect(() => {
+    pageStrip.current?.children[index + 1]?.scrollIntoView({
+      block: "nearest",
+      inline: "nearest",
+    })
+  }, [index])
+  const scroll = useRef<HTMLDivElement>(null)
+  useEffect(() => {
+    if (scroll.current) scroll.current.scrollTop = scroll.current.scrollHeight
+  }, [record, sent, manual, versions])
+  const navigate = useCallback((n: number) => {
+    setIndex(n)
+    setJump(n + 1)
+    setExcerpt("")
+  }, [])
+
   const lock = useRef(false)
   const initial = mode === "edit" ? pkg?.coursewareId : undefined
   const pending = record && busy(record)
-  const edit =
-    record && content && !pending && (editing || record.status === "ready")
+  const edit = record && content
   function run(fn: () => Promise<void>) {
     if (lock.current) return
     lock.current = true
@@ -150,13 +125,43 @@ function Studio({
         setWorking(false)
       })
   }
-  function setCurrentRow(row: RecordItem) {
-    setRecord(row)
-    setContent(row.content)
-    setEditing(false)
-    setDirty(false)
-    setError("")
-  }
+  const before = useRef<Content | undefined>(undefined)
+  const setCurrentRow = useCallback(
+    (row: RecordItem) => {
+      setRecord(row)
+      setContent((current) =>
+        busy(row) &&
+        current &&
+        (row.revision > 0 || current.pages.length === row.content?.pages.length)
+          ? current
+          : row.content
+      )
+      if (!busy(row)) setSent("")
+      if (row.content && !busy(row)) {
+        const next = row.content
+        const old = before.current
+        before.current = undefined
+        if (old) {
+          const changes = next.pages.flatMap((page, i) =>
+            JSON.stringify(page) !==
+            JSON.stringify(old.pages.find((p) => p.id === page.id))
+              ? [i]
+              : []
+          )
+          if (changes.length === 1) navigate(changes[0])
+          else
+            setIndex((i) =>
+              i < 0
+                ? -1
+                : next.pages.findIndex((p) => p.id === old.pages[i]?.id)
+            )
+        } else setIndex((i) => Math.min(i, next.pages.length - 1))
+      }
+      setDirty(false)
+      setError("")
+    },
+    [navigate]
+  )
   async function load(id: number) {
     const row = await request<RecordItem>(base + "/" + id, {})
     setCurrentRow(row)
@@ -177,7 +182,7 @@ function Studio({
     return () => {
       closed = true
     }
-  }, [mode, initial])
+  }, [mode, initial, setCurrentRow])
   const id = record?.id
   useEffect(() => {
     if (!pending || !id) return
@@ -199,7 +204,7 @@ function Studio({
       closed = true
       clearTimeout(timer)
     }
-  }, [id, pending])
+  }, [id, pending, setCurrentRow])
   function update(v: Partial<Content>) {
     setContent((c) => c && { ...c, ...v })
     setDirty(true)
@@ -213,6 +218,10 @@ function Studio({
     setRecord({
       ...record,
       revision,
+      turns: [
+        ...(record.turns ?? []),
+        { prompt: "", reply: "已保存编辑", revision },
+      ],
       status: "ready",
       title: content.title,
       content,
@@ -245,7 +254,7 @@ function Studio({
       a.click()
       setTimeout(() => URL.revokeObjectURL(a.href), 30000)
     } else {
-      apply(value, content.pages.some(quiz))
+      await apply(value, content.pages.some(quiz), content)
       close()
     }
   }
@@ -266,10 +275,31 @@ function Studio({
       close()
   }
   const row = record
+  const shown = snapshot?.content ?? content
+  const frozen = working || !!pending || !!snapshot || !row?.revision
+  function send() {
+    if (!prompt.trim() || !row || !content || frozen) return
+    run(async () => {
+      const revision = await save()
+      await post("/" + row.id + "/chat", {
+        revision,
+        instruction:
+          (excerpt ? "选中文字：" + excerpt + "\n" : "") + prompt.trim(),
+        page: content.pages[index]?.id ?? "cover",
+        key: crypto.randomUUID(),
+      })
+      before.current = content
+      setSent(prompt)
+      setExcerpt("")
+      setPrompt("")
+      await load(row.id)
+    })
+  }
+
   const titleText = edit
     ? preview
       ? "预览课件"
-      : "编辑课件"
+      : content.title
     : pending
       ? "正在生成课件"
       : row
@@ -283,6 +313,19 @@ function Studio({
       open
       backdropProps={nestedDialogBackdrop}
       title={titleText}
+      headerActions={
+        !row && mode !== "edit" ? (
+          <Button
+            disabled={working}
+            variant="ghost"
+            size="sm"
+            onClick={() => setMode(mode === "new" ? "history" : "new")}
+          >
+            <History />
+            {mode === "new" ? "创作记录" : "新建对话"}
+          </Button>
+        ) : undefined
+      }
       size="lg"
       defaultFullscreen={!!edit}
       bodyScrollable={!edit}
@@ -293,7 +336,9 @@ function Studio({
       }}
       footerClassName="flex-row flex-wrap items-center gap-2 p-3"
       footer={
-        edit && row && content ? (
+        snapshot && error ? (
+          <p role="alert">{error}</p>
+        ) : edit && row && content && !snapshot ? (
           <>
             {error && (
               <p className="mr-auto text-destructive" role="alert">
@@ -313,13 +358,15 @@ function Studio({
                       ? "正在处理…"
                       : dirty
                         ? "有未保存的修改"
-                        : "已保存 · 版本 " + row.revision}
+                        : pending
+                          ? row.activity
+                          : "已保存 · 版本 " + row.revision}
                   </span>
                 )}
                 <Button
                   variant="outline"
                   aria-label="保存课件"
-                  disabled={working || !dirty}
+                  disabled={frozen || !dirty}
                   onClick={() =>
                     run(async () => {
                       await save()
@@ -341,7 +388,7 @@ function Studio({
                 <Button
                   variant="outline"
                   aria-label="下载 ZIP"
-                  disabled={working}
+                  disabled={frozen}
                   onClick={() => run(() => pack(true))}
                 >
                   <Download />
@@ -349,7 +396,7 @@ function Studio({
                 </Button>
               </>
             )}
-            <Button disabled={working} onClick={() => run(() => pack(false))}>
+            <Button disabled={frozen} onClick={() => run(() => pack(false))}>
               {working ? "处理中…" : "使用课件"}
             </Button>
           </>
@@ -429,15 +476,10 @@ function Studio({
           </p>
           {pending && (
             <p className="text-muted-foreground">
-              关闭窗口后仍会继续生成，可从「生成记录」查看。
+              关闭后仍会继续生成，可在「AI 生成课程 → 创作记录」中查看。
             </p>
           )}
           <div className="flex flex-wrap justify-end gap-2">
-            {content && !pending && (
-              <Button variant="outline" onClick={() => setEditing(true)}>
-                返回原稿
-              </Button>
-            )}
             {pending && (
               <Button
                 variant="outline"
@@ -474,120 +516,369 @@ function Studio({
       {edit &&
         row &&
         content &&
+        shown &&
         (preview ? (
-          <Preview key="full" id={row.id} content={content} index={-1} />
+          <Preview id={row.id} content={content} index={-1} />
         ) : (
-          <div className="grid min-h-0 flex-1 grid-rows-[auto_minmax(0,1fr)] lg:grid-cols-[205px_minmax(0,1fr)_320px] lg:grid-rows-1">
-            <nav
-              className="flex min-w-0 gap-1 overflow-auto border-b p-2 lg:flex-col lg:border-r lg:border-b-0"
-              aria-label="课件页面"
-            >
-              {[
-                "封面",
-                ...content.pages.map((p) => p.title || kinds[p.kind]),
-              ].map((v, i) => (
-                <button
-                  type="button"
-                  disabled={working}
-                  key={i}
-                  onClick={() => setIndex(i - 1)}
-                  className={cn(
-                    "flex min-h-10 shrink-0 items-center gap-2 rounded-md px-3 text-left hover:bg-muted",
-                    i === index + 1 &&
-                      "bg-primary text-primary-foreground hover:bg-primary"
-                  )}
-                >
-                  <span className="text-xs tabular-nums">
-                    {String(i).padStart(2, "0")}
-                  </span>
-                  <span className="max-w-40 truncate">{v}</span>
-                </button>
-              ))}
-              <Button
-                variant="ghost"
-                disabled={working || content.pages.length >= 40}
-                onClick={() => {
-                  const pages = [...content.pages]
-                  pages.splice(index + 1, 0, {
-                    kind: "article",
-                    id: crypto.randomUUID(),
-                    text: "",
-                    title: "",
-                    items: [],
-                  })
-                  update({ pages })
-                  setIndex(index + 1)
-                }}
-              >
-                <Plus />
-                添加页面
-              </Button>
-            </nav>
-            <div className="min-h-0 min-w-0 overflow-auto lg:col-span-2 lg:grid lg:grid-cols-[minmax(0,1fr)_320px]">
-              <div className="h-[45dvh] min-h-64 bg-muted p-2 lg:h-full lg:p-4">
-                <Preview id={row.id} index={index} content={content} />
-              </div>
-              <fieldset
-                disabled={working}
-                className="grid min-w-0 content-start gap-4 overflow-auto p-4 lg:border-l"
-              >
-                <PageFields
-                  key={content.pages[index]?.id ?? "cover"}
-                  content={content}
-                  index={index}
-                  update={update}
-                  upload={(f) =>
-                    run(async () => {
-                      const ref = await request<string>(
-                        base + "/" + id + "/image",
-                        { method: "POST", body: f },
-                        60000
-                      )
-                      if (index < 0) update({ cover: ref })
-                      else
-                        update({
-                          pages: content.pages.map((v, i) =>
-                            i === index ? { ...v, image: ref } : v
-                          ),
+          <SplitPanel
+            resizeLabel="调整对话区宽度"
+            minWidth={288}
+            className="min-h-0 flex-1 max-[850px]:grid-rows-[minmax(0,1fr)_minmax(0,1fr)] max-[850px]:[&>div:first-child]:order-2"
+            left={
+              <aside className="flex min-h-0 min-w-0 flex-col max-[850px]:border-t">
+                <div className="flex gap-1 border-b p-2">
+                  {["对话", "历史版本", "手动编辑"].map((label, i) => (
+                    <Button
+                      size="sm"
+                      variant={
+                        (versions ? 1 : manual ? 2 : 0) === i
+                          ? "secondary"
+                          : "ghost"
+                      }
+                      key={label}
+                      disabled={!!snapshot || !!pending || working}
+                      onClick={() => {
+                        setManual(i === 2)
+                        setVersions(i === 1)
+                      }}
+                    >
+                      {label}
+                    </Button>
+                  ))}
+                </div>
+                {manual && !pending ? (
+                  <fieldset
+                    disabled={frozen}
+                    className="grid min-h-0 gap-3 overflow-auto p-4"
+                  >
+                    <PageFields
+                      key={content.pages[index]?.id ?? "cover"}
+                      content={content}
+                      index={index}
+                      update={update}
+                      upload={(f) =>
+                        run(async () => {
+                          const ref = await request<string>(
+                            base + "/" + id + "/image",
+                            { method: "POST", body: f },
+                            60000
+                          )
+                          if (index < 0) update({ cover: ref })
+                          else
+                            update({
+                              pages: content.pages.map((v, i) =>
+                                i === index ? { ...v, image: ref } : v
+                              ),
+                            })
                         })
-                    })
-                  }
-                  rewrite={(instruction) =>
-                    run(async () => {
-                      const revision = await save()
-                      await post("/" + id + "/rewrite", {
-                        revision,
-                        instruction,
-                        page: content.pages[index].id,
-                        key: crypto.randomUUID(),
-                      })
-                      await load(row.id)
-                    })
-                  }
-                  remove={async () => {
-                    if (
-                      await dialog.confirm({
-                        content: "确认删除当前页？",
-                        destructive: true,
-                      })
-                    ) {
-                      update({
-                        pages: content.pages.filter((_, i) => index !== i),
-                      })
-                      setIndex(index - 1)
+                      }
+                      rewrite={(instruction) =>
+                        run(async () => {
+                          const revision = await save()
+                          await post("/" + id + "/rewrite", {
+                            revision,
+                            instruction,
+                            page: content.pages[index].id,
+                            key: crypto.randomUUID(),
+                          })
+                          await load(row.id)
+                        })
+                      }
+                      remove={async () => {
+                        if (
+                          await dialog.confirm({
+                            content: "确认删除当前页？",
+                            destructive: true,
+                          })
+                        ) {
+                          update({
+                            pages: content.pages.filter((_, i) => index !== i),
+                          })
+                          setIndex(index - 1)
+                        }
+                      }}
+                      move={(d) => {
+                        const pages = [...content.pages]
+                        const [moved] = pages.splice(index, 1)
+                        pages.splice(index + d, 0, moved)
+                        update({ pages })
+                        setIndex(index + d)
+                      }}
+                    />
+                  </fieldset>
+                ) : (
+                  <>
+                    <div
+                      ref={scroll}
+                      className="flex-1 space-y-5 overflow-auto p-4 text-sm leading-relaxed [overflow-wrap:anywhere]"
+                      aria-live="polite"
+                    >
+                      {row.turns?.map((turn, i) =>
+                        versions ? (
+                          turn.revision > 0 && (
+                            <button
+                              key={i}
+                              disabled={working || dirty}
+                              className="rounded-lg block w-full border p-3 text-left hover:bg-muted"
+                              onClick={() =>
+                                run(async () => {
+                                  const c = await post<Content>(
+                                    "/" + id + "/snapshot",
+                                    { revision: turn.revision }
+                                  )
+                                  setSnapshot({
+                                    content: c,
+                                    revision: turn.revision,
+                                  })
+                                  navigate(-1)
+                                })
+                              }
+                            >
+                              <b>
+                                版本 {turn.revision}
+                                {turn.revision === row.revision
+                                  ? " · 当前"
+                                  : ""}
+                              </b>
+                              <p>{turn.prompt || turn.reply}</p>
+                            </button>
+                          )
+                        ) : (
+                          <div key={i} className="space-y-3">
+                            {turn.prompt && (
+                              <p className="rounded-2xl ml-auto w-fit max-w-[90%] rounded-br-sm bg-muted px-4 py-2 whitespace-pre-wrap">
+                                {turn.prompt}
+                              </p>
+                            )}
+                            <div className="flex gap-2">
+                              <Sparkles className="mt-1 size-4 shrink-0 text-primary" />
+                              <p className="whitespace-pre-wrap">
+                                {turn.reply}
+                              </p>
+                            </div>
+                          </div>
+                        )
+                      )}
+                      {versions && dirty && <p>请先保存修改再查看版本。</p>}
+                      {!versions &&
+                        content.warnings?.map((v, i) => (
+                          <p key={i} className="text-xs text-muted-foreground">
+                            {v}
+                          </p>
+                        ))}
+                      {(sent || row.prompt) && (
+                        <p className="rounded-xl bg-muted p-3">
+                          {sent || row.prompt}
+                        </p>
+                      )}
+                      {pending && (
+                        <div>
+                          {row.activity} · {row.progress}%{" "}
+                          <Button
+                            variant="ghost"
+                            onClick={() =>
+                              run(async () => {
+                                await post("/" + id + "/cancel", {})
+                                await load(row.id)
+                              })
+                            }
+                          >
+                            停止
+                          </Button>
+                        </div>
+                      )}
+                      {row.status === "failed" && (
+                        <div>
+                          {row.activity}
+                          <Button
+                            variant="outline"
+                            onClick={() =>
+                              run(async () => {
+                                await post("/" + id + "/retry", {})
+                                await load(row.id)
+                              })
+                            }
+                          >
+                            重试
+                          </Button>
+                        </div>
+                      )}
+                    </div>
+                    {!versions && (
+                      <div className="rounded-xl m-2 border p-2 shadow-sm focus-within:border-primary md:m-4">
+                        <p className="truncate text-xs text-muted-foreground">
+                          {index < 0
+                            ? "封面"
+                            : "第 " +
+                              (index + 1) +
+                              " 页 · " +
+                              (content.pages[index]?.title ?? "学习报告")}
+                        </p>
+                        {excerpt && (
+                          <button
+                            className="rounded block max-w-full truncate bg-muted px-2 text-xs"
+                            title="移除引用"
+                            onClick={() => setExcerpt("")}
+                          >
+                            × 引用「{excerpt}」
+                          </button>
+                        )}
+                        <textarea
+                          aria-label="发送消息"
+                          maxLength={1500}
+                          rows={2}
+                          value={prompt}
+                          onChange={(e) => setPrompt(e.target.value)}
+                          onKeyDown={(e) => {
+                            if (
+                              e.key === "Enter" &&
+                              !e.shiftKey &&
+                              !e.nativeEvent.isComposing
+                            ) {
+                              e.preventDefault()
+                              send()
+                            }
+                          }}
+                          className="my-1 w-full resize-none bg-transparent text-sm outline-none"
+                          placeholder="问我问题，或告诉我想改哪里…"
+                        />
+                        <div className="flex justify-end">
+                          <Button
+                            size="sm"
+                            disabled={frozen || !prompt.trim()}
+                            onClick={send}
+                          >
+                            发送 ↑
+                          </Button>
+                        </div>
+                      </div>
+                    )}
+                  </>
+                )}
+              </aside>
+            }
+          >
+            <div className="flex min-h-0 min-w-0 flex-col bg-muted/50">
+              <div className="flex flex-wrap items-center gap-2 p-2">
+                {snapshot ? (
+                  <>
+                    <span>版本 {snapshot.revision}</span>
+                    <Button
+                      size="sm"
+                      variant="outline"
+                      onClick={() => {
+                        setSnapshot(undefined)
+                        navigate(-1)
+                      }}
+                    >
+                      返回当前
+                    </Button>
+                    <Button
+                      size="sm"
+                      disabled={working || row.revision === snapshot.revision}
+                      onClick={() =>
+                        run(async () => {
+                          await post(
+                            "/" + id,
+                            {
+                              revision: row.revision,
+                              restore: snapshot.revision,
+                            },
+                            "PUT"
+                          )
+                          await load(row.id)
+                          setSnapshot(undefined)
+                          setVersions(false)
+                        })
+                      }
+                    >
+                      恢复为新版本
+                    </Button>
+                  </>
+                ) : (
+                  <>
+                    <span className="mr-auto text-xs text-muted-foreground">
+                      实时预览
+                    </span>
+                    <Button
+                      size="sm"
+                      variant="ghost"
+                      onClick={() => setPhone(!phone)}
+                    >
+                      {phone ? "桌面" : "手机"}
+                    </Button>
+                  </>
+                )}
+              </div>
+              <div
+                className={cn(
+                  "mx-auto min-h-0 w-full flex-1 px-2",
+                  phone && "max-w-[390px]"
+                )}
+              >
+                <Preview
+                  jump={jump}
+                  onExcerpt={setExcerpt}
+                  id={row.id}
+                  content={shown}
+                  index={index}
+                  onPage={(n) => {
+                    if (n !== index && n >= -1 && n < shown.pages.length) {
+                      setJump(undefined)
+                      setIndex(n)
+                      setExcerpt("")
                     }
                   }}
-                  move={(d) => {
-                    const pages = [...content.pages]
-                    const [moved] = pages.splice(index, 1)
-                    pages.splice(index + d, 0, moved)
-                    update({ pages })
-                    setIndex(index + d)
-                  }}
                 />
-              </fieldset>
+              </div>
+              <nav
+                className="flex shrink-0 gap-1 overflow-auto p-2"
+                ref={pageStrip}
+                aria-label="课件页面"
+              >
+                {["封面", ...shown.pages.map((p) => p.title)].map((v, i) => (
+                  <button
+                    key={i}
+                    onClick={() => navigate(i - 1)}
+                    title={v}
+                    className={cn(
+                      "max-w-40 shrink-0 truncate rounded-md border bg-background px-3 py-2 text-xs",
+                      index === i - 1 &&
+                        "border-primary bg-primary text-primary-foreground"
+                    )}
+                  >
+                    {i ? i + " · " : ""}
+                    {v}
+                  </button>
+                ))}
+                {manual && !frozen && (
+                  <Button
+                    size="sm"
+                    variant="outline"
+                    disabled={content.pages.length >= 40}
+                    onClick={() => {
+                      update({
+                        pages: [
+                          ...content.pages,
+                          {
+                            kind: "article",
+                            id: crypto.randomUUID(),
+                            text: "",
+                            title: "",
+                            items: [],
+                          },
+                        ],
+                      })
+                      navigate(content.pages.length)
+                    }}
+                  >
+                    <Plus />
+                    添加页面
+                  </Button>
+                )}
+              </nav>
             </div>
-          </div>
+          </SplitPanel>
         ))}
     </ProjectDialog>
   )

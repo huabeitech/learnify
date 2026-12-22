@@ -62,6 +62,7 @@ function LearningChoice({
 }
 
 export function CourseProfile({
+  standalone,
   finalPapers,
   finalPaperTitle,
   control,
@@ -71,6 +72,7 @@ export function CourseProfile({
   cover,
   setCover,
 }: {
+  standalone: boolean
   finalPapers: FinalPapers
   finalPaperTitle?: string
   control: Control<CourseFields>
@@ -307,31 +309,33 @@ export function CourseProfile({
           )}
         </Field>
       </div>
-      <fieldset className="grid min-w-0 gap-5 sm:grid-cols-2 sm:gap-4 lg:grid-cols-[1fr_1fr_18rem] lg:gap-8">
-        <legend className="sr-only">学习设置</legend>
-        <LearningChoice
-          label="学习顺序"
-          options={["自由学习", "顺序学习"]}
-          value={seq.value}
-          onChange={seq.onChange}
-        />
-        <LearningChoice
-          label="章节完成方式"
-          options={["手动完成", "按时长完成"]}
-          value={mode.value === "duration"}
-          onChange={(timed) => mode.onChange(timed ? "duration" : "manual")}
-        />
-        {mode.value === "duration" && (
-          <Field>
-            <FieldLabel htmlFor="course-duration">每章默认时长</FieldLabel>
-            <DurationInput
-              id="course-duration"
-              value={seconds.value}
-              onChange={seconds.onChange}
-            />
-          </Field>
-        )}
-      </fieldset>
+      {!standalone && (
+        <fieldset className="grid min-w-0 gap-5 sm:grid-cols-2 sm:gap-4 lg:grid-cols-[1fr_1fr_18rem] lg:gap-8">
+          <legend className="sr-only">学习设置</legend>
+          <LearningChoice
+            label="学习顺序"
+            options={["自由学习", "顺序学习"]}
+            value={seq.value}
+            onChange={seq.onChange}
+          />
+          <LearningChoice
+            label="章节完成方式"
+            options={["手动完成", "按时长完成"]}
+            value={mode.value === "duration"}
+            onChange={(timed) => mode.onChange(timed ? "duration" : "manual")}
+          />
+          {mode.value === "duration" && (
+            <Field>
+              <FieldLabel htmlFor="course-duration">每章默认时长</FieldLabel>
+              <DurationInput
+                id="course-duration"
+                value={seconds.value}
+                onChange={seconds.onChange}
+              />
+            </Field>
+          )}
+        </fieldset>
+      )}
       <FinalExamSettings
         optionsData={finalPapers}
         control={control}

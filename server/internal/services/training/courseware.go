@@ -19,6 +19,8 @@ import (
 )
 
 type CoursewareView struct {
+	Prompt    string          `json:"prompt,omitempty"`
+	Turns     []cw.Turn       `json:"turns,omitempty"`
 	ID        uint64          `json:"id"`
 	Title     string          `json:"title"`
 	Status    string          `json:"status"`
@@ -73,7 +75,59 @@ func (s *Service) Courseware(id uint64) (CoursewareView, error) {
 	if row.Revision > 0 {
 		out.Content = json.RawMessage(row.Content)
 	}
-	return out, nil
+	if row.Status == "running" || row.Status == "queued" {
+		a := s.Q.AITask
+		task, err := a.Select(a.Input, a.Result).Where(a.ID.Eq(row.AITaskID)).First()
+		if err != nil {
+			return out, err
+		}
+		var in cw.Input
+		if json.Unmarshal([]byte(task.Input), &in) == nil {
+			out.Prompt = in.Instruction
+			if out.Prompt == "" {
+				out.Prompt = in.Settings.Prompt
+			}
+		}
+		var u cw.Update
+		if row.Revision == 0 && json.Unmarshal([]byte(task.Result), &u) == nil &&
+			u.Progress <= 75 &&
+			u.Content != nil {
+			out.Content, _ = json.Marshal(u.Content)
+		}
+	}
+	out.Turns, e = s.turns(id)
+	return out, e
+}
+func (s *Service) turns(id uint64) ([]cw.Turn, error) {
+	q := s.Q.CoursewareTurn
+	rows, e := q.Where(q.CoursewareID.Eq(id)).Omit(q.Content).Order(q.ID).Find()
+	var out []cw.Turn
+	for _, r := range rows {
+		out = append(out, cw.Turn{Prompt: r.Prompt, Reply: r.Reply, Revision: r.Revision})
+	}
+	return out, e
+}
+func (s *Service) Snapshot(id uint64, v int) (json.RawMessage, error) {
+	if _, err := s.ownedCourseware(id, false); err != nil {
+		return nil, err
+	}
+	q := s.Q.CoursewareTurn
+	r, err := q.Where(q.CoursewareID.Eq(id), q.Revision.Eq(v), q.Revision.Gt(0)).First()
+	if err != nil {
+		return nil, err
+	}
+	return json.RawMessage(r.Content), nil
+}
+func (s *Service) remember(id uint64, prompt, reply string, v int, data string) error {
+	return s.Q.CoursewareTurn.Create(
+		&model.CoursewareTurn{
+			CoursewareID: id,
+			Prompt:       prompt,
+			Reply:        reply,
+			Revision:     v,
+			Content:      data,
+		},
+	)
 }
 
 func editable(row *model.Courseware, revision int) error {
@@ -84,7 +138,19 @@ func editable(row *model.Courseware, revision int) error {
 	return nil
 }
 
-func (s *Service) SaveCourseware(id uint64, revision int, c cw.Content) error {
+func (s *Service) SaveCourseware(id uint64, revision int, c cw.Content, restore int) error {
+	note := "已保存编辑"
+	if restore > 0 {
+		data, err := s.Snapshot(id, restore)
+		if err != nil {
+			return err
+		}
+		c = cw.Content{}
+		if err = json.Unmarshal(data, &c); err != nil {
+			return err
+		}
+		note = fmt.Sprintf("已恢复版本 %d", restore)
+	}
 	if e := c.Validate(); e != nil {
 		return invalid(e.Error())
 	}
@@ -103,6 +169,9 @@ func (s *Service) SaveCourseware(id uint64, revision int, c cw.Content) error {
 		if e != nil || len(raw) > 2<<20 {
 			return invalid("课件过大，请减少内容")
 		}
+		if e = tx.remember(id, "", note, revision+1, string(raw)); e != nil {
+			return e
+		}
 		q := tx.Q.Courseware
 		_, e = q.Where(q.ID.Eq(id)).
 			UpdateSimple(q.Status.Value("ready"), q.Title.Value(c.Title), q.Content.Value(string(raw)), q.Revision.Add(1), q.Activity.Value("已保存"))
@@ -110,7 +179,12 @@ func (s *Service) SaveCourseware(id uint64, revision int, c cw.Content) error {
 	})
 }
 
-func (s *Service) RewritePage(id uint64, revision int, page, instruction, key string) error {
+func (s *Service) RewritePage(
+	id uint64,
+	revision int,
+	page, instruction, key string,
+	chat bool,
+) error {
 	row, e := s.ownedCourseware(id, false)
 	if e != nil {
 		return e
@@ -131,7 +205,16 @@ func (s *Service) RewritePage(id uint64, revision int, page, instruction, key st
 			in.Page = &c.Pages[i]
 		}
 	}
-	if in.Page == nil {
+	if chat {
+		in.Page = nil
+		in.Course = &c
+		in.Focus = page
+		turns, err := s.turns(id)
+		if err != nil {
+			return err
+		}
+		in.History = turns[max(0, len(turns)-10):]
+	} else if in.Page == nil {
 		return invalid("页面不存在")
 	}
 	a := s.Q.CoursewareAsset
@@ -177,7 +260,7 @@ func (s *Service) RewritePage(id uint64, revision int, page, instruction, key st
 		}
 		q := tx.Q.Courseware
 		_, e = q.Where(q.ID.Eq(id)).
-			UpdateSimple(q.AITaskID.Value(task.ID), q.Status.Value("queued"), q.Activity.Value("等待重新生成页面"), q.Progress.Value(0))
+			UpdateSimple(q.AITaskID.Value(task.ID), q.Status.Value("queued"), q.Activity.Value("正在理解修改要求"), q.Progress.Value(0))
 		return e
 	})
 }

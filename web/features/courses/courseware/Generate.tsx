@@ -1,10 +1,10 @@
 import { useState } from "react"
 import { Sparkles, Paperclip, X } from "lucide-react"
-import { Input } from "@/components/ui/input"
+
 import { Textarea } from "@/components/ui/textarea"
 import { Button } from "@/components/ui/button"
 import { request } from "@/api/client"
-import { base, themes, labelStyle, selectStyle } from "./data"
+import { base } from "./data"
 
 export function Generate({
   title,
@@ -18,7 +18,7 @@ export function Generate({
   working: boolean
 }) {
   const [files, setFiles] = useState<File[]>([])
-  const [quiz, setQuiz] = useState(true)
+  const [prompt, setPrompt] = useState(title)
   const [key, setKey] = useState(() => crypto.randomUUID())
   return (
     <form
@@ -39,15 +39,16 @@ export function Generate({
           body.set(
             "settings",
             JSON.stringify({
-              title: String(data.get("title")).trim(),
-              prompt: data.get("prompt"),
-              audience: data.get("audience"),
-              theme: data.get("theme"),
-              minutes: Number(data.get("minutes")),
-              passing: quiz ? Number(data.get("passing")) : 80,
-              questions: quiz ? Number(data.get("questions")) : 0,
+              auto: true,
+              title: prompt.trim().slice(0, 80) || files[0]?.name.slice(0, 80),
+              prompt: prompt.trim() || "根据上传资料制作培训课程",
+              theme: "auto",
+              minutes: 10,
+              passing: 80,
+              questions: 3,
+              interactive: true,
               strict: files.length > 0 && data.has("strict"),
-              interactive: data.has("interactive"),
+
               sourceImages: files.length > 0 && data.has("sourceImages"),
               images: data.has("images"),
             })
@@ -62,36 +63,78 @@ export function Generate({
         })
       }}
     >
-      <label className={labelStyle}>
-        培训主题
-        <Input
-          autoFocus
-          required
-          maxLength={100}
-          defaultValue={title.slice(0, 100)}
-          name="title"
-          placeholder="例如：新员工网络安全意识培训"
-        />
-      </label>
-      <div className="grid gap-2">
-        <div className="font-medium">参考资料</div>
-        <label className="flex flex-wrap items-center justify-center gap-2 rounded-md border border-dashed bg-muted/30 p-4 text-primary focus-within:ring-2 hover:cursor-pointer">
-          <Paperclip className="size-4" />
-          添加文件
-          <input
-            className="sr-only"
-            multiple
-            type="file"
-            accept=".pdf,.docx,.txt"
-            onChange={(e) => {
-              setFiles([...files, ...Array.from(e.target.files ?? [])])
-              e.target.value = ""
+      <div className="mx-auto mt-6 grid w-full max-w-2xl gap-5">
+        <div className="text-center">
+          <Sparkles className="mx-auto mb-3 size-7 text-primary" />
+          <h2 className="text-2xl font-semibold">今天想制作什么课程？</h2>
+        </div>
+        <div className="rounded-xl border bg-background p-3 shadow-sm focus-within:border-primary">
+          <Textarea
+            autoFocus
+            aria-label="课程需求"
+            value={prompt}
+            onChange={(e) => setPrompt(e.target.value)}
+            onKeyDown={(e) => {
+              if (
+                e.key === "Enter" &&
+                !e.shiftKey &&
+                !e.nativeEvent.isComposing
+              ) {
+                e.preventDefault()
+                if (!working && (prompt.trim() || files.length))
+                  e.currentTarget.form?.requestSubmit()
+              }
             }}
+            maxLength={3000}
+            placeholder="描述培训主题、受众、时长，或上传资料。发送后可以继续对话修改。"
+            className="min-h-28 resize-none border-0 shadow-none outline-none focus-visible:ring-0 focus-visible:outline-none"
           />
-          <span className="text-xs text-muted-foreground">
-            PDF、DOCX、TXT，最多 5 份，每份 10 MiB
-          </span>
-        </label>
+          <div className="flex flex-wrap items-center gap-3 text-sm">
+            <label className="flex cursor-pointer items-center gap-1">
+              <Paperclip className="size-4" />
+              添加资料
+              <input
+                className="sr-only"
+                type="file"
+                multiple
+                accept=".docx,.pdf,.txt"
+                onChange={(e) => {
+                  setFiles([...files, ...Array.from(e.target.files ?? [])])
+                  e.target.value = ""
+                }}
+              />
+            </label>
+            <label>
+              <input type="checkbox" name="images" defaultChecked /> 自动配图
+            </label>
+            <Button
+              className="ml-auto"
+              type="submit"
+              disabled={working || (!prompt.trim() && !files.length)}
+            >
+              开始生成
+            </Button>
+          </div>
+        </div>
+        <div className="flex flex-wrap justify-center gap-2">
+          {["新员工入职培训", "网络安全意识", "安全生产培训"].map((t) => (
+            <Button
+              key={t}
+              variant="outline"
+              type="button"
+              onClick={() => {
+                setKey(crypto.randomUUID())
+                setPrompt(
+                  "请制作一门" +
+                    t +
+                    "课程，时长 10 分钟，加入情景互动和 3 道测验。"
+                )
+              }}
+            >
+              {t}
+            </Button>
+          ))}
+        </div>{" "}
         {files.map((f, i) => (
           <div key={i} className="flex min-w-0 items-center gap-1">
             <span className="truncate">{f.name}</span>
@@ -124,88 +167,6 @@ export function Generate({
             </p>
           </>
         )}
-      </div>
-      <label className={labelStyle}>
-        生成要求
-        <Textarea
-          maxLength={3000}
-          name="prompt"
-          placeholder="希望学员掌握哪些知识？需要重点练习什么场景？"
-        />
-      </label>
-      <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
-        <label className={labelStyle}>
-          目标学员
-          <Input name="audience" maxLength={120} placeholder="通用" />
-        </label>
-        <label className={labelStyle}>
-          预计时长
-          <select className={selectStyle} name="minutes" defaultValue={10}>
-            {[5, 10, 15, 20, 25, 30].map((v) => (
-              <option key={v} value={v}>
-                {v} 分钟
-              </option>
-            ))}
-          </select>
-        </label>
-        <label className={labelStyle}>
-          视觉风格
-          <select name="theme" className={selectStyle}>
-            {Object.entries({ auto: "自动匹配", ...themes }).map(([k, v]) => (
-              <option value={k} key={k}>
-                {v}
-              </option>
-            ))}
-          </select>
-        </label>
-      </div>
-      <div className="flex flex-wrap gap-4 accent-primary">
-        <label>
-          <input type="checkbox" name="interactive" defaultChecked /> 互动练习
-        </label>
-        <label>
-          <input type="checkbox" name="images" defaultChecked /> 自动配图
-        </label>
-        <label>
-          <input
-            type="checkbox"
-            checked={quiz}
-            onChange={(e) => setQuiz(e.target.checked)}
-          />{" "}
-          随堂测验
-        </label>
-      </div>
-      {quiz && (
-        <div className="grid grid-cols-2 gap-3">
-          <label className={labelStyle}>
-            测验题数
-            <Input
-              name="questions"
-              required
-              type="number"
-              min={1}
-              max={20}
-              defaultValue={5}
-            />
-          </label>
-          <label className={labelStyle}>
-            通过分数
-            <Input
-              name="passing"
-              required
-              type="number"
-              min={1}
-              max={100}
-              defaultValue={80}
-            />
-          </label>
-        </div>
-      )}
-      <div className="flex justify-end">
-        <Button disabled={working} type="submit">
-          <Sparkles />
-          {working ? "正在提交…" : "开始生成"}
-        </Button>
       </div>
     </form>
   )

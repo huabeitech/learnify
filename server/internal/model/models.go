@@ -22,7 +22,7 @@ var Models = []any{
 	&CourseCategory{},
 	&CourseAssignment{}, &CourseAssignmentMember{},
 	&CourseDraft{},
-	&Courseware{}, &CoursewareAsset{},
+	&CoursewareTurn{}, &Courseware{}, &CoursewareAsset{},
 	&CourseScormPackage{}, &CourseScormProgress{},
 	&CourseChapter{}, &CourseEnrollment{}, &CourseChapterProgress{}, &CourseReadingPosition{},
 	&AIWorker{}, &AITask{}, &AITaskRun{}, &AITaskOperation{}, &AITaskEvent{}, &AIWorkspace{}, &AIWorkspaceFile{}, &AIWorkspaceState{}, &QuestionAsset{},

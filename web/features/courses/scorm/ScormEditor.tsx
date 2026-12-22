@@ -247,14 +247,14 @@ export function ScormEditor({
               {rule === "completed" ? "课件学习完成" : "课件考核通过"}
               <span className="mt-1 block text-xs leading-5 text-muted-foreground">
                 {rule === "completed"
-                  ? "所有学习单元完成后自动完成本章。"
-                  : "课件需上报考核通过状态，否则学员无法完成本章。"}
+                  ? "所有学习单元完成后自动完成学习。"
+                  : "课件需上报考核通过状态，否则学员无法完成学习。"}
               </span>
             </span>
           </label>
         ))}
       </fieldset>
-      {pkg?.items?.length ? (
+      {pkg?.items && pkg.items.length > 1 ? (
         <div>
           <h4 className="font-medium">学习单元</h4>
           <ol className="mt-2 list-inside list-decimal divide-y">

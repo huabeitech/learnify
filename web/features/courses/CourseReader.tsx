@@ -182,6 +182,7 @@ function ChapterContents({
 
 export function CourseReader({
   title,
+  standalone = false,
   lessons: initial,
   studyPath,
   rules,
@@ -193,6 +194,7 @@ export function CourseReader({
   onLessonChange,
 }: {
   title: string
+  standalone?: boolean
   lessons: Lesson[]
   pdfUrl?: (id: number) => string
   headerAction?: ReactNode
@@ -214,6 +216,7 @@ export function CourseReader({
   const updated = refresh?.base === rules ? refresh?.data : undefined
   const chapters = updated?.lessons ?? initial
   const settings = updated ?? rules
+  const solo = standalone || settings?.standalone
   const [ready, setReady] = useState<number>()
   const viewportRef = useRef<HTMLDivElement>(null)
   const header = useRef<HTMLElement>(null)
@@ -375,47 +378,51 @@ export function CourseReader({
       headerRef={header}
       scrollRef={embedded ? viewportRef : undefined}
       headerAction={headerAction}
-      navigation={directoryNavigation}
+      navigation={solo ? null : directoryNavigation}
       navigationHost={navigationHost}
     >
       <div
         className={cn(
           "grid min-w-0 items-start motion-safe:transition-[grid-template-columns] motion-safe:duration-200 motion-safe:ease-in-out",
-          sidebarCollapsed
-            ? "@5xl/reader:grid-cols-[0px_minmax(0,1fr)]"
-            : "@5xl/reader:grid-cols-[320px_minmax(0,1fr)]"
+          solo
+            ? "grid-cols-1"
+            : sidebarCollapsed
+              ? "@5xl/reader:grid-cols-[0px_minmax(0,1fr)]"
+              : "@5xl/reader:grid-cols-[320px_minmax(0,1fr)]"
         )}
       >
-        <div className="sticky top-(--course-header-height) z-10 hidden h-[calc(var(--course-viewport-height)-var(--course-header-height))] min-w-0 @5xl/reader:block">
-          <aside
-            id="course-chapters"
-            aria-label="课程目录"
-            inert={sidebarCollapsed}
-            className="relative h-full overflow-clip"
-          >
-            <div className="absolute inset-y-0 right-0 flex w-[320px] flex-col border-r bg-muted/20 pt-4">
-              <ScrollArea className="min-h-0 flex-1">{directory}</ScrollArea>
-            </div>
-          </aside>
-          <Button
-            variant="outline"
-            size="icon"
-            className={cn(
-              "absolute top-5 left-full size-8 rounded-full shadow-sm transition-transform duration-200 ease-in-out motion-reduce:transition-none",
-              !sidebarCollapsed && "-translate-x-1/2"
-            )}
-            aria-label={sidebarCollapsed ? "展开课程章节" : "收起课程章节"}
-            title={sidebarCollapsed ? "展开课程章节" : "收起课程章节"}
-            aria-expanded={!sidebarCollapsed}
-            aria-controls="course-chapters"
-            onClick={() => setSidebarCollapsed((value) => !value)}
-          >
-            <ChevronLeft
-              aria-hidden
-              className={cn(sidebarCollapsed && "rotate-180")}
-            />
-          </Button>
-        </div>
+        {!solo && (
+          <div className="sticky top-(--course-header-height) z-10 hidden h-[calc(var(--course-viewport-height)-var(--course-header-height))] min-w-0 @5xl/reader:block">
+            <aside
+              id="course-chapters"
+              aria-label="课程目录"
+              inert={sidebarCollapsed}
+              className="relative h-full overflow-clip"
+            >
+              <div className="absolute inset-y-0 right-0 flex w-[320px] flex-col border-r bg-muted/20 pt-4">
+                <ScrollArea className="min-h-0 flex-1">{directory}</ScrollArea>
+              </div>
+            </aside>
+            <Button
+              variant="outline"
+              size="icon"
+              className={cn(
+                "absolute top-5 left-full size-8 rounded-full shadow-sm transition-transform duration-200 ease-in-out motion-reduce:transition-none",
+                !sidebarCollapsed && "-translate-x-1/2"
+              )}
+              aria-label={sidebarCollapsed ? "展开课程章节" : "收起课程章节"}
+              title={sidebarCollapsed ? "展开课程章节" : "收起课程章节"}
+              aria-expanded={!sidebarCollapsed}
+              aria-controls="course-chapters"
+              onClick={() => setSidebarCollapsed((value) => !value)}
+            >
+              <ChevronLeft
+                aria-hidden
+                className={cn(sidebarCollapsed && "rotate-180")}
+              />
+            </Button>
+          </div>
+        )}
         <main
           id="course-content"
           tabIndex={-1}
@@ -436,36 +443,38 @@ export function CourseReader({
                   : "max-w-[52rem] px-5 pt-8 pb-12 @3xl/reader:px-10 @3xl/reader:pt-12 @3xl/reader:pb-16 @7xl/reader:px-12"
               )}
             >
-              <header
-                className={cn(
-                  usesViewer
-                    ? "flex shrink-0 items-center gap-3 border-b px-4 py-3 @5xl/reader:px-10"
-                    : "mb-8",
-                  embedded &&
-                    lesson.kind === LessonKind.Scorm &&
-                    "pr-16 @5xl/reader:pr-16"
-                )}
-              >
-                {usesViewer && (
-                  <ViewerIcon
-                    aria-hidden
-                    className="size-5 shrink-0 text-muted-foreground"
-                  />
-                )}
-                <h1
-                  ref={heading}
-                  tabIndex={-1}
+              {(!solo || embedded) && (
+                <header
                   className={cn(
-                    "font-semibold tracking-tight outline-none",
                     usesViewer
-                      ? "truncate text-base"
-                      : "text-2xl leading-snug text-balance break-words @3xl/reader:text-[28px]"
+                      ? "flex shrink-0 items-center gap-3 border-b px-4 py-3 @5xl/reader:px-10"
+                      : "mb-8",
+                    embedded &&
+                      lesson.kind === LessonKind.Scorm &&
+                      "pr-16 @5xl/reader:pr-16"
                   )}
-                  title={usesViewer ? lesson.title : undefined}
                 >
-                  {lesson.title}
-                </h1>
-              </header>
+                  {usesViewer && (
+                    <ViewerIcon
+                      aria-hidden
+                      className="size-5 shrink-0 text-muted-foreground"
+                    />
+                  )}
+                  <h1
+                    ref={heading}
+                    tabIndex={-1}
+                    className={cn(
+                      "font-semibold tracking-tight outline-none",
+                      usesViewer
+                        ? "truncate text-base"
+                        : "text-2xl leading-snug text-balance break-words @3xl/reader:text-[28px]"
+                    )}
+                    title={usesViewer ? lesson.title : undefined}
+                  >
+                    {lesson.title}
+                  </h1>
+                </header>
+              )}
               {!usesViewer && outline.length > 0 && (
                 <Collapsible
                   key={`toc-${id}`}

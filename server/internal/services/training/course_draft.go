@@ -73,6 +73,13 @@ func prepareCourseDraft(
 	uploads map[string]CoursePDFUpload,
 	cover []byte,
 ) ([]byte, error) {
+	if in.Standalone {
+		if len(in.Lessons) != 1 || in.Lessons[0].Kind != enums.LessonKindScorm {
+			return nil, invalid("独立课程需要一份 SCORM 课件")
+		}
+		in.Sequential = false
+		in.CompletionMode = model.CourseCompletionManual
+	}
 	if in.CompletionMode == "" {
 		in.CompletionMode = model.CourseCompletionManual
 	}
@@ -171,6 +178,7 @@ func (s *Service) SaveCourseDraft(
 		}
 		previous := content
 		content.Sequential = in.Sequential
+		content.Standalone = in.Standalone
 		content.CompletionMode = in.CompletionMode
 		content.DefaultRequiredSeconds = in.DefaultRequiredSeconds
 		newCover, err = tx.prepareDraftOverview(&content, in, coverData)
@@ -249,6 +257,7 @@ func (s *Service) courseContentFields(content model.CourseContent) []field.Assig
 		finalExamField(c.FinalExamID, content.FinalExamID),
 		c.Title.Value(content.Title),
 		c.Sequential.Value(content.Sequential),
+		c.Standalone.Value(content.Standalone),
 		c.CompletionMode.Value(content.CompletionMode),
 		c.DefaultRequiredSeconds.Value(content.DefaultRequiredSeconds),
 		c.Summary.Value(content.Summary),

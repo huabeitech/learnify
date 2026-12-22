@@ -92,12 +92,15 @@ export type EditorIssue = {
   message: string
 }
 
-export function chapterPublishIssues(nodes: EditableLesson[]): EditorIssue[] {
+export function chapterPublishIssues(
+  nodes: EditableLesson[],
+  standalone = false
+): EditorIssue[] {
   if (!nodes.length)
     return [{ field: "course-add-lesson", message: "发布前至少添加一个章节" }]
   const issues: EditorIssue[] = []
   nodes.forEach((node, index) => {
-    const chapter = `第 ${index + 1} 章`
+    const chapter = standalone ? "" : `第 ${index + 1} 章`
     if (!node.title.trim()) {
       issues.push({
         key: node.key,

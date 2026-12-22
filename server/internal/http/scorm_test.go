@@ -17,11 +17,13 @@ import (
 	"time"
 
 	"learnify/server/internal/config"
+	"learnify/server/internal/model"
 	"learnify/server/internal/pkg/dto"
 	"learnify/server/internal/pkg/enums"
 	"learnify/server/internal/pkg/scorm"
 	"learnify/server/internal/services/training"
 	"learnify/server/internal/task"
+	cw "learnify/shared/courseware"
 )
 
 func TestScormLifecycle(t *testing.T) {
@@ -147,6 +149,19 @@ func TestScormLifecycle(t *testing.T) {
 			},
 			{Title: "第二章", Kind: enums.LessonKindText, Content: "内容"},
 		},
+	}
+	single := in
+	single.Standalone = true
+	if _, err := f.svc.SaveCourseDraft(0, single, nil, nil); err == nil {
+		t.Fatal("accepted mixed standalone course")
+	}
+	single.Lessons = single.Lessons[:1]
+	single.Lessons = append([]dto.CourseLessonInput(nil), single.Lessons...)
+	single.Lessons[0].ScormPackageID = upload().ID
+	solo, err := f.svc.SaveCourseDraft(0, single, nil, nil)
+	check(err)
+	if !solo.Standalone || solo.Sequential {
+		t.Fatal("standalone settings")
 	}
 	draft, e := f.svc.SaveCourseDraft(0, in, nil, nil)
 	check(e)
@@ -289,5 +304,47 @@ func TestScormReplica(t *testing.T) {
 	}
 	if err := os.WriteFile(filepath.Join(cfg.Storage.Local.Dir, "replica.token"), []byte(renewed), 0600); err != nil {
 		t.Fatal(err)
+	}
+}
+
+func TestCoursewareVersions(t *testing.T) {
+	f := newExamTestSetup(t)
+	row := model.Courseware{
+		CreatedBy: f.svc.User,
+		Settings:  "{}",
+		Content:   "{}",
+		Revision:  1,
+		Status:    "ready",
+	}
+	if err := f.svc.Q.Courseware.Create(&row); err != nil {
+		t.Fatal(err)
+	}
+	c := cw.Content{
+		Version: 1,
+		Title:   "培训",
+		Minutes: 5,
+		Passing: 80,
+		Theme:   "tech",
+		Pages:   []cw.Page{{ID: "a", Title: "首页", Kind: "article", Text: "正文"}},
+	}
+	if err := f.svc.SaveCourseware(row.ID, 1, c, 0); err != nil {
+		t.Fatal(err)
+	}
+	c.Title = "新标题"
+	if err := f.svc.SaveCourseware(row.ID, 1, c, 0); err == nil {
+		t.Fatal("stale edit")
+	}
+	if err := f.svc.SaveCourseware(row.ID, 2, c, 0); err != nil {
+		t.Fatal(err)
+	}
+	if err := f.svc.SaveCourseware(row.ID, 3, cw.Content{}, 2); err != nil {
+		t.Fatal(err)
+	}
+	result, err := f.svc.Courseware(row.ID)
+	if err != nil || result.Title != "培训" || result.Revision != 4 || len(result.Turns) != 3 {
+		t.Fatal(result, err)
+	}
+	if _, err = training.New(f.svc.DB, "11111111-1111-4111-8111-111111111111").Snapshot(row.ID, 2); err == nil {
+		t.Fatal("another author accessed snapshot")
 	}
 }

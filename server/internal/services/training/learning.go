@@ -135,6 +135,7 @@ func (s *Service) learningList(
 	for _, course := range courses {
 		id := enrolled[course.ID]
 		item := dto.LearningItem{
+			Standalone:       course.Standalone,
 			CourseStats:      renders.CourseStats(course),
 			LearningProgress: totals[id],
 			ID:               id,

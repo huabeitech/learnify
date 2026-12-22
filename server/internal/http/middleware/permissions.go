@@ -109,6 +109,8 @@ var orgRoutePermissions = map[string][]string{
 	"POST /api/v1/org/training/courseware/:id/image":              {"course:manage"},
 	"POST /api/v1/org/training/courseware/:id/preview":            {"course:manage"},
 	"POST /api/v1/org/training/courseware/:id/rewrite":            {"course:manage"},
+	"POST /api/v1/org/training/courseware/:id/chat":               {"course:manage"},
+	"POST /api/v1/org/training/courseware/:id/snapshot":           {"course:manage"},
 	"POST /api/v1/org/training/courseware/:id/package":            {"course:manage"},
 	"POST /api/v1/org/training/courseware/:id/cancel":             {"course:manage"},
 	"POST /api/v1/org/training/courseware/:id/retry":              {"course:manage"},

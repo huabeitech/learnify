@@ -103,7 +103,7 @@ export function ScormPlayer({
             setPending(false)
             if (result.completedAt)
               void refresh().catch(() =>
-                setStatus("已保存，请刷新查看章节进度")
+                setStatus("已保存，请刷新查看学习进度")
               )
           }
         } catch (e) {

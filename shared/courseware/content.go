@@ -14,6 +14,7 @@ import (
 var Key = agentapi.Key{Kind: "courseware.generate", Version: 1}
 
 type Settings struct {
+	Auto         bool   `json:"auto,omitempty"`
 	Title        string `json:"title"`
 	Prompt       string `json:"prompt"`
 	Audience     string `json:"audience"`
@@ -27,15 +28,20 @@ type Settings struct {
 	Passing      int    `json:"passing"`
 }
 type Input struct {
+	Course      *Content `json:"course,omitempty"`
+	Focus       string   `json:"focus,omitempty"`
+	History     []Turn   `json:"history,omitempty"`
 	Settings    Settings `json:"settings"`
 	Files       []string `json:"files"`
 	Page        *Page    `json:"page,omitempty"`
 	Instruction string   `json:"instruction,omitempty"`
 }
 type Update struct {
-	Stage    string   `json:"stage"`
-	Progress int      `json:"progress"`
-	Content  *Content `json:"content,omitempty"`
+	Reply      string   `json:"reply,omitempty"`
+	AnswerOnly bool     `json:"answerOnly,omitempty"`
+	Stage      string   `json:"stage"`
+	Progress   int      `json:"progress"`
+	Content    *Content `json:"content,omitempty"`
 }
 type Content struct {
 	Warnings []string `json:"warnings,omitempty"`
@@ -178,4 +184,10 @@ func (c *Content) Images() []*string {
 		refs = append(refs, &c.Pages[i].Image)
 	}
 	return refs
+}
+
+type Turn struct {
+	Prompt   string `json:"prompt"`
+	Reply    string `json:"reply"`
+	Revision int    `json:"revision"`
 }

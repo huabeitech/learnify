@@ -27,3 +27,15 @@ type CoursewareAsset struct {
 	Source         bool
 	CreatedAt      time.Time
 }
+
+// CoursewareTurn records a conversation turn and, only for changes, an immutable snapshot.
+type CoursewareTurn struct {
+	ID             uint64 `gorm:"primaryKey"`
+	OrganizationID uint64 `gorm:"not null;index"`
+	CoursewareID   uint64 `gorm:"not null;index"`
+	Prompt         string
+	Reply          string
+	Revision       int
+	Content        string
+	CreatedAt      time.Time
+}

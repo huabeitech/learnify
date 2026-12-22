@@ -42,6 +42,7 @@ type Item = Progress &
     required: boolean
     library?: boolean
     deadlineAt?: string
+    standalone?: boolean
     lessonCount: number
     coverUrl?: string
     summary?: string
@@ -128,7 +129,8 @@ function Group({
                         </p>
                       )}
                       <span className="mt-auto text-xs text-muted-foreground">
-                        {row.lessonCount} 节 · {formatCourseStats(row)}
+                        {row.standalone ? "互动课件" : row.lessonCount + " 节"}{" "}
+                        · {formatCourseStats(row)}
                       </span>
                     </div>
                   </div>
@@ -179,8 +181,14 @@ function Group({
                     <div className="grid gap-2 text-xs tabular-nums">
                       <div className="flex flex-wrap items-baseline justify-between gap-x-1">
                         <span className="text-muted-foreground">
-                          {row.finalExam ? "章节进度" : "已完成"}{" "}
-                          {row.completedChapterCount}/{row.lessonCount} 章
+                          {row.standalone ? (
+                            "课件进度"
+                          ) : (
+                            <>
+                              {row.finalExam ? "章节进度" : "已完成"}{" "}
+                              {row.completedChapterCount}/{row.lessonCount} 章
+                            </>
+                          )}
                         </span>
                         <span className="font-semibold">
                           {Math.floor(row.progress ?? 0)}%

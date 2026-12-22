@@ -39,6 +39,7 @@ var (
 	CourseScormProgress       *courseScormProgress
 	Courseware                *courseware
 	CoursewareAsset           *coursewareAsset
+	CoursewareTurn            *coursewareTurn
 	Department                *department
 	Exam                      *exam
 	ExamAttempt               *examAttempt
@@ -107,6 +108,7 @@ func SetDefault(db *gorm.DB, opts ...gen.DOOption) {
 	CourseScormProgress = &Q.CourseScormProgress
 	Courseware = &Q.Courseware
 	CoursewareAsset = &Q.CoursewareAsset
+	CoursewareTurn = &Q.CoursewareTurn
 	Department = &Q.Department
 	Exam = &Q.Exam
 	ExamAttempt = &Q.ExamAttempt
@@ -176,6 +178,7 @@ func Use(db *gorm.DB, opts ...gen.DOOption) *Query {
 		CourseScormProgress:       newCourseScormProgress(db, opts...),
 		Courseware:                newCourseware(db, opts...),
 		CoursewareAsset:           newCoursewareAsset(db, opts...),
+		CoursewareTurn:            newCoursewareTurn(db, opts...),
 		Department:                newDepartment(db, opts...),
 		Exam:                      newExam(db, opts...),
 		ExamAttempt:               newExamAttempt(db, opts...),
@@ -246,6 +249,7 @@ type Query struct {
 	CourseScormProgress       courseScormProgress
 	Courseware                courseware
 	CoursewareAsset           coursewareAsset
+	CoursewareTurn            coursewareTurn
 	Department                department
 	Exam                      exam
 	ExamAttempt               examAttempt
@@ -319,6 +323,7 @@ func (q *Query) clone(db *gorm.DB) *Query {
 		CourseScormProgress:       q.CourseScormProgress.clone(db),
 		Courseware:                q.Courseware.clone(db),
 		CoursewareAsset:           q.CoursewareAsset.clone(db),
+		CoursewareTurn:            q.CoursewareTurn.clone(db),
 		Department:                q.Department.clone(db),
 		Exam:                      q.Exam.clone(db),
 		ExamAttempt:               q.ExamAttempt.clone(db),
@@ -397,6 +402,7 @@ func (q *Query) ReplaceDB(db *gorm.DB) *Query {
 		CourseScormProgress:       q.CourseScormProgress.replaceDB(db),
 		Courseware:                q.Courseware.replaceDB(db),
 		CoursewareAsset:           q.CoursewareAsset.replaceDB(db),
+		CoursewareTurn:            q.CoursewareTurn.replaceDB(db),
 		Department:                q.Department.replaceDB(db),
 		Exam:                      q.Exam.replaceDB(db),
 		ExamAttempt:               q.ExamAttempt.replaceDB(db),
@@ -465,6 +471,7 @@ type queryCtx struct {
 	CourseScormProgress       ICourseScormProgressDo
 	Courseware                ICoursewareDo
 	CoursewareAsset           ICoursewareAssetDo
+	CoursewareTurn            ICoursewareTurnDo
 	Department                IDepartmentDo
 	Exam                      IExamDo
 	ExamAttempt               IExamAttemptDo
@@ -533,6 +540,7 @@ func (q *Query) WithContext(ctx context.Context) *queryCtx {
 		CourseScormProgress:       q.CourseScormProgress.WithContext(ctx),
 		Courseware:                q.Courseware.WithContext(ctx),
 		CoursewareAsset:           q.CoursewareAsset.WithContext(ctx),
+		CoursewareTurn:            q.CoursewareTurn.WithContext(ctx),
 		Department:                q.Department.WithContext(ctx),
 		Exam:                      q.Exam.WithContext(ctx),
 		ExamAttempt:               q.ExamAttempt.WithContext(ctx),

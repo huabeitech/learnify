@@ -136,6 +136,7 @@ function run({ course: c, images, at }) {
     return art;
   }
   function paint(focus = -1) {
+    if (embedded) window.parent.postMessage({ coursePage: s.page }, "*");
     const n = s.page,
       p = pages[n - 1],
       a = p ? selections(p) : [];
@@ -333,6 +334,24 @@ function run({ course: c, images, at }) {
       bar,
       node("span", n + " / " + pages.length),
       next,
+    );
+  }
+  if (embedded) {
+    window.addEventListener("message", (e) => {
+      const n = e.data?.jump;
+      if (
+        e.source === window.parent &&
+        Number.isInteger(n) &&
+        n >= 0 &&
+        n <= pages.length
+      )
+        show(n);
+    });
+    document.addEventListener("mouseup", () =>
+      window.parent.postMessage(
+        { excerpt: window.getSelection()?.toString().trim().slice(0, 300) },
+        "*",
+      ),
     );
   }
   paint();

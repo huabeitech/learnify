@@ -1,5 +1,5 @@
 import { useResource } from "@/hooks/use-dashboard-paged-list"
-import { ScormPoll } from "./scorm/ScormEditor"
+import { ScormEditor, ScormPoll } from "./scorm/ScormEditor"
 import { MessageDialog } from "@/components/dialog"
 import {
   useCallback,
@@ -163,6 +163,7 @@ function withPackage(
 }
 
 export function CourseEditor({
+  seed,
   categories,
   initialCategoryId = 0,
   initialDraft,
@@ -172,6 +173,12 @@ export function CourseEditor({
   onSaved,
 }: {
   categories?: CourseCategory[]
+  seed?: {
+    pkg?: import("./api").ScormPackage
+    graded?: boolean
+    cover?: File
+    summary?: string
+  }
   initialCategoryId?: number
   initialPreview?: boolean
   stats?: CourseStats
@@ -218,11 +225,16 @@ export function CourseEditor({
   const status = savedDraft?.status ?? "draft"
   const firstPublication = status === "draft"
   const publishLabel = firstPublication ? "发布并上架" : "发布修改"
-  const [defaults] = useState(() =>
-    courseFields(initialDraft, initialCategoryId)
-  )
+  const standalone = !!seed || !!initialDraft?.standalone
+  const [defaults] = useState(() => ({
+    ...courseFields(initialDraft, initialCategoryId),
+    ...(seed?.pkg
+      ? { title: seed.pkg.title, summary: seed.summary || seed.pkg.title }
+      : {}),
+  }))
   const {
     control,
+    setValue,
     reset,
     handleSubmit,
     setError: setFieldError,
@@ -277,10 +289,21 @@ export function CourseEditor({
   }
   const finalIssue = finalValidation()
   const [cover, setCover] = useState<File | string>(
-    initialDraft?.coverUrl ?? ""
+    seed?.cover ?? initialDraft?.coverUrl ?? ""
   )
   const [lessons, setLessons] = useState(() =>
-    editable(initialDraft?.lessons ?? [])
+    seed
+      ? [
+          {
+            key: "only",
+            title: seed.pkg?.title || "互动课件",
+            kind: LessonKind.Scorm,
+            content: "",
+            scorm: seed.pkg,
+            scormRule: seed.graded ? "passed" : "completed",
+          } as EditableLesson,
+        ]
+      : editable(initialDraft?.lessons ?? [])
   )
   const [selected, setSelected] = useState(() => lessons[0]?.key)
   const node = lessons.find((item) => item.key === selected) ?? lessons[0]
@@ -288,7 +311,7 @@ export function CourseEditor({
   const [issue, setIssue] = useState<EditorIssue>()
   const focus = useEditorFocus()
   const [view, setView] = useState<"profile" | "chapters">(
-    initialDraft ? "chapters" : "profile"
+    initialDraft || (seed && !seed.pkg) ? "chapters" : "profile"
   )
   const [previewOpen, setPreviewOpen] = useState(initialPreview)
   const [readingId, setReadingId] = useState<number>()
@@ -359,13 +382,22 @@ export function CourseEditor({
       )
     )
   }, [])
-  const chapterIssues = useMemo(() => chapterPublishIssues(lessons), [lessons])
+  const chapterIssues = useMemo(
+    () => chapterPublishIssues(lessons, standalone),
+    [lessons, standalone]
+  )
 
   function updateLessons(next: EditableLesson[]) {
     setIssue(undefined)
     setLessons(next)
   }
   function changeNode(changes: Partial<EditableLesson>) {
+    if (standalone && changes.scorm) {
+      changes.title = changes.scorm.title || "互动课件"
+      if (!title) setValue("title", changes.title, { shouldDirty: true })
+      if (!summary) setValue("summary", changes.title, { shouldDirty: true })
+    }
+
     setIssue(undefined)
     setLessons((current) =>
       current.map((item) =>
@@ -516,7 +548,13 @@ export function CourseEditor({
         cover,
         savedDraft?.updatedAt,
         lessons,
-        { sequential, completionMode, defaultRequiredSeconds, finalExamConfig },
+        {
+          standalone,
+          sequential,
+          completionMode,
+          defaultRequiredSeconds,
+          finalExamConfig,
+        },
         !courseId || dirtyFields.categoryId ? Number(categoryId) : undefined
       )
       saved = await request<SavedCourseDraft>(
@@ -695,6 +733,7 @@ export function CourseEditor({
   // Use a stable ID throughout preview, including when the first save assigns real chapter IDs.
   const preview: CoursePreviewData | undefined = previewOpen
     ? {
+        standalone,
         title: title.trim() || "未命名课程",
         summary,
         introduction,
@@ -754,7 +793,12 @@ export function CourseEditor({
         ) : undefined
       }
       headerCenter={
-        <CourseSteps step={step} disabled={busy} onChange={changeStep} />
+        <CourseSteps
+          standalone={standalone}
+          step={step}
+          disabled={busy}
+          onChange={changeStep}
+        />
       }
       onOpenChange={(open) => {
         if (open || busy || closing || confirm) return
@@ -765,6 +809,7 @@ export function CourseEditor({
       }}
       footer={
         <CourseEditorBar
+          standalone={standalone}
           step={step}
           operation={operation}
           dirty={dirty}
@@ -857,6 +902,7 @@ export function CourseEditor({
         {view === "profile" ? (
           <div className="container mx-auto flex min-h-full flex-col px-3 py-3 md:px-4 md:py-5">
             <CourseProfile
+              standalone={standalone}
               finalPapers={finalPapers}
               finalPaperTitle={savedDraft?.finalPaperTitle}
               control={control}
@@ -866,6 +912,18 @@ export function CourseEditor({
               setCover={setCover}
               busy={busy}
             />
+          </div>
+        ) : standalone ? (
+          <div className="mx-auto w-full max-w-3xl overflow-auto p-5">
+            <h2 className="mb-4 font-semibold">互动课件</h2>
+            <ScormEditor
+              limit={scormOptions?.maxUploadMB ?? 0}
+              node={node}
+              onEdit={changeNode}
+            />
+            <Button className="mt-4" onClick={() => changeStep("profile")}>
+              完善课程资料
+            </Button>
           </div>
         ) : (
           <CourseWorkspace

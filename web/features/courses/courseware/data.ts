@@ -46,6 +46,8 @@ export type Content = {
   warnings?: string[]
 }
 export type RecordItem = {
+  prompt?: string
+  turns?: { prompt: string; reply: string; revision: number }[]
   id: number
   title: string
   activity: string

@@ -31,6 +31,7 @@ export const courseStatusLabels = {
 type CourseStatus = keyof typeof courseStatusLabels
 
 export type Course = CourseStats & {
+  standalone?: boolean
   status: CourseStatus
   hasChanges: boolean
   id: number
@@ -85,12 +86,14 @@ export type FinalExam = {
   score?: number
 }
 export type Progress = Study & {
+  standalone?: boolean
   finalExam?: FinalExam
   progress?: number
   completedChapterCount?: number
   chapterCount?: number
 }
 export type Rules = {
+  standalone?: boolean
   finalExamConfig?: import("./course-authoring").CourseFields["finalExamConfig"]
   sequential: boolean
   completionMode: "manual" | "duration"

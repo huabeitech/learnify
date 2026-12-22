@@ -215,7 +215,33 @@ func projectCourseware(db *gorm.DB, t *model.AITask, o aitask.Outcome) (time.Tim
 			row.Status = "ready"
 			row.Activity = "已生成"
 			row.Progress = 100
-			row.Revision++
+			var in cw.Input
+			var u cw.Update
+			if json.Unmarshal([]byte(t.Input), &in) != nil || json.Unmarshal([]byte(t.Result), &u) != nil {
+				return time.Time{}, aitask.ErrConflict
+			}
+			prompt := in.Instruction
+			if prompt == "" {
+				prompt = in.Settings.Prompt
+				if prompt == "" {
+					prompt = in.Settings.Title
+				}
+			}
+			v, data := 0, ""
+			if !u.AnswerOnly {
+				row.Revision++
+				row.Title = u.Content.Title
+				if in.Page != nil {
+					row.Title = in.Settings.Title
+				}
+				v, data = row.Revision, row.Content
+			}
+			if u.Reply == "" {
+				u.Reply = "课件已生成，可直接在预览区体验。"
+			}
+			if e = s.remember(row.ID, prompt, u.Reply, v, data); e != nil {
+				return time.Time{}, e
+			}
 			until = time.Now()
 		}
 	case "failed", "cancelled":
@@ -226,7 +252,7 @@ func projectCourseware(db *gorm.DB, t *model.AITask, o aitask.Outcome) (time.Tim
 		until = time.Now().Add(24 * time.Hour)
 	}
 	_, e = q.Where(q.ID.Eq(row.ID)).
-		UpdateSimple(q.Status.Value(row.Status), q.Activity.Value(row.Activity), q.Progress.Value(row.Progress), q.Revision.Value(row.Revision), q.Content.Value(row.Content))
+		UpdateSimple(q.Title.Value(row.Title), q.Status.Value(row.Status), q.Activity.Value(row.Activity), q.Progress.Value(row.Progress), q.Revision.Value(row.Revision), q.Content.Value(row.Content))
 	return until, e
 }
 
@@ -238,6 +264,47 @@ func (s *Service) receiveContent(row *model.Courseware, t *model.AITask) error {
 		return aitask.ErrConflict
 	}
 	c := u.Content
+	if u.AnswerOnly {
+		if in.Course == nil || u.Reply == "" {
+			return aitask.ErrConflict
+		}
+		return nil
+	}
+	if in.Course != nil {
+		if c.Validate() != nil {
+			return aitask.ErrConflict
+		}
+		var replacement *string
+		for _, ref := range c.Images() {
+			if strings.HasPrefix(*ref, "new:") {
+				if replacement != nil {
+					return aitask.ErrConflict
+				}
+				replacement = ref
+			}
+		}
+		if replacement != nil {
+			key := strings.TrimPrefix(*replacement, "new:")
+			*replacement = ""
+			if _, err := s.images(row.ID, c, false); err != nil {
+				return aitask.ErrConflict
+			}
+			assets, err := aitask.Adopt(s.DB, t.ID, []string{key})
+			if err != nil {
+				return err
+			}
+			aid := assets[key]
+			if err = s.Q.CoursewareAsset.Create(&model.CoursewareAsset{CoursewareID: row.ID, AttachmentID: aid}); err != nil {
+				return err
+			}
+			*replacement = strconv.FormatUint(aid, 10)
+		} else if _, err := s.images(row.ID, c, false); err != nil {
+			return aitask.ErrConflict
+		}
+		raw, _ := json.Marshal(c)
+		row.Content = string(raw)
+		return nil
+	}
 	if in.Page != nil {
 		if len(c.Pages) != 1 || c.Pages[0].Kind != in.Page.Kind {
 			return aitask.ErrConflict
@@ -261,7 +328,7 @@ func (s *Service) receiveContent(row *model.Courseware, t *model.AITask) error {
 			return aitask.ErrConflict
 		}
 	} else {
-		if c.Questions() != in.Settings.Questions || c.Passing != in.Settings.Passing || c.Title != row.Title {
+		if !in.Settings.Auto && (c.Questions() != in.Settings.Questions || c.Passing != in.Settings.Passing || c.Title != row.Title) {
 			return aitask.ErrConflict
 		}
 		if e := c.Validate(); e != nil {

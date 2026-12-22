@@ -10,6 +10,7 @@ export type Course = {
   required?: boolean
   id: number
   title: string
+  standalone?: boolean
   lessonCount: number
   completedChapterCount: number
   coverUrl?: string
