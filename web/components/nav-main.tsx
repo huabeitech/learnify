@@ -13,6 +13,7 @@ import {
 } from "@/components/dashboard/tab-workspace"
 import { AppSidebar } from "@/components/app-sidebar"
 import { useDashboardAccount } from "@/components/dashboard-account"
+import { WorkspacePreferences } from "@/components/dashboard/workspace-preferences"
 import { NavUser } from "@/components/nav-user"
 import { cn } from "@/lib/utils"
 import {
@@ -151,8 +152,10 @@ function WorkspaceShell({
     >
       {sidebar}
       <SidebarInset className="min-h-0 min-w-0 overflow-hidden bg-transparent">
-        {header}
-        {children}
+        <WorkspacePreferences>
+          {header}
+          {children}
+        </WorkspacePreferences>
       </SidebarInset>
     </SidebarProvider>
   )

@@ -8,6 +8,8 @@ import Link from "next/link"
 import { errorMessage } from "@/api/client"
 import { useDashboardAccount } from "@/components/dashboard-account"
 import { Button } from "@/components/ui/button"
+import { useWorkspacePreferences } from "@/components/dashboard/workspace-preferences"
+import { Switch } from "@/components/ui/switch"
 import { Skeleton } from "@/components/ui/skeleton"
 
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar"
@@ -20,7 +22,13 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu"
-import { ChevronDown, HouseIcon, UserRoundIcon, LogOutIcon } from "lucide-react"
+import {
+  PanelsTopLeftIcon,
+  ChevronDown,
+  HouseIcon,
+  UserRoundIcon,
+  LogOutIcon,
+} from "lucide-react"
 
 export function NavUser() {
   const {
@@ -80,6 +88,7 @@ export function AccountMenu({
   learnerLink?: boolean
 }) {
   const router = useRouter()
+  const { tabsEnabled, setTabsEnabled } = useWorkspacePreferences()
   async function logout() {
     try {
       await endSession()
@@ -147,6 +156,21 @@ export function AccountMenu({
             个人资料
           </DropdownMenuItem>
           <AccountThemeMenu />
+          <DropdownMenuItem
+            role="menuitemcheckbox"
+            aria-checked={tabsEnabled}
+            closeOnClick={false}
+            onClick={() => setTabsEnabled(!tabsEnabled)}
+          >
+            <PanelsTopLeftIcon aria-hidden="true" />
+            多页签模式
+            <Switch
+              checked={tabsEnabled}
+              aria-hidden="true"
+              tabIndex={-1}
+              className="pointer-events-none ml-auto"
+            />
+          </DropdownMenuItem>
           {learnerLink && (
             <DropdownMenuItem
               render={

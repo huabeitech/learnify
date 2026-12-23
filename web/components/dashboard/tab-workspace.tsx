@@ -20,6 +20,7 @@ import {
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu"
+import { useWorkspacePreferences } from "./workspace-preferences"
 import { WorkspacePages } from "./workspace-page"
 import { WorkspaceGuards } from "@/hooks/use-workspace-guard"
 import {
@@ -48,6 +49,10 @@ function pane(path: string, href = path) {
     generation: 0,
     guards: new Set<() => boolean>(),
   }
+}
+
+function hasUnsavedChanges(tab: ReturnType<typeof pane>) {
+  return [...tab.guards].some((check) => check())
 }
 
 export function TabWorkspace({
@@ -82,10 +87,12 @@ export function WorkspaceTabs({
   title: (path: string) => string | undefined
   children: ReactNode
 }) {
+  const { tabsEnabled } = useWorkspacePreferences()
   const pathname = usePathname()
   const router = useRouter()
   const search = useSearchParams().toString()
   const [tabs, setTabs] = useState(() => {
+    if (!tabsEnabled) return []
     const restored = new Map<string, ReturnType<typeof pane>>()
     try {
       const saved: unknown = JSON.parse(sessionStorage.getItem(key) ?? "[]")
@@ -121,42 +128,48 @@ export function WorkspaceTabs({
     [title]
   )
   useLayoutEffect(() => {
-    if (!allowed) return
+    if (tabsEnabled && !allowed) return
     function visit() {
       const href = location.pathname + location.search + location.hash
-      setTabs((previous) =>
-        previous.map((t) =>
+      setTabs((previous) => {
+        // Single-page mode keeps drafts reachable without caching every visited page.
+        if (!tabsEnabled)
+          return previous.filter(
+            (t) => t.path === pathname || hasUnsavedChanges(t)
+          )
+        return previous.map((t) =>
           t.path === pathname ? { ...t, href, visited: Date.now() } : t
         )
-      )
+      })
     }
     visit()
+    if (!tabsEnabled) return
     window.addEventListener("hashchange", visit)
     return () => window.removeEventListener("hashchange", visit)
-  }, [pathname, search, allowed])
+  }, [pathname, search, allowed, tabsEnabled])
   useEffect(() => {
     activeLink.current?.scrollIntoView({ block: "nearest", inline: "nearest" })
-  }, [pathname, tabs.length])
+  }, [pathname, tabs.length, tabsEnabled])
   useEffect(() => {
     try {
-      sessionStorage.setItem(
-        key,
-        JSON.stringify(tabs.filter((t) => title(t.path)).map((t) => t.href))
-      )
+      if (tabsEnabled)
+        sessionStorage.setItem(
+          key,
+          JSON.stringify(tabs.filter((t) => title(t.path)).map((t) => t.href))
+        )
     } catch {
       /* Storage is optional. */
     }
     function guard(event: BeforeUnloadEvent) {
-      if (tabs.some((t) => [...t.guards].some((check) => check())))
-        event.preventDefault()
+      if (tabs.some(hasUnsavedChanges)) event.preventDefault()
     }
     window.addEventListener("beforeunload", guard)
     return () => window.removeEventListener("beforeunload", guard)
-  }, [tabs, key, title])
+  }, [tabs, key, title, tabsEnabled])
 
   async function approve(paths: string[], action: "刷新" | "关闭") {
     const dirty = visible.filter(
-      (t) => paths.includes(t.path) && [...t.guards].some((check) => check())
+      (t) => paths.includes(t.path) && hasUnsavedChanges(t)
     )
     if (!dirty.length) return true
     const target =
@@ -217,7 +230,7 @@ export function WorkspaceTabs({
   }
   return (
     <>
-      {allowed && (
+      {tabsEnabled && allowed && (
         <nav
           aria-label="已打开页面"
           className="flex h-11 shrink-0 items-center gap-2 border-b bg-background px-3 md:px-4"
