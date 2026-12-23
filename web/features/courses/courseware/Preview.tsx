@@ -7,17 +7,19 @@ import {
   Maximize,
   Minimize,
   Download,
-  CodeXml,
+  PencilLine,
   RotateCcw,
 } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { errorMessage } from "@/api/client"
 import { cn } from "@/lib/utils"
-import { post, type Content, type AppFiles } from "./data"
+import { post, type Content, type Scene } from "./data"
 import { preparePackage } from "./data"
 import type { Draft, Apply } from "./Workbench"
 
-const names = { html: "HTML", css: "CSS", script: "JS", test: "试学路径" }
+import { ThemePicker } from "./ThemePicker"
+import { Input } from "@/components/ui/input"
+import { Textarea } from "@/components/ui/textarea"
 type Props = {
   id: number
   content: Content
@@ -37,7 +39,7 @@ type Props = {
   run: (fn: () => Promise<void>) => Promise<void>
   repair: (message: string) => void
 }
-export function Application({
+export function Preview({
   id,
   content,
   revision,
@@ -56,7 +58,6 @@ export function Application({
   run,
   repair,
 }: Props) {
-  const [file, selectFile] = useState<keyof AppFiles>("script")
   const [mobile, resize] = useState(false)
   const [expanded, expand] = useState(false)
   const [selecting, select] = useState(false)
@@ -169,7 +170,7 @@ export function Application({
   }, [])
   const locked = pending || !revision
   const valid = passed && !issue && doc?.source === content
-  const app = content.app
+
   const action = (download: boolean) =>
     run(async () => {
       const pkg = await preparePackage(id, revision, download, content.title)
@@ -289,7 +290,7 @@ export function Application({
               {!locked &&
                 icon("选中元素修改", Scan, () => select(!selecting), selecting)}
               {!locked &&
-                icon("编辑源码", CodeXml, () => {
+                icon("编辑任务与主题", PencilLine, () => {
                   select(false)
                   edit(content)
                 })}
@@ -323,41 +324,7 @@ export function Application({
           </>
         )}
       </div>
-      {editing && (
-        <div className="flex h-[42%] min-h-28 flex-col gap-1 border-b p-2">
-          <div className="flex flex-wrap">
-            {(Object.keys(names) as (keyof AppFiles)[]).map((k) => (
-              <Button
-                key={k}
-                size="sm"
-                variant={file === k ? "secondary" : "ghost"}
-                onClick={() => selectFile(k)}
-              >
-                {names[k]}
-              </Button>
-            ))}
-          </div>
-          <textarea
-            key={file}
-            aria-label={names[file]}
-            spellCheck={false}
-            className="min-h-0 flex-1 resize-none rounded-md bg-muted p-2 font-mono text-xs"
-            value={file === "test" ? app.test.join("\n") : app[file]}
-            onChange={(e) =>
-              edit({
-                ...content,
-                app: {
-                  ...app,
-                  [file]:
-                    file === "test"
-                      ? e.target.value.split("\n")
-                      : e.target.value,
-                },
-              })
-            }
-          />
-        </div>
-      )}
+      {editing && <EditScenes content={content} edit={edit} />}
       {issue && !pending && (
         <div
           className="flex max-h-40 flex-wrap items-center gap-2 overflow-auto bg-destructive/5 px-3 py-2 text-xs wrap-anywhere text-destructive"
@@ -431,6 +398,108 @@ export function Application({
           )}
         </div>
       )}
+    </div>
+  )
+}
+
+function EditScenes({
+  content,
+  edit,
+}: {
+  content: Content
+  edit: (c: Content) => void
+}) {
+  const [index, setIndex] = useState(0)
+  const scene = content.scenes[index]
+  function update(changes: Partial<Scene>) {
+    edit({
+      ...content,
+      scenes: content.scenes.map((t, i) =>
+        i === index ? { ...t, ...changes } : t
+      ),
+    })
+  }
+  return (
+    <div className="grid h-[45%] min-h-32 shrink-0 grid-cols-1 gap-3 overflow-auto border-b p-3 text-sm">
+      <ThemePicker
+        auto={false}
+        value={content.theme}
+        onChange={(theme) => theme && edit({ ...content, theme })}
+      />
+      <label>
+        课件名称
+        <Input
+          value={content.title}
+          maxLength={100}
+          onChange={(e) => edit({ ...content, title: e.target.value })}
+        />
+      </label>
+      <label>
+        学习目标
+        <Textarea
+          value={content.subtitle}
+          maxLength={300}
+          onChange={(e) => edit({ ...content, subtitle: e.target.value })}
+        />
+      </label>
+      <div className="flex flex-wrap gap-1">
+        {content.scenes.map((_, i) => (
+          <Button
+            size="sm"
+            key={i}
+            variant={index === i ? "secondary" : "ghost"}
+            onClick={() => setIndex(i)}
+          >
+            任务 {i + 1}
+          </Button>
+        ))}
+      </div>
+      <label>
+        任务标题
+        <Input
+          value={scene.title}
+          maxLength={80}
+          onChange={(e) => update({ title: e.target.value })}
+        />
+      </label>
+      <label>
+        情境说明
+        <Textarea
+          value={scene.intro}
+          maxLength={360}
+          onChange={(e) => update({ intro: e.target.value })}
+        />
+      </label>
+      {scene.items.map((t, i) => (
+        <div key={i} className="grid gap-2 rounded-md border p-2">
+          {(["label", "answer", "other", "detail"] as const).map((k) =>
+            t[k] === undefined ? null : (
+              <label key={k}>
+                {i + 1} ·{" "}
+                {
+                  {
+                    label: "内容",
+                    answer: "正确回应、目标或归类",
+                    other: "干扰项",
+                    detail: "反馈说明",
+                  }[k]
+                }
+                <Textarea
+                  value={t[k]}
+                  maxLength={k === "detail" ? 360 : 160}
+                  onChange={(e) =>
+                    update({
+                      items: scene.items.map((item, j) =>
+                        j === i ? { ...item, [k]: e.target.value } : item
+                      ),
+                    })
+                  }
+                />
+              </label>
+            )
+          )}
+        </div>
+      ))}
     </div>
   )
 }

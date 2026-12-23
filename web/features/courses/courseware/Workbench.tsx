@@ -25,7 +25,7 @@ import {
 } from "@/components/ui/dropdown-menu"
 import { Ellipsis, Pencil, Trash2 } from "lucide-react"
 import { Conversation } from "./Conversation"
-import { Application } from "./Application"
+import { Preview } from "./Preview"
 
 export type Apply = (
   pkg: ScormPackage,
@@ -37,6 +37,8 @@ export type Draft = {
   input: string
   files: File[]
   strict?: boolean
+  images?: boolean
+  theme?: import("./data").Theme
   state?: string
   revision?: number
   selected?: string
@@ -413,8 +415,8 @@ function Desk({
   const shown = snapshot?.content ?? editing ?? c
   const disabled = lock || pending || !!snapshot || !!editing
   const panel =
-    shown?.app && record ? (
-      <Application
+    shown?.scenes?.length && record ? (
+      <Preview
         key={snapshot ? "v" + snapshot.revision : record.revision}
         id={id}
         content={shown}
@@ -468,7 +470,7 @@ function Desk({
                   <SquarePen />
                 </Button>
               )}
-              {!!record?.revision && !!c?.app && (
+              {!!record?.revision && !!c?.scenes?.length && (
                 <Button
                   variant="ghost"
                   size="icon"

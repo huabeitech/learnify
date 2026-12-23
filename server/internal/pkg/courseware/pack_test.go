@@ -11,11 +11,18 @@ import (
 	cw "learnify/shared/courseware"
 )
 
-func TestApplicationArchive(t *testing.T) {
+func TestSceneArchive(t *testing.T) {
 	const end = "</script><script>unexpected()</script>"
-	c := cw.Content{Version: 2, Title: "A & B", Minutes: 5, Passing: 80, App: &cw.Application{
-		HTML: end, CSS: "body{color:blue}", Script: "function render(){return 'ok'}function act(){}", Test: []string{"start"},
-	}}
+	c := cw.Content{
+		Version: cw.Version,
+		Title:   "A & B",
+		Minutes: 5,
+		Passing: 80,
+		Theme:   "ocean",
+		Scenes: []cw.Scene{
+			{Kind: "cards", Title: end, Intro: end, Items: []cw.Item{{Label: end, Detail: end}}},
+		},
+	}
 	preview, err := cw.Preview(c)
 	if err != nil || strings.Contains(preview, end) ||
 		!strings.Contains(preview, "sandbox=\"allow-scripts\"") {
@@ -44,7 +51,7 @@ func TestApplicationArchive(t *testing.T) {
 			t.Fatal(name, err)
 		}
 		if name != "index.html" &&
-			(!bytes.Contains(body, []byte("worker-src blob:")) || !bytes.Contains(body, []byte("default-src 'none'"))) {
+			(bytes.Contains(body, []byte("new Worker(")) || !bytes.Contains(body, []byte("default-src 'none'"))) {
 			t.Fatal("missing renderer isolation")
 		}
 	}

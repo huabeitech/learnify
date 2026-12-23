@@ -1,5 +1,5 @@
 import { Prompt, Reference, Reply, CopyMessage } from "./Message"
-import { Pencil, RefreshCw, FileCode2, ChevronRight, Quote } from "lucide-react"
+import { Pencil, RefreshCw, BookOpen, ChevronRight, Quote } from "lucide-react"
 import { useEffect, useLayoutEffect, useRef, useState } from "react"
 import {
   ArrowUp,
@@ -12,21 +12,23 @@ import {
 import { Button } from "@/components/ui/button"
 import { request } from "@/api/client"
 import { base, busy, post, type Content, type RecordItem } from "./data"
+import { ThemePicker } from "./ThemePicker"
 import type { Draft } from "./Workbench"
 
 const ideas = [
   [
-    "探索地图",
-    "为新员工制作一张可探索的园区地图，点击建筑办通行证、借设备、分类回收。完成任务后点亮地图并复盘。",
+    "入职安全",
+    "制作新员工入职安全培训。先找办公室里的隐患，再识别可疑邮件、接待临时访客、完成离岗检查。",
   ],
   [
-    "参数实验",
-    "做一个摄影实验室，调节光圈、快门和感光度，实时观察曝光变化，完成三种光线下的拍摄任务。",
+    "客户沟通",
+    "新客服的售后沟通实训，用情境对话和对比辨析学习倾听，再按顺序处理工单。",
   ],
   [
-    "模拟操作",
-    "模拟咖啡工作台，根据订单称豆、调整研磨、控制萃取，观察风味变化，根据反馈修正操作。",
+    "垃圾分类",
+    "以办公室垃圾分类为主题，设计分类投放、常见误区翻卡和物品配对练习。",
   ],
+  ["参数实验", "用滑块模拟设置一场会议的时间预算，再对会议准备流程进行排序。"],
 ]
 export function Conversation({
   id,
@@ -115,6 +117,8 @@ export function Conversation({
           title: (prompt || files[0].name).slice(0, 80),
           prompt: prompt || "根据上传资料制作培训课程",
           strict: !!files.length && draft.strict,
+          theme: draft.theme,
+          images: draft.images ?? true,
         })
       )
       files.forEach((f) => body.append("files", f))
@@ -255,7 +259,24 @@ export function Conversation({
           <h2 className="text-center text-2xl font-semibold">
             今天想做什么课件？
           </h2>
-          {composer}
+          <div className="grid gap-3">
+            {composer}
+            <ThemePicker
+              value={draft.theme}
+              onChange={(theme) => change({ theme })}
+            />
+            <label className="flex items-center gap-2 text-sm">
+              <input
+                type="checkbox"
+                checked={draft.images ?? true}
+                onChange={(e) => change({ images: e.target.checked })}
+              />
+              AI 生成插画
+              <span className="text-xs text-muted-foreground">
+                最多 3 张，失败时使用内置素材
+              </span>
+            </label>
+          </div>
           <div className="flex flex-wrap justify-center gap-2">
             {ideas.map(([name, text]) => (
               <Button
@@ -363,7 +384,7 @@ export function Conversation({
                       disabled={disabled}
                       onClick={() => preview(t.revision)}
                     >
-                      <FileCode2 className="size-4 shrink-0 text-primary" />
+                      <BookOpen className="size-4 shrink-0 text-primary" />
                       <span className="flex-1 text-sm font-medium">
                         版本 {t.revision}
                         {t.revision === record.revision ? " · 当前" : ""}

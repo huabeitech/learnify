@@ -75,8 +75,9 @@ func (s *Service) Courseware(id uint64) (CoursewareView, error) {
 	}
 	out := view(row)
 	if row.Revision > 0 {
-		if err := json.Unmarshal([]byte(row.Content), &out.Content); err != nil {
-			return out, err
+		if json.Unmarshal([]byte(row.Content), &out.Content) != nil || out.Content == nil ||
+			out.Content.Validate() != nil {
+			return CoursewareView{}, invalid("源稿格式无效，请新建课件")
 		}
 	}
 	if row.Status != "ready" {
@@ -139,8 +140,10 @@ func (s *Service) Snapshot(id uint64, v int) (*cw.Content, error) {
 		return nil, err
 	}
 	var c cw.Content
-	err = json.Unmarshal([]byte(r.Content), &c)
-	return &c, err
+	if json.Unmarshal([]byte(r.Content), &c) != nil || c.Validate() != nil {
+		return nil, invalid("源稿格式无效，请新建课件")
+	}
+	return &c, nil
 }
 func (s *Service) remember(id uint64, t cw.Turn, data string) error {
 	files, _ := json.Marshal(t.Files)
@@ -217,7 +220,7 @@ func (s *Service) ChatCourseware(
 	var in cw.Input
 	var c cw.Content
 	if json.Unmarshal([]byte(row.Settings), &in.Settings) != nil ||
-		json.Unmarshal([]byte(row.Content), &c) != nil {
+		json.Unmarshal([]byte(row.Content), &c) != nil || c.Validate() != nil {
 		return invalid("课件尚未就绪")
 	}
 	in.Settings.Title = row.Title

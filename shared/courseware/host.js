@@ -1,6 +1,6 @@
-// This trusted host owns the SCORM API. Generated code never gets a reference.
+// This trusted host owns the SCORM API. The isolated renderer receives structured data only.
 (() => {
-  const { app, source, passing } = JSON.parse(
+  const { course, source, steps } = JSON.parse(
     document.getElementById("project").textContent,
   );
   const frame = document.querySelector("iframe"),
@@ -46,7 +46,7 @@
   }
   function save() {
     const done = state.done === true;
-    retry.hidden = !done || state.score >= passing || review || !!source;
+    retry.hidden = !done || state.score >= course.passing || review || !!source;
     frame.style.height = retry.hidden ? "100%" : "calc(100% - 48px)";
     if (!api || review || ended) return;
     try {
@@ -61,7 +61,11 @@
       set("score.scaled", (state.score || 0) / 100);
       set(
         "success_status",
-        done ? (state.score >= passing ? "passed" : "failed") : "unknown",
+        done
+          ? state.score >= course.passing
+            ? "passed"
+            : "failed"
+          : "unknown",
       );
       set("completion_status", done ? "completed" : "incomplete");
       if (api.Commit("") !== "true") throw Error("提交进度失败，请稍后重试");
@@ -86,7 +90,7 @@
     if (
       e.source !== frame.contentWindow ||
       e.origin !== "null" ||
-      e.data !== "learnify-app-ready"
+      e.data !== "learnify-course-ready"
     )
       return;
     const port = new MessageChannel();
@@ -101,7 +105,12 @@
       }
     };
     frame.contentWindow.postMessage(
-      { app, initial: state, check, inspect: !!source },
+      {
+        course,
+        initial: state,
+        steps: check ? steps : null,
+        inspect: !!source,
+      },
       "*",
       [port.port2],
     );

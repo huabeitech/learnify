@@ -1,4 +1,4 @@
-// Package courseware defines the interactive application authoring protocol.
+// Package courseware defines the structured course authoring protocol.
 package courseware
 
 import (
@@ -10,16 +10,18 @@ import (
 	"learnify/shared/agentapi"
 )
 
-var Key = agentapi.Key{Kind: "courseware.generate", Version: 3}
+var Key = agentapi.Key{Kind: "courseware.generate", Version: 4}
 
 type Settings struct {
 	Title  string `json:"title"`
 	Prompt string `json:"prompt"`
+	Theme  string `json:"theme,omitempty"`
+	Images bool   `json:"images,omitempty"`
 	Strict bool   `json:"strict"`
 }
 
 func (s Settings) Validate() error {
-	if !has(s.Title, 100) || !has(s.Prompt, 3000) {
+	if (s.Theme != "" && !Theme(s.Theme)) || !has(s.Title, 100) || !has(s.Prompt, 3000) {
 		return errors.New("请检查标题和创作需求")
 	}
 	return nil
@@ -51,7 +53,7 @@ type Verification struct {
 
 type Content struct {
 	Verification *Verification `json:"verification,omitempty"`
-	App          *Application  `json:"app,omitempty"`
+	Scenes       []Scene       `json:"scenes"`
 	Version      int           `json:"version"`
 	Title        string        `json:"title"`
 	Subtitle     string        `json:"subtitle"`

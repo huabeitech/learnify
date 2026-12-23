@@ -9,11 +9,25 @@ export type Turn = {
   revision: number
   createdAt: string
 }
-export type AppFiles = {
-  html: string
-  css: string
-  script: string
-  test: string[]
+export const themes = {
+  ocean: ["海蓝", "#2054d6"],
+  jade: ["森绿", "#007561"],
+  sunset: ["赤橙", "#b63d21"],
+  iris: ["紫藤", "#6241be"],
+  ink: ["墨灰", "#374151"],
+  sand: ["麦金", "#89561a"],
+  rose: ["玫瑰", "#ab3359"],
+  night: ["夜幕", "#142039"],
+} as const
+export type Theme = keyof typeof themes
+export type Scene = {
+  kind: string
+  title: string
+  intro: string
+  art?: string
+  image?: string
+  drawing?: { path: string; color: string }[]
+  items: { label: string; detail: string; answer?: string; other?: string }[]
 }
 export type Content = {
   verification?: {
@@ -24,10 +38,10 @@ export type Content = {
     repairs: string[] | null
   }
   version: number
-  app: AppFiles
+  scenes: Scene[]
   title: string
   subtitle: string
-  theme: string
+  theme: Theme
   passing: number
   minutes: number
 }

@@ -341,17 +341,7 @@ func TestCoursewareVersions(t *testing.T) {
 	if err := f.svc.Q.Courseware.Create(&row); err != nil {
 		t.Fatal(err)
 	}
-	c := cw.Content{
-		Version: 2, Title: "培训",
-		Minutes: 5,
-		Passing: 80,
-		Theme:   "tech",
-		App: &cw.Application{
-			CSS:    "p{}",
-			Script: "function render(){}function act(){}",
-			Test:   []string{"go"},
-		},
-	}
+	c := sampleCourseware()
 	if err := f.svc.SaveCourseware(row.ID, 1, c, 0); err != nil {
 		t.Fatal(err)
 	}
@@ -374,13 +364,35 @@ func TestCoursewareVersions(t *testing.T) {
 	}
 }
 
+func sampleCourseware() cw.Content {
+	return cw.Content{
+		Version: cw.Version,
+		Title:   "培训",
+		Minutes: 5,
+		Passing: 80,
+		Theme:   "jade",
+		Scenes: []cw.Scene{
+			{
+				Kind:  "cards",
+				Title: "培训",
+				Intro: "导语",
+				Items: []cw.Item{{Label: "操作", Detail: "说明"}},
+			},
+		},
+	}
+}
+
 func TestCoursewareConversation(t *testing.T) {
 	f := newExamTestSetup(t)
+	data, err := json.Marshal(sampleCourseware())
+	if err != nil {
+		t.Fatal(err)
+	}
 	row := model.Courseware{
 		Title:     "原始",
 		CreatedBy: f.svc.User,
 		Settings:  "{}",
-		Content:   "{}",
+		Content:   string(data),
 		Revision:  1,
 		Status:    "ready",
 	}

@@ -21,7 +21,7 @@ func Preview(c Content) (string, error) {
 	if err := c.Validate(); err != nil {
 		return "", err
 	}
-	return application(c, true), nil
+	return renderCourse(c, true), nil
 }
 func Pack(c Content) ([]byte, error) {
 	if err := c.Validate(); err != nil {
@@ -33,7 +33,7 @@ func Pack(c Content) ([]byte, error) {
 // PlaybackFiles provides the exact SCO documents for packaging and isolated trial runs.
 func PlaybackFiles(c Content) map[string][]byte {
 	return map[string][]byte{
-		"index.html":            []byte(application(c, false)),
+		"index.html":            []byte(renderCourse(c, false)),
 		"learnify-sandbox.html": []byte(sandboxDocument()),
 	}
 }

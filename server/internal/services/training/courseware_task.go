@@ -201,7 +201,7 @@ func projectCourseware(db *gorm.DB, t *model.AITask, o aitask.Outcome) (time.Tim
 			json.Unmarshal([]byte(t.Result), &u) != nil ||
 			u.Content == nil ||
 			u.Content.Validate() != nil ||
-			(!u.AnswerOnly && (u.Content.Verification == nil || u.Content.Verification.Steps != len(u.Content.App.Test))) ||
+			(!u.AnswerOnly && (u.Content.Verification == nil || u.Content.Verification.Steps != len(u.Content.Steps()))) ||
 			(u.AnswerOnly && (in.Course == nil || strings.TrimSpace(u.Reply) == "")) {
 			row.Status = "failed"
 			row.Activity = "课件内容校验失败，请重试"
