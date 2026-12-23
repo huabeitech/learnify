@@ -98,47 +98,6 @@ const todos: Record<string, Entry> = {
   pending: ["待阅卷答卷", "exams/records?workbench=pending", ClipboardCheck],
   closing: ["即将截止的考试", "exams/list?workbench=closing", Clock3],
 }
-const panel = "rounded-md bg-card text-card-foreground p-4 md:p-5"
-const interactive =
-  "transition-colors hover:bg-muted/70 active:bg-muted focus-visible:outline-2 focus-visible:outline-ring motion-reduce:transition-none"
-
-function Block({
-  title,
-  extra,
-  children,
-  className,
-}: {
-  title: string
-  extra?: ReactNode
-  children: ReactNode
-  className?: string
-}) {
-  return (
-    <section className={cn(panel, className)}>
-      <div className="mb-4 flex items-center justify-between gap-2">
-        <h2 className="text-base font-semibold">{title}</h2>
-        {extra}
-      </div>
-      {children}
-    </section>
-  )
-}
-
-function Empty({
-  children,
-  icon: Icon,
-}: {
-  children: ReactNode
-  icon: LucideIcon
-}) {
-  return (
-    <div className="flex min-h-20 flex-1 flex-col items-center justify-center gap-2 text-sm text-muted-foreground">
-      <Icon aria-hidden className="size-7 opacity-60" />
-      {children}
-    </div>
-  )
-}
-
 function timeLabel(at: string | null) {
   if (!at) return "长期有效"
   const date = new Date(at)
@@ -147,7 +106,9 @@ function timeLabel(at: string | null) {
 
 function ActivityIcon({ kind }: Pick<Activity, "kind">) {
   const Icon = eventStyles[kind].icon
-  return <Icon aria-hidden className="size-4 shrink-0 text-muted-foreground" />
+  return (
+    <Icon aria-hidden className="mt-0.5 size-4 shrink-0 text-(--menu-icon)" />
+  )
 }
 
 function eventTime(at: string) {
@@ -156,6 +117,125 @@ function eventTime(at: string) {
   if (isToday(date))
     return formatDistanceToNowStrict(date, { locale: zhCN, addSuffix: true })
   return format(date, isYesterday(date) ? "昨天 HH:mm" : "MM-dd HH:mm")
+}
+
+const panel = "min-w-0 rounded-[5px] border bg-card text-card-foreground"
+const interactive =
+  "transition-colors hover:bg-muted/70 active:bg-muted focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring motion-reduce:transition-none"
+
+function Block({
+  title,
+  extra,
+  children,
+  className,
+}: {
+  className?: string
+  title: string
+  extra?: ReactNode
+  children: ReactNode
+}) {
+  return (
+    <section className={cn(panel, "flex flex-col", className)}>
+      <div className="flex min-h-[52px] items-center justify-between gap-2 px-4 xl:px-5">
+        <h2 className="text-[15px] font-semibold">{title}</h2>
+        {extra}
+      </div>
+      {children}
+    </section>
+  )
+}
+
+function Empty({ children }: { children: ReactNode }) {
+  return (
+    <div className="grid min-h-28 flex-1 place-items-center border-t text-muted-foreground">
+      {children}
+    </div>
+  )
+}
+
+function RecentCourses({
+  courses,
+  open,
+}: {
+  courses: Course[]
+  open: (course: Course) => void
+}) {
+  const columns =
+    "grid grid-cols-[minmax(0,1fr)_auto] items-center gap-3 px-4 text-right @lg:grid-cols-[minmax(0,1fr)_80px_80px_80px] xl:px-5"
+  return (
+    <Block
+      title="最近课程"
+      extra={
+        <Link
+          href="/dashboard/courses"
+          className="flex min-h-11 items-center gap-1 text-[13px] text-(--nav-selected-text) hover:underline"
+        >
+          全部课程
+          <ChevronRight className="size-4" />
+        </Link>
+      }
+    >
+      {courses.length ? (
+        <div className="@container">
+          <div
+            className={cn(
+              columns,
+              "hidden h-9 border-y bg-muted/60 text-xs font-medium text-muted-foreground @lg:grid"
+            )}
+          >
+            <span className="text-left">课程名称</span>
+            <span>课程内容</span>
+            <span>查看次数</span>
+            <span>报名人数</span>
+          </div>
+          {courses.map((c) => (
+            <button
+              type="button"
+              key={c.id}
+              onClick={() => open(c)}
+              className={cn(
+                columns,
+                interactive,
+                "group min-h-[52px] w-full cursor-pointer border-t py-2 text-[13px] @lg:first-of-type:border-0"
+              )}
+            >
+              <span className="flex min-w-0 items-center gap-3 text-left">
+                <CourseCover
+                  source={c.coverUrl}
+                  small
+                  className="rounded-[4px] bg-muted text-muted-foreground"
+                />
+                <span className="min-w-0">
+                  <strong
+                    className="line-clamp-2 font-medium wrap-anywhere group-hover:text-(--nav-selected-text)"
+                    title={c.title}
+                  >
+                    {c.title}
+                  </strong>
+                  <span className="mt-1 block text-xs text-muted-foreground @lg:hidden">
+                    {c.standalone ? "互动课件" : c.lessonCount + " 节"} ·{" "}
+                    {formatCourseStats(c)}
+                  </span>
+                </span>
+              </span>
+              <span className="hidden text-muted-foreground @lg:block">
+                {c.standalone ? "互动课件" : c.lessonCount + " 节"}
+              </span>
+              <span className="hidden @lg:block">
+                {c.viewCount.toLocaleString()}
+              </span>
+              <span className="hidden font-semibold @lg:block">
+                {c.learnerCount.toLocaleString()}
+              </span>
+              <ChevronRight className="size-4 text-muted-foreground @lg:hidden" />
+            </button>
+          ))}
+        </div>
+      ) : (
+        <Empty>暂无已发布课程</Empty>
+      )}
+    </Block>
+  )
 }
 
 function ScheduleRow({
@@ -168,88 +248,70 @@ function ScheduleRow({
   open: () => void
 }) {
   const exam = row.kind === "exam"
-  const tone = exam
-    ? "bg-(--nav-selected-bg) text-(--nav-selected-text)"
-    : "bg-success/10 text-success"
   const percent = row.total ? Math.round((row.done * 100) / row.total) : 0
-  const label = exam ? (results ? "查看成绩" : "查看详情") : "参与情况"
   return (
     <button
       type="button"
       onClick={open}
       className={cn(
         interactive,
-        "grid min-h-[88px] w-full cursor-pointer grid-cols-[48px_1fr_auto] items-center gap-x-4 gap-y-3 py-4 text-left md:grid-cols-[48px_minmax(0,1fr)_30%_auto]"
+        "grid w-full cursor-pointer grid-cols-[minmax(0,1fr)_auto] items-center gap-x-4 gap-y-2 border-t px-4 py-3 text-left text-[13px] xl:px-5 @lg:grid-cols-[minmax(0,1fr)_32%_auto]"
       )}
     >
-      <span
-        className={cn(
-          "bg-muted text-muted-foreground",
-          "grid size-12 place-items-center rounded-md font-medium"
-        )}
-      >
-        {exam ? "考试" : "练习"}
-      </span>
       <span className="min-w-0">
-        <span className="flex flex-wrap items-center gap-2">
-          <span className="font-semibold wrap-anywhere md:text-base">
-            {row.title}
-          </span>
+        <span className="flex items-start gap-2">
           <span
             className={cn(
-              row.scheduled ? "bg-muted text-muted-foreground" : tone,
-              "rounded-sm px-2 py-0.5 text-xs"
+              "shrink-0 rounded-xs px-1.5 text-xs leading-5",
+              exam
+                ? "bg-(--nav-selected-bg) text-(--nav-selected-text)"
+                : "bg-muted text-muted-foreground"
             )}
           >
-            {row.scheduled ? "待开放" : exam ? "开放中" : "进行中"}
+            {exam ? "考试" : "练习"}
           </span>
+          <strong className="font-medium wrap-anywhere">{row.title}</strong>
         </span>
         <span
           className={cn(
-            "mt-1 block text-[13px] text-muted-foreground",
+            "mt-1 block text-xs text-muted-foreground",
             row.at &&
               isToday(row.at) &&
               !row.scheduled &&
-              "text-[var(--warning-foreground)]"
+              "text-(--warning-foreground)"
           )}
         >
+          {row.scheduled ? "待开放" : exam ? "开放中" : "进行中"} ·{" "}
           {timeLabel(row.at)}
           {row.at && (row.scheduled ? " 开始" : " 截止")}
         </span>
       </span>
-      <span className="col-span-2 col-start-2 row-start-2 md:col-span-1 md:col-start-3 md:row-start-1">
+      <span className="col-span-full row-start-2 text-xs @lg:col-span-1 @lg:col-start-2 @lg:row-start-1">
         {row.scheduled ? (
-          <span>应考 {row.total} 人</span>
+          <>应考 {row.total} 人</>
         ) : (
           <>
-            <span className="flex justify-between gap-1 tabular-nums">
-              <span className="text-muted-foreground">
+            <span className="flex flex-wrap justify-between gap-1">
+              <span>
                 {exam ? "已交卷" : "已完成一次"} {row.done} / {row.total} 人
               </span>
               <span>{row.total ? percent + "%" : "—"}</span>
             </span>
-            <span className="mt-2 block h-1.5 overflow-hidden rounded-sm bg-muted">
+            <span className="mt-1.5 block h-1.5 overflow-hidden rounded-xs bg-muted">
               <span
-                className={cn(
-                  "block h-full rounded-sm",
-                  exam ? "bg-(--nav-selected-text)" : "bg-success"
-                )}
+                className="block h-full bg-(--menu-marker)"
                 style={{ width: percent + "%" }}
               />
             </span>
           </>
         )}
       </span>
-      <span className="col-start-3 row-start-1 md:col-start-4 md:ml-4 xl:ml-6">
-        <ChevronRight className="size-4 md:hidden" />
-        <span className="max-md:sr-only md:rounded-md md:border md:px-4 md:py-2">
-          {label}
-        </span>
+      <span className="text-(--nav-selected-text)">
+        {exam ? (results ? "查看成绩" : "查看详情") : "参与情况"}
       </span>
     </button>
   )
 }
-
 function Dashboard({
   profile,
   data,
@@ -279,14 +341,16 @@ function Dashboard({
       : canAccessDashboardPath(profile, "/dashboard/" + url.split("?")[0])
   )
   return (
-    <section aria-label="工作台" className="grid gap-3 text-sm md:gap-4">
+    <section
+      aria-label="工作台"
+      className="tenant-workbench @container grid gap-3 text-sm tabular-nums md:gap-4"
+    >
       {counts.length > 0 && (
         <div
           className={cn(
             panel,
-            "grid grid-cols-3 gap-y-4 px-0 md:grid-cols-[repeat(auto-fit,minmax(110px,1fr))] md:px-2",
-            counts.length < 3 &&
-              "flex justify-start gap-8 px-5 py-3 md:px-5 md:py-3"
+            "grid grid-cols-3 gap-y-4 py-4 @2xl:grid-cols-[repeat(auto-fit,minmax(100px,1fr))] @2xl:py-5",
+            counts.length < 3 && "flex"
           )}
         >
           {counts.map(([key, [label, path, Icon]]) => (
@@ -295,232 +359,157 @@ function Dashboard({
               href={"/dashboard/" + path}
               className={cn(
                 interactive,
-                "flex items-center justify-center gap-3 rounded-sm"
+                "group relative min-w-0 px-3 before:absolute before:inset-y-0.5 before:left-0 before:border-l before:border-border first:before:hidden @max-2xl:nth-[3n+1]:before:hidden @lg:px-5 @5xl:px-7",
+                counts.length < 3 && "min-w-28 @2xl:min-w-44"
               )}
             >
-              <span className="hidden text-muted-foreground xl:block">
-                <Icon className="size-5" />
+              <span className="flex items-center gap-2 text-[13px] font-medium text-muted-foreground group-hover:text-(--nav-selected-text)">
+                {label}
+                <Icon
+                  aria-hidden
+                  className="hidden size-4 @5xl:block"
+                  strokeWidth={1.6}
+                />
               </span>
-              <span className="text-center xl:min-w-20 xl:text-left">
-                <span className="text-[13px] text-muted-foreground md:text-sm">
-                  {label}
-                </span>
-                <strong className="mt-1 block text-xl leading-7 font-semibold tabular-nums xl:text-2xl">
-                  {totals[key]?.toLocaleString()}
-                </strong>
-              </span>
+              <strong className="mt-1 block text-xl leading-tight font-semibold wrap-anywhere @lg:text-[26px] @5xl:text-[30px]">
+                {totals[key]?.toLocaleString()}
+              </strong>
             </Link>
           ))}
         </div>
       )}
       <div
         className={cn(
-          "grid min-w-0 gap-3 md:gap-4",
+          "grid min-w-0 items-start gap-3 md:gap-4",
           (showCourses || showSchedule) &&
-            "lg:grid-cols-[minmax(0,2fr)_minmax(360px,1fr)]"
+            "@3xl:grid-cols-[minmax(0,1.6fr)_minmax(310px,1fr)]"
         )}
       >
-        {showSchedule && (
-          <Block
-            title="近期安排"
-            className={cn(
-              "order-2 flex flex-col pb-2 md:pb-2 lg:order-1",
-              !schedule.length && "lg:self-start"
-            )}
-            extra={
-              <span className="flex items-center gap-2 text-[13px] text-muted-foreground">
-                <CalendarDays className="size-4" />
-                {format(new Date(), "M 月 d 日  EEEE", { locale: zhCN })}
-              </span>
-            }
-          >
-            {schedule.length ? (
-              <div className="divide-y">
-                {schedule.map((row) => (
-                  <ScheduleRow
-                    key={row.kind + row.id}
-                    row={row}
-                    results={results}
-                    open={() => setItem(row)}
-                  />
-                ))}
-              </div>
-            ) : (
-              <Empty icon={CalendarDays}>暂无近期安排</Empty>
-            )}
-          </Block>
-        )}
-        {actions.length > 0 && (
-          <Block
-            title="快捷操作"
-            className={cn(
-              "order-4 lg:order-2",
-              actions.length < 4 && "lg:self-start",
-              showSchedule ? "lg:col-start-2" : "lg:row-start-1",
-              showCourses && !showSchedule && "lg:col-start-2"
-            )}
-          >
-            <nav
-              aria-label="快捷操作"
-              className={cn(
-                "grid grid-cols-4 gap-y-3",
-                actions.length < 4 && "grid-cols-1 gap-y-1"
-              )}
-            >
-              {actions.map(([label, path, Icon]) => (
-                <Link
-                  key={path}
-                  href={"/dashboard/" + path}
-                  className={cn(
-                    interactive,
-                    "flex flex-col items-center gap-2 rounded-sm py-2 text-xs hover:text-(--nav-selected-text) xl:text-sm",
-                    actions.length < 4 && "flex-row px-2 text-sm"
-                  )}
-                >
-                  <Icon className="size-5" strokeWidth={1.65} />
-                  {label}
-                </Link>
-              ))}
-            </nav>
-          </Block>
-        )}
-        {showCourses && (
-          <Block
-            title="最近课程"
-            className={cn(
-              "order-3 flex flex-col lg:col-start-1",
-              courses.length <= 3 && "lg:self-start",
-              !showSchedule && "lg:row-start-1"
-            )}
-            extra={
-              <Link
-                href="/dashboard/courses"
-                className="flex items-center gap-1 text-[13px] text-muted-foreground hover:text-(--nav-selected-text)"
-              >
-                全部课程
-                <ChevronRight className="size-4" />
-              </Link>
-            }
-          >
-            {courses.length ? (
-              <div className="grid grid-cols-2 gap-x-3 gap-y-4 md:grid-cols-3 md:gap-x-4">
-                {courses.map((c) => (
-                  <button
-                    type="button"
-                    key={c.id}
-                    onClick={() => setCourse(c)}
-                    className={cn(
-                      interactive,
-                      "group flex min-w-0 cursor-pointer flex-col rounded-md text-left"
-                    )}
-                  >
-                    <CourseCover
-                      source={c.coverUrl}
-                      className="aspect-[2/1] max-h-32 w-full bg-muted text-muted-foreground md:aspect-[5/2]"
-                    />
-                    <span className="mt-2 block w-full">
-                      <strong
-                        title={c.title}
-                        className="block truncate font-medium group-hover:text-(--nav-selected-text)"
-                      >
-                        {c.title}
-                      </strong>
-                      <span className="mt-1 block text-xs text-muted-foreground tabular-nums">
-                        {c.standalone ? "互动课件" : c.lessonCount + " 节"} ·{" "}
-                        <span className="hidden xl:inline">
-                          {formatCourseStats(c)}
-                        </span>
-                        <span className="xl:hidden">
-                          {c.learnerCount} 人报名
-                        </span>
-                      </span>
-                    </span>
-                  </button>
-                ))}
-              </div>
-            ) : (
-              <Empty icon={BookOpen}>暂无已发布课程</Empty>
-            )}
-          </Block>
-        )}
-        {(tasks.length > 0 || showEvents) && (
-          <div
-            className={cn(
-              "contents lg:order-4 lg:flex lg:flex-col lg:gap-4",
-              showSchedule && showCourses && "lg:col-start-2",
-              (!showCourses || !showSchedule) && "lg:col-span-full"
-            )}
-          >
-            {tasks.length > 0 && (
-              <Block title="待办事项" className="order-1 pb-3 md:pb-3">
-                <div className="divide-y">
-                  {tasks.map(([key, [label, path, Icon]]) => (
-                    <Link
-                      href={"/dashboard/" + path}
-                      key={key}
-                      className={cn(
-                        interactive,
-                        "flex min-h-11 items-center gap-3"
-                      )}
-                    >
-                      <span className="text-muted-foreground">
-                        <Icon className="size-[18px]" />
-                      </span>
-                      {label}
-                      <strong
-                        className={cn(
-                          "ml-auto text-base tabular-nums",
-                          !totals[key]
-                            ? "text-muted-foreground"
-                            : key === "closing"
-                              ? "text-(--warning-foreground)"
-                              : "text-(--nav-selected-text)"
-                        )}
-                      >
-                        {totals[key]}
-                      </strong>
-                      <ChevronRight className="size-4 text-muted-foreground" />
-                    </Link>
-                  ))}
-                </div>
-              </Block>
-            )}
-            {showEvents && (
+        {(showSchedule || showCourses) && (
+          <div className="contents @3xl:grid @3xl:min-w-0 @3xl:gap-4">
+            {showSchedule && (
               <Block
-                title="最近动态"
-                className="order-5 flex flex-1 flex-col pb-3 md:pb-3"
+                title="近期安排"
+                extra={
+                  <span className="flex items-center gap-1.5 text-xs text-muted-foreground">
+                    <CalendarDays className="size-3.5" />
+                    {format(new Date(), "M 月 d 日  EEEE", { locale: zhCN })}
+                  </span>
+                }
               >
-                {events.length ? (
-                  events.map((event, i) => (
-                    <div
-                      key={i}
-                      className="flex min-h-11 items-center gap-2 py-1.5"
-                    >
-                      <ActivityIcon kind={event.kind} />
-                      <div className="flex min-w-0 flex-1 flex-wrap items-center justify-between gap-1 text-[13px]">
-                        <span className="wrap-anywhere">
-                          {event.name || "学员"}{" "}
-                          <span className="text-muted-foreground">
-                            {eventStyles[event.kind].verb}
-                          </span>
-                          《{event.title}》
-                        </span>
-                        <time
-                          dateTime={event.at}
-                          className="text-xs text-muted-foreground"
-                        >
-                          {eventTime(event.at)}
-                        </time>
-                      </div>
-                    </div>
-                  ))
+                {schedule.length ? (
+                  <div className="@container">
+                    {schedule.map((row) => (
+                      <ScheduleRow
+                        key={row.kind + row.id}
+                        row={row}
+                        results={results}
+                        open={() => setItem(row)}
+                      />
+                    ))}
+                  </div>
                 ) : (
-                  <Empty icon={Clock3}>暂无学习动态</Empty>
+                  <Empty>暂无近期安排</Empty>
                 )}
               </Block>
             )}
+            {showCourses && (
+              <RecentCourses courses={courses} open={setCourse} />
+            )}
           </div>
         )}
+        <div className="contents @3xl:grid @3xl:min-w-0 @3xl:gap-4">
+          {actions.length > 0 && (
+            <Block title="快捷操作">
+              <nav
+                aria-label="快捷操作"
+                className={cn(
+                  "grid grid-cols-4 gap-1 border-t p-2",
+                  actions.length < 4 && "flex flex-wrap"
+                )}
+              >
+                {actions.map(([label, path, Icon]) => (
+                  <Link
+                    key={path}
+                    href={"/dashboard/" + path}
+                    className={cn(
+                      interactive,
+                      "flex min-h-11 flex-col items-center justify-center gap-2 rounded-[4px] py-3 text-xs hover:text-(--nav-selected-text) @5xl:text-[13px]",
+                      actions.length < 4 && "flex-row px-3"
+                    )}
+                  >
+                    <Icon
+                      className="size-[19px] text-(--menu-icon)"
+                      strokeWidth={1.7}
+                    />
+                    {label}
+                  </Link>
+                ))}
+              </nav>
+            </Block>
+          )}
+          {tasks.length > 0 && (
+            <Block title="待办事项" className="order-first @3xl:order-none">
+              {tasks.map(([key, [label, path, Icon]]) => (
+                <Link
+                  key={key}
+                  href={"/dashboard/" + path}
+                  className={cn(
+                    interactive,
+                    "flex min-h-12 items-center gap-2.5 border-t px-4 text-[13px] xl:px-5"
+                  )}
+                >
+                  <Icon className="size-4 text-(--menu-icon)" />
+                  {label}
+                  <strong
+                    className={cn(
+                      "ml-auto text-lg font-semibold",
+                      !totals[key]
+                        ? "text-muted-foreground"
+                        : key === "closing"
+                          ? "text-(--warning-foreground)"
+                          : "text-(--nav-selected-text)"
+                    )}
+                  >
+                    {totals[key]}
+                  </strong>
+                  <ChevronRight className="size-4 text-muted-foreground" />
+                </Link>
+              ))}
+            </Block>
+          )}
+          {showEvents && (
+            <Block title="最近动态">
+              {events.length ? (
+                events.map((event, i) => (
+                  <div
+                    key={i}
+                    className="flex min-h-[52px] items-start gap-2.5 border-t px-4 py-3.5 text-[13px] xl:px-5"
+                  >
+                    <ActivityIcon kind={event.kind} />
+                    <span className="min-w-0 flex-1 wrap-anywhere">
+                      <span className="font-medium">
+                        {event.name || "学员"}
+                      </span>{" "}
+                      <span className="text-muted-foreground">
+                        {eventStyles[event.kind].verb}
+                      </span>
+                      《{event.title}》
+                    </span>
+                    <time
+                      className="shrink-0 text-xs leading-5 text-muted-foreground"
+                      dateTime={event.at}
+                    >
+                      {eventTime(event.at)}
+                    </time>
+                  </div>
+                ))
+              ) : (
+                <Empty>暂无学习动态</Empty>
+              )}
+            </Block>
+          )}
+        </div>
       </div>
       {item?.kind === "practice" && (
         <Roster

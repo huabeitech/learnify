@@ -167,7 +167,8 @@
 }
 
 /* The mobile sheet renders outside the workspace. */
-.tenant-navigation {
+.tenant-navigation,
+.tenant-workbench {
   --nav-selected-text: #007756;
   --nav-selected-bg: #e6f6ef;
   --menu-marker: #009a69;
@@ -175,7 +176,8 @@
   --menu-icon: #61768a;
 }
 
-.dark .tenant-navigation {
+.dark .tenant-navigation,
+.dark .tenant-workbench {
   --nav-selected-text: #73e1bc;
   --nav-selected-bg: #143b32;
   --menu-marker: #39c898;
