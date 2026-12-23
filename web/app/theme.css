@@ -147,3 +147,38 @@
   --nav-selected-text: #9cbcff;
   --nav-selected-bg: #213353;
 }
+
+.tenant-workspace {
+  --workspace-width: 214px;
+  --page-background: #f5f7f8;
+  --border: #e1e6e9;
+}
+
+@media (max-width: 1320px) {
+  .tenant-workspace {
+    --workspace-width: 190px;
+  }
+}
+
+@media (min-width: 1600px) {
+  .tenant-workspace {
+    --workspace-width: 226px;
+  }
+}
+
+/* The mobile sheet renders outside the workspace. */
+.tenant-navigation {
+  --nav-selected-text: #007756;
+  --nav-selected-bg: #e6f6ef;
+  --menu-marker: #009a69;
+  --menu-text: #344a5f;
+  --menu-icon: #61768a;
+}
+
+.dark .tenant-navigation {
+  --nav-selected-text: #73e1bc;
+  --nav-selected-bg: #143b32;
+  --menu-marker: #39c898;
+  --menu-text: #d9e1e8;
+  --menu-icon: #a1b2c2;
+}

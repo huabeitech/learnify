@@ -2,7 +2,7 @@
 import { createContext, useContext, useState, type ReactNode } from "react"
 import { usePathname, useRouter } from "next/navigation"
 import { Building2, Users, BookOpen, ClipboardList, Plus } from "lucide-react"
-import { WorkspaceShell } from "@/components/nav-main"
+import { AdminNavigation } from "@/components/nav-main"
 import { AccountMenu } from "@/components/nav-user"
 import { WorkspaceTabs } from "@/components/dashboard/tab-workspace"
 import { WorkspacePage } from "@/components/dashboard/workspace-page"
@@ -21,12 +21,12 @@ const sections = [
   { href: "/admin/organizations", title: "单位管理" },
   { href: "/admin/users", title: "用户管理" },
   { href: "/admin/logs", title: "操作日志" },
-].map((item) => ({ title: item.title, items: [item], showSidebar: false }))
+]
 const unit = /^\/admin\/organizations\/([1-9]\d*)$/
 function title(path: string) {
   if (path === "/admin/profile") return "个人资料"
   if (unit.test(path)) return "单位详情 #" + path.split("/").pop()
-  return sections.find((section) => section.items[0].href === path)?.title
+  return sections.find((section) => section.href === path)?.title
 }
 
 function AdminLogin({ layout }: { layout: "path" | "library" | "campus" }) {
@@ -93,9 +93,7 @@ function Workspace({ path, children }: { path: string; children: ReactNode }) {
     <AdminContext.Provider
       value={{ user, open: (url) => router.push(url), edit: setEdit, revision }}
     >
-      <WorkspaceShell
-        home="/admin"
-        homeLabel="平台管理后台"
+      <AdminNavigation
         sections={sections}
         menuPath={unit.test(path) ? "/admin/organizations" : path}
         account={
@@ -117,7 +115,7 @@ function Workspace({ path, children }: { path: string; children: ReactNode }) {
         >
           {children}
         </WorkspaceTabs>
-      </WorkspaceShell>
+      </AdminNavigation>
       {edit && (
         <Editor
           edit={edit}

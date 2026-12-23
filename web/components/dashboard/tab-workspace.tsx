@@ -30,7 +30,7 @@ import {
 } from "@/lib/dashboard-menu"
 import type { CurrentUser } from "@/lib/profile"
 
-function dashboardTitle(path: string, profile: CurrentUser) {
+export function dashboardTitle(path: string, profile: CurrentUser) {
   if (path === "/dashboard/profile") return "个人资料"
   const edit = /^\/dashboard\/exams\/papers\/([1-9]\d*)\/edit$/.exec(path)
   const page = dashboardPages.find(
@@ -66,18 +66,25 @@ export function TabWorkspace({
     "learnify.dashboard.tabs." +
     JSON.stringify([profile.organizationName, profile.id ?? profile.username])
   return (
-    <WorkspaceTabs home={dashboardHome.href} storageKey={key} title={title}>
+    <WorkspaceTabs
+      underline
+      home={dashboardHome.href}
+      storageKey={key}
+      title={title}
+    >
       {children}
     </WorkspaceTabs>
   )
 }
 
 export function WorkspaceTabs({
+  underline = false,
   home,
   storageKey: key,
   title,
   children,
 }: {
+  underline?: boolean
   home: string
   storageKey: string
   title: (path: string) => string | undefined
@@ -221,30 +228,56 @@ export function WorkspaceTabs({
       {allowed && (
         <nav
           aria-label="已打开页面"
-          className="flex shrink-0 items-center gap-2 border-b bg-background px-3 py-1 md:px-4"
+          className={cn(
+            "flex shrink-0 items-center gap-2 border-b bg-background px-3 md:px-4",
+            underline ? "tenant-navigation h-11" : "py-1"
+          )}
         >
-          <div className="flex min-w-0 flex-1 gap-1.5 overflow-x-auto">
+          <div
+            className={cn(
+              "flex min-w-0 flex-1 overflow-x-auto",
+              underline ? "no-scrollbar h-full gap-6" : "gap-1.5"
+            )}
+          >
             {visible.map((t) => (
               <ContextMenu.Root key={t.path}>
                 <ContextMenu.Trigger
                   className={cn(
-                    "flex shrink-0 items-center rounded-sm border transition-colors motion-reduce:transition-none",
-                    t.path === pathname
-                      ? "border-(--nav-selected-text)/30 bg-(--nav-selected-bg) font-medium text-(--nav-selected-text)"
-                      : "border-border bg-background text-muted-foreground hover:bg-muted hover:text-foreground"
+                    "flex shrink-0 items-center transition-colors motion-reduce:transition-none",
+                    underline
+                      ? [
+                          "relative after:absolute after:-right-3 after:h-3.5 after:border-r last:after:hidden",
+                          t.path === pathname
+                            ? "font-semibold text-(--nav-selected-text) shadow-[inset_0_-2px_var(--nav-selected-text)]"
+                            : "text-muted-foreground hover:text-foreground",
+                        ]
+                      : [
+                          "rounded-sm border",
+                          t.path === pathname
+                            ? "border-(--nav-selected-text)/30 bg-(--nav-selected-bg) font-medium text-(--nav-selected-text)"
+                            : "border-border bg-background text-muted-foreground hover:bg-muted hover:text-foreground",
+                        ]
                   )}
                 >
                   <Link
                     ref={t.path === pathname ? activeLink : undefined}
                     aria-current={t.path === pathname ? "page" : undefined}
-                    className="py-[5px] pr-1.5 pl-2.5 text-sm focus-visible:outline-offset-[-2px]"
+                    className={cn(
+                      "text-sm focus-visible:outline-offset-[-2px]",
+                      underline
+                        ? "flex h-full items-center pr-1"
+                        : "py-[5px] pr-1.5 pl-2.5"
+                    )}
                     href={t.href}
                   >
                     {title(t.path)}
                   </Link>
                   <button
                     aria-label={"关闭" + title(t.path)}
-                    className="mr-1 rounded-sm p-1 hover:bg-foreground/10"
+                    className={cn(
+                      "rounded-sm p-1 hover:bg-foreground/10",
+                      !underline && "mr-1"
+                    )}
                     onClick={() => close([t.path])}
                   >
                     <X size={14} />

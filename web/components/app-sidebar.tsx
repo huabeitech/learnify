@@ -1,5 +1,9 @@
 "use client"
 
+import Image from "next/image"
+import { BrandLogo } from "@/components/brand-logo"
+import { cn } from "@/lib/utils"
+import { dashboardHome } from "@/lib/dashboard-menu"
 import Link from "next/link"
 import {
   BookOpenIcon,
@@ -7,12 +11,15 @@ import {
   UserRoundCheckIcon,
   ClipboardListIcon,
   HistoryIcon,
+  FileClockIcon,
+  type LucideIcon,
   ClipboardPenLineIcon,
   FilesIcon,
   FileUpIcon,
   ListChecksIcon,
-  ListIndentDecreaseIcon,
-  ListIndentIncreaseIcon,
+  LayoutDashboardIcon,
+  GraduationCapIcon,
+  XIcon,
   NetworkIcon,
   ShieldCheckIcon,
   TagsIcon,
@@ -23,89 +30,150 @@ import {
   Sidebar,
   SidebarContent,
   SidebarFooter,
-  SidebarGroup,
+  SidebarHeader,
   SidebarMenu,
   SidebarMenuButton,
   SidebarMenuItem,
   useSidebar,
 } from "@/components/ui/sidebar"
 
-const icons = new Map([
-  ["课程列表", BookOpenIcon],
-  ["AI 课件", PanelsTopLeftIcon],
-  ["课程指派", UserRoundCheckIcon],
-  ["学习记录", HistoryIcon],
-  ["考试记录", HistoryIcon],
-  ["考试管理", ClipboardListIcon],
-  ["题库管理", ListChecksIcon],
-  ["知识点", TagsIcon],
-  ["试卷管理", FilesIcon],
-  ["试卷导入", FileUpIcon],
-  ["练习管理", ClipboardPenLineIcon],
-  ["组织架构", NetworkIcon],
-  ["权限管理", ShieldCheckIcon],
-])
+const icons: Record<string, LucideIcon> = {
+  首页: LayoutDashboardIcon,
+  学员端: GraduationCapIcon,
+  课程列表: BookOpenIcon,
+  "AI 课件": PanelsTopLeftIcon,
+  课程指派: UserRoundCheckIcon,
+  学习记录: HistoryIcon,
+  考试记录: FileClockIcon,
+  考试管理: ClipboardListIcon,
+  题库管理: ListChecksIcon,
+  知识点: TagsIcon,
+  试卷管理: FilesIcon,
+  试卷导入: FileUpIcon,
+  练习管理: ClipboardPenLineIcon,
+  组织架构: NetworkIcon,
+  权限管理: ShieldCheckIcon,
+}
+
+type MenuItem = { href: string; title: string; sidebarTitle?: string }
+
+function NavigationItem({
+  item,
+  active = false,
+  external = false,
+}: {
+  item: MenuItem
+  active?: boolean
+  external?: boolean
+}) {
+  const { setOpenMobile } = useSidebar()
+  const label = item.sidebarTitle ?? item.title
+  const Icon = icons[label]
+  return (
+    <SidebarMenuItem>
+      <SidebarMenuButton
+        isActive={active}
+        tooltip={label}
+        className={cn(
+          "relative h-11 gap-3 rounded-[4px] px-[13px] text-(--menu-text) hover:bg-muted hover:text-foreground min-[901px]:h-10 [&_svg]:size-[18px]",
+          "group-data-[collapsible=icon]:h-10! group-data-[collapsible=icon]:w-full! group-data-[collapsible=icon]:justify-center",
+          "data-active:bg-(--nav-selected-bg) data-active:font-semibold data-active:text-(--nav-selected-text) data-active:hover:bg-(--nav-selected-bg) data-active:hover:text-(--nav-selected-text)",
+          active &&
+            "before:absolute before:left-0 before:h-[18px] before:w-[3px] before:rounded-r-xs before:bg-(--menu-marker)"
+        )}
+        render={
+          <Link
+            href={item.href}
+            aria-current={active ? "page" : undefined}
+            aria-label={label}
+            target={external ? "_blank" : undefined}
+            rel={external ? "noopener noreferrer" : undefined}
+          />
+        }
+        onClick={() => setOpenMobile(false)}
+      >
+        {Icon && (
+          <Icon
+            strokeWidth={active ? 2 : 1.75}
+            className={active ? "" : "text-(--menu-icon)"}
+          />
+        )}
+        <span className="group-data-[collapsible=icon]:hidden">{label}</span>
+      </SidebarMenuButton>
+    </SidebarMenuItem>
+  )
+}
 
 export function AppSidebar({
-  items,
+  sections,
   pathname,
 }: {
-  items: { href: string; title: string; sidebarTitle?: string }[]
+  sections: { title: string; items: MenuItem[] }[]
   pathname: string
 }) {
-  const { open, setOpen, setOpenMobile } = useSidebar()
-
-  const ToggleIcon = open ? ListIndentDecreaseIcon : ListIndentIncreaseIcon
-
+  const { setOpenMobile, isMobile } = useSidebar()
   return (
-    <Sidebar
-      collapsible="icon"
-      className="top-(--dashboard-header-height) h-[calc(100svh-var(--dashboard-header-height))] border-sidebar-border bg-sidebar"
-    >
-      <SidebarContent>
-        <SidebarGroup className="px-3 py-3 group-data-[collapsible=icon]:px-2">
-          <nav aria-label="二级菜单">
-            <SidebarMenu className="gap-1">
-              {items.map(({ href, title, sidebarTitle = title }) => {
-                const active = pathname === href
-                const Icon = icons.get(sidebarTitle)
-                return (
-                  <SidebarMenuItem key={href}>
-                    <SidebarMenuButton
-                      isActive={active}
-                      className="h-10 gap-2.5 px-3 text-sidebar-foreground group-data-[collapsible=icon]:size-auto! group-data-[collapsible=icon]:min-h-[50px] group-data-[collapsible=icon]:min-w-full group-data-[collapsible=icon]:flex-col group-data-[collapsible=icon]:justify-center group-data-[collapsible=icon]:gap-[3px] group-data-[collapsible=icon]:px-1! group-data-[collapsible=icon]:py-1.5! group-data-[collapsible=icon]:text-center group-data-[collapsible=icon]:text-xs hover:bg-[color:var(--nav-hover-bg)] hover:text-[color:var(--nav-selected-text)] data-active:bg-[color:var(--nav-selected-bg)] data-active:text-[color:var(--nav-selected-text)] data-active:hover:bg-[color:var(--nav-selected-bg)] data-active:hover:text-[color:var(--nav-selected-text)]"
-                      tooltip={sidebarTitle}
-                      render={
-                        <Link
-                          href={href}
-                          aria-current={active ? "page" : undefined}
-                        />
-                      }
-                      onClick={() => setOpenMobile(false)}
-                    >
-                      {Icon && <Icon />}
-                      <span className="max-w-full leading-4">
-                        {sidebarTitle}
-                      </span>
-                    </SidebarMenuButton>
-                  </SidebarMenuItem>
-                )
-              })}
-            </SidebarMenu>
-          </nav>
-        </SidebarGroup>
-      </SidebarContent>
-      <SidebarFooter className="hidden px-3 pb-3 group-data-[collapsible=icon]:px-2 md:flex">
-        <Button
-          variant="ghost"
-          type="button"
-          aria-label={open ? "收起侧栏" : "展开侧栏"}
-          aria-expanded={open}
-          className="h-11 w-full text-sidebar-foreground hover:bg-sidebar-accent hover:text-sidebar-foreground aria-expanded:bg-transparent aria-expanded:hover:bg-sidebar-accent dark:hover:bg-sidebar-accent"
-          onClick={() => setOpen(!open)}
+    <Sidebar collapsible="icon" className="border-border">
+      <SidebarHeader className="tenant-navigation h-[60px] shrink-0 flex-row items-center justify-between border-b px-5 group-data-[collapsible=icon]:justify-center group-data-[collapsible=icon]:px-0">
+        <Link
+          href={dashboardHome.href}
+          aria-label="青禾学院首页"
+          className="flex h-11 items-center"
+          onClick={() => setOpenMobile(false)}
         >
-          <ToggleIcon className="size-[18px]" />
-        </Button>
+          <BrandLogo
+            decorative
+            className="group-data-[collapsible=icon]:hidden"
+          />
+          <Image
+            src="/brand/logo.svg"
+            alt=""
+            width={32}
+            height={32}
+            className="hidden group-data-[collapsible=icon]:block"
+          />
+        </Link>
+        {isMobile && (
+          <Button
+            variant="ghost"
+            size="icon"
+            className="size-11"
+            aria-label="收起侧栏"
+            onClick={() => setOpenMobile(false)}
+          >
+            <XIcon />
+          </Button>
+        )}
+      </SidebarHeader>
+      <SidebarContent className="tenant-navigation overscroll-contain px-3 py-3.5 group-data-[collapsible=icon]:overflow-y-auto group-data-[collapsible=icon]:px-2.5">
+        <nav aria-label="管理菜单" className="space-y-2.5">
+          <SidebarMenu>
+            <NavigationItem
+              item={dashboardHome}
+              active={pathname === dashboardHome.href}
+            />
+          </SidebarMenu>
+          {sections.map((section) => (
+            <SidebarMenu
+              key={section.title}
+              aria-label={section.title}
+              className="gap-0.5 border-t pt-2.5"
+            >
+              {section.items.map((item) => (
+                <NavigationItem
+                  key={item.href}
+                  item={item}
+                  active={pathname === item.href}
+                />
+              ))}
+            </SidebarMenu>
+          ))}
+        </nav>
+      </SidebarContent>
+      <SidebarFooter className="tenant-navigation shrink-0 border-t px-3 py-[9px] group-data-[collapsible=icon]:px-2.5">
+        <SidebarMenu>
+          <NavigationItem item={{ title: "学员端", href: "/learn" }} external />
+        </SidebarMenu>
       </SidebarFooter>
     </Sidebar>
   )

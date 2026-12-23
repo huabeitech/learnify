@@ -54,6 +54,7 @@ function useSidebar() {
 }
 
 function SidebarProvider({
+  mobileMaxWidth,
   defaultOpen = true,
   open: openProp,
   onOpenChange: setOpenProp,
@@ -62,11 +63,12 @@ function SidebarProvider({
   children,
   ...props
 }: React.ComponentProps<"div"> & {
+  mobileMaxWidth?: number
   defaultOpen?: boolean
   open?: boolean
   onOpenChange?: (open: boolean) => void
 }) {
-  const isMobile = useIsMobile()
+  const isMobile = useIsMobile(mobileMaxWidth)
   const [openMobile, setOpenMobile] = React.useState(false)
 
   // This is the internal state of the sidebar.
