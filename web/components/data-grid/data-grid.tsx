@@ -174,7 +174,7 @@ export function DataGrid<T extends RowData>({
       {list.error ? (
         <ReadError error={list.error} retry={list.reload} />
       ) : (
-        <div className="flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden rounded-b-[5px]">
+        <div className="flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden rounded-b-md">
           <TablecnGrid
             {...grid}
             onClick={

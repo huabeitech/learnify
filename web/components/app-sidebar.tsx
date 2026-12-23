@@ -114,7 +114,7 @@ export function AppSidebar({
   const { setOpenMobile, isMobile } = useSidebar()
   return (
     <Sidebar collapsible="icon" className="border-border">
-      <SidebarHeader className="tenant-navigation h-[60px] shrink-0 flex-row items-center justify-between border-b px-5 group-data-[collapsible=icon]:justify-center group-data-[collapsible=icon]:px-0">
+      <SidebarHeader className="h-[60px] shrink-0 flex-row items-center justify-between border-b px-5 group-data-[collapsible=icon]:justify-center group-data-[collapsible=icon]:px-0">
         <Link
           href={dashboardHome.href}
           aria-label="青禾学院首页"
@@ -145,7 +145,7 @@ export function AppSidebar({
           </Button>
         )}
       </SidebarHeader>
-      <SidebarContent className="tenant-navigation overscroll-contain px-3 py-3.5 group-data-[collapsible=icon]:overflow-y-auto group-data-[collapsible=icon]:px-2.5">
+      <SidebarContent className="overscroll-contain px-3 py-3.5 group-data-[collapsible=icon]:overflow-y-auto group-data-[collapsible=icon]:px-2.5">
         <nav aria-label="管理菜单" className="space-y-2.5">
           <SidebarMenu>
             <NavigationItem
@@ -170,7 +170,7 @@ export function AppSidebar({
           ))}
         </nav>
       </SidebarContent>
-      <SidebarFooter className="tenant-navigation shrink-0 border-t px-3 py-[9px] group-data-[collapsible=icon]:px-2.5">
+      <SidebarFooter className="shrink-0 border-t px-3 py-[9px] group-data-[collapsible=icon]:px-2.5">
         <SidebarMenu>
           <NavigationItem item={{ title: "学员端", href: "/learn" }} external />
         </SidebarMenu>

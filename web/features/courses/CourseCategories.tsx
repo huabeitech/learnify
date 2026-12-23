@@ -1,41 +1,25 @@
 "use client"
 
-import { toast } from "@/components/ui/toast"
-import { dialog } from "@/components/dialog"
-import { Fragment, useState, type Ref } from "react"
-import { Ellipsis, Folder, LayoutGrid, Plus } from "lucide-react"
-import { z } from "zod"
-
-import { Button } from "@/components/ui/button"
 import {
-  DropdownMenu,
-  DropdownMenuContent,
+  CategoryList,
+  CategoryRow,
+  CategoryDialog,
+  CategoryOptions,
+  DeleteCategoryItem,
+} from "@/components/dashboard/category-list"
+import { toast } from "@/components/ui/toast"
+import { useState, type Ref } from "react"
+
+import {
   DropdownMenuGroup,
   DropdownMenuItem,
   DropdownMenuSeparator,
-  DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu"
 import { ScrollArea } from "@/components/ui/scroll-area"
-import {
-  Select,
-  SelectContent,
-  SelectGroup,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@/components/ui/select"
-import { Separator } from "@/components/ui/separator"
+import { Select, SelectTrigger, SelectValue } from "@/components/ui/select"
 import { write } from "@/features/exams/api"
 import { useAction } from "@/features/exams/shared"
-import {
-  ActionDialog,
-  Loading,
-  ReadError,
-  TextField,
-} from "@/features/people/shared"
 import type { useResource } from "@/hooks/use-dashboard-paged-list"
-import { requiredText } from "@/lib/account-validation"
-import { cn } from "@/lib/utils"
 import {
   courseCategoriesURL,
   type CourseCategory,
@@ -78,16 +62,7 @@ export function CourseCategorySelect({
               "请选择分类")}
         </SelectValue>
       </SelectTrigger>
-      <SelectContent>
-        <SelectGroup>
-          <SelectItem value="0">未分类</SelectItem>
-          {categories.map(({ id, name }) => (
-            <SelectItem key={id} value={String(id)}>
-              {name}
-            </SelectItem>
-          ))}
-        </SelectGroup>
-      </SelectContent>
+      <CategoryOptions categories={categories} />
     </Select>
   )
 }
@@ -133,124 +108,75 @@ export function CourseCategorySidebar({
 
   return (
     <ScrollArea className="h-full min-w-0">
-      <aside aria-label="课程分类" className="grid gap-1 p-3">
-        <div className="mb-2 flex items-center justify-between px-2">
-          <h2 className="font-semibold">课程分类</h2>
-          <Button
-            variant="ghost"
-            size="icon-sm"
-            aria-label="新建分类"
-            title="新建分类"
-            onClick={() => setEditing(null)}
-          >
-            <Plus />
-          </Button>
-        </div>
-        {resource.error && <ReadError error={resource.error} retry={reload} />}
-        {!data && resource.loading && <Loading />}
+      <CategoryList
+        title="课程分类"
+        resource={resource}
+        onCreate={() => setEditing(null)}
+      >
         {rows.map((row) => {
           const category = "category" in row ? row.category : undefined
           const active = selected === row.id
           const previous = "previous" in row ? row.previous : undefined
           const next = "next" in row ? row.next : undefined
-          const Icon = row.id === null ? LayoutGrid : Folder
           return (
-            <Fragment key={row.id ?? "all"}>
-              <div
-                className={cn(
-                  "flex min-w-0 items-center rounded-md hover:bg-muted",
-                  active &&
-                    "bg-muted font-medium text-foreground hover:bg-muted"
-                )}
-              >
-                <button
-                  type="button"
-                  title={row.name}
-                  aria-pressed={active}
-                  onClick={() => onSelect(row.id)}
-                  className="flex min-w-0 flex-1 items-center gap-2 rounded-md px-2 py-2 text-left text-sm"
-                >
-                  <Icon className="size-4 shrink-0" />
-                  <span className="truncate">{row.name}</span>
-                  <span className="ml-auto tabular-nums">{row.count}</span>
-                </button>
-                {category && active && (
-                  <DropdownMenu>
-                    <DropdownMenuTrigger
-                      render={<Button variant="ghost" size="icon-sm" />}
-                      aria-label={row.name + "的分类操作"}
+            <CategoryRow
+              key={row.id ?? "all"}
+              row={row}
+              active={active}
+              onSelect={onSelect}
+              divider={row.id === 0 && categories.length > 0}
+              className={active ? "font-medium" : undefined}
+            >
+              {category && (
+                <>
+                  <DropdownMenuGroup>
+                    <DropdownMenuItem onClick={() => setEditing(category)}>
+                      重命名
+                    </DropdownMenuItem>
+                    <DropdownMenuItem
+                      disabled={!previous || busy || resource.loading}
+                      onClick={() =>
+                        previous && move(category, previous, "before")
+                      }
                     >
-                      <Ellipsis />
-                    </DropdownMenuTrigger>
-                    <DropdownMenuContent align="end">
-                      <DropdownMenuGroup>
-                        <DropdownMenuItem onClick={() => setEditing(category)}>
-                          重命名
-                        </DropdownMenuItem>
-                        <DropdownMenuItem
-                          disabled={!previous || busy || resource.loading}
-                          onClick={() =>
-                            previous && move(category, previous, "before")
-                          }
-                        >
-                          上移
-                        </DropdownMenuItem>
-                        <DropdownMenuItem
-                          disabled={!next || busy || resource.loading}
-                          onClick={() => next && move(category, next, "after")}
-                        >
-                          下移
-                        </DropdownMenuItem>
-                      </DropdownMenuGroup>
-                      <DropdownMenuSeparator />
-                      <DropdownMenuGroup>
-                        <DropdownMenuItem
-                          variant="destructive"
-                          onClick={() =>
-                            void dialog.confirm({
-                              type: "danger",
-                              title: "删除分类？",
-                              content: `将删除分类「${category.name}」。请先移出分类下的所有课程。`,
-                              confirmText: "删除分类",
-                              loadingText: "正在删除…",
-                              onConfirm: async () => {
-                                await write(
-                                  `${courseCategoriesURL}/${category.id}`,
-                                  undefined,
-                                  "delete"
-                                )
-                                if (selected === category.id) onSelect(null)
-                                reload()
-                                toast.add({
-                                  type: "success",
-                                  title: "分类已删除",
-                                })
-                              },
-                            })
-                          }
-                        >
-                          删除分类
-                        </DropdownMenuItem>
-                      </DropdownMenuGroup>
-                    </DropdownMenuContent>
-                  </DropdownMenu>
-                )}
-              </div>
-              {row.id === 0 && categories.length > 0 && (
-                <div className="mx-2 my-1">
-                  <Separator aria-hidden="true" />
-                </div>
+                      上移
+                    </DropdownMenuItem>
+                    <DropdownMenuItem
+                      disabled={!next || busy || resource.loading}
+                      onClick={() => next && move(category, next, "after")}
+                    >
+                      下移
+                    </DropdownMenuItem>
+                  </DropdownMenuGroup>
+                  <DropdownMenuSeparator />
+                  <DropdownMenuGroup>
+                    <DeleteCategoryItem
+                      content={`将删除分类「${category.name}」。请先移出分类下的所有课程。`}
+                      onConfirm={async () => {
+                        await write(
+                          `${courseCategoriesURL}/${category.id}`,
+                          undefined,
+                          "delete"
+                        )
+                        if (selected === category.id) onSelect(null)
+                        reload()
+                        toast.add({
+                          type: "success",
+                          title: "分类已删除",
+                        })
+                      }}
+                    />
+                  </DropdownMenuGroup>
+                </>
               )}
-            </Fragment>
+            </CategoryRow>
           )
         })}
-      </aside>
+      </CategoryList>
       {editing !== undefined && (
-        <ActionDialog
-          title={editing ? "重命名分类" : "新建分类"}
-          submit={editing ? "保存" : "创建"}
+        <CategoryDialog
+          category={editing}
           close={() => setEditing(undefined)}
-          schema={z.object({ name: requiredText("请输入分类名称") })}
           action={async (form) => {
             await write(
               editing
@@ -261,15 +187,7 @@ export function CourseCategorySidebar({
             )
             reload()
           }}
-        >
-          <TextField
-            label="分类名称"
-            name="name"
-            defaultValue={editing?.name ?? ""}
-            autoFocus
-            required
-          />
-        </ActionDialog>
+        />
       )}
     </ScrollArea>
   )

@@ -16,16 +16,16 @@ colors:
     answer-feedback: "#F3F6FA"
     answer-feedback-foreground: "#535D6F"
   management:
-    light-primary: "oklch(0.488 0.243 264.376)"
-    dark-primary: "oklch(0.424 0.199 265.638)"
-    light-layout: "linear-gradient(136deg, #edf0ff99, #e7f6fa99), #fff"
+    light-primary: "#008360"
+    dark-primary: "#007957"
+    light-layout: "#f5f7f8"
     light-surface: "#FFFFFF"
-    light-accent-surface: "color-mix(in srgb, var(--sidebar-primary) 11%, var(--background))"
-    light-accent-text: "oklch(0.546 0.245 262.881)"
-    dark-layout: "linear-gradient(136deg, #181818, #121212)"
-    dark-surface: "oklch(0.145 0 0)"
-    dark-accent-surface: "color-mix(in srgb, var(--sidebar-primary) 24%, var(--background))"
-    dark-accent-text: "oklch(0.623 0.214 259.815)"
+    light-accent-surface: "#e6f6f0"
+    light-accent-text: "#007858"
+    dark-layout: "#111316"
+    dark-surface: "#1a1d21"
+    dark-accent-surface: "#143b32"
+    dark-accent-text: "#73e1bc"
 typography:
   web-page-title:
     fontSize: 24px
@@ -54,8 +54,8 @@ typography:
 rounded:
   web-navigation: 8px
   web-control: 8px
-  management-control: 8px
-  management-large: 8px
+  management-control: 4px
+  management-large: 5px
 spacing:
   xs: 4px
   sm: 8px
@@ -80,7 +80,7 @@ components:
   management-control-default:
     typography: "{typography.management-ui}"
     rounded: "{rounded.management-control}"
-    height: 32px
+    minHeight: 35px
 ---
 
 # Learnify 界面设计规范
@@ -100,10 +100,9 @@ Learnify 面向单位培训。学员需要快速找到任务、读懂内容并�
 
 ## Colors
 
-- 学员端和当前 Next.js dashboard 共用 [theme.css](web/app/theme.css)，由该文件集中定义 Learnify 的颜色与主题变量。主色采用蓝色：浅色 `oklch(0.488 0.243 264.376)`，深色 `oklch(0.424 0.199 265.638)`；中性色、边框、焦点、错误色和图表色使用统一的语义变量。品牌 Logo 作为图形资产单独保留。
-- 学员端和 dashboard 共用主题设置，均支持浅色、深色和跟随系统；账户菜单复用 `AccountThemeMenu`，通过根级 ThemeProvider 保存偏好，页面和浮层一起切换。学员端沿用渐变背景和浅蓝选中菜单。单位管理端工作区背景浅色为 #f5f7f8，深色为 #111316。导航在 `.tenant-navigation` 内使用绿色选中态，侧栏当前项有浅底和左侧标记，当前页签使用下划线。平台运营保留蓝色一级菜单选中态和独立边框页签。管理端按钮、输入框和选择框使用 6px 圆角，内容容器保留 8px。统计和快捷入口采用中性图标，颜色用于操作、进度和提醒。
-- 按钮、输入框和选中态使用语义变量，不在页面写固定绿色。主按钮用 `primary` / `primary-foreground`，悬停沿用组件透明度变体；个人中心导航使用 `nav-selected-bg` / `nav-selected-text` 表达选中态。新增状态按成功、提醒、错误和信息语义使用，并辅以文字或图标。
-- 新增或修改界面时检查实际背景上的文本对比度，普通文字至少 4.5:1，大字至少 3:1；保留键盘焦点环和禁用反馈。
+- 学员端、Dashboard 和 Admin 共用 [theme.css](web/app/theme.css) 中的语义变量。学员端沿用蓝色主色、渐变背景和浅蓝选中菜单。两个管理端共用绿色主色，具体样式见[管理端工作区](#管理端工作区)。品牌 Logo 作为图形资产单独保留。
+- 账户菜单复用 `AccountThemeMenu`，由根级 ThemeProvider 保存浅色、深色或跟随系统的偏好，页面和浮层一起切换。
+- 主按钮使用 `primary` 和 `primary-foreground`，管理端悬停色使用 `action-hover`。导航选中态使用 `nav-selected-bg` 和 `nav-selected-text`。统计和快捷入口采用中性图标，成功、提醒、错误和信息状态辅以文字或图标。
 
 - 练习提交后用成功色标出正确选项、`answer-incorrect` 标出误选项，并配文字标签。作答结果和解析在同一个浅底区块中呈现，使用 `answer-feedback` 底色与 `answer-feedback-foreground` 正文色。
 
@@ -163,6 +162,8 @@ web 使用 [PortalLayout](web/features/portal/layout.tsx) 提供页头、主内�
 
 ### 管理端工作区
 
+Dashboard 与 Admin 共用 [管理主题](web/app/theme.css)。工作区及挂载在页面外层的菜单、弹窗、选择器统一使用绿色主操作、浅色选中底和 4px 控件圆角，危险操作保留警示色。管理员登录表单沿用管理主题，登录模板保持共享。两端的工作区页签均高 44px，以底部绿线标识当前页。页面内的权限分配、个人资料、试卷导入通过 `.workspace-section-tabs` 共用分区页签样式。
+
 单位管理端与平台运营的常规列表共用 [DashboardPage](web/components/dashboard-page.tsx)、工具栏与分页容器。[DataGrid](web/components/data-grid/data-grid.tsx) 和 [DashboardListPage](web/components/dashboard/list/dashboard-list-page.tsx) 使用同一套 `.dashboard-list` 样式。列表外框为 1px 细边框、5px 圆角，表头浅底，行间以横线分隔。单行高 48px，多行按内容或虚拟表格行高设置。工具栏桌面内边距 16px，窄屏 12px，控件圆角 4px。列表主操作和选中态沿用绿色，危险操作保留警示色。宽表在列表内部横向滚动。
 
 单位管理端使用通高侧栏，首页、课程、考试、人员按权限分组，学员端入口固定在底部。侧栏默认宽 214px，901–1320px 时宽 190px，1600px 起宽 226px，收起后为 68px。视口宽度 ≤ 900px 时使用抽屉。顶栏高 60px，左侧为侧栏开关和当前页名称，右侧为单位和账户，低于 640px 隐藏单位名称。业务页签位于顶栏下方，高 44px。
@@ -210,7 +211,7 @@ web 使用 [PortalLayout](web/features/portal/layout.tsx) 提供页头、主内�
 
 ## Shapes
 
-学员端和 dashboard 的圆角最大为 `rounded-md`（8px），由 [theme.css](web/app/theme.css) 的 `--radius: 0.5rem` 定义。Tailwind 圆角档位集中在 [globals.css](web/app/globals.css)。
+[theme.css](web/app/theme.css) 定义各端的圆角，[globals.css](web/app/globals.css) 将其映射到 Tailwind 档位。管理端容器使用 `--radius`（5px），控件使用 `--control-radius`（4px）。下表为学员端的圆角档位。
 
 | 元素 | Tailwind 类 | 圆角 |
 | --- | --- | --- |

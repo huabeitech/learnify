@@ -63,24 +63,17 @@ export function PaperImport() {
   }
   const actions = { open, busy, retry }
   return (
-    <DashboardContent
-      surface
-      className="relative h-full overflow-auto p-0 md:p-0"
-    >
+    <DashboardContent className="workspace-surface relative h-full overflow-auto">
       <Tabs
         value={tab}
         onValueChange={setTab}
         className="h-full gap-0"
         hidden={!!detail}
       >
-        <div className="shrink-0 border-b px-4 py-3 md:px-6">
-          <TabsList variant="line" className="gap-6 px-0">
+        <div className="shrink-0 border-b px-3 md:px-5">
+          <TabsList variant="line" className="workspace-section-tabs">
             {["upload", "history"].map((v, i) => (
-              <TabsTrigger
-                className="flex-none text-base data-active:text-[var(--nav-selected-text)] data-active:after:bg-[var(--nav-selected-text)]"
-                key={v}
-                value={v}
-              >
+              <TabsTrigger key={v} value={v}>
                 {i ? "导入记录" : "导入"}
               </TabsTrigger>
             ))}
@@ -89,7 +82,7 @@ export function PaperImport() {
         <TabsContent
           keepMounted
           value="upload"
-          className="space-y-3 overflow-auto p-4 md:space-y-6 md:p-6"
+          className="space-y-3 overflow-auto p-3 md:space-y-4 md:p-5"
         >
           {!current.id ? (
             <ImportUpload active={uploading} onSubmit={current.setId} />
@@ -120,7 +113,7 @@ export function PaperImport() {
         </TabsContent>
         <TabsContent
           value="history"
-          className="min-h-0 overflow-auto p-4 md:p-6"
+          className="min-h-0 overflow-auto p-3 md:p-5"
         >
           <ImportHistory open={open} active={!detail && !review} />
         </TabsContent>
@@ -134,7 +127,7 @@ export function PaperImport() {
         </div>
       ) : (
         detail && (
-          <div className="p-4 md:p-6">
+          <div className="p-3 md:p-5">
             {record.error && (
               <p role="alert" className="mb-4 text-sm">
                 {record.error}

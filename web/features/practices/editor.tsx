@@ -652,12 +652,12 @@ export function PracticeEditor({
       {step === 0 && (
         <div className="workspace-canvas min-h-0 flex-1 overflow-y-auto p-3 md:p-4">
           <div className="mx-auto grid max-w-270 items-start gap-4 @min-[48rem]/dialog:grid-cols-2">
-            <Card className="min-w-0">
+            <Card>
               <CardHeader>
-                <CardTitle className="font-semibold">练习内容</CardTitle>
+                <CardTitle>练习内容</CardTitle>
               </CardHeader>
               <CardContent>
-                <FieldGroup className="gap-6">
+                <FieldGroup>
                   <Field data-invalid={!!errors.title}>
                     <FieldLabel className="gap-1" htmlFor="practice-title">
                       练习名称{requiredMark}
@@ -708,7 +708,7 @@ export function PracticeEditor({
               </CardContent>
             </Card>
             <div className="grid min-w-0 gap-4">
-              <Card className="min-w-0 px-(--card-spacing)">
+              <Card className="px-(--card-spacing)">
                 <FieldSet className="min-w-0">
                   <FieldLegend className="mb-4 font-semibold">
                     开放时间
@@ -750,7 +750,7 @@ export function PracticeEditor({
               </Card>
               <Card
                 id="practice-audience"
-                className="min-w-0 px-(--card-spacing)"
+                className="px-(--card-spacing)"
                 tabIndex={-1}
                 aria-describedby={errors.audience && "practice-audience-error"}
               >
@@ -946,7 +946,7 @@ export function PracticeEditor({
       {step === 2 && (
         <ScrollArea className="workspace-canvas [container-type:size] min-h-0 flex-1 border-t">
           <div className="mx-auto grid max-w-282 items-start gap-4 p-3 md:p-4 @min-[48rem]/dialog:grid-cols-[minmax(0,1fr)_minmax(14rem,27.22%)]">
-            <Card className="min-w-0 gap-0 py-0 ring-0 @min-[48rem]/dialog:min-h-[calc(100cqh-4rem)]">
+            <Card className="gap-0 py-0 @min-[48rem]/dialog:min-h-[calc(100cqh-4rem)]">
               <article aria-label="练习预览" className="@container">
                 <header className="flex flex-col gap-3 px-4 py-6 sm:px-8">
                   <div className="flex items-start justify-between gap-4">
@@ -1022,7 +1022,7 @@ export function PracticeEditor({
                 )}
               </article>
             </Card>
-            <Card className="min-w-0 gap-0 py-0 ring-0 [--card-spacing:--spacing(5)]">
+            <Card className="gap-0 py-0">
               <CardHeader className="py-5">
                 <h2 className="text-base font-semibold">练习设置</h2>
               </CardHeader>

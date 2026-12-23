@@ -3,16 +3,21 @@
     --panel-inset: 20px;
 
     & .workspace-canvas {
-      background: var(--workspace-canvas);
+      background: var(--page-background);
     }
 
+    & .workspace-surface,
     & .workspace-panel,
     & [data-dialog-layout] [data-slot="card"] {
       min-width: 0;
       border: 1px solid var(--border);
-      border-radius: 5px;
+      border-radius: var(--radius);
       background-color: var(--card);
       color: var(--card-foreground);
+    }
+
+    & .workspace-panel,
+    & [data-dialog-layout] [data-slot="card"] {
       font-size: 13px;
       line-height: 20px;
     }
@@ -83,6 +88,44 @@
       }
     }
 
+    & .workspace-section-tabs {
+      width: 100%;
+      height: 46px;
+      justify-content: flex-start;
+      gap: 24px;
+      padding: 0;
+
+      & [data-slot="tabs-trigger"] {
+        flex: none;
+        height: 100%;
+        padding-inline: 0;
+        border: 0;
+        color: var(--muted-foreground);
+        font-weight: 500;
+        &::after {
+          bottom: -1px;
+          background-color: var(--menu-marker);
+        }
+        &:hover,
+        &[data-active] {
+          color: var(--nav-selected-text);
+        }
+        &[data-active] {
+          font-weight: 600;
+        }
+      }
+    }
+
+    & .dashboard-list-side button[aria-pressed] {
+      font-size: 13px;
+      min-height: 36px;
+      &[aria-pressed="true"] {
+        background: var(--nav-selected-bg);
+        color: var(--nav-selected-text);
+        font-weight: 600;
+      }
+    }
+
     & .workspace-panel:has(> .workspace-tabs) {
       padding-bottom: 0;
     }
@@ -117,11 +160,11 @@
         padding: 12px var(--panel-inset);
       }
       & [data-slot="dialog-header"] nav button {
-        border-radius: 4px;
+        border-radius: var(--control-radius);
         font-size: 13px;
         gap: 6px;
         & > span[aria-hidden] {
-          border-radius: 4px;
+          border-radius: var(--control-radius);
         }
         &[aria-current="step"] {
           color: var(--nav-selected-text);

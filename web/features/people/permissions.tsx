@@ -101,7 +101,7 @@ export function Permissions({ user }: { user: CurrentUser }) {
         side={
           <aside
             aria-label="角色列表"
-            className="flex h-full min-h-0 min-w-0 flex-col gap-3 p-4"
+            className="flex h-full min-h-0 min-w-0 flex-col gap-2 p-3"
           >
             <div className="flex shrink-0 items-center justify-between gap-3">
               <h2 className="text-sm font-medium">角色列表</h2>
@@ -116,7 +116,7 @@ export function Permissions({ user }: { user: CurrentUser }) {
               <div className="flex flex-col gap-1 pr-2">
                 {entries.map((role) => (
                   <Button
-                    className="h-auto min-h-[54px] w-full shrink-0 justify-start px-2.5 py-2 text-left text-[13.333px] leading-normal hover:bg-sidebar-accent aria-pressed:border-[var(--sidebar-primary)] aria-pressed:bg-[color:var(--nav-selected-bg)] aria-pressed:hover:bg-[color:var(--nav-selected-bg)]"
+                    className="h-auto min-h-[54px] w-full shrink-0 justify-start px-2.5 py-2 text-left text-[13px] leading-normal hover:bg-muted"
                     variant="ghost"
                     aria-pressed={role.id === selected?.id}
                     disabled={saving}
@@ -130,7 +130,7 @@ export function Permissions({ user }: { user: CurrentUser }) {
                         {role.name}
                       </span>
                       {role.description && (
-                        <span className="mt-0.5 block truncate text-xs leading-[18px] font-normal text-sidebar-foreground">
+                        <span className="mt-0.5 block truncate text-xs leading-[18px] font-normal text-muted-foreground">
                           {role.description}
                         </span>
                       )}
@@ -164,7 +164,7 @@ export function Permissions({ user }: { user: CurrentUser }) {
                   {systemRole && (
                     <Badge
                       variant="secondary"
-                      className="h-[22px] rounded-sm bg-[#e6f4ff] px-[7px] font-normal text-[#0958d9] dark:bg-[#111a2c] dark:text-[#69b1ff]"
+                      className="h-[22px] rounded-sm bg-(--nav-selected-bg) px-2 font-normal text-(--nav-selected-text)"
                     >
                       系统角色
                     </Badge>
@@ -438,21 +438,9 @@ function RoleAccessForm({
 
   return (
     <Tabs defaultValue="permissions" className="min-h-0 min-w-0 flex-1 gap-0">
-      <TabsList
-        variant="line"
-        className="w-full justify-start gap-8 border-b border-sidebar-border p-0 group-data-horizontal/tabs:h-[46px]"
-      >
-        <TabsTrigger
-          value="permissions"
-          className="h-full flex-none border-0 px-0 font-normal text-foreground after:bottom-[-1px]! after:bg-primary data-active:text-[color:var(--nav-selected-text)]"
-        >
-          权限分配
-        </TabsTrigger>
-        <TabsTrigger
-          value="members"
-          disabled={!allows(user, "user:view")}
-          className="h-full flex-none border-0 px-0 font-normal text-foreground after:bottom-[-1px]! after:bg-primary data-active:text-[color:var(--nav-selected-text)]"
-        >
+      <TabsList variant="line" className="workspace-section-tabs border-b">
+        <TabsTrigger value="permissions">权限分配</TabsTrigger>
+        <TabsTrigger value="members" disabled={!allows(user, "user:view")}>
           用户管理
         </TabsTrigger>
       </TabsList>
@@ -475,11 +463,11 @@ function RoleAccessForm({
                   <Field
                     key={permission.code}
                     orientation="horizontal"
-                    className="min-h-8 gap-2 rounded-md px-2 py-1 not-has-data-disabled:hover:bg-sidebar-accent has-data-checked:text-[color:var(--nav-selected-text)]"
+                    className="min-h-11 gap-2 rounded-sm px-2 py-1 not-has-data-disabled:hover:bg-sidebar-accent has-data-checked:text-[color:var(--nav-selected-text)] md:min-h-9"
                   >
                     <Checkbox
                       id={`permission-${permission.code}`}
-                      className="data-checked:border-primary data-checked:bg-primary data-checked:text-primary-foreground data-disabled:opacity-100! data-disabled:data-checked:border-sidebar-border data-disabled:data-checked:bg-sidebar-accent data-disabled:data-checked:text-muted-foreground/55 dark:data-disabled:data-checked:bg-sidebar-accent dark:data-disabled:data-checked:text-muted-foreground/55"
+                      className="data-disabled:opacity-100! data-disabled:data-checked:border-input data-disabled:data-checked:bg-muted data-disabled:data-checked:text-muted-foreground dark:data-disabled:data-checked:bg-muted"
                       checked={system || draft.includes(permission.code)}
                       disabled={
                         readOnly || saving || !mayDelegate(permission.code)

@@ -66,25 +66,18 @@ export function TabWorkspace({
     "learnify.dashboard.tabs." +
     JSON.stringify([profile.organizationName, profile.id ?? profile.username])
   return (
-    <WorkspaceTabs
-      underline
-      home={dashboardHome.href}
-      storageKey={key}
-      title={title}
-    >
+    <WorkspaceTabs home={dashboardHome.href} storageKey={key} title={title}>
       {children}
     </WorkspaceTabs>
   )
 }
 
 export function WorkspaceTabs({
-  underline = false,
   home,
   storageKey: key,
   title,
   children,
 }: {
-  underline?: boolean
   home: string
   storageKey: string
   title: (path: string) => string | undefined
@@ -228,56 +221,30 @@ export function WorkspaceTabs({
       {allowed && (
         <nav
           aria-label="已打开页面"
-          className={cn(
-            "flex shrink-0 items-center gap-2 border-b bg-background px-3 md:px-4",
-            underline ? "tenant-navigation h-11" : "py-1"
-          )}
+          className="flex h-11 shrink-0 items-center gap-2 border-b bg-background px-3 md:px-4"
         >
-          <div
-            className={cn(
-              "flex min-w-0 flex-1 overflow-x-auto",
-              underline ? "no-scrollbar h-full gap-6" : "gap-1.5"
-            )}
-          >
+          <div className="no-scrollbar flex h-full min-w-0 flex-1 gap-6 overflow-x-auto">
             {visible.map((t) => (
               <ContextMenu.Root key={t.path}>
                 <ContextMenu.Trigger
                   className={cn(
-                    "flex shrink-0 items-center transition-colors motion-reduce:transition-none",
-                    underline
-                      ? [
-                          "relative after:absolute after:-right-3 after:h-3.5 after:border-r last:after:hidden",
-                          t.path === pathname
-                            ? "font-semibold text-(--nav-selected-text) shadow-[inset_0_-2px_var(--nav-selected-text)]"
-                            : "text-muted-foreground hover:text-foreground",
-                        ]
-                      : [
-                          "rounded-sm border",
-                          t.path === pathname
-                            ? "border-(--nav-selected-text)/30 bg-(--nav-selected-bg) font-medium text-(--nav-selected-text)"
-                            : "border-border bg-background text-muted-foreground hover:bg-muted hover:text-foreground",
-                        ]
+                    "relative flex shrink-0 items-center transition-colors after:absolute after:-right-3 after:h-3.5 after:border-r last:after:hidden motion-reduce:transition-none",
+                    t.path === pathname
+                      ? "font-semibold text-(--nav-selected-text) shadow-[inset_0_-2px_var(--nav-selected-text)]"
+                      : "text-muted-foreground hover:text-foreground"
                   )}
                 >
                   <Link
                     ref={t.path === pathname ? activeLink : undefined}
                     aria-current={t.path === pathname ? "page" : undefined}
-                    className={cn(
-                      "text-sm focus-visible:outline-offset-[-2px]",
-                      underline
-                        ? "flex h-full items-center pr-1"
-                        : "py-[5px] pr-1.5 pl-2.5"
-                    )}
+                    className="flex h-full items-center pr-1 text-sm focus-visible:outline-offset-[-2px]"
                     href={t.href}
                   >
                     {title(t.path)}
                   </Link>
                   <button
                     aria-label={"关闭" + title(t.path)}
-                    className={cn(
-                      "rounded-sm p-1 hover:bg-foreground/10",
-                      !underline && "mr-1"
-                    )}
+                    className="rounded-sm p-1 hover:bg-foreground/10"
                     onClick={() => close([t.path])}
                   >
                     <X size={14} />
@@ -285,7 +252,10 @@ export function WorkspaceTabs({
                 </ContextMenu.Trigger>
                 <ContextMenu.Portal>
                   <ContextMenu.Positioner className="z-50">
-                    <ContextMenu.Popup className="rounded-md border bg-popover p-1 text-popover-foreground shadow-md">
+                    <ContextMenu.Popup
+                      data-slot="context-menu-content"
+                      className="rounded-md border bg-popover p-1 text-popover-foreground shadow-md"
+                    >
                       {actions(t.path).map((a) => (
                         <ContextMenu.Item
                           className="rounded-sm px-2 py-1 text-sm data-highlighted:bg-accent data-disabled:opacity-50"

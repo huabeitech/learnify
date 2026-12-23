@@ -95,10 +95,13 @@ export function Questions() {
   const list = useDashboardPagedList<Question>(training + "/questions?" + query)
   const names = new Map(points.data?.map(({ id, name }) => [id, name]))
   return (
-    <DashboardContent flush className="grid content-start gap-3">
+    <DashboardContent className="grid content-start gap-3">
       {points.error && <ReadError error={points.error} retry={points.reload} />}
       <section aria-label="试题列表" className="min-w-0">
-        <div className="mb-4 flex flex-wrap items-center justify-between gap-2 rounded-md bg-card p-2">
+        <div
+          data-slot="dashboard-toolbar"
+          className="mb-3 flex flex-wrap items-center justify-between gap-2 rounded-md border bg-card p-3 md:mb-4 md:p-4"
+        >
           <div className="flex min-w-0 flex-wrap items-center gap-2 max-[575px]:w-full">
             <div className="relative flex w-60 max-w-full items-center max-[575px]:w-full">
               <Input
@@ -113,7 +116,7 @@ export function Questions() {
                   size="icon-xs"
                   variant="ghost"
                   aria-label="清空搜索"
-                  className="absolute right-9"
+                  className="absolute right-9 max-md:right-11"
                   onClick={() => setSearch("")}
                 >
                   <X />
@@ -129,10 +132,10 @@ export function Questions() {
                 <SearchIcon />
               </Button>
             </div>
-            <div className="min-w-26 [&>button]:w-full">
+            <div className="min-w-26 max-[575px]:flex-1 [&>button]:w-full">
               <KindFilter value={kind} onChange={setKind} />
             </div>
-            <div className="w-44 max-w-full">
+            <div className="w-44 max-w-full max-[575px]:min-w-0 max-[575px]:flex-1">
               <TreeSelect
                 options={[
                   { value: "", label: "全部知识点" },
@@ -184,7 +187,7 @@ export function Questions() {
             ) : (
               <p
                 role="status"
-                className="grid min-h-40 place-items-center text-muted-foreground"
+                className="grid min-h-40 place-items-center rounded-md border bg-card text-[13px] text-muted-foreground"
               >
                 {list.loading
                   ? "正在加载…"
@@ -325,7 +328,7 @@ function QuestionRow({
   const [expanded, setExpanded] = useState(false)
   const [overflow, setOverflow] = useState(false)
   return (
-    <li>
+    <li className="rounded-md border bg-card">
       <QuestionListCard
         kind={row.kind}
         options={row.options.map((o) => ({

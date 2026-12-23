@@ -6,9 +6,7 @@
     }
 
     & :is([data-dialog-layout], [data-slot="alert-dialog-content"]) {
-      --dialog-inset: 22px;
-
-      border-radius: 5px;
+      border-radius: var(--radius);
       box-shadow: var(--dialog-shadow);
       color: var(--foreground);
     }
@@ -22,12 +20,13 @@
 
       & [data-slot="dialog-footer"] {
         background: var(--popover);
-        border-radius: 0 0 5px 5px;
+        border-radius: 0 0 var(--radius) var(--radius);
       }
     }
 
     /* Full-screen editors supply their own header, scrolling and actions. */
     & [data-dialog-layout="standard"] {
+      --dialog-inset: 22px;
       gap: 0;
       padding: 0;
       font-size: 13px;
@@ -70,12 +69,6 @@
       }
     }
 
-    & [data-slot="popover-content"],
-    & [data-slot="select-content"] {
-      border-radius: 5px;
-      --accent: color-mix(in srgb, var(--primary) 8%, var(--popover));
-    }
-
     &
       :is(
         .workspace-form,
@@ -89,7 +82,7 @@
           [data-slot="select-trigger"],
           [data-slot="button"]
         ) {
-        border-radius: 4px;
+        border-radius: var(--control-radius);
       }
 
       &
@@ -151,42 +144,17 @@
         padding-inline: 13px;
         font-size: 13px;
       }
-
-      & [data-slot="button"].bg-primary:not(:focus-visible) {
-        box-shadow:
-          inset 0 1px 1px #ffffff20,
-          0 2px 3px #153a3612;
-        &:enabled:hover {
-          background-color: var(--action-hover);
-        }
-      }
-
-      & [data-slot="button"][data-variant="outline"]:enabled:hover {
-        border-color: var(--ring);
-        background-color: var(--nav-selected-bg);
-        color: var(--nav-selected-text);
-      }
-
-      & .text-primary {
-        color: var(--nav-selected-text);
-      }
-    }
-
-    @media (max-width: 767px) {
-      &
-        :is(
-          .workspace-form,
-          [data-dialog-layout],
-          [data-slot="alert-dialog-content"]
-        ) {
-        --dialog-inset: 16px;
+      @media (max-width: 767px) {
         --control-height: 44px;
         & :is([data-slot="input"], [data-slot="textarea"]) {
           font-size: 16px;
         }
       }
+    }
 
+    @media (max-width: 767px) {
       & [data-dialog-layout="standard"] {
+        --dialog-inset: 16px;
         & > [data-slot="project-dialog-controls"],
         & > [data-slot="dialog-close"] {
           top: 4px;

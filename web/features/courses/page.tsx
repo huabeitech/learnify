@@ -271,7 +271,10 @@ function CourseList() {
           aria-label="课程管理"
           className="flex min-h-0 min-w-0 flex-col px-3 md:px-4"
         >
-          <div className="flex shrink-0 flex-wrap items-center gap-2 border-b py-3 md:py-4">
+          <div
+            data-slot="dashboard-toolbar"
+            className="flex shrink-0 flex-wrap items-center gap-2 border-b py-3 md:py-4"
+          >
             {compact && (
               <Popover open={categoryOpen} onOpenChange={setCategoryOpen}>
                 <PopoverTrigger

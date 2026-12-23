@@ -202,7 +202,7 @@ export function Workbench({
                 className={cn(
                   "group flex items-center rounded-sm hover:bg-muted",
                   selected === v.id &&
-                    "bg-primary/10 text-primary hover:bg-primary/10"
+                    "bg-(--nav-selected-bg) text-(--nav-selected-text) hover:bg-(--nav-selected-bg)"
                 )}
               >
                 <button

@@ -122,7 +122,6 @@ function Roster({
       open
       title="指派详情"
       size="xxl"
-      headerClassName="border-b"
       allowFullscreen
       onOpenChange={(v) => {
         if (!v) close()
@@ -364,7 +363,10 @@ export function CourseAssignments() {
   }
   return (
     <div className="flex h-full min-h-0 flex-col gap-3 text-sm max-md:[&_button]:min-h-11">
-      <div className="flex flex-wrap items-center gap-2">
+      <div
+        data-slot="dashboard-toolbar"
+        className="flex flex-wrap items-center gap-2"
+      >
         <div className="relative w-full md:w-64">
           <Search className="absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground" />
           <Input

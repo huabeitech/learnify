@@ -176,7 +176,7 @@ function Overview({ open, edit, revision }: Actions) {
   if (!data)
     return error ? <ReadError error={error} retry={reload} /> : "加载中…"
   return (
-    <div className="grid grid-cols-1 gap-3 md:gap-4">
+    <div className="grid grid-cols-1 gap-3 text-[13px] md:gap-4 max-md:[&>div>button]:min-h-11">
       <div className="flex items-center justify-between">
         <h1 className="text-base font-semibold">运营概览</h1>
         <Button onClick={() => edit({ kind: "create" })}>
@@ -184,7 +184,7 @@ function Overview({ open, edit, revision }: Actions) {
           开通单位
         </Button>
       </div>
-      <div className="grid grid-cols-2 gap-y-4 rounded-md bg-card py-4 md:grid-cols-4 md:py-5">
+      <div className="workspace-panel grid grid-cols-2 gap-y-4 md:grid-cols-4">
         {(
           [
             ["单位总数", "organizations", Building2],
@@ -195,12 +195,12 @@ function Overview({ open, edit, revision }: Actions) {
         ).map(([label, k, Icon]) => (
           <div
             key={k}
-            className="flex items-center justify-center gap-3 text-center xl:text-left"
+            className="flex min-w-0 items-center justify-center gap-3 text-center even:border-l md:not-first:border-l xl:text-left"
           >
-            <Icon className="hidden size-5 text-muted-foreground xl:block" />
+            <Icon className="hidden size-5 text-(--menu-icon) xl:block" />
             <div>
               <span className="text-muted-foreground">{label}</span>
-              <div className="mt-1 text-xl font-semibold tabular-nums xl:text-2xl">
+              <div className="mt-1 text-xl font-semibold tabular-nums xl:text-[26px]">
                 {data[k]?.toLocaleString()}
               </div>
             </div>
@@ -208,7 +208,7 @@ function Overview({ open, edit, revision }: Actions) {
         ))}
       </div>
       {data.organizations === 0 ? (
-        <div className="grid justify-items-center gap-3 rounded-md bg-card px-5 py-16 text-center text-card-foreground">
+        <div className="workspace-panel grid min-h-60 content-center justify-items-center gap-3 text-center">
           <Building2 size={32} className="text-muted-foreground" />
           <h2 className="text-lg font-medium">开通第一个单位</h2>
           <p className="text-muted-foreground">
@@ -219,9 +219,9 @@ function Overview({ open, edit, revision }: Actions) {
           </Button>
         </div>
       ) : (
-        <div className="rounded-md bg-card p-5 text-card-foreground">
-          <h2 className="text-base font-semibold">单位运行情况</h2>
-          <p className="my-3 text-muted-foreground">
+        <div className="workspace-panel flex flex-wrap items-center gap-x-5 gap-y-3">
+          <h2 className="text-[15px] font-semibold">单位运行情况</h2>
+          <p className="mr-auto text-muted-foreground">
             已启用 {data.enabled} 家 · 已停用{" "}
             {data.organizations - data.enabled} 家
           </p>

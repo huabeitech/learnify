@@ -14,7 +14,7 @@ export function DashboardPage({
     <div
       data-slot="dashboard-page"
       className={cn(
-        "dashboard-list flex min-w-0 flex-col rounded-[5px] border bg-card text-card-foreground",
+        "dashboard-list workspace-surface flex flex-col",
         className
       )}
     >
@@ -63,7 +63,7 @@ export function DashboardTableShell({
 }) {
   return (
     <div className={cn("min-w-0", className)}>
-      <div className="min-w-0 overflow-hidden first:rounded-t-[5px] last:rounded-b-[5px]">
+      <div className="min-w-0 overflow-hidden first:rounded-t-md last:rounded-b-md">
         {children}
       </div>
       {pagination && (

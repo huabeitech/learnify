@@ -5,7 +5,7 @@ import { CourseEnrollmentRecords } from "@/features/courses/enrollment-records"
 export default function Page() {
   return (
     <WorkspacePage path="/dashboard/courses/records">
-      <DashboardContent flush className="h-full">
+      <DashboardContent className="h-full">
         <CourseEnrollmentRecords />
       </DashboardContent>
     </WorkspacePage>

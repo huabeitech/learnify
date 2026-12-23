@@ -118,7 +118,7 @@ export function CredentialsForm({
         schema={admin ? adminLoginSchema : loginSchema}
         method="post"
         save={submit}
-        className="flex flex-col gap-3"
+        className={cn("flex flex-col gap-3", admin && "admin-login")}
       >
         <FieldGroup>
           <ValidatedField name={admin ? "email" : "account"}>

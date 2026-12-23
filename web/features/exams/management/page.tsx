@@ -116,7 +116,7 @@ export function ExamManagement({
   }
 
   return (
-    <DashboardContent flush className="h-full min-h-[25rem]">
+    <DashboardContent layout="table">
       <DataGrid
         label="考试管理"
         list={list}
@@ -295,7 +295,7 @@ export function ExamManagement({
             if (!open) setInspection(undefined)
           }}
           title={`${inspection.view === "overview" ? "考试详情" : "考试成绩"} · ${inspection.exam.title || "未命名考试"}`}
-          headerClassName="border-b py-4 wrap-anywhere"
+          headerClassName="wrap-anywhere"
           size={inspection.view === "overview" ? "lg" : "xxl"}
         >
           {inspection.view === "overview" ? (

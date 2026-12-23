@@ -60,7 +60,7 @@ export function PaperPreview({
         </Button>
       </header>
       <div className="mx-auto flex min-h-0 w-full max-w-7xl flex-1 flex-col gap-4 overflow-auto p-3 min-[960px]:flex-row-reverse md:p-4">
-        <aside className="flex shrink-0 flex-col gap-4 rounded-md border bg-background p-5 text-sm min-[960px]:w-80 min-[960px]:overflow-auto">
+        <aside className="workspace-panel flex shrink-0 flex-col gap-4 min-[960px]:w-80 min-[960px]:overflow-auto">
           <h3 className="text-base font-semibold">发布检查</h3>
           <p
             className={cn(
@@ -130,7 +130,7 @@ export function PaperPreview({
         </aside>
         <article
           key={String(all)}
-          className="min-w-0 flex-1 rounded-md border bg-background p-5 min-[960px]:overflow-auto md:p-9"
+          className="workspace-panel min-w-0 flex-1 min-[960px]:overflow-auto"
         >
           <h2 className="text-center text-xl font-semibold wrap-anywhere">
             {draft.title}

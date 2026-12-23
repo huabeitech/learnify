@@ -8,7 +8,10 @@ export function DashboardAccessNotice({ page }: { page: DashboardPage }) {
   if (!profile || canOpenDashboardPage(profile, page)) return null
 
   return (
-    <p role="alert" className="text-sm">
+    <p
+      role="alert"
+      className="workspace-panel grid min-h-40 place-items-center text-muted-foreground"
+    >
       无权访问此页面
     </p>
   )

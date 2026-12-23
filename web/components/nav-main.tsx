@@ -38,7 +38,7 @@ const sections = [
 
 function navItemClassName(current = false) {
   return cn(
-    "inline-flex h-11 shrink-0 items-center rounded-md px-3 text-sm font-medium whitespace-nowrap focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none focus-visible:ring-inset md:h-9",
+    "inline-flex h-11 shrink-0 items-center rounded-sm px-1.5 text-[13px] font-medium whitespace-nowrap focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none focus-visible:ring-inset md:h-9 md:px-3 md:text-sm",
     current
       ? "bg-[color:var(--nav-selected-bg)] text-[color:var(--nav-selected-text)]"
       : "bg-transparent text-foreground hover:bg-muted"
@@ -100,7 +100,7 @@ function DashboardHeader({
   const { open, isMobile, openMobile } = useSidebar()
   const expanded = isMobile ? openMobile : open
   return (
-    <header className="tenant-navigation flex h-[60px] shrink-0 items-center gap-2 border-b bg-background px-2 md:gap-4 md:px-3">
+    <header className="flex h-[60px] shrink-0 items-center gap-2 border-b bg-background px-2 md:gap-4 md:px-3">
       <SidebarTrigger
         aria-label={expanded ? "收起侧栏" : "展开侧栏"}
         aria-expanded={expanded}
@@ -172,7 +172,7 @@ export function AdminNavigation({
   return (
     <WorkspaceShell
       header={
-        <header className="sticky top-0 z-20 grid h-24 shrink-0 grid-cols-[auto_minmax(0,1fr)_auto] grid-rows-[3.25rem_minmax(0,1fr)] items-center gap-x-3 border-b border-border/40 bg-background px-3 md:h-14 md:grid-rows-1 md:gap-x-7 md:px-4">
+        <header className="sticky top-0 z-20 grid h-24 shrink-0 grid-cols-[auto_minmax(0,1fr)_auto] grid-rows-[3.25rem_minmax(0,1fr)] items-center gap-x-3 border-b bg-background px-3 md:h-[60px] md:grid-rows-1 md:gap-x-7 md:px-4">
           <Link
             href="/admin"
             aria-label="平台管理后台"
@@ -183,7 +183,7 @@ export function AdminNavigation({
           <div className="col-span-3 col-start-1 row-start-2 flex min-w-0 items-center gap-1 md:col-span-1 md:col-start-2 md:row-start-1">
             <nav
               aria-label="一级菜单"
-              className="flex min-w-0 gap-2 overflow-x-auto py-1"
+              className="no-scrollbar flex min-w-0 gap-1 overflow-x-auto md:gap-2"
             >
               {sections.map(({ href, title }) => (
                 <Link

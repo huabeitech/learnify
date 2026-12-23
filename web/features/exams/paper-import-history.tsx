@@ -11,6 +11,7 @@ import {
   FileClock,
   ArrowLeft,
 } from "lucide-react"
+import { DashboardFields } from "@/components/dashboard-content"
 import { DataGrid, type DataGridColumn } from "@/components/data-grid/data-grid"
 import { Pager, ReadError } from "@/components/dashboard/list/list-feedback"
 import { Input } from "@/components/ui/input"
@@ -340,29 +341,24 @@ export function RecordDetail({
               ? "可在「试卷管理」中查看这份试卷，创建考试时可直接选用。"
               : "原件和校对稿已清理，请重新导入。"}
           </p>
-          <dl className="my-3 grid w-full grid-cols-[auto_1fr] gap-x-6 gap-y-5 rounded-md bg-muted/60 p-6 text-sm [&_dd]:wrap-anywhere [&_dt]:text-muted-foreground">
-            <dt>试卷名称</dt>
-            <dd>{name(row)}</dd>
-            <dt>导入来源</dt>
-            <dd>
-              {row.materials.map((m) => (
-                <div key={m.key}>{m.name}</div>
-              ))}
-            </dd>
-            <dt>提交时间</dt>
-            <dd>{created(row)}</dd>
-            {published ? (
-              <>
-                <dt>发布结果</dt>
-                <dd>{result(row)} </dd>
-              </>
-            ) : (
-              <>
-                <dt>过期时间</dt>
-                <dd>{format(new Date(row.expiresAt), "yyyy-MM-dd HH:mm")}</dd>
-              </>
-            )}
-          </dl>
+          <div className="workspace-panel w-full text-left">
+            <DashboardFields
+              rows={[
+                ["试卷名称", name(row)],
+                [
+                  "导入来源",
+                  row.materials.map((m) => <div key={m.key}>{m.name}</div>),
+                ],
+                ["提交时间", created(row)],
+                published
+                  ? ["发布结果", result(row)]
+                  : [
+                      "过期时间",
+                      format(new Date(row.expiresAt), "yyyy-MM-dd HH:mm"),
+                    ],
+              ]}
+            />
+          </div>
           <div className="flex flex-wrap justify-center gap-3">
             <Button
               variant="outline"

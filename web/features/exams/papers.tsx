@@ -121,7 +121,7 @@ export function Papers({ editId }: { editId?: number }) {
     ),
   ]
   return (
-    <DashboardContent surface flush className="h-full min-h-0 overflow-hidden">
+    <DashboardContent layout="split">
       <Workspace
         label="调整试卷分类宽度"
         side={
@@ -277,6 +277,7 @@ export function PaperDetails({
       open
       defaultFullscreen
       title="试卷详情"
+      bodyClassName="workspace-canvas"
       onOpenChange={(open) => {
         if (!open && !busy) onClose()
       }}
@@ -299,7 +300,7 @@ export function PaperDetails({
       }
     >
       {data ? (
-        <article className="mx-auto flex max-w-3xl flex-col gap-5 rounded-md border bg-card p-4 sm:p-8">
+        <article className="workspace-panel mx-auto flex max-w-3xl flex-col gap-4">
           <header className="grid gap-2 text-center">
             <h2 className="text-xl font-semibold wrap-anywhere">{data.name}</h2>
             <p className="text-muted-foreground">

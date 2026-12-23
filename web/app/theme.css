@@ -123,35 +123,69 @@
   --learner-control-border: #3d5275;
 }
 
-/* Keep workspace contrast independent of the learner portal. */
-.dashboard-shell {
-  --page-background: #f5f6f8;
-  --foreground: #202630;
+/* Base UI portals and the workspace share the same palette. */
+body:has(.dashboard-shell),
+.admin-login {
+  --page-background: #f5f7f8;
+  --foreground: #202b34;
   --card-foreground: var(--foreground);
-  --muted: #f3f5f8;
-  --muted-foreground: #606b7b;
-  --border: #e4e8ef;
-  --nav-selected-text: #224fc2;
-  --nav-selected-bg: #edf3ff;
+  --popover-foreground: var(--foreground);
+  --muted: #f5f7f8;
+  --muted-foreground: #606e79;
+  --border: #e1e6e9;
+  --input: #d3dce3;
+  --primary: #008360;
+  --color-primary: var(--primary);
+  --primary-foreground: #fff;
+  --action-hover: #006e50;
+  --nav-selected-text: #007858;
+  --nav-selected-bg: #e6f6f0;
+  --menu-marker: #009a69;
+  --menu-text: #344a5f;
+  --menu-icon: #61768a;
+  --ring: var(--menu-marker);
+  --sidebar-primary: var(--primary);
+  --sidebar-foreground: var(--foreground);
+  --sidebar-border: var(--border);
+  --sidebar-ring: var(--ring);
+  --sidebar-accent: var(--muted);
+  --sidebar-accent-foreground: var(--foreground);
+  --message-overlay: #192e4538;
+  --dialog-shadow: 0 12px 48px #11243626;
+  --list-header: #f7f9fa;
+  --list-line: #eaedef;
+  --list-hover: #f5f8f9;
+  --radius: 5px;
+  --control-radius: 4px;
 }
 
-.dark .dashboard-shell {
-  --foreground: #f1f3f6;
-  --muted-foreground: #adb6c4;
+.dark body:has(.dashboard-shell),
+.dark .admin-login {
   --page-background: #111316;
   --background: #1a1d21;
+  --foreground: #f1f3f6;
   --card: var(--background);
   --sidebar: var(--background);
+  --popover: #20242a;
   --muted: #262a31;
+  --muted-foreground: #adb6c4;
   --border: #343941;
-  --nav-selected-text: #9cbcff;
-  --nav-selected-bg: #213353;
+  --input: #434c54;
+  --primary: #007957;
+  --nav-selected-text: #73e1bc;
+  --nav-selected-bg: #143b32;
+  --menu-marker: #39c898;
+  --menu-text: #d9e1e8;
+  --menu-icon: #a1b2c2;
+  --message-overlay: #03080f99;
+  --dialog-shadow: 0 12px 48px #0006;
+  --list-header: #252b31;
+  --list-line: #30363c;
+  --list-hover: #242c30;
 }
 
 .tenant-workspace {
   --workspace-width: 214px;
-  --page-background: #f5f7f8;
-  --border: #e1e6e9;
 }
 
 @media (max-width: 1320px) {
@@ -164,79 +198,4 @@
   .tenant-workspace {
     --workspace-width: 226px;
   }
-}
-
-/* The mobile sheet renders outside the workspace. */
-.tenant-navigation,
-.tenant-workbench,
-.dashboard-list-side,
-.dashboard-list,
-.workspace-form,
-body:has(.dashboard-shell) :is([data-dialog-layout], [data-slot="alert-dialog-content"]) {
-  --nav-selected-text: #007756;
-  --nav-selected-bg: #e6f6ef;
-  --menu-marker: #009a69;
-  --menu-text: #344a5f;
-  --menu-icon: #61768a;
-}
-
-.dark .tenant-navigation,
-.dark .tenant-workbench,
-.dark .dashboard-list-side,
-.dark .dashboard-list,
-.dark .workspace-form,
-.dark body:has(.dashboard-shell) :is([data-dialog-layout], [data-slot="alert-dialog-content"]) {
-  --nav-selected-text: #73e1bc;
-  --nav-selected-bg: #143b32;
-  --menu-marker: #39c898;
-  --menu-text: #d9e1e8;
-  --menu-icon: #a1b2c2;
-}
-
-.dashboard-list {
-  --list-header: #f7f9fa;
-  --list-line: #eaedef;
-  --list-hover: #f5f8f9;
-}
-
-.dark .dashboard-list {
-  --list-header: #252b31;
-  --list-line: #30363c;
-  --list-hover: #242c30;
-}
-
-/* Management overlays are portalled outside .dashboard-shell. */
-body:has(.dashboard-shell) {
-  --message-overlay: #192e4538;
-  --dialog-shadow: 0 12px 48px #11243626;
-  --workspace-canvas: #f5f7f8;
-  --form-primary: #008360;
-  --form-input: #d3dce3;
-  --form-ring: #009a69;
-  --action-hover: #006e50;
-}
-
-.dark body:has(.dashboard-shell) {
-  --message-overlay: #03080f99;
-  --dialog-shadow: 0 12px 48px #0006;
-  --workspace-canvas: #111316;
-  --form-primary: #007957;
-  --form-input: #434c54;
-  --form-ring: #39c898;
-}
-
-body:has(.dashboard-shell) :is(
-  .dashboard-list,
-  .workspace-form,
-  [data-dialog-layout],
-  [data-slot="alert-dialog-content"],
-  [data-slot="sheet-content"],
-  [data-slot="popover-content"],
-  [data-slot="select-content"]
-) {
-  --color-primary: var(--primary);
-  --primary: var(--form-primary);
-  --primary-foreground: #fff;
-  --input: var(--form-input);
-  --ring: var(--form-ring);
 }

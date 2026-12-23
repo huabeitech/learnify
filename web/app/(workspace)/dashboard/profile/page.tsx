@@ -5,7 +5,7 @@ import { ProfileSettings } from "@/components/profile-settings"
 export default function ProfilePage() {
   return (
     <WorkspacePage path="/dashboard/profile">
-      <DashboardContent surface>
+      <DashboardContent layout="panel">
         <ProfileSettings />
       </DashboardContent>
     </WorkspacePage>

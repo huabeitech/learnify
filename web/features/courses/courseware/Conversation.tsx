@@ -131,7 +131,7 @@ export function Conversation({
     })
   }
   const composer = (
-    <div className="rounded-md border bg-background p-3 shadow-sm focus-within:border-primary/60">
+    <div className="rounded-md border bg-background p-3 focus-within:border-ring">
       {focus && <Reference text={focus} remove={() => choose("")} />}
       {fileError && (
         <div role="alert" className="mb-2 text-xs text-destructive">

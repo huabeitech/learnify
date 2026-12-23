@@ -167,7 +167,7 @@ export function ReviewPaper({
               onClick={() => setActiveId(item.id)}
               onFocus={() => setActiveId(item.id)}
               className={cn(
-                "rounded-md border bg-card shadow-sm focus:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+                "rounded-md border bg-card focus:outline-none focus-visible:ring-2 focus-visible:ring-ring",
                 activeId === item.id && "border-primary/60"
               )}
             >

@@ -119,7 +119,6 @@ function eventTime(at: string) {
   return format(date, isYesterday(date) ? "昨天 HH:mm" : "MM-dd HH:mm")
 }
 
-const panel = "min-w-0 rounded-[5px] border bg-card text-card-foreground"
 const interactive =
   "transition-colors hover:bg-muted/70 active:bg-muted focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring motion-reduce:transition-none"
 
@@ -135,7 +134,7 @@ function Block({
   children: ReactNode
 }) {
   return (
-    <section className={cn(panel, "flex flex-col", className)}>
+    <section className={cn("workspace-surface flex flex-col", className)}>
       <div className="flex min-h-[52px] items-center justify-between gap-2 px-4 xl:px-5">
         <h2 className="text-[15px] font-semibold">{title}</h2>
         {extra}
@@ -343,13 +342,12 @@ function Dashboard({
   return (
     <section
       aria-label="工作台"
-      className="tenant-workbench @container grid gap-3 text-sm tabular-nums md:gap-4"
+      className="@container grid gap-3 text-sm tabular-nums md:gap-4"
     >
       {counts.length > 0 && (
         <div
           className={cn(
-            panel,
-            "grid grid-cols-3 gap-y-4 py-4 @2xl:grid-cols-[repeat(auto-fit,minmax(100px,1fr))] @2xl:py-5",
+            "workspace-surface grid grid-cols-3 gap-y-4 py-4 @2xl:grid-cols-[repeat(auto-fit,minmax(100px,1fr))] @2xl:py-5",
             counts.length < 3 && "flex"
           )}
         >

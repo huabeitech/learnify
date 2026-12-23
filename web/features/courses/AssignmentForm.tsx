@@ -152,8 +152,6 @@ export function AssignmentForm({
       onOpenChange={(v) => {
         if (!v && !busy) close()
       }}
-      headerClassName="border-b"
-      footerClassName="flex-row justify-end max-md:[&_button]:min-h-11"
       footer={
         <>
           <Button variant="outline" disabled={busy} onClick={close}>

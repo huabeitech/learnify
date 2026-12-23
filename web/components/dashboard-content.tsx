@@ -1,15 +1,20 @@
 import type { ReactNode } from "react"
 import { cn } from "@/lib/utils"
 
+const layouts = {
+  plain: "",
+  panel: "workspace-surface p-3 md:p-4",
+  split: "workspace-surface h-full min-h-0 overflow-hidden",
+  table: "h-full min-h-[25rem]",
+}
+
 export function DashboardContent({
   children,
-  surface = false,
-  flush = false,
+  layout = "plain",
   className,
 }: {
   children: ReactNode
-  surface?: boolean
-  flush?: boolean
+  layout?: keyof typeof layouts
   className?: string
 }) {
   return (
@@ -17,8 +22,7 @@ export function DashboardContent({
       data-slot="dashboard-content"
       className={cn(
         "min-h-full w-full min-w-0 shrink-0",
-        surface && "rounded-[5px] border bg-card text-card-foreground",
-        !flush && "p-3 md:p-4",
+        layouts[layout],
         className
       )}
     >

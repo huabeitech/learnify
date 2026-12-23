@@ -275,7 +275,7 @@ export function PaperImportReview({
         }
         bodyScrollable={false}
         contentClassName="h-[90dvh] sm:max-w-7xl"
-        bodyClassName="flex min-h-0 flex-col [background:var(--page-background)]"
+        bodyClassName="workspace-canvas flex min-h-0 flex-col"
         onOpenChange={(o, details) => {
           if (!o && details.reason !== "outside-press") exit()
         }}

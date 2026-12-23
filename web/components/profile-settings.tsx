@@ -46,8 +46,6 @@ import {
 
 type Section = "basic" | "security"
 type Busy = "avatar" | "profile" | "password" | undefined
-const tabClass =
-  "h-full flex-none border-0 px-0 font-normal text-foreground after:bottom-[-1px]! after:bg-primary data-active:text-primary"
 const profileInputClass = "border-input bg-background dark:bg-input/30"
 const submitClass = "h-8 self-start px-[15px]"
 
@@ -134,14 +132,10 @@ export function ProfileSettings() {
           <Tabs value={section} onValueChange={selectSection} className="gap-0">
             <TabsList
               variant="line"
-              className="w-full justify-start gap-8 border-b border-sidebar-border p-0 group-data-horizontal/tabs:h-[46px]"
+              className="workspace-section-tabs border-b"
             >
-              <TabsTrigger value="basic" className={tabClass}>
-                基本资料
-              </TabsTrigger>
-              <TabsTrigger value="security" className={tabClass}>
-                账号安全
-              </TabsTrigger>
+              <TabsTrigger value="basic">基本资料</TabsTrigger>
+              <TabsTrigger value="security">账号安全</TabsTrigger>
             </TabsList>
             <TabsContent value="basic" className="w-full max-w-[640px] pt-6">
               {section === "basic" && (
@@ -291,7 +285,7 @@ function ProfileForm({
         save={save}
         onChange={() => setDirty(true)}
       >
-        <FieldGroup className="gap-6 [&_[data-slot=field-label]]:leading-[22px] [&_[data-slot=field-label]]:font-normal">
+        <FieldGroup className="[&_[data-slot=field-label]]:leading-[22px]">
           <Field>
             <FieldLabel htmlFor="profile-username">登录账号</FieldLabel>
             <Input
@@ -398,7 +392,7 @@ function PasswordForm({
       method="post"
       save={save}
     >
-      <FieldGroup className="gap-6 [&_[data-slot=field-label]]:leading-[22px] [&_[data-slot=field-label]]:font-normal">
+      <FieldGroup className="[&_[data-slot=field-label]]:leading-[22px]">
         <ValidatedField name="currentPassword">
           {(input) => (
             <>

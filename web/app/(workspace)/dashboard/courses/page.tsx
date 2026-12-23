@@ -5,11 +5,7 @@ import CoursesPage from "@/features/courses/page"
 export default function Page() {
   return (
     <WorkspacePage path="/dashboard/courses">
-      <DashboardContent
-        surface
-        flush
-        className="h-full min-h-0 overflow-hidden"
-      >
+      <DashboardContent layout="split">
         <CoursesPage />
       </DashboardContent>
     </WorkspacePage>

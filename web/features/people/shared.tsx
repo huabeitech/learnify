@@ -151,7 +151,7 @@ export function ActionDialog({
   }
   const content = (
     <>
-      <div data-slot="dialog-body" className="min-h-0 overflow-auto p-1">
+      <div data-slot="dialog-body" className="min-h-0 overflow-auto">
         <fieldset className="min-w-0" disabled={busy}>
           <FieldGroup>{children}</FieldGroup>
         </fieldset>
@@ -187,7 +187,7 @@ export function ActionDialog({
             schema={schema}
             save={save}
             method="post"
-            className="flex min-h-0 flex-col gap-4"
+            className="flex min-h-0 flex-col"
           >
             {content}
           </ValidatedForm>
@@ -198,7 +198,7 @@ export function ActionDialog({
               event.preventDefault()
               void save(new FormData(event.currentTarget))
             }}
-            className="flex min-h-0 flex-col gap-4"
+            className="flex min-h-0 flex-col"
           >
             {content}
           </form>
@@ -241,7 +241,7 @@ export function ReadDialog({
         <DialogHeader>
           <DialogTitle>{title}</DialogTitle>
         </DialogHeader>
-        <div data-slot="dialog-body" className="min-h-0 overflow-auto p-1">
+        <div data-slot="dialog-body" className="min-h-0 overflow-auto">
           {children}
         </div>
       </DialogContent>

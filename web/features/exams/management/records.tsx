@@ -289,7 +289,7 @@ export function ManagedExamRecords({
     ),
   ]
   return (
-    <DashboardContent flush className="h-full min-h-[25rem]">
+    <DashboardContent layout="table">
       <DataGrid
         columns={columns}
         label="考试记录"
