@@ -186,6 +186,7 @@ body:has(.dashboard-shell),
 
 .tenant-workspace {
   --workspace-width: 214px;
+  --workspace-menu-height: clamp(28px, 5svh - 2px, 36px);
 }
 
 @media (max-width: 1320px) {

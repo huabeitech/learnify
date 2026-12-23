@@ -30,6 +30,8 @@ import {
   Sidebar,
   SidebarContent,
   SidebarFooter,
+  SidebarGroup,
+  SidebarGroupLabel,
   SidebarHeader,
   SidebarMenu,
   SidebarMenuButton,
@@ -75,8 +77,8 @@ function NavigationItem({
         isActive={active}
         tooltip={label}
         className={cn(
-          "relative h-11 gap-3 rounded-[4px] px-[13px] text-(--menu-text) hover:bg-muted hover:text-foreground min-[901px]:h-10 [&_svg]:size-[18px]",
-          "group-data-[collapsible=icon]:h-10! group-data-[collapsible=icon]:w-full! group-data-[collapsible=icon]:justify-center",
+          "relative h-11 gap-3 rounded-[4px] px-[13px] text-(--menu-text) hover:bg-muted hover:text-foreground min-[901px]:h-(--workspace-menu-height) [&_svg]:size-[18px]",
+          "group-data-[collapsible=icon]:h-(--workspace-menu-height)! group-data-[collapsible=icon]:w-full! group-data-[collapsible=icon]:justify-center",
           "data-active:bg-(--nav-selected-bg) data-active:font-semibold data-active:text-(--nav-selected-text) data-active:hover:bg-(--nav-selected-bg) data-active:hover:text-(--nav-selected-text)",
           active &&
             "before:absolute before:left-0 before:h-[18px] before:w-[3px] before:rounded-r-xs before:bg-(--menu-marker)"
@@ -145,8 +147,11 @@ export function AppSidebar({
           </Button>
         )}
       </SidebarHeader>
-      <SidebarContent className="overscroll-contain px-3 py-3.5 group-data-[collapsible=icon]:overflow-y-auto group-data-[collapsible=icon]:px-2.5">
-        <nav aria-label="管理菜单" className="space-y-2.5">
+      <SidebarContent className="overscroll-contain px-3 py-2 group-data-[collapsible=icon]:overflow-y-auto group-data-[collapsible=icon]:px-2.5">
+        <nav
+          aria-label="管理菜单"
+          className="space-y-[clamp(6px,3svh-12px,12px)]"
+        >
           <SidebarMenu>
             <NavigationItem
               item={dashboardHome}
@@ -154,19 +159,23 @@ export function AppSidebar({
             />
           </SidebarMenu>
           {sections.map((section) => (
-            <SidebarMenu
-              key={section.title}
-              aria-label={section.title}
-              className="gap-0.5 border-t pt-2.5"
-            >
-              {section.items.map((item) => (
-                <NavigationItem
-                  key={item.href}
-                  item={item}
-                  active={pathname === item.href}
-                />
-              ))}
-            </SidebarMenu>
+            <SidebarGroup key={section.title} className="p-0">
+              <SidebarGroupLabel
+                render={<h2 />}
+                className="h-[clamp(20px,3.3svh,24px)] px-[13px] text-[13px] text-muted-foreground group-data-[collapsible=icon]:hidden"
+              >
+                {section.title}
+              </SidebarGroupLabel>
+              <SidebarMenu aria-label={section.title}>
+                {section.items.map((item) => (
+                  <NavigationItem
+                    key={item.href}
+                    item={item}
+                    active={pathname === item.href}
+                  />
+                ))}
+              </SidebarMenu>
+            </SidebarGroup>
           ))}
         </nav>
       </SidebarContent>
