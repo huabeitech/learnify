@@ -194,7 +194,7 @@ export function StudyBar({
               ? next
                 ? "本章已完成"
                 : finalExam && finalExam.state !== "passed"
-                  ? "全部章节已完成"
+                  ? "课程内容已学完"
                   : "课程已完成"
               : "已学习"}
           </span>

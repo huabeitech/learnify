@@ -17,10 +17,12 @@ import {
 export type Operation = "save" | "publish" | "upload"
 
 export function CourseSteps({
+  standalone,
   step,
   disabled,
   onChange,
 }: {
+  standalone: boolean
   step: CourseStep
   disabled: boolean
   onChange: (step: CourseStep) => void
@@ -58,7 +60,7 @@ export function CourseSteps({
                 >
                   {index + 1}
                 </span>
-                {label}
+                {standalone && id === "chapters" ? "互动课件" : label}
               </Button>
             </li>
           )
@@ -103,6 +105,7 @@ export function PublishChecks({
 }
 
 export function CourseEditorBar({
+  standalone,
   step,
   operation,
   dirty,
@@ -119,6 +122,7 @@ export function CourseEditorBar({
   onBack,
   onPublish,
 }: {
+  standalone: boolean
   step: CourseStep
   operation: Operation | null
   dirty: boolean
@@ -218,7 +222,11 @@ export function CourseEditorBar({
           )
         ) : (
           <Button disabled={busy} onClick={onNext}>
-            {step === "profile" ? "编辑章节" : "预览课程"}
+            {step === "profile"
+              ? standalone
+                ? "查看课件"
+                : "编辑章节"
+              : "预览课程"}
             <ArrowRight />
           </Button>
         )}

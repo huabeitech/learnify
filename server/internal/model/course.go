@@ -15,6 +15,7 @@ const (
 )
 
 type CourseContent struct {
+	Standalone             bool    // 独立课件课程
 	Title                  string  `gorm:"not null"` // 课程标题
 	Summary                string  // 课程摘要
 	Introduction           string  // 课程介绍

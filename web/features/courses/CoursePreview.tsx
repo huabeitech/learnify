@@ -35,7 +35,11 @@ export function CoursePreview({
   const lesson =
     course.lessons.find((lesson) => lesson.id === lessonId) ?? course.lessons[0]
   const pdf = reading && lesson?.kind === LessonKind.PDF
-  const destination = reading ? "返回课程" : "查看章节"
+  const destination = reading
+    ? "返回课程"
+    : course.standalone
+      ? "查看课件"
+      : "查看章节"
   const Icon = reading ? NotebookText : BookOpen
 
   function startReading() {
@@ -47,6 +51,7 @@ export function CoursePreview({
     <div className="@container/preview relative isolate flex min-h-0 min-w-0 flex-1 flex-col">
       {reading ? (
         <CourseReader
+          standalone={course.standalone}
           embedded
           title={course.title}
           lessons={course.lessons}
@@ -93,7 +98,7 @@ export function CoursePreview({
           >
             <Icon aria-hidden className="size-5" />
             <span className="text-xs leading-none font-medium">
-              {reading ? "课程" : "章节"}
+              {reading ? "课程" : course.standalone ? "课件" : "章节"}
             </span>
           </TooltipTrigger>
           <TooltipContent side="left">{destination}</TooltipContent>

@@ -204,13 +204,15 @@ function Courses({ items, mine }: CourseGroup) {
                   {c.title}
                 </h3>
                 <p className="mt-1 text-sm text-muted-foreground">
-                  {mine
-                    ? "已完成 " +
-                      c.completedChapterCount +
-                      "/" +
-                      c.lessonCount +
-                      " 章"
-                    : c.lessonCount + " 节"}
+                  {c.standalone
+                    ? "互动课件"
+                    : mine
+                      ? "已完成 " +
+                        c.completedChapterCount +
+                        "/" +
+                        c.lessonCount +
+                        " 章"
+                      : c.lessonCount + " 节"}
                 </p>
               </div>
               <ChevronRight

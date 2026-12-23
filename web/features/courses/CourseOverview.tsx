@@ -23,6 +23,7 @@ import { FinalExamAction, FinalExamRow } from "./FinalExamAction"
 import { ProgressSummary } from "./LearningProgress"
 
 export type CourseOverviewData = Progress & {
+  standalone?: boolean
   enrollmentId?: number
   requirements?: { title: string; deadlineAt?: string; description: string }[]
 } & Pick<CourseDetail, "title" | "summary" | "introduction" | "lessons"> & {
@@ -149,15 +150,17 @@ export function CourseOverview({
               </p>
             )}
             <dl className="flex flex-wrap gap-x-6 gap-y-3 pt-1 text-sm">
-              <div className="flex items-center gap-2">
-                <dt className="flex items-center gap-2 text-muted-foreground">
-                  <Layers className="size-4" aria-hidden />
-                  课程章节
-                </dt>
-                <dd className="font-medium tabular-nums">
-                  {lessons.length} 节
-                </dd>
-              </div>
+              {!data.standalone && (
+                <div className="flex items-center gap-2">
+                  <dt className="flex items-center gap-2 text-muted-foreground">
+                    <Layers className="size-4" aria-hidden />
+                    课程章节
+                  </dt>
+                  <dd className="font-medium tabular-nums">
+                    {lessons.length} 节
+                  </dd>
+                </div>
+              )}
               {!!lessons.length && (
                 <div className="flex items-center gap-2">
                   <dt className="flex items-center gap-2 text-muted-foreground">
@@ -234,7 +237,7 @@ export function CourseOverview({
       </section>
       <section className={cn(panel, "min-w-0")}>
         <Tabs
-          value={directory ? "directory" : "introduction"}
+          value={directory && !data.standalone ? "directory" : "introduction"}
           onValueChange={(value) => onDirectoryChange(value === "directory")}
           className="min-w-0 gap-0"
         >
@@ -251,25 +254,27 @@ export function CourseOverview({
               >
                 课程介绍
               </TabsTrigger>
-              <TabsTrigger
-                value="directory"
-                className="min-h-15 gap-2 rounded-none px-0 text-sm after:bg-(--learner-accent) group-data-horizontal/tabs:after:bottom-0 data-active:text-(--learner-accent) dark:data-active:text-(--learner-accent)"
-              >
-                课程目录
-                <Badge
-                  variant="secondary"
-                  className="h-5 min-w-5 px-1.5 tabular-nums"
+              {!data.standalone && (
+                <TabsTrigger
+                  value="directory"
+                  className="min-h-15 gap-2 rounded-none px-0 text-sm after:bg-(--learner-accent) group-data-horizontal/tabs:after:bottom-0 data-active:text-(--learner-accent) dark:data-active:text-(--learner-accent)"
                 >
-                  {lessons.length}
-                </Badge>
-              </TabsTrigger>
+                  课程目录
+                  <Badge
+                    variant="secondary"
+                    className="h-5 min-w-5 px-1.5 tabular-nums"
+                  >
+                    {lessons.length}
+                  </Badge>
+                </TabsTrigger>
+              )}
             </TabsList>
             <span className="hidden text-xs text-muted-foreground sm:block">
               {[
                 lessons.length > pdf + scorm &&
                   `${lessons.length - pdf - scorm} 节图文`,
                 pdf > 0 && `${pdf} 节文档`,
-                scorm > 0 && `${scorm} 节 SCORM`,
+                scorm > 0 && !data.standalone && `${scorm} 节 SCORM`,
               ]
                 .filter(Boolean)
                 .join(" · ")}
@@ -288,6 +293,9 @@ export function CourseOverview({
               <p className="py-8 text-center text-sm text-muted-foreground">
                 暂无课程介绍
               </p>
+            )}
+            {data.standalone && data.finalExam && (
+              <FinalExamRow exam={data.finalExam} review={onStart} />
             )}
           </TabsContent>
           <TabsContent value="directory" className="min-w-0">

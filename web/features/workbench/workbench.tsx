@@ -426,7 +426,7 @@ function Dashboard({
                         {c.title}
                       </strong>
                       <span className="mt-1 block text-xs text-muted-foreground tabular-nums">
-                        {c.lessonCount} 节 ·{" "}
+                        {c.standalone ? "互动课件" : c.lessonCount + " 节"} ·{" "}
                         <span className="hidden xl:inline">
                           {formatCourseStats(c)}
                         </span>

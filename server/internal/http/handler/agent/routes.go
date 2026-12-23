@@ -24,11 +24,13 @@ import (
 	"learnify/server/internal/services/aitask"
 	"learnify/server/internal/services/training"
 	"learnify/shared/agentapi"
+	"learnify/shared/courseware"
 )
 
 var registry = aitask.Registry{
 	training.ExamGradeKey:    training.ExamGradeTask(),
 	training.PaperAgentKey:   training.PaperTask(),
+	courseware.Key:           training.CoursewareTask(),
 	agentapi.DocumentConvert: training.CourseDocumentTask(),
 }
 

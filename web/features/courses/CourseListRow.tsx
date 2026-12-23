@@ -60,7 +60,7 @@ export function CourseListRow({
   const open = (mode: CourseAction["mode"]) => onAction({ mode, course })
   const metadata = [
     category,
-    course.lessonCount + " 节",
+    course.standalone ? "互动课件" : course.lessonCount + " 节",
     formatCourseStats(course),
   ]
     .filter(Boolean)

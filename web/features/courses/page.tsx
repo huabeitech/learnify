@@ -1,7 +1,9 @@
 "use client"
 import { dialog } from "@/components/dialog"
 import { useWorkbenchAction } from "@/hooks/use-workbench-action"
-import { ChevronDown, Plus, Search } from "lucide-react"
+import { makeCover } from "./courseware/cover"
+import { Studio } from "./courseware/Studio"
+import { Sparkles, ChevronDown, Plus, Search } from "lucide-react"
 import { useState } from "react"
 
 import { useDashboardAccount } from "@/components/dashboard-account"
@@ -41,6 +43,7 @@ import {
   courseStatusLabels,
   courseDraftURL,
   setCourseListed,
+  type ScormPackage,
   type Course,
   type CourseStats,
   type CourseCategory,
@@ -118,6 +121,15 @@ function DraftDialog({
 }
 
 function CourseList() {
+  const options = useResource<{ enabled: boolean }>("/training/scorm-options")
+  const [studio, showStudio] = useState<"new" | "history">()
+  const [seed, setSeed] = useState<{
+    pkg?: ScormPackage
+    graded?: boolean
+    cover?: File
+    summary?: string
+  }>()
+
   const [previewHeader, setPreviewHeader] = useState<HTMLDivElement | null>(
     null
   )
@@ -144,7 +156,10 @@ function CourseList() {
     list.reload()
     categories.reload()
   }
-  const close = () => setAction(undefined)
+  const close = () => {
+    setSeed(undefined)
+    setAction(undefined)
+  }
   async function toggleListing(course: Course) {
     if (savingListing) return
     setSavingListing(true)
@@ -177,7 +192,7 @@ function CourseList() {
         content: discard
           ? `「${course.title}」尚未发布的修改将永久删除，已发布的内容保持不变。`
           : course.status === "draft"
-            ? `将删除「${course.title}」的草稿，包括已编辑的 ${course.lessonCount} 个章节。`
+            ? `将删除「${course.title}」的草稿。`
             : `删除后，「${course.title}」将从课程管理和学员的「我的课程」中移除。`,
         confirmText: discard ? "放弃修改" : "删除课程",
         loadingText: discard ? "正在放弃修改…" : "正在删除…",
@@ -298,13 +313,45 @@ function CourseList() {
             >
               {filters}
             </div>
-            <Button
-              className="ml-auto h-11 md:h-9"
-              onClick={() => setAction("new")}
-            >
-              <Plus />
-              新建课程
-            </Button>
+            {options.data?.enabled ? (
+              <div className="ml-auto flex gap-2">
+                <Button onClick={() => showStudio("new")}>
+                  <Sparkles />
+                  AI 生成课程
+                </Button>
+                <Popover>
+                  <PopoverTrigger render={<Button variant="outline" />}>
+                    新建课程
+                    <ChevronDown />
+                  </PopoverTrigger>
+                  <PopoverContent className="grid w-44 gap-1 p-1">
+                    <Button variant="ghost" onClick={() => setAction("new")}>
+                      普通课程
+                    </Button>
+                    <Button
+                      variant="ghost"
+                      onClick={() => {
+                        setSeed({})
+                        setAction("new")
+                      }}
+                    >
+                      导入 SCORM 课程
+                    </Button>
+                    <Button
+                      variant="ghost"
+                      onClick={() => showStudio("history")}
+                    >
+                      AI 创作记录
+                    </Button>
+                  </PopoverContent>
+                </Popover>
+              </div>
+            ) : (
+              <Button className="ml-auto" onClick={() => setAction("new")}>
+                <Plus />
+                新建课程
+              </Button>
+            )}
           </div>
           <div
             key={JSON.stringify([query.toString(), list.page, list.size])}
@@ -350,11 +397,29 @@ function CourseList() {
           {!list.error && <CourseListPagination list={list} />}
         </section>
       </SplitPanel>
+      {studio && (
+        <Studio
+          title=""
+          disabled={false}
+          mode={studio}
+          close={() => showStudio(undefined)}
+          apply={async (pkg, graded, content) => {
+            setSeed({
+              pkg,
+              graded,
+              summary: Array.from(content.subtitle).slice(0, 200).join(""),
+              cover: await makeCover(content),
+            })
+            setAction("new")
+          }}
+        />
+      )}
       {action && action !== "new" && action.mode === "assign" ? (
         <AssignmentForm course={action.course} close={close} saved={reload} />
       ) : action === "new" ? (
         <CourseEditor
           categories={categories.data?.categories}
+          seed={seed}
           initialCategoryId={selectedCategory ?? 0}
           onSaved={reload}
           onClose={close}

@@ -19,6 +19,7 @@ type CourseListItem struct {
 	CategoryID  *uint64   `json:"categoryId"`
 	CoverURL    string    `json:"coverUrl"`
 	Summary     string    `json:"summary"`
+	Standalone  bool      `json:"standalone"`
 	LessonCount int       `json:"lessonCount"`
 	Title       string    `json:"title"`
 	UpdatedBy   string    `json:"updatedBy"`
@@ -61,6 +62,7 @@ type CourseCategoryOverview struct {
 
 type CourseDetail struct {
 	Sequential             bool   `json:"sequential"`
+	Standalone             bool   `json:"standalone"`
 	CompletionMode         string `json:"completionMode"`
 	DefaultRequiredSeconds int    `json:"defaultRequiredSeconds"`
 
@@ -121,6 +123,7 @@ type CourseLesson struct {
 type CourseDraftInput struct {
 	FinalExamConfig        *FinalExamConfig `json:"finalExamConfig,omitempty"`
 	Sequential             bool             `json:"sequential"`
+	Standalone             bool             `json:"standalone"`
 	CompletionMode         string           `json:"completionMode"`
 	DefaultRequiredSeconds int              `json:"defaultRequiredSeconds"`
 
@@ -147,6 +150,7 @@ type CourseLessonInput struct {
 }
 
 type LearningItem struct {
+	Standalone bool       `json:"standalone"`
 	Library    bool       `json:"library,omitempty"`
 	Required   bool       `json:"required"`
 	DeadlineAt *time.Time `json:"deadlineAt,omitempty"`
