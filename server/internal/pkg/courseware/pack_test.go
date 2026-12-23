@@ -11,24 +11,24 @@ import (
 	cw "learnify/shared/courseware"
 )
 
-func TestAuthorPreviewAndExport(t *testing.T) {
-	const payload = "</script><script>alert(1)</script>"
+func TestSceneArchive(t *testing.T) {
+	const end = "</script><script>unexpected()</script>"
 	c := cw.Content{
-		Version:  1,
-		Title:    "A & B",
-		Theme:    "green",
-		Minutes:  10,
-		Passing:  80,
-		Warnings: []string{"private"},
-		Pages: []cw.Page{
-			{ID: "a", Kind: "article", Title: "标题", Text: payload, Source: "private"},
+		Version: cw.Version,
+		Title:   "A & B",
+		Minutes: 5,
+		Passing: 80,
+		Theme:   "ocean",
+		Scenes: []cw.Scene{
+			{Kind: "cards", Title: end, Intro: end, Items: []cw.Item{{Label: end, Detail: end}}},
 		},
 	}
-	preview, err := Preview(c, nil)
-	if err != nil || strings.Contains(preview, payload) {
-		t.Fatal("insecure preview", err)
+	preview, err := cw.Preview(c)
+	if err != nil || strings.Contains(preview, end) ||
+		!strings.Contains(preview, "sandbox=\"allow-scripts\"") {
+		t.Fatal("unsafe preview", err)
 	}
-	data, err := Pack(c, nil)
+	data, err := cw.Pack(c)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -36,19 +36,23 @@ func TestAuthorPreviewAndExport(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err = scorm.Parse(z, 100, 10<<20, 1<<20); err != nil {
-		t.Fatal(err)
+	m, err := scorm.Parse(z, 100, 10<<20, 1<<20)
+	if err != nil || m.Version != "2004" || len(m.Items) != 1 || m.Items[0].Entry != "index.html" {
+		t.Fatal(m, err)
 	}
-	f, err := z.Open("course.json")
-	if err != nil {
-		t.Fatal(err)
-	}
-	defer f.Close()
-	content, err := io.ReadAll(f)
-	if err != nil || bytes.Contains(content, []byte("private")) || c.Pages[0].Source != "private" {
-		t.Fatal("author data leak or mutation", err)
-	}
-	if _, err = Pack(c, map[string][]byte{"../bad": nil}); err == nil {
-		t.Fatal("unsafe path")
+	for _, name := range []string{"index.html", "learnify-sandbox.html"} {
+		f, err := z.Open(name)
+		if err != nil {
+			t.Fatal(err)
+		}
+		body, err := io.ReadAll(f)
+		f.Close()
+		if err != nil || bytes.Contains(body, []byte(end)) {
+			t.Fatal(name, err)
+		}
+		if name != "index.html" &&
+			(bytes.Contains(body, []byte("new Worker(")) || !bytes.Contains(body, []byte("default-src 'none'"))) {
+			t.Fatal("missing renderer isolation")
+		}
 	}
 }

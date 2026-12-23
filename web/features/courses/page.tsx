@@ -1,9 +1,7 @@
 "use client"
 import { dialog } from "@/components/dialog"
 import { useWorkbenchAction } from "@/hooks/use-workbench-action"
-import { makeCover } from "./courseware/cover"
-import { Studio } from "./courseware/Studio"
-import { Sparkles, ChevronDown, Plus, Search } from "lucide-react"
+import { ChevronDown, Plus, Search } from "lucide-react"
 import { useState } from "react"
 
 import { useDashboardAccount } from "@/components/dashboard-account"
@@ -122,7 +120,6 @@ function DraftDialog({
 
 function CourseList() {
   const options = useResource<{ enabled: boolean }>("/training/scorm-options")
-  const [studio, showStudio] = useState<"new" | "history">()
   const [seed, setSeed] = useState<{
     pkg?: ScormPackage
     graded?: boolean
@@ -315,12 +312,8 @@ function CourseList() {
             </div>
             {options.data?.enabled ? (
               <div className="ml-auto flex gap-2">
-                <Button onClick={() => showStudio("new")}>
-                  <Sparkles />
-                  AI 生成课程
-                </Button>
                 <Popover>
-                  <PopoverTrigger render={<Button variant="outline" />}>
+                  <PopoverTrigger render={<Button />}>
                     新建课程
                     <ChevronDown />
                   </PopoverTrigger>
@@ -336,12 +329,6 @@ function CourseList() {
                       }}
                     >
                       导入 SCORM 课程
-                    </Button>
-                    <Button
-                      variant="ghost"
-                      onClick={() => showStudio("history")}
-                    >
-                      AI 创作记录
                     </Button>
                   </PopoverContent>
                 </Popover>
@@ -397,23 +384,6 @@ function CourseList() {
           {!list.error && <CourseListPagination list={list} />}
         </section>
       </SplitPanel>
-      {studio && (
-        <Studio
-          title=""
-          disabled={false}
-          mode={studio}
-          close={() => showStudio(undefined)}
-          apply={async (pkg, graded, content) => {
-            setSeed({
-              pkg,
-              graded,
-              summary: Array.from(content.subtitle).slice(0, 200).join(""),
-              cover: await makeCover(content),
-            })
-            setAction("new")
-          }}
-        />
-      )}
       {action && action !== "new" && action.mode === "assign" ? (
         <AssignmentForm course={action.course} close={close} saved={reload} />
       ) : action === "new" ? (

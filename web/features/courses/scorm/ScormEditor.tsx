@@ -1,4 +1,4 @@
-import { CoursewareLauncher } from "../courseware/Studio"
+import { CoursewareLauncher } from "../courseware/Workbench"
 import { useEffect, useEffectEvent, useRef, useState } from "react"
 import { Package, Upload } from "lucide-react"
 import { Button } from "@/components/ui/button"

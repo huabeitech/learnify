@@ -58,10 +58,12 @@ export function useFinalPapers(cfg: CourseFields["finalExamConfig"]) {
 export type FinalPapers = ReturnType<typeof useFinalPapers>
 
 export function FinalExamSettings({
+  standalone,
   control,
   savedTitle,
   optionsData,
 }: {
+  standalone: boolean
   control: Control<CourseFields>
   optionsData: FinalPapers
   savedTitle?: string
@@ -90,9 +92,8 @@ export function FinalExamSettings({
             结业考核
           </label>
           <p className="text-xs leading-5 text-muted-foreground">
-            {enabled
-              ? "学完全部章节后解锁考核，通过后完成课程。"
-              : "学完全部章节即可完成课程。"}
+            {standalone ? "达到课件完成条件" : "学完全部章节"}
+            {enabled ? "后解锁考核，通过后完成课程。" : "即可完成课程。"}
           </p>
         </div>
         <Switch

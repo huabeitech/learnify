@@ -79,6 +79,28 @@ func TestScormLifecycle(t *testing.T) {
 	request(disabled, "GET", courseware, f.token, nil, "", 404, nil)
 	request(router, "GET", courseware, f.peerToken, nil, "", 403, nil)
 	request(router, "GET", courseware, f.token, nil, "", 200, nil)
+	record := model.Courseware{
+		CreatedBy: f.svc.User,
+		Title:     "初始",
+		Settings:  "{}",
+		Content:   "{}",
+		Status:    "ready",
+	}
+	check(f.svc.Q.Courseware.Create(&record))
+	uri := fmt.Sprintf("%s/%d", courseware, record.ID)
+	request(router, "POST", uri+"/rename", f.peerToken, nil, "", 403, nil)
+	request(
+		router,
+		"POST",
+		uri+"/rename",
+		f.token,
+		bytes.NewBufferString(`{"name":"演练"}`),
+		"application/json",
+		200,
+		nil,
+	)
+	request(router, "DELETE", uri, f.peerToken, nil, "", 403, nil)
+	request(router, "DELETE", uri, f.token, nil, "", 200, nil)
 	upload := func() dto.ScormPackage {
 		var buf bytes.Buffer
 		form := multipart.NewWriter(&buf)
@@ -319,14 +341,7 @@ func TestCoursewareVersions(t *testing.T) {
 	if err := f.svc.Q.Courseware.Create(&row); err != nil {
 		t.Fatal(err)
 	}
-	c := cw.Content{
-		Version: 1,
-		Title:   "培训",
-		Minutes: 5,
-		Passing: 80,
-		Theme:   "tech",
-		Pages:   []cw.Page{{ID: "a", Title: "首页", Kind: "article", Text: "正文"}},
-	}
+	c := sampleCourseware()
 	if err := f.svc.SaveCourseware(row.ID, 1, c, 0); err != nil {
 		t.Fatal(err)
 	}
@@ -346,5 +361,78 @@ func TestCoursewareVersions(t *testing.T) {
 	}
 	if _, err = training.New(f.svc.DB, "11111111-1111-4111-8111-111111111111").Snapshot(row.ID, 2); err == nil {
 		t.Fatal("another author accessed snapshot")
+	}
+}
+
+func sampleCourseware() cw.Content {
+	return cw.Content{
+		Version: cw.Version,
+		Title:   "培训",
+		Minutes: 5,
+		Passing: 80,
+		Theme:   "jade",
+		Scenes: []cw.Scene{
+			{
+				Kind:  "cards",
+				Title: "培训",
+				Intro: "导语",
+				Items: []cw.Item{{Label: "操作", Detail: "说明"}},
+			},
+		},
+	}
+}
+
+func TestCoursewareConversation(t *testing.T) {
+	f := newExamTestSetup(t)
+	data, err := json.Marshal(sampleCourseware())
+	if err != nil {
+		t.Fatal(err)
+	}
+	row := model.Courseware{
+		Title:     "原始",
+		CreatedBy: f.svc.User,
+		Settings:  "{}",
+		Content:   string(data),
+		Revision:  1,
+		Status:    "ready",
+	}
+	if err := f.svc.Q.Courseware.Create(&row); err != nil {
+		t.Fatal(err)
+	}
+	const focus = "试学失败：找不到可用操作 grind"
+	turn := model.CoursewareTurn{
+		CoursewareID: row.ID,
+		Prompt:       "帮我分析",
+		Focus:        focus,
+		Reply:        "调整顺序",
+		Files:        `["讲义.txt"]`,
+	}
+	if err := f.svc.Q.CoursewareTurn.Create(&turn); err != nil {
+		t.Fatal(err)
+	}
+	other := training.New(f.svc.DB, "11111111-1111-4111-8111-111111111111")
+	if other.RenameCourseware(row.ID, "他人改名") == nil || other.DeleteCourseware(row.ID) == nil {
+		t.Fatal("another author changed the project")
+	}
+	if e := f.svc.RenameCourseware(row.ID, "拿铁实验"); e != nil {
+		t.Fatal(e)
+	}
+	if rows, e := other.Coursewares(0); e != nil || len(rows) > 0 {
+		t.Fatal("cross-author history", e)
+	}
+	if rows, e := f.svc.Coursewares(0); e != nil || len(rows) != 1 {
+		t.Fatal("history", e)
+	}
+	got, e := f.svc.Courseware(row.ID)
+	if e != nil || got.Title != "拿铁实验" || len(got.Turns) != 1 || got.Turns[0].Focus != focus ||
+		got.Turns[0].Files[0] != "讲义.txt" ||
+		got.Turns[0].CreatedAt.IsZero() {
+		t.Fatal(got, e)
+	}
+	if e = f.svc.DeleteCourseware(row.ID); e != nil {
+		t.Fatal(e)
+	}
+	if _, e = f.svc.Courseware(row.ID); e == nil {
+		t.Fatal("record still exists")
 	}
 }

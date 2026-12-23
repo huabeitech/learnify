@@ -27,7 +27,6 @@ func newCoursewareAsset(db *gorm.DB, opts ...gen.DOOption) coursewareAsset {
 	_coursewareAsset.OrganizationID = field.NewUint64(tableName, "organization_id")
 	_coursewareAsset.CoursewareID = field.NewUint64(tableName, "courseware_id")
 	_coursewareAsset.AttachmentID = field.NewUint64(tableName, "attachment_id")
-	_coursewareAsset.Source = field.NewBool(tableName, "source")
 	_coursewareAsset.CreatedAt = field.NewTime(tableName, "created_at")
 
 	_coursewareAsset.fillFieldMap()
@@ -43,7 +42,6 @@ type coursewareAsset struct {
 	OrganizationID field.Uint64
 	CoursewareID   field.Uint64
 	AttachmentID   field.Uint64
-	Source         field.Bool
 	CreatedAt      field.Time
 
 	fieldMap map[string]field.Expr
@@ -65,7 +63,6 @@ func (c *coursewareAsset) updateTableName(table string) *coursewareAsset {
 	c.OrganizationID = field.NewUint64(table, "organization_id")
 	c.CoursewareID = field.NewUint64(table, "courseware_id")
 	c.AttachmentID = field.NewUint64(table, "attachment_id")
-	c.Source = field.NewBool(table, "source")
 	c.CreatedAt = field.NewTime(table, "created_at")
 
 	c.fillFieldMap()
@@ -83,12 +80,11 @@ func (c *coursewareAsset) GetFieldByName(fieldName string) (field.OrderExpr, boo
 }
 
 func (c *coursewareAsset) fillFieldMap() {
-	c.fieldMap = make(map[string]field.Expr, 6)
+	c.fieldMap = make(map[string]field.Expr, 5)
 	c.fieldMap["id"] = c.ID
 	c.fieldMap["organization_id"] = c.OrganizationID
 	c.fieldMap["courseware_id"] = c.CoursewareID
 	c.fieldMap["attachment_id"] = c.AttachmentID
-	c.fieldMap["source"] = c.Source
 	c.fieldMap["created_at"] = c.CreatedAt
 }
 

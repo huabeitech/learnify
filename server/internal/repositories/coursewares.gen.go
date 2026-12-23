@@ -26,6 +26,7 @@ func newCourseware(db *gorm.DB, opts ...gen.DOOption) courseware {
 	_courseware.ID = field.NewUint64(tableName, "id")
 	_courseware.OrganizationID = field.NewUint64(tableName, "organization_id")
 	_courseware.CreatedBy = field.NewString(tableName, "created_by")
+	_courseware.Name = field.NewString(tableName, "name")
 	_courseware.Title = field.NewString(tableName, "title")
 	_courseware.Settings = field.NewString(tableName, "settings")
 	_courseware.Content = field.NewString(tableName, "content")
@@ -49,6 +50,7 @@ type courseware struct {
 	ID             field.Uint64
 	OrganizationID field.Uint64
 	CreatedBy      field.String
+	Name           field.String
 	Title          field.String
 	Settings       field.String
 	Content        field.String
@@ -78,6 +80,7 @@ func (c *courseware) updateTableName(table string) *courseware {
 	c.ID = field.NewUint64(table, "id")
 	c.OrganizationID = field.NewUint64(table, "organization_id")
 	c.CreatedBy = field.NewString(table, "created_by")
+	c.Name = field.NewString(table, "name")
 	c.Title = field.NewString(table, "title")
 	c.Settings = field.NewString(table, "settings")
 	c.Content = field.NewString(table, "content")
@@ -104,10 +107,11 @@ func (c *courseware) GetFieldByName(fieldName string) (field.OrderExpr, bool) {
 }
 
 func (c *courseware) fillFieldMap() {
-	c.fieldMap = make(map[string]field.Expr, 13)
+	c.fieldMap = make(map[string]field.Expr, 14)
 	c.fieldMap["id"] = c.ID
 	c.fieldMap["organization_id"] = c.OrganizationID
 	c.fieldMap["created_by"] = c.CreatedBy
+	c.fieldMap["name"] = c.Name
 	c.fieldMap["title"] = c.Title
 	c.fieldMap["settings"] = c.Settings
 	c.fieldMap["content"] = c.Content

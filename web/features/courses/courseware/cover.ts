@@ -1,4 +1,4 @@
-import type { Content } from "./data"
+import { themes, type Content } from "./data"
 
 // Course covers can be public. Keep source excerpts and reference images private.
 export async function makeCover({ title, theme }: Content) {
@@ -7,15 +7,9 @@ export async function makeCover({ title, theme }: Content) {
   canvas.height = 720
   const ctx = canvas.getContext("2d")
   if (!ctx) return
-  const accent: Record<string, string> = {
-    tech: "#265ade",
-    business: "#52618b",
-    green: "#087862",
-    safety: "#bc491a",
-  }
   const bg = ctx.createLinearGradient(0, 0, 1280, 550)
   bg.addColorStop(0, "#101c34")
-  bg.addColorStop(1, accent[theme] ?? accent.tech)
+  bg.addColorStop(1, themes[theme][1])
   ctx.fillStyle = bg
   ctx.fillRect(0, 0, 1280, 720)
   ctx.strokeStyle = "rgba(255,255,255,.23)"

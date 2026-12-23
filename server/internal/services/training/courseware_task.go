@@ -1,10 +1,13 @@
 package training
 
 import (
+	"bytes"
 	"crypto/sha256"
 	"encoding/json"
-	"errors"
 	"fmt"
+	"image"
+	_ "image/jpeg"
+	_ "image/png"
 	"path/filepath"
 	"strconv"
 	"strings"
@@ -39,32 +42,21 @@ func (s *Service) StartCourseware(
 		return 0, invalid("请提供最多五份参考资料")
 	}
 	in := cw.Input{Settings: settings}
-	digest := sha256.New()
-	for _, f := range files {
-		ext := strings.ToLower(filepath.Ext(f.Name))
-		if (ext != ".pdf" && ext != ".txt" && ext != ".docx") || len(f.Data) == 0 ||
-			len(f.Data) > agentapi.MaxInput ||
-			len(f.Name) > 240 {
-			return 0, invalid("仅支持 PDF、DOCX、TXT，每份最多 10 MiB")
-		}
-		in.Files = append(in.Files, f.Name)
-		fmt.Fprintf(digest, "%x", sha256.Sum256(f.Data))
+	digest, e := materials(files, &in.Files)
+	if e != nil {
+		return 0, e
 	}
-	task, e := s.generationTask(in, key, fmt.Sprintf("%x", digest.Sum(nil)))
+	task, e := s.generationTask(in, key, digest)
 	if e != nil {
 		return 0, e
 	}
 	if task.ID != 0 {
 		return strconv.ParseUint(task.BusinessID, 10, 64)
 	}
-	var staged []*model.AIWorkspaceFile
-	defer func() { aitask.DiscardInputs(s.DB, staged) }()
-	for _, f := range files {
-		ref, e := aitask.StageInput(s.DB, storage.AgentWorkspace, f.Name, f.Data)
-		if e != nil {
-			return 0, e
-		}
-		staged = append(staged, ref)
+	staged, e := s.stageMaterials(files)
+	defer aitask.DiscardInputs(s.DB, staged)
+	if e != nil {
+		return 0, e
 	}
 	var id uint64
 	e = s.Tx(func(tx *Service) error {
@@ -103,7 +95,7 @@ func (s *Service) StartCourseware(
 			if e != nil {
 				return e
 			}
-			if e = tx.Q.CoursewareAsset.Create(&model.CoursewareAsset{CoursewareID: id, AttachmentID: aid, Source: true}); e != nil {
+			if e = tx.Q.CoursewareAsset.Create(&model.CoursewareAsset{CoursewareID: id, AttachmentID: aid}); e != nil {
 				return e
 			}
 			if e = aitask.Reference(tx.DB, space.ID, aid, "inputs/"+strconv.Itoa(i+1)); e != nil {
@@ -121,8 +113,8 @@ func (s *Service) generationTask(in cw.Input, key, salt string) (*model.AITask, 
 		return nil, invalid("请求编号无效")
 	}
 	b, _ := json.Marshal(in)
-	caps := []string{"text"}
-	for _, n := range in.Files {
+	caps := []string{"text", "browser"}
+	for _, n := range append(in.Files, in.Attachments...) {
 		switch strings.ToLower(filepath.Ext(n)) {
 		case ".docx":
 			caps = append(caps, "docx", "pdf")
@@ -130,9 +122,11 @@ func (s *Service) generationTask(in cw.Input, key, salt string) (*model.AITask, 
 			caps = append(caps, "pdf")
 		}
 	}
+	agent := cw.Key
+
 	task := &model.AITask{
-		Kind:                 cw.Key.Kind,
-		Version:              cw.Key.Version,
+		Kind:                 agent.Kind,
+		Version:              agent.Version,
 		CreatedBy:            s.User,
 		BusinessType:         "courseware",
 		RequestKey:           key,
@@ -148,7 +142,7 @@ func (s *Service) generationTask(in cw.Input, key, salt string) (*model.AITask, 
 	if !missing(e) {
 		return nil, e
 	}
-	workers, e := aitask.Available(s.DB, cw.Key)
+	workers, e := aitask.Available(s.DB, agent)
 	if e != nil {
 		return nil, e
 	}
@@ -180,10 +174,9 @@ func commitCourseware(db *gorm.DB, t *model.AITask, data json.RawMessage) error 
 	if result.RowsAffected != 1 {
 		return aitask.ErrLease
 	}
-	if u.Content != nil {
-		a := s.Q.AITask
-		_, err = a.Where(a.ID.Eq(t.ID)).UpdateSimple(a.Result.Value(string(data)))
-	}
+
+	a := s.Q.AITask
+	_, err = a.Where(a.ID.Eq(t.ID)).UpdateSimple(a.Result.Value(string(data)))
 	return err
 }
 
@@ -202,10 +195,14 @@ func projectCourseware(db *gorm.DB, t *model.AITask, o aitask.Outcome) (time.Tim
 	case "running":
 		row.Activity = "正在制作课件"
 	case "succeeded":
-		if err := s.receiveContent(row, t); err != nil {
-			if !errors.Is(err, aitask.ErrConflict) {
-				return time.Time{}, err
-			}
+		var in cw.Input
+		var u cw.Update
+		if json.Unmarshal([]byte(t.Input), &in) != nil ||
+			json.Unmarshal([]byte(t.Result), &u) != nil ||
+			u.Content == nil ||
+			u.Content.Validate() != nil ||
+			(!u.AnswerOnly && (u.Content.Verification == nil || u.Content.Verification.Steps != len(u.Content.Steps()))) ||
+			(u.AnswerOnly && (in.Course == nil || strings.TrimSpace(u.Reply) == "")) {
 			row.Status = "failed"
 			row.Activity = "课件内容校验失败，请重试"
 			t.Status = "failed"
@@ -215,11 +212,6 @@ func projectCourseware(db *gorm.DB, t *model.AITask, o aitask.Outcome) (time.Tim
 			row.Status = "ready"
 			row.Activity = "已生成"
 			row.Progress = 100
-			var in cw.Input
-			var u cw.Update
-			if json.Unmarshal([]byte(t.Input), &in) != nil || json.Unmarshal([]byte(t.Result), &u) != nil {
-				return time.Time{}, aitask.ErrConflict
-			}
 			prompt := in.Instruction
 			if prompt == "" {
 				prompt = in.Settings.Prompt
@@ -231,15 +223,21 @@ func projectCourseware(db *gorm.DB, t *model.AITask, o aitask.Outcome) (time.Tim
 			if !u.AnswerOnly {
 				row.Revision++
 				row.Title = u.Content.Title
-				if in.Page != nil {
-					row.Title = in.Settings.Title
+				raw, err := json.Marshal(u.Content)
+				if err != nil {
+					return time.Time{}, err
 				}
+				row.Content = string(raw)
 				v, data = row.Revision, row.Content
 			}
 			if u.Reply == "" {
 				u.Reply = "课件已生成，可直接在预览区体验。"
 			}
-			if e = s.remember(row.ID, prompt, u.Reply, v, data); e != nil {
+			turn := cw.Turn{Files: in.Attachments, Prompt: prompt, Reply: u.Reply, Revision: v, Focus: in.Focus}
+			if in.Course == nil {
+				turn.Files = in.Files
+			}
+			if e = s.remember(row.ID, turn, data); e != nil {
 				return time.Time{}, e
 			}
 			until = time.Now()
@@ -256,112 +254,43 @@ func projectCourseware(db *gorm.DB, t *model.AITask, o aitask.Outcome) (time.Tim
 	return until, e
 }
 
-func (s *Service) receiveContent(row *model.Courseware, t *model.AITask) error {
-	var u cw.Update
-	var in cw.Input
-	if json.Unmarshal([]byte(t.Result), &u) != nil || u.Content == nil ||
-		json.Unmarshal([]byte(t.Input), &in) != nil {
-		return aitask.ErrConflict
+func materials(files []Material, names *[]string) (string, error) {
+	if len(files) > 5 {
+		return "", invalid("每次最多添加五份资料")
 	}
-	c := u.Content
-	if u.AnswerOnly {
-		if in.Course == nil || u.Reply == "" {
-			return aitask.ErrConflict
+	digest := sha256.New()
+	for _, f := range files {
+		if len(f.Data) == 0 || len(f.Data) > agentapi.MaxInput || len(f.Name) > 240 {
+			return "", invalid("文件不能为空，最大 10 MiB，文件名不超过 240 字节")
 		}
-		return nil
+		switch strings.ToLower(filepath.Ext(f.Name)) {
+		case ".png", ".jpg", ".jpeg":
+			cfg, format, err := image.DecodeConfig(bytes.NewReader(f.Data))
+			if err != nil || (format != "png" && format != "jpeg") ||
+				int64(cfg.Width)*int64(cfg.Height) > 32000000 {
+				return "", invalid("请使用有效的 PNG 或 JPEG 图片，最多 3200 万像素")
+			}
+		case ".pdf", ".txt", ".docx":
+		default:
+			return "", invalid("仅支持 PNG、JPEG、PDF、DOCX、TXT")
+		}
+		*names = append(*names, f.Name)
+		fmt.Fprintf(digest, "%x", sha256.Sum256(f.Data))
 	}
-	if in.Course != nil {
-		if c.Validate() != nil {
-			return aitask.ErrConflict
+	return fmt.Sprintf("%x", digest.Sum(nil)), nil
+}
+func (s *Service) stageMaterials(files []Material) ([]*model.AIWorkspaceFile, error) {
+	var staged []*model.AIWorkspaceFile
+	for _, f := range files {
+		ext := strings.ToLower(filepath.Ext(f.Name))
+		if ext == ".jpeg" {
+			ext = ".jpg"
 		}
-		var replacement *string
-		for _, ref := range c.Images() {
-			if strings.HasPrefix(*ref, "new:") {
-				if replacement != nil {
-					return aitask.ErrConflict
-				}
-				replacement = ref
-			}
-		}
-		if replacement != nil {
-			key := strings.TrimPrefix(*replacement, "new:")
-			*replacement = ""
-			if _, err := s.images(row.ID, c, false); err != nil {
-				return aitask.ErrConflict
-			}
-			assets, err := aitask.Adopt(s.DB, t.ID, []string{key})
-			if err != nil {
-				return err
-			}
-			aid := assets[key]
-			if err = s.Q.CoursewareAsset.Create(&model.CoursewareAsset{CoursewareID: row.ID, AttachmentID: aid}); err != nil {
-				return err
-			}
-			*replacement = strconv.FormatUint(aid, 10)
-		} else if _, err := s.images(row.ID, c, false); err != nil {
-			return aitask.ErrConflict
-		}
-		raw, _ := json.Marshal(c)
-		row.Content = string(raw)
-		return nil
-	}
-	if in.Page != nil {
-		if len(c.Pages) != 1 || c.Pages[0].Kind != in.Page.Kind {
-			return aitask.ErrConflict
-		}
-		p := c.Pages[0]
-		c = new(cw.Content)
-		if json.Unmarshal([]byte(row.Content), &c) != nil {
-			return aitask.ErrConflict
-		}
-		found := false
-		for i, old := range c.Pages {
-			if old.ID == in.Page.ID {
-				p.Image = old.Image
-				p.ID = old.ID
-				c.Pages[i] = p
-				found = true
-				break
-			}
-		}
-		if !found {
-			return aitask.ErrConflict
-		}
-	} else {
-		if !in.Settings.Auto && (c.Questions() != in.Settings.Questions || c.Passing != in.Settings.Passing || c.Title != row.Title) {
-			return aitask.ErrConflict
-		}
-		if e := c.Validate(); e != nil {
-			return aitask.ErrConflict
-		}
-		var refs []string
-		for _, r := range c.Images() {
-			if *r != "" {
-				refs = append(refs, *r)
-			}
-		}
-		if len(refs) > 8 || len(refs) > 0 && !in.Settings.Images && !in.Settings.SourceImages {
-			return aitask.ErrConflict
-		}
-		assets, e := aitask.Adopt(s.DB, t.ID, refs)
+		ref, e := aitask.StageInput(s.DB, storage.AgentWorkspace, "input"+ext, f.Data)
 		if e != nil {
-			return e
+			return staged, e
 		}
-		for _, aid := range assets {
-			if e = s.Q.CoursewareAsset.Create(&model.CoursewareAsset{CoursewareID: row.ID, AttachmentID: aid}); e != nil {
-				return e
-			}
-		}
-		for _, r := range c.Images() {
-			if *r != "" {
-				*r = strconv.FormatUint(assets[*r], 10)
-			}
-		}
+		staged = append(staged, ref)
 	}
-	if e := c.Validate(); e != nil {
-		return aitask.ErrConflict
-	}
-	raw, _ := json.Marshal(c)
-	row.Content = string(raw)
-	return nil
+	return staged, nil
 }

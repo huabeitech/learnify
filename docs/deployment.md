@@ -173,12 +173,15 @@ server {
 
 #### AI 生成课件
 
-启用 SCORM 后，升级 Server、Web 及支持 `courseware.generate` v1 的 Agent。默认镜像版本不会自动切换到开发分支。Agent 复用现有文本模型配置，需支持 JSON 输出。PDF 需要 Poppler（包括 pdftotext），DOCX 还需要 LibreOffice。无可用 Agent 时仍可上传 ZIP。
+启用 SCORM 后，同时升级 Server、Web 和支持 `courseware.generate` v4 和 `browser` 能力的 Agent。互动任务由内置播放器在隔离的 iframe 中渲染，反向代理需保留播放器的 Content-Security-Policy 响应头。Agent 复用文本模型，需支持 JSON 输出，流式回复使用 Chat Completions 接口。PDF 提取需要 Poppler，DOCX 还需要 LibreOffice。无可用 Agent 时仍可上传 ZIP。
 
-可选配置 `AI_IMAGE_ENDPOINT`、`AI_IMAGE_MODEL` 和 `AI_IMAGE_API_KEY` 只注入 Agent。地址填写 API 基址，服务需支持 POST `/images/generations` 并以 b64_json 返回 PNG。未配置或模型未返回有效图片时使用内置图形。自动配图会发送培训标题或页面标题给图片服务。
+升级前先等待在途的旧版生成任务结束。Agent 启动时用内置示例做双端试学，环境不满足时不领取课件任务。通过 `agent -check` 检查鉴权、文档转换和浏览器，确认能力列表包含 `browser`。Linux 镜像内置 Chromium 和 Playwright，沿用部署文件的非特权用户、资源限制和命名空间配置。每次验证创建离线环境，仅挂载只读浏览器文件系统和临时目录。不要传入 Docker 套接字、额外挂载宿主目录或使用特权模式。
 
-升级前备份数据库和附件存储。启动迁移创建课件、素材和对话版本表，增加独立课件课程标记，并为 SCORM 包增加来源及版本字段。对话和版本按单位及创建人保存。单次对话提供当前课件、原始资料和最近十轮对话给模型。参考资料和配图作为源稿附件保留，供后续编辑。生成会向配置的模型发送教学要求、资料文字和课件内容。请按单位数据管理要求选择模型和设置存储权限。详见[课件制作说明](AI生成课件.md)。
+升级前备份数据库和附件存储。制作台只接受第 3 版结构化源稿，不转换旧的应用源码。需要保留的旧作品请提前导出 ZIP。升级不会自动删除历史数据，已使用的课件包、已发布课程和学习记录仍可使用。
 
+启用 AI 素材时，默认用对话模型生成矢量插画。可选配置 Agent 的 `AI_IMAGE_ENDPOINT`（接口根地址，含版本路径）、`AI_IMAGE_MODEL` 和 `AI_IMAGE_API_KEY`，服务需支持 `POST /images/generations` 并在 `data[].b64_json` 返回 PNG 或 JPEG。画图服务会收到画面描述和主题。位图失败时尝试矢量插画，缺图时保留内置布局。
+
+对话和版本按单位、创建人保存。模型可收到当前课件、参考资料文字和图片、引用、最近十轮对话、试学错误及两种宽度下的课件首屏截图。请按单位数据要求选择模型和存储权限。详见[课件制作说明](AI生成课件.md)。
 
 ### 试卷 AI 导入
 
