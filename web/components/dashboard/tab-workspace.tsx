@@ -1,6 +1,5 @@
 "use client"
 
-import { cn } from "@/lib/utils"
 import { dialog } from "@/components/dialog"
 import {
   Activity,
@@ -14,7 +13,7 @@ import {
 import Link from "next/link"
 import { usePathname, useRouter, useSearchParams } from "next/navigation"
 import { ContextMenu } from "@base-ui/react/context-menu"
-import { EllipsisVertical, X } from "lucide-react"
+import { Ellipsis, X } from "lucide-react"
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -223,28 +222,21 @@ export function WorkspaceTabs({
           aria-label="已打开页面"
           className="flex h-11 shrink-0 items-center gap-2 border-b bg-background px-3 md:px-4"
         >
-          <div className="no-scrollbar flex h-full min-w-0 flex-1 gap-6 overflow-x-auto">
+          <div className="no-scrollbar flex h-full min-w-0 flex-1 items-center gap-1.5 overflow-x-auto min-[360px]:max-md:gap-1">
             {visible.map((t) => (
               <ContextMenu.Root key={t.path}>
-                <ContextMenu.Trigger
-                  className={cn(
-                    "relative flex shrink-0 items-center transition-colors after:absolute after:-right-3 after:h-3.5 after:border-r last:after:hidden motion-reduce:transition-none",
-                    t.path === pathname
-                      ? "font-semibold text-(--nav-selected-text) shadow-[inset_0_-2px_var(--nav-selected-text)]"
-                      : "text-muted-foreground hover:text-foreground"
-                  )}
-                >
+                <ContextMenu.Trigger className="workspace-page-tab">
                   <Link
                     ref={t.path === pathname ? activeLink : undefined}
                     aria-current={t.path === pathname ? "page" : undefined}
-                    className="flex h-full items-center pr-1 text-sm focus-visible:outline-offset-[-2px]"
+                    className="flex h-full scroll-mx-8 items-center gap-2 rounded-md pr-1 pl-3 text-[13px] whitespace-nowrap focus-visible:outline-offset-[-2px] max-[360px]:px-3 min-[360px]:max-md:pr-0 min-[360px]:max-md:pl-2"
                     href={t.href}
                   >
                     {title(t.path)}
                   </Link>
                   <button
                     aria-label={"关闭" + title(t.path)}
-                    className="rounded-sm p-1 hover:bg-foreground/10"
+                    className="mr-1 grid size-6 place-items-center rounded-sm opacity-70 hover:bg-foreground/10 hover:opacity-100 focus-visible:opacity-100 max-md:mr-0 max-md:size-8"
                     onClick={() => close([t.path])}
                   >
                     <X size={14} />
@@ -274,10 +266,10 @@ export function WorkspaceTabs({
           </div>
           <DropdownMenu>
             <DropdownMenuTrigger
-              className="rounded-md p-2 hover:bg-accent"
+              className="grid size-8 shrink-0 place-items-center rounded-md text-muted-foreground hover:bg-muted hover:text-foreground aria-expanded:bg-muted"
               aria-label="页签操作"
             >
-              <EllipsisVertical size={16} />
+              <Ellipsis size={18} />
             </DropdownMenuTrigger>
             <DropdownMenuContent align="end">
               {actions(pathname).map((a) => (

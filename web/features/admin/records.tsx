@@ -288,7 +288,7 @@ export function Unit({ id, ...props }: Actions & { id: string }) {
             </div>
           </dl>
         </div>
-        <div className="workspace-tabs mt-3 flex gap-6">
+        <div className="workspace-section-tabs mt-3 flex">
           {["单位用户", "操作记录"].map((v, i) => (
             <Button
               key={v}

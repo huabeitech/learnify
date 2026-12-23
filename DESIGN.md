@@ -162,7 +162,7 @@ web 使用 [PortalLayout](web/features/portal/layout.tsx) 提供页头、主内�
 
 ### 管理端工作区
 
-Dashboard 与 Admin 共用 [管理主题](web/app/theme.css)。工作区及挂载在页面外层的菜单、弹窗、选择器统一使用绿色主操作、浅色选中底和 4px 控件圆角，危险操作保留警示色。管理员登录表单沿用管理主题，登录模板保持共享。两端的工作区页签均高 44px，以底部绿线标识当前页。页面内的权限分配、个人资料、试卷导入通过 `.workspace-section-tabs` 共用分区页签样式。
+Dashboard 与 Admin 共用 [管理主题](web/app/theme.css)。工作区及挂载在页面外层的菜单、弹窗、选择器统一使用绿色主操作、浅色选中底和 4px 控件圆角，危险操作保留警示色。管理员登录表单沿用管理主题，登录模板保持共享。两端的工作区页签栏均高 44px，当前页用绿色圆点、浅色底和加粗文字标识，未选中的相邻页签之间用短竖线分隔。权限分配、个人资料、试卷导入和单位详情共用 `.workspace-section-tabs` 分区页签，选中项下方显示居中的绿色短线。
 
 单位管理端与平台运营的常规列表共用 [DashboardPage](web/components/dashboard-page.tsx)、工具栏与分页容器。[DataGrid](web/components/data-grid/data-grid.tsx) 和 [DashboardListPage](web/components/dashboard/list/dashboard-list-page.tsx) 使用同一套 `.dashboard-list` 样式。列表外框为 1px 细边框、5px 圆角，表头浅底，行间以横线分隔。单行高 48px，多行按内容或虚拟表格行高设置。工具栏桌面内边距 16px，窄屏 12px，控件圆角 4px。列表主操作和选中态沿用绿色，危险操作保留警示色。宽表在列表内部横向滚动。
 
