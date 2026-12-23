@@ -17,7 +17,18 @@ export const courseAssignments = {
   href: `${dashboardPath}/courses/assignments`,
   permissions: courses.permissions,
 }
-export const courseItems = [courses, courseAssignments, courseRecords]
+export const courseStudio = {
+  title: "AI 课件制作",
+  sidebarTitle: "AI 课件",
+  href: dashboardPath + "/courses/studio",
+  permissions: courses.permissions,
+}
+export const courseItems = [
+  courses,
+  courseStudio,
+  courseAssignments,
+  courseRecords,
+]
 
 export const examManagement = {
   title: "考试管理",

@@ -1,0 +1,55 @@
+/* Low-specificity defaults keep partially styled projects usable. */
+* {
+  box-sizing: border-box;
+}
+body {
+  margin: 0;
+  font:
+    16px/1.6 system-ui,
+    sans-serif;
+  color: #162739;
+  background: white;
+  overflow-wrap: anywhere;
+}
+:where(button, input, select) {
+  font: inherit;
+  max-width: 100%;
+  accent-color: var(--primary, #245adc);
+}
+:where(button) {
+  border: 0;
+  border-radius: 0.7rem;
+  padding: 0.6rem 1rem;
+  background: var(--primary, #245adc);
+  color: white;
+  font-weight: 600;
+  box-shadow: 0 1px 2px #16273918;
+}
+:where([data-action], button) {
+  cursor: pointer;
+}
+:where(button:enabled:hover) {
+  filter: brightness(1.1);
+}
+:where(button:enabled:active) {
+  transform: translateY(1px);
+}
+:where(button:disabled) {
+  cursor: not-allowed;
+  color: #637183;
+  background: #edf0f4;
+  box-shadow: none;
+}
+:where(svg) {
+  max-width: 100%;
+}
+:focus-visible {
+  outline: 3px solid #347cff;
+  outline-offset: 2px;
+}
+@media (prefers-reduced-motion: reduce) {
+  * {
+    animation: none !important;
+    transition: none !important;
+  }
+}

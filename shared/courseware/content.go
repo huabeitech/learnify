@@ -1,4 +1,4 @@
-// Package courseware is the versioned, non-executable lesson format.
+// Package courseware is the versioned lesson and application formats.
 package courseware
 
 import (
@@ -14,6 +14,7 @@ import (
 var Key = agentapi.Key{Kind: "courseware.generate", Version: 1}
 
 type Settings struct {
+	Web          bool   `json:"web,omitempty"`
 	Auto         bool   `json:"auto,omitempty"`
 	Title        string `json:"title"`
 	Prompt       string `json:"prompt"`
@@ -44,15 +45,16 @@ type Update struct {
 	Content    *Content `json:"content,omitempty"`
 }
 type Content struct {
-	Warnings []string `json:"warnings,omitempty"`
-	Version  int      `json:"version"`
-	Title    string   `json:"title"`
-	Subtitle string   `json:"subtitle"`
-	Theme    string   `json:"theme"`
-	Minutes  int      `json:"minutes"`
-	Passing  int      `json:"passing"`
-	Cover    string   `json:"cover,omitempty"`
-	Pages    []Page   `json:"pages"`
+	App      *Application `json:"app,omitempty"`
+	Warnings []string     `json:"warnings,omitempty"`
+	Version  int          `json:"version"`
+	Title    string       `json:"title"`
+	Subtitle string       `json:"subtitle"`
+	Theme    string       `json:"theme"`
+	Minutes  int          `json:"minutes"`
+	Passing  int          `json:"passing"`
+	Cover    string       `json:"cover,omitempty"`
+	Pages    []Page       `json:"pages"`
 }
 type Page struct {
 	ID     string `json:"id"`
@@ -154,6 +156,9 @@ func (c Content) Questions() int {
 	return n
 }
 func (c Content) Validate() error {
+	if c.App != nil || c.Version == 2 {
+		return c.validateApp()
+	}
 	if c.Version != 1 || !has(c.Title, 100) || !fits(c.Subtitle, 300) || !fits(c.Cover, 80) ||
 		!theme(c.Theme) ||
 		c.Minutes < 5 ||

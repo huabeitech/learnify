@@ -33,6 +33,12 @@ const manifest = `<?xml version="1.0" encoding="UTF-8"?>
 <resources><resource identifier="R" type="webcontent" adlcp:scormType="sco" href="index.html">%s</resource></resources></manifest>`
 
 func Preview(c cw.Content, images map[string][]byte) (string, error) {
+	if c.App != nil {
+		if e := c.Validate(); e != nil {
+			return "", e
+		}
+		return application(c, true), nil
+	}
 	urls := map[string]string{}
 	for key, data := range images {
 		urls[key] = "data:" + http.DetectContentType(
@@ -53,6 +59,15 @@ func Preview(c cw.Content, images map[string][]byte) (string, error) {
 func Pack(c cw.Content, images map[string][]byte) ([]byte, error) {
 	if err := c.Validate(); err != nil {
 		return nil, err
+	}
+	if c.App != nil {
+		return archive(
+			c.Title,
+			map[string][]byte{
+				"index.html":            []byte(application(c, false)),
+				"learnify-sandbox.html": []byte(sandboxDocument()),
+			},
+		)
 	}
 	c.Warnings = nil
 	c.Pages = slices.Clone(c.Pages)
@@ -83,13 +98,16 @@ func Pack(c cw.Content, images map[string][]byte) ([]byte, error) {
 		return nil, err
 	}
 	files["course.json"] = data
+	return archive(c.Title, files)
+}
+func archive(name string, files map[string][]byte) ([]byte, error) {
 	var names []string
 	for name := range files {
 		names = append(names, name)
 	}
 	sort.Strings(names)
 	var title, list, buf bytes.Buffer
-	if err = xml.EscapeText(&title, []byte(c.Title)); err != nil {
+	if err := xml.EscapeText(&title, []byte(name)); err != nil {
 		return nil, err
 	}
 	for _, name := range names {
@@ -108,7 +126,7 @@ func Pack(c cw.Content, images map[string][]byte) ([]byte, error) {
 			return nil, e
 		}
 	}
-	if err = w.Close(); err != nil {
+	if err := w.Close(); err != nil {
 		return nil, err
 	}
 	return buf.Bytes(), nil

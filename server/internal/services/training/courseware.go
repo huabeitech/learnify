@@ -42,9 +42,12 @@ func view(row *model.Courseware) CoursewareView {
 		UpdatedAt: row.UpdatedAt,
 	}
 }
-func (s *Service) Coursewares(before uint64) ([]CoursewareView, error) {
+func (s *Service) Coursewares(before uint64, keyword string) ([]CoursewareView, error) {
 	q := s.Q.Courseware
 	query := q.Where(q.CreatedBy.Eq(s.User))
+	if keyword = strings.TrimSpace(keyword); keyword != "" {
+		query = query.Where(q.Title.Like("%" + keyword + "%"))
+	}
 	if before > 0 {
 		query = query.Where(q.ID.Lt(before))
 	}
@@ -75,7 +78,7 @@ func (s *Service) Courseware(id uint64) (CoursewareView, error) {
 	if row.Revision > 0 {
 		out.Content = json.RawMessage(row.Content)
 	}
-	if row.Status == "running" || row.Status == "queued" {
+	if row.Status != "ready" {
 		a := s.Q.AITask
 		task, err := a.Select(a.Input, a.Result).Where(a.ID.Eq(row.AITaskID)).First()
 		if err != nil {
@@ -89,7 +92,8 @@ func (s *Service) Courseware(id uint64) (CoursewareView, error) {
 			}
 		}
 		var u cw.Update
-		if row.Revision == 0 && json.Unmarshal([]byte(task.Result), &u) == nil &&
+		if row.Status == "running" && row.Revision == 0 &&
+			json.Unmarshal([]byte(task.Result), &u) == nil &&
 			u.Progress <= 75 &&
 			u.Content != nil {
 			out.Content, _ = json.Marshal(u.Content)
@@ -199,6 +203,10 @@ func (s *Service) RewritePage(
 		return invalid("课件尚未就绪")
 	}
 	in.Settings.Title = row.Title
+	in.Settings.Web = c.App != nil
+	if len(page) > 1000 {
+		return invalid("选中内容过长")
+	}
 	in.Instruction = instruction
 	for i, p := range c.Pages {
 		if p.ID == page {
@@ -270,7 +278,11 @@ func (s *Service) ControlCourseware(id uint64, cancel bool) error {
 		return e
 	}
 	if cancel {
-		return (aitask.Registry{cw.Key: CoursewareTask()}).Cancel(s.DB, row.AITaskID, s.User)
+		return (aitask.Registry{cw.Key: CoursewareTask(), cw.WebKey: CoursewareTask()}).Cancel(
+			s.DB,
+			row.AITaskID,
+			s.User,
+		)
 	}
 	return s.Tx(func(tx *Service) error {
 		t, e := aitask.LockTask(tx.DB, row.AITaskID, s.User)

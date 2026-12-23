@@ -88,6 +88,13 @@ func WithPlayer(app http.Handler, origin string) http.Handler {
 				"Content-Security-Policy",
 				policy+"sandbox allow-scripts allow-same-origin allow-modals; script-src 'unsafe-inline' 'unsafe-eval' "+content+"; style-src 'unsafe-inline' "+content+"; font-src data: "+content+"; img-src data: blob: "+content+"; media-src blob: "+content+"; frame-src "+content+"; connect-src "+content,
 			)
+			// Only the opaque, network-disabled application renderer can start blob workers.
+			if name == "learnify-sandbox.html" {
+				h.Set(
+					"Content-Security-Policy",
+					"default-src 'none'; base-uri 'none'; form-action 'none'; frame-ancestors "+s.Origin+" "+origin+"; sandbox allow-scripts; script-src 'unsafe-inline'; style-src 'unsafe-inline'; worker-src blob:",
+				)
+			}
 			loc := s.Location
 			loc.ObjectKey += name
 			f, e := loc.OpenSeekable(r.Context())

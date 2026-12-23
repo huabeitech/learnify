@@ -1,15 +1,7 @@
 import { SplitPanel } from "@/components/split-panel"
 import { Preview } from "./Preview"
 import { useCallback, useEffect, useRef, useState } from "react"
-import {
-  ChevronLeft,
-  Download,
-  Eye,
-  History,
-  Plus,
-  Save,
-  Sparkles,
-} from "lucide-react"
+import { ChevronLeft, Download, Eye, Plus, Save, Sparkles } from "lucide-react"
 import { request, requestDownload, errorMessage } from "@/api/client"
 import { Button } from "@/components/ui/button"
 import {
@@ -20,60 +12,21 @@ import { dialog } from "@/components/dialog"
 import { cn } from "@/lib/utils"
 import { packages, type ScormPackage } from "../api"
 import { base, busy, post, quiz, type Content, type RecordItem } from "./data"
-import { Generate } from "./Generate"
 import { PageFields } from "./PageFields"
 
 type Props = {
-  title: string
-  pkg?: ScormPackage
-  disabled: boolean
+  sourceID: number
   apply: (
     pkg: ScormPackage,
     graded: boolean,
     content: Content
   ) => void | Promise<void>
 }
-export function CoursewareLauncher(props: Props) {
-  const [mode, setMode] = useState<"new" | "history" | "edit">()
-  return (
-    <div className="flex flex-wrap items-center gap-2">
-      <Button
-        type="button"
-        disabled={props.disabled}
-        onClick={() => setMode("new")}
-      >
-        <Sparkles />
-        AI 生成课件
-      </Button>
-      {props.pkg?.coursewareId && (
-        <Button type="button" variant="outline" onClick={() => setMode("edit")}>
-          编辑源课件
-        </Button>
-      )}
-      <Button
-        type="button"
-        variant="ghost"
-        disabled={props.disabled}
-        onClick={() => setMode("history")}
-      >
-        <History />
-        生成记录
-      </Button>
-      {mode && (
-        <Studio {...props} mode={mode} close={() => setMode(undefined)} />
-      )}
-    </div>
-  )
-}
 export function Studio({
-  title,
-  pkg,
+  sourceID,
   apply,
   close,
-  mode: initialMode,
-}: Props & { mode: string; close: () => void }) {
-  const [mode, setMode] = useState(initialMode)
-  const [history, setHistory] = useState<RecordItem[]>([])
+}: Props & { close: () => void }) {
   const [record, setRecord] = useState<RecordItem>()
   const [content, setContent] = useState<Content>()
   const [index, setIndex] = useState(-1)
@@ -110,7 +63,6 @@ export function Studio({
   }, [])
 
   const lock = useRef(false)
-  const initial = mode === "edit" ? pkg?.coursewareId : undefined
   const pending = record && busy(record)
   const edit = record && content
   function run(fn: () => Promise<void>) {
@@ -168,21 +120,16 @@ export function Studio({
   }
   useEffect(() => {
     let closed = false
-    if (mode === "new") return
-    const load = initial
-      ? request<RecordItem>(base + "/" + initial, {}).then((row) => {
-          if (!closed) setCurrentRow(row)
-        })
-      : request<RecordItem[]>(base, {}).then((rows) => {
-          if (!closed) setHistory(rows)
-        })
+    const load = request<RecordItem>(base + "/" + sourceID, {}).then((row) => {
+      if (!closed) setCurrentRow(row)
+    })
     load.catch((e) => {
       if (!closed) setError(errorMessage(e, "加载失败"))
     })
     return () => {
       closed = true
     }
-  }, [mode, initial, setCurrentRow])
+  }, [sourceID, setCurrentRow])
   const id = record?.id
   useEffect(() => {
     if (!pending || !id) return
@@ -232,28 +179,8 @@ export function Studio({
   async function pack(download: boolean) {
     if (!content) return
     const revision = await save()
-    let value = await post<ScormPackage>("/" + id + "/package", { revision })
-    for (
-      let n = 0;
-      n < 90 && ["pending", "processing"].includes(value.status);
-      n++
-    ) {
-      await new Promise((resolve) => setTimeout(resolve, 1000))
-      value = await request<ScormPackage>(packages + "/" + value.id, {})
-    }
-    if (value.status !== "ready")
-      throw Error(value.error || "课件仍在打包，请稍后重试")
-    if (download) {
-      const blob = await requestDownload(
-        packages + "/" + value.id + "/source",
-        90000
-      )
-      const a = document.createElement("a")
-      a.href = URL.createObjectURL(blob)
-      a.download = content.title + ".zip"
-      a.click()
-      setTimeout(() => URL.revokeObjectURL(a.href), 30000)
-    } else {
+    const value = await preparePackage(id!, revision, download, content.title)
+    if (!download) {
       await apply(value, content.pages.some(quiz), content)
       close()
     }
@@ -302,30 +229,13 @@ export function Studio({
       : content.title
     : pending
       ? "正在生成课件"
-      : row
-        ? "生成记录"
-        : mode === "new"
-          ? "AI 生成课件"
-          : "生成记录"
+      : "生成记录"
   return (
     <ProjectDialog
       key={edit ? "edit" : "home"}
       open
       backdropProps={nestedDialogBackdrop}
       title={titleText}
-      headerActions={
-        !row && mode !== "edit" ? (
-          <Button
-            disabled={working}
-            variant="ghost"
-            size="sm"
-            onClick={() => setMode(mode === "new" ? "history" : "new")}
-          >
-            <History />
-            {mode === "new" ? "创作记录" : "新建对话"}
-          </Button>
-        ) : undefined
-      }
       size="lg"
       defaultFullscreen={!!edit}
       bodyScrollable={!edit}
@@ -407,59 +317,6 @@ export function Studio({
         <p role="alert" className="text-destructive">
           {error}
         </p>
-      )}
-      {!row && mode === "new" && (
-        <Generate title={title} run={run} working={working} onCreated={load} />
-      )}
-      {!row && mode === "history" && (
-        <div className="divide-y">
-          {!history.length && !error && (
-            <p className="py-10 text-center text-muted-foreground">
-              暂无生成记录
-            </p>
-          )}
-          {history.map((v) => (
-            <button
-              type="button"
-              key={v.id}
-              className="flex w-full items-center justify-between gap-4 rounded-md px-2 py-4 text-left hover:bg-muted"
-              onClick={() => run(() => load(v.id))}
-            >
-              <span className="min-w-0">
-                <b className="block truncate">{v.title}</b>
-                <small className="text-muted-foreground">
-                  {new Date(v.updatedAt).toLocaleString()}
-                </small>
-              </span>
-              <span className="shrink-0 text-primary">
-                {busy(v)
-                  ? v.progress + "%"
-                  : v.status === "ready"
-                    ? "编辑"
-                    : v.status === "cancelled"
-                      ? "已取消"
-                      : "生成失败"}
-              </span>
-            </button>
-          ))}
-          {!!history.length && history.length % 30 === 0 && (
-            <Button
-              variant="ghost"
-              onClick={() =>
-                run(async () => {
-                  const more = await request<RecordItem[]>(
-                    base + "?before=" + history.at(-1)?.id,
-                    {}
-                  )
-                  if (!more.length) throw Error("已到最后一条")
-                  setHistory([...history, ...more])
-                })
-              }
-            >
-              加载更多
-            </Button>
-          )}
-        </div>
       )}
       {row && !edit && (
         <div className="grid gap-4 py-4">
@@ -882,4 +739,35 @@ export function Studio({
         ))}
     </ProjectDialog>
   )
+}
+
+export async function preparePackage(
+  id: number,
+  revision: number,
+  download: boolean,
+  title: string
+) {
+  let value = await post<ScormPackage>("/" + id + "/package", { revision })
+  for (
+    let n = 0;
+    n < 90 && ["pending", "processing"].includes(value.status);
+    n++
+  ) {
+    await new Promise((resolve) => setTimeout(resolve, 1000))
+    value = await request<ScormPackage>(packages + "/" + value.id, {})
+  }
+  if (value.status !== "ready")
+    throw Error(value.error || "课件仍在打包，请稍后重试")
+  if (download) {
+    const blob = await requestDownload(
+      packages + "/" + value.id + "/source",
+      90000
+    )
+    const a = document.createElement("a")
+    a.href = URL.createObjectURL(blob)
+    a.download = title + ".zip"
+    a.click()
+    setTimeout(() => URL.revokeObjectURL(a.href), 30000)
+  }
+  return value
 }

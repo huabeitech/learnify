@@ -5,6 +5,7 @@ import Link from "next/link"
 import { usePathname } from "next/navigation"
 import type { CSSProperties, ReactNode } from "react"
 
+import { useResource } from "@/hooks/use-dashboard-paged-list"
 import { BrandLogo } from "@/components/brand-logo"
 import { TabWorkspace } from "@/components/dashboard/tab-workspace"
 import { AppSidebar } from "@/components/app-sidebar"
@@ -19,6 +20,7 @@ import {
 import {
   canOpenDashboardPage,
   courseItems,
+  courseStudio,
   dashboardHome,
   examItems,
   personnelItems,
@@ -45,12 +47,19 @@ export function DashboardNavigation({ children }: { children: ReactNode }) {
     ? "/dashboard/exams/papers"
     : pathname
   const { profile } = useDashboardAccount()
+  const options = useResource<{ enabled: boolean }>(
+    profile && canOpenDashboardPage(profile, courseStudio)
+      ? "/training/scorm-options"
+      : ""
+  )
   const allowedSections = profile
     ? sections
         .map((section) => ({
           ...section,
-          items: section.items.filter((item) =>
-            canOpenDashboardPage(profile, item)
+          items: section.items.filter(
+            (item) =>
+              canOpenDashboardPage(profile, item) &&
+              (item !== courseStudio || options.data?.enabled)
           ),
         }))
         .filter((section) => section.items.length > 0)

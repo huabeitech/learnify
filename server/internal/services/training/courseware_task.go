@@ -130,9 +130,13 @@ func (s *Service) generationTask(in cw.Input, key, salt string) (*model.AITask, 
 			caps = append(caps, "pdf")
 		}
 	}
+	agent := cw.Key
+	if in.Settings.Web {
+		agent = cw.WebKey
+	}
 	task := &model.AITask{
-		Kind:                 cw.Key.Kind,
-		Version:              cw.Key.Version,
+		Kind:                 agent.Kind,
+		Version:              agent.Version,
 		CreatedBy:            s.User,
 		BusinessType:         "courseware",
 		RequestKey:           key,
@@ -148,7 +152,7 @@ func (s *Service) generationTask(in cw.Input, key, salt string) (*model.AITask, 
 	if !missing(e) {
 		return nil, e
 	}
-	workers, e := aitask.Available(s.DB, cw.Key)
+	workers, e := aitask.Available(s.DB, agent)
 	if e != nil {
 		return nil, e
 	}
@@ -264,6 +268,9 @@ func (s *Service) receiveContent(row *model.Courseware, t *model.AITask) error {
 		return aitask.ErrConflict
 	}
 	c := u.Content
+	if in.Settings.Web != (c.App != nil) {
+		return aitask.ErrConflict
+	}
 	if u.AnswerOnly {
 		if in.Course == nil || u.Reply == "" {
 			return aitask.ErrConflict

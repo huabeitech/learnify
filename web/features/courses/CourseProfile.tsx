@@ -337,6 +337,7 @@ export function CourseProfile({
         </fieldset>
       )}
       <FinalExamSettings
+        standalone={standalone}
         optionsData={finalPapers}
         control={control}
         savedTitle={finalPaperTitle}

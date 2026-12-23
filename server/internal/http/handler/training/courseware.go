@@ -17,7 +17,7 @@ import (
 
 func CoursewareList(c *gin.Context) error {
 	before, _ := strconv.ParseUint(c.Query("before"), 10, 64)
-	rows, e := newTrainingService(c).Coursewares(before)
+	rows, e := newTrainingService(c).Coursewares(before, c.Query("keyword"))
 	if e != nil {
 		return e
 	}

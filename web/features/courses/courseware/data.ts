@@ -35,7 +35,15 @@ export type Page = {
   items: Item[] | null
   source?: string
 }
+export type AppFiles = {
+  html: string
+  css: string
+  script: string
+  test: string[]
+}
 export type Content = {
+  version: number
+  app?: AppFiles
   title: string
   subtitle: string
   theme: string
