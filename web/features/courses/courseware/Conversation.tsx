@@ -1,6 +1,6 @@
 import { Prompt, Reference, Reply, CopyMessage } from "./Message"
 import { Pencil, RefreshCw, FileCode2, ChevronRight, Quote } from "lucide-react"
-import { useLayoutEffect, useRef, useState } from "react"
+import { useEffect, useLayoutEffect, useRef, useState } from "react"
 import {
   ArrowUp,
   Paperclip,
@@ -49,7 +49,7 @@ export function Conversation({
   patch: (v: Partial<Draft>) => void
   focus: string
   choose: (v: string) => void
-  send: (v: string, reference?: string) => Promise<void>
+  send: (v: string, reference?: string, files?: File[]) => Promise<void>
   run: (fn: () => Promise<void>) => Promise<void>
   reload: () => void
   open: (id: number, created: boolean) => void
@@ -85,21 +85,28 @@ export function Conversation({
     patch(values)
     renew(crypto.randomUUID())
   }
+  const [fileError, setFileError] = useState("")
+  function add(incoming: File[]) {
+    const next = [...files, ...incoming]
+    if (next.length > 5) return setFileError("每次最多添加 5 份资料")
+    if (incoming.some((f) => !f.size || f.size > 10 * 1024 * 1024))
+      return setFileError("文件不能为空，每份最大 10 MiB")
+    if (incoming.some((f) => !/\.(png|jpe?g|pdf|docx|txt)$/i.test(f.name)))
+      return setFileError("仅支持 PNG、JPEG、PDF、DOCX、TXT")
+    setFileError("")
+    change({ files: next })
+  }
   const blocked = disabled || (!prompt && !files.length)
   function submit() {
     if (blocked) return
     follow.current = true
     void run(async () => {
       if (id) {
-        await send(prompt)
-        change({ input: "" })
+        await send(prompt || "请根据本轮附件修改课件", focus, files)
+        change({ input: "", files: [] })
+        setFileError("")
         return
       }
-      if (
-        files.length > 5 ||
-        files.some((f) => !f.size || f.size > 10 * 1024 * 1024)
-      )
-        throw Error("最多 5 份非空资料，每份不超过 10 MiB")
       const body = new FormData()
       body.set("key", key)
       body.set(
@@ -122,17 +129,39 @@ export function Conversation({
   const composer = (
     <div className="rounded-md border bg-background p-3 shadow-sm focus-within:border-primary/60">
       {focus && <Reference text={focus} remove={() => choose("")} />}
-      {files.map((f, i) => (
-        <button
-          key={i}
-          className="mb-1 flex w-full items-center gap-2 rounded-sm bg-muted p-2 text-left"
-          onClick={() => change({ files: files.filter((_, j) => j !== i) })}
-        >
-          <span className="flex-1 truncate">{f.name}</span>
-          <X className="size-4" />
-        </button>
-      ))}
+      {fileError && (
+        <div role="alert" className="mb-2 text-xs text-destructive">
+          {fileError}
+        </div>
+      )}
+      <div className="max-h-36 overflow-auto">
+        {files.map((f, i) => (
+          <button
+            key={i}
+            className="mb-1 flex w-full items-center gap-2 rounded-sm bg-muted p-2 text-left"
+            aria-label={"移除 " + f.name}
+            onClick={() => {
+              setFileError("")
+              change({ files: files.filter((_, j) => j !== i) })
+            }}
+          >
+            {/\.(png|jpe?g)$/i.test(f.name) ? (
+              <Thumbnail file={f} />
+            ) : (
+              <Paperclip className="size-4" />
+            )}
+            <span className="flex-1 truncate">{f.name}</span>
+            <X className="size-4" />
+          </button>
+        ))}
+      </div>
       <textarea
+        onPaste={(e) => {
+          const incoming = Array.from(e.clipboardData.files)
+          if (!incoming.length) return
+          e.preventDefault()
+          add(incoming)
+        }}
         ref={editor}
         className="field-sizing-content max-h-44 min-h-16 w-full resize-none bg-transparent p-1 text-base outline-none md:text-sm"
         aria-label="课件需求"
@@ -140,7 +169,7 @@ export function Conversation({
           pending
             ? "可以先写下一个要求，完成后发送…"
             : id
-              ? "描述修改，或先和 AI 讨论想法…"
+              ? "描述修改，或粘贴图片、文件…"
               : "想教什么、给谁学？可以描述一个想让学员动手完成的任务…"
         }
         value={input}
@@ -159,42 +188,38 @@ export function Conversation({
         }}
       />
       <div className="flex items-center gap-2">
-        {!id && (
-          <>
-            <input
-              type="file"
-              accept=".docx,.pdf,.txt"
-              multiple
-              hidden
-              ref={upload}
-              onChange={(e) => {
-                change({
-                  files: [...files, ...Array.from(e.target.files ?? [])],
-                })
-                e.target.value = ""
-              }}
-            />
-            <Button
-              variant="ghost"
-              size="sm"
-              onClick={() => upload.current?.click()}
-              title="PDF、DOCX、TXT"
-            >
-              <Paperclip />
-              添加资料
-            </Button>
-            {!!files.length && (
-              <label className="flex items-center gap-1 text-xs">
-                <input
-                  type="checkbox"
-                  checked={!!draft.strict}
-                  onChange={(e) => change({ strict: e.target.checked })}
-                />
-                仅依据资料
-              </label>
-            )}
-          </>
-        )}
+        <>
+          <input
+            type="file"
+            accept=".png,.jpg,.jpeg,.docx,.pdf,.txt"
+            multiple
+            hidden
+            ref={upload}
+            onChange={(e) => {
+              add(Array.from(e.target.files ?? []))
+              e.target.value = ""
+            }}
+          />
+          <Button
+            variant="ghost"
+            size="sm"
+            onClick={() => upload.current?.click()}
+            title="可粘贴或选择 PNG、JPEG、PDF、DOCX、TXT"
+          >
+            <Paperclip />
+            添加资料
+          </Button>
+          {!id && !!files.length && (
+            <label className="flex items-center gap-1 text-xs">
+              <input
+                type="checkbox"
+                checked={!!draft.strict}
+                onChange={(e) => change({ strict: e.target.checked })}
+              />
+              仅依据资料
+            </label>
+          )}
+        </>
         {pending ? (
           <Button
             className="ml-auto rounded-sm"
@@ -452,5 +477,21 @@ export function Conversation({
         <div className="mx-auto w-full max-w-2xl p-3">{composer}</div>
       )}
     </>
+  )
+}
+
+function Thumbnail({ file }: { file: File }) {
+  const ref = useRef<HTMLSpanElement>(null)
+  useEffect(() => {
+    const src = URL.createObjectURL(file)
+    if (ref.current) ref.current.style.backgroundImage = "url(" + src + ")"
+    return () => URL.revokeObjectURL(src)
+  }, [file])
+  return (
+    <span
+      aria-hidden
+      ref={ref}
+      className="size-10 shrink-0 rounded-sm bg-contain bg-center bg-no-repeat"
+    />
   )
 }

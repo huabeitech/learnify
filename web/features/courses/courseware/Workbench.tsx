@@ -1,7 +1,6 @@
 import { useCallback, useEffect, useEffectEvent, useRef, useState } from "react"
 import {
   History,
-  Search,
   SquarePen,
   PanelLeftOpen,
   ArrowLeft,
@@ -72,7 +71,6 @@ export function Workbench({
   const [records, setRecords] = useState<RecordItem[]>([])
   const [historyError, setHistoryError] = useState("")
   const [renaming, rename] = useState<number>()
-  const [search, searchFor] = useState("")
   const [more, setMore] = useState(false)
   const [reload, refresh] = useState(0)
   const [loading, setLoading] = useState(false)
@@ -82,7 +80,7 @@ export function Workbench({
     files: [],
   })
   const query = useRef<AbortController | null>(null)
-  const load = useCallback(async (term: string, before = 0) => {
+  const load = useCallback(async (before = 0) => {
     query.current?.abort()
     const controller = new AbortController()
     query.current = controller
@@ -90,10 +88,9 @@ export function Workbench({
     setLoading(true)
     setHistoryError("")
     try {
-      const data = await request<RecordItem[]>(
-        base + "?before=" + before + "&keyword=" + encodeURIComponent(term),
-        { signal }
-      )
+      const data = await request<RecordItem[]>(base + "?before=" + before, {
+        signal,
+      })
       if (signal.aborted) return
       setRecords((list) => (before ? [...list, ...data] : data))
       setMore(data.length === 30)
@@ -104,17 +101,16 @@ export function Workbench({
     }
   }, [])
   useEffect(() => {
-    const timer = setTimeout(() => void load(search), search ? 250 : 0)
+    const timer = setTimeout(() => void load(), 0)
     return () => {
       clearTimeout(timer)
       query.current?.abort()
     }
-  }, [load, search, reload])
+  }, [load, reload])
   function open(id: number, created = false) {
     if (id !== selected || created) {
       if (created) {
         drafts.delete(0)
-        searchFor("")
         refresh((x) => x + 1)
       } else drafts.set(selected, draft)
       setDraft(drafts.get(id) ?? { input: "", files: [] })
@@ -153,17 +149,6 @@ export function Workbench({
         <SquarePen />
         新建课件
       </Button>
-      <label className="my-2 flex shrink-0 items-center gap-2 rounded-md px-2 py-2 text-muted-foreground focus-within:ring-1 focus-within:ring-primary">
-        <Search className="size-4 shrink-0" />
-        <input
-          type="search"
-          className="min-w-0 flex-1 bg-transparent text-base text-foreground outline-none md:text-sm"
-          value={search}
-          placeholder="搜索创作记录"
-          aria-label="搜索创作记录"
-          onChange={(e) => searchFor(e.target.value)}
-        />
-      </label>
       <div className="min-h-0 flex-1 overflow-auto pb-4">
         {records.map((v, i) => (
           <div key={v.id}>
@@ -272,17 +257,12 @@ export function Workbench({
             {historyError} · 重试
           </Button>
         ) : more ? (
-          <Button
-            variant="ghost"
-            onClick={() => load(search, records.at(-1)?.id)}
-          >
+          <Button variant="ghost" onClick={() => load(records.at(-1)?.id)}>
             加载更多
           </Button>
         ) : (
           !records.length && (
-            <p className="p-2 text-muted-foreground">
-              {search ? "找不到相关作品" : "暂无创作记录"}
-            </p>
+            <p className="p-2 text-muted-foreground">暂无创作记录</p>
           )
         )}
       </div>
@@ -400,14 +380,24 @@ function Desk({
   }
   const pending = !!record && busy(record)
   const c = record?.content
-  const send = async (instruction: string, reference = focus) => {
+  const send = async (
+    instruction: string,
+    reference = focus,
+    files: File[] = []
+  ) => {
     if (!record || pending) return
-    await post("/" + id + "/chat", {
+    const message = {
       revision: record.revision,
       instruction,
       focus: reference,
       key: crypto.randomUUID(),
-    })
+    }
+    if (files.length) {
+      const body = new FormData()
+      body.set("message", JSON.stringify(message))
+      files.forEach((file) => body.append("files", file))
+      await request(base + "/" + id + "/chat", { method: "POST", body }, 120000)
+    } else await post("/" + id + "/chat", message)
     choose("")
     setRecord({
       ...record,
@@ -415,7 +405,7 @@ function Desk({
       prompt: instruction,
       focus: reference,
       partial: "",
-      files: [],
+      files: files.map((f) => f.name),
       activity: "正在理解修改要求",
       progress: 0,
     })

@@ -30,6 +30,7 @@ type Input struct {
 	Focus       string   `json:"focus,omitempty"`
 	History     []Turn   `json:"history,omitempty"`
 	Settings    Settings `json:"settings"`
+	Attachments []string `json:"attachments,omitempty"`
 	Files       []string `json:"files"`
 	Instruction string   `json:"instruction,omitempty"`
 }

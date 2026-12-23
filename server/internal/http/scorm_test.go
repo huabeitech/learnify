@@ -405,11 +405,11 @@ func TestCoursewareConversation(t *testing.T) {
 	if e := f.svc.RenameCourseware(row.ID, "拿铁实验"); e != nil {
 		t.Fatal(e)
 	}
-	if rows, e := other.Coursewares(0, "拿铁"); e != nil || len(rows) > 0 {
-		t.Fatal("cross-author search", e)
+	if rows, e := other.Coursewares(0); e != nil || len(rows) > 0 {
+		t.Fatal("cross-author history", e)
 	}
-	if rows, e := f.svc.Coursewares(0, "拿铁"); e != nil || len(rows) != 1 {
-		t.Fatal("name search", e)
+	if rows, e := f.svc.Coursewares(0); e != nil || len(rows) != 1 {
+		t.Fatal("history", e)
 	}
 	got, e := f.svc.Courseware(row.ID)
 	if e != nil || got.Title != "拿铁实验" || len(got.Turns) != 1 || got.Turns[0].Focus != focus ||

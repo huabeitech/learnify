@@ -1,9 +1,13 @@
 package training
 
 import (
+	"bytes"
 	"crypto/sha256"
 	"encoding/json"
 	"fmt"
+	"image"
+	_ "image/jpeg"
+	_ "image/png"
 	"path/filepath"
 	"strconv"
 	"strings"
@@ -38,32 +42,21 @@ func (s *Service) StartCourseware(
 		return 0, invalid("请提供最多五份参考资料")
 	}
 	in := cw.Input{Settings: settings}
-	digest := sha256.New()
-	for _, f := range files {
-		ext := strings.ToLower(filepath.Ext(f.Name))
-		if (ext != ".pdf" && ext != ".txt" && ext != ".docx") || len(f.Data) == 0 ||
-			len(f.Data) > agentapi.MaxInput ||
-			len(f.Name) > 240 {
-			return 0, invalid("仅支持 PDF、DOCX、TXT，每份最多 10 MiB")
-		}
-		in.Files = append(in.Files, f.Name)
-		fmt.Fprintf(digest, "%x", sha256.Sum256(f.Data))
+	digest, e := materials(files, &in.Files)
+	if e != nil {
+		return 0, e
 	}
-	task, e := s.generationTask(in, key, fmt.Sprintf("%x", digest.Sum(nil)))
+	task, e := s.generationTask(in, key, digest)
 	if e != nil {
 		return 0, e
 	}
 	if task.ID != 0 {
 		return strconv.ParseUint(task.BusinessID, 10, 64)
 	}
-	var staged []*model.AIWorkspaceFile
-	defer func() { aitask.DiscardInputs(s.DB, staged) }()
-	for _, f := range files {
-		ref, e := aitask.StageInput(s.DB, storage.AgentWorkspace, f.Name, f.Data)
-		if e != nil {
-			return 0, e
-		}
-		staged = append(staged, ref)
+	staged, e := s.stageMaterials(files)
+	defer aitask.DiscardInputs(s.DB, staged)
+	if e != nil {
+		return 0, e
 	}
 	var id uint64
 	e = s.Tx(func(tx *Service) error {
@@ -121,7 +114,7 @@ func (s *Service) generationTask(in cw.Input, key, salt string) (*model.AITask, 
 	}
 	b, _ := json.Marshal(in)
 	caps := []string{"text"}
-	for _, n := range in.Files {
+	for _, n := range append(in.Files, in.Attachments...) {
 		switch strings.ToLower(filepath.Ext(n)) {
 		case ".docx":
 			caps = append(caps, "docx", "pdf")
@@ -239,7 +232,7 @@ func projectCourseware(db *gorm.DB, t *model.AITask, o aitask.Outcome) (time.Tim
 			if u.Reply == "" {
 				u.Reply = "课件已生成，可直接在预览区体验。"
 			}
-			turn := cw.Turn{Prompt: prompt, Reply: u.Reply, Revision: v, Focus: in.Focus}
+			turn := cw.Turn{Files: in.Attachments, Prompt: prompt, Reply: u.Reply, Revision: v, Focus: in.Focus}
 			if in.Course == nil {
 				turn.Files = in.Files
 			}
@@ -258,4 +251,45 @@ func projectCourseware(db *gorm.DB, t *model.AITask, o aitask.Outcome) (time.Tim
 	_, e = q.Where(q.ID.Eq(row.ID)).
 		UpdateSimple(q.Title.Value(row.Title), q.Status.Value(row.Status), q.Activity.Value(row.Activity), q.Progress.Value(row.Progress), q.Revision.Value(row.Revision), q.Content.Value(row.Content))
 	return until, e
+}
+
+func materials(files []Material, names *[]string) (string, error) {
+	if len(files) > 5 {
+		return "", invalid("每次最多添加五份资料")
+	}
+	digest := sha256.New()
+	for _, f := range files {
+		if len(f.Data) == 0 || len(f.Data) > agentapi.MaxInput || len(f.Name) > 240 {
+			return "", invalid("文件不能为空，最大 10 MiB，文件名不超过 240 字节")
+		}
+		switch strings.ToLower(filepath.Ext(f.Name)) {
+		case ".png", ".jpg", ".jpeg":
+			cfg, format, err := image.DecodeConfig(bytes.NewReader(f.Data))
+			if err != nil || (format != "png" && format != "jpeg") ||
+				int64(cfg.Width)*int64(cfg.Height) > 32000000 {
+				return "", invalid("请使用有效的 PNG 或 JPEG 图片，最多 3200 万像素")
+			}
+		case ".pdf", ".txt", ".docx":
+		default:
+			return "", invalid("仅支持 PNG、JPEG、PDF、DOCX、TXT")
+		}
+		*names = append(*names, f.Name)
+		fmt.Fprintf(digest, "%x", sha256.Sum256(f.Data))
+	}
+	return fmt.Sprintf("%x", digest.Sum(nil)), nil
+}
+func (s *Service) stageMaterials(files []Material) ([]*model.AIWorkspaceFile, error) {
+	var staged []*model.AIWorkspaceFile
+	for _, f := range files {
+		ext := strings.ToLower(filepath.Ext(f.Name))
+		if ext == ".jpeg" {
+			ext = ".jpg"
+		}
+		ref, e := aitask.StageInput(s.DB, storage.AgentWorkspace, "input"+ext, f.Data)
+		if e != nil {
+			return staged, e
+		}
+		staged = append(staged, ref)
+	}
+	return staged, nil
 }

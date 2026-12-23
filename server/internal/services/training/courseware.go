@@ -45,14 +45,9 @@ func view(row *model.Courseware) CoursewareView {
 		UpdatedAt: row.UpdatedAt,
 	}
 }
-func (s *Service) Coursewares(before uint64, keyword string) ([]CoursewareView, error) {
+func (s *Service) Coursewares(before uint64) ([]CoursewareView, error) {
 	q := s.Q.Courseware
 	query := q.Where(q.CreatedBy.Eq(s.User))
-	if keyword = strings.TrimSpace(keyword); keyword != "" {
-		query = query.Where(
-			q.Where(q.Title.Like("%" + keyword + "%")).Or(q.Name.Like("%" + keyword + "%")),
-		)
-	}
 	if before > 0 {
 		query = query.Where(q.ID.Lt(before))
 	}
@@ -95,6 +90,7 @@ func (s *Service) Courseware(id uint64) (CoursewareView, error) {
 		if json.Unmarshal([]byte(task.Input), &in) == nil {
 			out.Prompt = in.Instruction
 			out.Focus = in.Focus
+			out.Files = in.Attachments
 			if in.Course == nil {
 				out.Files = in.Files
 			}
@@ -205,7 +201,12 @@ func (s *Service) SaveCourseware(id uint64, revision int, c cw.Content, restore 
 	})
 }
 
-func (s *Service) ChatCourseware(id uint64, revision int, focus, instruction, key string) error {
+func (s *Service) ChatCourseware(
+	id uint64,
+	revision int,
+	focus, instruction, key string,
+	files []Material,
+) error {
 	row, e := s.ownedCourseware(id, false)
 	if e != nil {
 		return e
@@ -244,12 +245,21 @@ func (s *Service) ChatCourseware(id uint64, revision int, focus, instruction, ke
 		}
 		in.Files = append(in.Files, file.Name)
 	}
-	task, e := s.generationTask(in, key, fmt.Sprintf("%d/%d", id, revision))
+	digest, e := materials(files, &in.Attachments)
+	if e != nil {
+		return e
+	}
+	task, e := s.generationTask(in, key, fmt.Sprintf("%d/%d/%s", id, revision, digest))
 	if e != nil {
 		return e
 	}
 	if task.ID != 0 {
 		return nil
+	}
+	staged, e := s.stageMaterials(files)
+	defer aitask.DiscardInputs(s.DB, staged)
+	if e != nil {
+		return e
 	}
 	return s.Tx(func(tx *Service) error {
 		current, e := tx.ownedCourseware(id, true)
@@ -266,6 +276,17 @@ func (s *Service) ChatCourseware(id uint64, revision int, focus, instruction, ke
 		space, e := aitask.Space(tx.DB, task.ID)
 		if e != nil {
 			return e
+		}
+		for i, file := range staged {
+			f := tx.Q.AIWorkspaceFile
+			res, err := f.Where(f.ID.Eq(file.ID), f.WorkspaceID.Eq(0), f.Status.Eq("pending")).
+				UpdateSimple(f.WorkspaceID.Value(space.ID), f.Status.Value("ready"), f.Path.Value("inputs/"+strconv.Itoa(len(assets)+i+1)))
+			if err != nil {
+				return err
+			}
+			if res.RowsAffected != 1 {
+				return aitask.ErrConflict
+			}
 		}
 		for i, ref := range assets {
 			if e = aitask.Reference(tx.DB, space.ID, ref.AttachmentID, "inputs/"+strconv.Itoa(i+1)); e != nil {
