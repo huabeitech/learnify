@@ -64,7 +64,8 @@ func Courseware(c *gin.Context) error {
 		Revision    int        `json:"revision"`
 		Restore     int        `json:"restore"`
 		Content     cw.Content `json:"content"`
-		Page        string     `json:"page"`
+		Focus       string     `json:"focus"`
+		Name        string     `json:"name"`
 		Instruction string     `json:"instruction"`
 		Key         string     `json:"key"`
 	}
@@ -73,12 +74,8 @@ func Courseware(c *gin.Context) error {
 	switch {
 	case c.Request.Method == "GET":
 		result, e = s.Courseware(id)
-	case op == "image":
-		data, err := io.ReadAll(http.MaxBytesReader(c.Writer, c.Request.Body, 5<<20))
-		if err != nil {
-			return httpx.NewError(httpx.CodeInvalidParam, "图片不能超过 5 MiB")
-		}
-		result, e = s.CoursewareImage(id, data)
+	case c.Request.Method == "DELETE":
+		e = s.DeleteCourseware(id)
 	case op == "cancel" || op == "retry":
 		e = s.ControlCourseware(id, op == "cancel")
 	default:
@@ -92,8 +89,10 @@ func Courseware(c *gin.Context) error {
 			result, e = s.PreviewCourseware(id, in.Content)
 		case "snapshot":
 			result, e = s.Snapshot(id, in.Revision)
-		case "rewrite", "chat":
-			e = s.RewritePage(id, in.Revision, in.Page, in.Instruction, in.Key, op == "chat")
+		case "chat":
+			e = s.ChatCourseware(id, in.Revision, in.Focus, in.Instruction, in.Key)
+		case "rename":
+			e = s.RenameCourseware(id, in.Name)
 		case "package":
 			result, e = s.PackCourseware(id, in.Revision)
 		case ":id":

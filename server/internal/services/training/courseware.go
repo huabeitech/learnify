@@ -4,8 +4,6 @@ import (
 	"bytes"
 	"encoding/json"
 	"fmt"
-	"image"
-	"io"
 	"strconv"
 	"strings"
 	"time"
@@ -14,24 +12,29 @@ import (
 	engine "learnify/server/internal/pkg/courseware"
 	"learnify/server/internal/pkg/dto"
 	"learnify/server/internal/services/aitask"
-	"learnify/server/internal/storage"
 	cw "learnify/shared/courseware"
 )
 
 type CoursewareView struct {
-	Prompt    string          `json:"prompt,omitempty"`
-	Turns     []cw.Turn       `json:"turns,omitempty"`
-	ID        uint64          `json:"id"`
-	Title     string          `json:"title"`
-	Status    string          `json:"status"`
-	Progress  int             `json:"progress"`
-	Activity  string          `json:"activity"`
-	Revision  int             `json:"revision"`
-	UpdatedAt time.Time       `json:"updatedAt"`
-	Content   json.RawMessage `json:"content,omitempty"`
+	Focus     string      `json:"focus,omitempty"`
+	Files     []string    `json:"files,omitempty"`
+	Partial   string      `json:"partial,omitempty"`
+	Prompt    string      `json:"prompt,omitempty"`
+	Turns     []cw.Turn   `json:"turns,omitempty"`
+	ID        uint64      `json:"id"`
+	Title     string      `json:"title"`
+	Status    string      `json:"status"`
+	Progress  int         `json:"progress"`
+	Activity  string      `json:"activity"`
+	Revision  int         `json:"revision"`
+	UpdatedAt time.Time   `json:"updatedAt"`
+	Content   *cw.Content `json:"content,omitempty"`
 }
 
 func view(row *model.Courseware) CoursewareView {
+	if row.Name != "" {
+		row.Title = row.Name
+	}
 	return CoursewareView{
 		ID:        row.ID,
 		Title:     row.Title,
@@ -46,7 +49,9 @@ func (s *Service) Coursewares(before uint64, keyword string) ([]CoursewareView, 
 	q := s.Q.Courseware
 	query := q.Where(q.CreatedBy.Eq(s.User))
 	if keyword = strings.TrimSpace(keyword); keyword != "" {
-		query = query.Where(q.Title.Like("%" + keyword + "%"))
+		query = query.Where(
+			q.Where(q.Title.Like("%" + keyword + "%")).Or(q.Name.Like("%" + keyword + "%")),
+		)
 	}
 	if before > 0 {
 		query = query.Where(q.ID.Lt(before))
@@ -76,7 +81,9 @@ func (s *Service) Courseware(id uint64) (CoursewareView, error) {
 	}
 	out := view(row)
 	if row.Revision > 0 {
-		out.Content = json.RawMessage(row.Content)
+		if err := json.Unmarshal([]byte(row.Content), &out.Content); err != nil {
+			return out, err
+		}
 	}
 	if row.Status != "ready" {
 		a := s.Q.AITask
@@ -87,16 +94,20 @@ func (s *Service) Courseware(id uint64) (CoursewareView, error) {
 		var in cw.Input
 		if json.Unmarshal([]byte(task.Input), &in) == nil {
 			out.Prompt = in.Instruction
+			out.Focus = in.Focus
+			if in.Course == nil {
+				out.Files = in.Files
+			}
 			if out.Prompt == "" {
 				out.Prompt = in.Settings.Prompt
 			}
 		}
 		var u cw.Update
-		if row.Status == "running" && row.Revision == 0 &&
-			json.Unmarshal([]byte(task.Result), &u) == nil &&
-			u.Progress <= 75 &&
-			u.Content != nil {
-			out.Content, _ = json.Marshal(u.Content)
+		if row.Status == "running" && json.Unmarshal([]byte(task.Result), &u) == nil {
+			out.Partial = u.Reply
+			if row.Revision == 0 && u.Progress <= 75 && u.Content != nil {
+				out.Content = u.Content
+			}
 		}
 	}
 	out.Turns, e = s.turns(id)
@@ -107,11 +118,23 @@ func (s *Service) turns(id uint64) ([]cw.Turn, error) {
 	rows, e := q.Where(q.CoursewareID.Eq(id)).Omit(q.Content).Order(q.ID).Find()
 	var out []cw.Turn
 	for _, r := range rows {
-		out = append(out, cw.Turn{Prompt: r.Prompt, Reply: r.Reply, Revision: r.Revision})
+		turn := cw.Turn{
+			Prompt:    r.Prompt,
+			Reply:     r.Reply,
+			Focus:     r.Focus,
+			Revision:  r.Revision,
+			CreatedAt: r.CreatedAt,
+		}
+		if r.Files != "" {
+			if e := json.Unmarshal([]byte(r.Files), &turn.Files); e != nil {
+				return nil, e
+			}
+		}
+		out = append(out, turn)
 	}
 	return out, e
 }
-func (s *Service) Snapshot(id uint64, v int) (json.RawMessage, error) {
+func (s *Service) Snapshot(id uint64, v int) (*cw.Content, error) {
 	if _, err := s.ownedCourseware(id, false); err != nil {
 		return nil, err
 	}
@@ -120,20 +143,24 @@ func (s *Service) Snapshot(id uint64, v int) (json.RawMessage, error) {
 	if err != nil {
 		return nil, err
 	}
-	return json.RawMessage(r.Content), nil
+	var c cw.Content
+	err = json.Unmarshal([]byte(r.Content), &c)
+	return &c, err
 }
-func (s *Service) remember(id uint64, prompt, reply string, v int, data string) error {
+func (s *Service) remember(id uint64, t cw.Turn, data string) error {
+	files, _ := json.Marshal(t.Files)
 	return s.Q.CoursewareTurn.Create(
 		&model.CoursewareTurn{
 			CoursewareID: id,
-			Prompt:       prompt,
-			Reply:        reply,
-			Revision:     v,
+			Prompt:       t.Prompt,
+			Reply:        t.Reply,
+			Focus:        t.Focus,
+			Files:        string(files),
+			Revision:     t.Revision,
 			Content:      data,
 		},
 	)
 }
-
 func editable(row *model.Courseware, revision int) error {
 	if row.Status == "running" || row.Status == "queued" || row.Revision == 0 ||
 		row.Revision != revision {
@@ -149,18 +176,13 @@ func (s *Service) SaveCourseware(id uint64, revision int, c cw.Content, restore 
 		if err != nil {
 			return err
 		}
-		c = cw.Content{}
-		if err = json.Unmarshal(data, &c); err != nil {
-			return err
-		}
+		c = *data
 		note = fmt.Sprintf("已恢复版本 %d", restore)
 	}
 	if e := c.Validate(); e != nil {
 		return invalid(e.Error())
 	}
-	if _, e := s.images(id, &c, false); e != nil {
-		return e
-	}
+
 	return s.Tx(func(tx *Service) error {
 		row, e := tx.ownedCourseware(id, true)
 		if e != nil {
@@ -173,7 +195,7 @@ func (s *Service) SaveCourseware(id uint64, revision int, c cw.Content, restore 
 		if e != nil || len(raw) > 2<<20 {
 			return invalid("课件过大，请减少内容")
 		}
-		if e = tx.remember(id, "", note, revision+1, string(raw)); e != nil {
+		if e = tx.remember(id, cw.Turn{Reply: note, Revision: revision + 1}, string(raw)); e != nil {
 			return e
 		}
 		q := tx.Q.Courseware
@@ -183,12 +205,7 @@ func (s *Service) SaveCourseware(id uint64, revision int, c cw.Content, restore 
 	})
 }
 
-func (s *Service) RewritePage(
-	id uint64,
-	revision int,
-	page, instruction, key string,
-	chat bool,
-) error {
+func (s *Service) ChatCourseware(id uint64, revision int, focus, instruction, key string) error {
 	row, e := s.ownedCourseware(id, false)
 	if e != nil {
 		return e
@@ -203,30 +220,19 @@ func (s *Service) RewritePage(
 		return invalid("课件尚未就绪")
 	}
 	in.Settings.Title = row.Title
-	in.Settings.Web = c.App != nil
-	if len(page) > 1000 {
-		return invalid("选中内容过长")
+	if len(focus) > 4096 || strings.ContainsRune(focus, 0) {
+		return invalid("请检查引用内容")
 	}
 	in.Instruction = instruction
-	for i, p := range c.Pages {
-		if p.ID == page {
-			in.Page = &c.Pages[i]
-		}
+	in.Course = &c
+	in.Focus = focus
+	turns, err := s.turns(id)
+	if err != nil {
+		return err
 	}
-	if chat {
-		in.Page = nil
-		in.Course = &c
-		in.Focus = page
-		turns, err := s.turns(id)
-		if err != nil {
-			return err
-		}
-		in.History = turns[max(0, len(turns)-10):]
-	} else if in.Page == nil {
-		return invalid("页面不存在")
-	}
+	in.History = turns[max(0, len(turns)-10):]
 	a := s.Q.CoursewareAsset
-	assets, e := a.Where(a.CoursewareID.Eq(id), a.Source.Is(true)).Order(a.ID).Find()
+	assets, e := a.Where(a.CoursewareID.Eq(id)).Order(a.ID).Find()
 	if e != nil {
 		return e
 	}
@@ -278,7 +284,7 @@ func (s *Service) ControlCourseware(id uint64, cancel bool) error {
 		return e
 	}
 	if cancel {
-		return (aitask.Registry{cw.Key: CoursewareTask(), cw.WebKey: CoursewareTask()}).Cancel(
+		return (aitask.Registry{cw.Key: CoursewareTask()}).Cancel(
 			s.DB,
 			row.AITaskID,
 			s.User,
@@ -305,90 +311,11 @@ func (s *Service) ControlCourseware(id uint64, cancel bool) error {
 		return e
 	})
 }
-func (s *Service) CoursewareImage(id uint64, data []byte) (string, error) {
-	if _, e := s.ownedCourseware(id, false); e != nil {
-		return "", e
-	}
-	cfg, kind, e := image.DecodeConfig(bytes.NewReader(data))
-	if e != nil || (kind != "jpeg" && kind != "png") || cfg.Width > 2600 || cfg.Height > 2600 ||
-		len(data) > 5<<20 {
-		return "", invalid("请选择 5 MiB 以内、边长不超过 2600 像素的 PNG 或 JPG")
-	}
-	if kind == "jpeg" {
-		kind = "jpg"
-	}
-	name := "image." + kind
-	staged, e := aitask.StageInput(s.DB, storage.AgentWorkspace, name, data)
-	if e != nil {
-		return "", e
-	}
-	defer aitask.DiscardInputs(s.DB, []*model.AIWorkspaceFile{staged})
-	var aid uint64
-	e = s.Tx(func(tx *Service) error {
-		var err error
-		aid, err = aitask.AcceptInput(tx.DB, s.User, name, data, staged.ID)
-		if err != nil {
-			return err
-		}
-		return tx.Q.CoursewareAsset.Create(
-			&model.CoursewareAsset{CoursewareID: id, AttachmentID: aid},
-		)
-	})
-	return strconv.FormatUint(aid, 10), e
-}
-
-func (s *Service) images(id uint64, c *cw.Content, load bool) (map[string][]byte, error) {
-	out := map[string][]byte{}
-	a, f := s.Q.CoursewareAsset, s.Q.Attachment
-	var total int
-	for _, v := range c.Images() {
-		if *v == "" {
-			continue
-		}
-		if _, ok := out[*v]; ok {
-			continue
-		}
-		aid, e := strconv.ParseUint(*v, 10, 64)
-		if e != nil || aid == 0 {
-			return nil, invalid("无效素材")
-		}
-		if _, e = a.Where(a.CoursewareID.Eq(id), a.Source.Is(false), a.AttachmentID.Eq(aid)).First(); e != nil {
-			return nil, invalid("素材不属于当前课件")
-		}
-		file, e := f.Where(f.ID.Eq(aid)).First()
-		if e != nil {
-			return nil, e
-		}
-		total += int(file.Size)
-		if total > 48<<20 {
-			return nil, invalid("课件配图累计不能超过 48 MiB")
-		}
-		out[*v] = nil
-		if load {
-			loc := storage.Location{Provider: file.StorageType, ObjectKey: file.ObjectKey}
-			stream, e := loc.Open(s.DB.Statement.Context)
-			if e != nil {
-				return nil, e
-			}
-			b, e := io.ReadAll(io.LimitReader(stream, file.Size+1))
-			stream.Close()
-			if e != nil || int64(len(b)) != file.Size {
-				return nil, invalid("课件配图读取失败")
-			}
-			out[*v] = b
-		}
-	}
-	return out, nil
-}
 func (s *Service) PreviewCourseware(id uint64, c cw.Content) (string, error) {
 	if _, e := s.ownedCourseware(id, false); e != nil {
 		return "", e
 	}
-	images, e := s.images(id, &c, true)
-	if e != nil {
-		return "", e
-	}
-	return engine.Preview(c, images)
+	return engine.Preview(c)
 }
 func (s *Service) PackCourseware(id uint64, revision int) (dto.ScormPackage, error) {
 	var out dto.ScormPackage
@@ -411,11 +338,7 @@ func (s *Service) PackCourseware(id uint64, revision int) (dto.ScormPackage, err
 	if json.Unmarshal([]byte(row.Content), &content) != nil || content.Validate() != nil {
 		return out, invalid("请检查课件内容")
 	}
-	images, e := s.images(id, &content, true)
-	if e != nil {
-		return out, e
-	}
-	data, e := engine.Pack(content, images)
+	data, e := engine.Pack(content)
 	if e != nil {
 		return out, e
 	}
@@ -426,4 +349,59 @@ func (s *Service) PackCourseware(id uint64, revision int) (dto.ScormPackage, err
 		&id,
 		revision,
 	)
+}
+
+func (s *Service) RenameCourseware(id uint64, name string) error {
+	name = strings.TrimSpace(name)
+	if name == "" || len([]rune(name)) > 100 {
+		return invalid("请输入 1 至 100 字的记录名称")
+	}
+	q := s.Q.Courseware
+	result, e := q.Where(q.ID.Eq(id), q.CreatedBy.Eq(s.User)).UpdateSimple(q.Name.Value(name))
+	if e == nil && result.RowsAffected == 0 {
+		return invalid("创作记录不存在")
+	}
+	return e
+}
+
+func (s *Service) DeleteCourseware(id uint64) error {
+	return s.Tx(func(tx *Service) error {
+		row, e := tx.ownedCourseware(id, true)
+		if e != nil {
+			return e
+		}
+		if row.Status == "queued" || row.Status == "running" {
+			return conflict("请先停止生成")
+		}
+		p := tx.Q.CourseScormPackage
+		if _, e = p.Where(p.CoursewareID.Eq(id)).UpdateSimple(p.CoursewareID.Null(), p.CoursewareRevision.Value(0)); e != nil {
+			return e
+		}
+		a := tx.Q.CoursewareAsset
+		assets, e := a.Where(a.CoursewareID.Eq(id)).Find()
+		if e != nil {
+			return e
+		}
+		// Return private inputs to the existing staged-file cleaner after commit.
+		for _, asset := range assets {
+			f := tx.Q.Attachment
+			file, e := f.Where(f.ID.Eq(asset.AttachmentID)).First()
+			if e != nil {
+				return e
+			}
+			if e = tx.Q.AIWorkspaceFile.Create(&model.AIWorkspaceFile{Path: fmt.Sprintf("discard/courseware/%d", asset.ID), Ownership: "owned", Status: "deleting", Purpose: "input", Origin: "{}", AttachmentID: file.ID, Provider: file.StorageType, ObjectKey: file.ObjectKey}); e != nil {
+				return e
+			}
+		}
+		if _, e = a.Where(a.CoursewareID.Eq(id)).Delete(); e != nil {
+			return e
+		}
+		t := tx.Q.CoursewareTurn
+		if _, e = t.Where(t.CoursewareID.Eq(id)).Delete(); e != nil {
+			return e
+		}
+		q := tx.Q.Courseware
+		_, e = q.Where(q.ID.Eq(id)).Delete()
+		return e
+	})
 }

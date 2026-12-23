@@ -1,4 +1,6 @@
-import { useEffect, useRef, useState } from "react"
+import { Prompt, Reference, Reply, CopyMessage } from "./Message"
+import { Pencil, RefreshCw, FileCode2, ChevronRight, Quote } from "lucide-react"
+import { useLayoutEffect, useRef, useState } from "react"
 import {
   ArrowUp,
   Paperclip,
@@ -47,7 +49,7 @@ export function Conversation({
   patch: (v: Partial<Draft>) => void
   focus: string
   choose: (v: string) => void
-  send: (v: string) => Promise<void>
+  send: (v: string, reference?: string) => Promise<void>
   run: (fn: () => Promise<void>) => Promise<void>
   reload: () => void
   open: (id: number, created: boolean) => void
@@ -62,10 +64,23 @@ export function Conversation({
   const upload = useRef<HTMLInputElement>(null)
   const pending = record && busy(record)
   const prompt = input.trim()
-  useEffect(() => {
+  const saved = useRef(draft.scroll)
+  const follow = useRef(true)
+  useLayoutEffect(() => {
     const el = scroll.current
-    if (el && !versions) el.scrollTop = el.scrollHeight
-  }, [record?.turns?.length, record?.activity, versions, pending])
+    if (!el || versions) return
+    if (saved.current !== undefined) {
+      el.scrollTop = saved.current
+      saved.current = undefined
+    } else if (follow.current) el.scrollTop = el.scrollHeight
+  }, [
+    record?.turns?.length,
+    record?.activity,
+    record?.partial,
+    record?.revision,
+    versions,
+    pending,
+  ])
   function change(values: Partial<Draft>) {
     patch(values)
     renew(crypto.randomUUID())
@@ -73,6 +88,7 @@ export function Conversation({
   const blocked = disabled || (!prompt && !files.length)
   function submit() {
     if (blocked) return
+    follow.current = true
     void run(async () => {
       if (id) {
         await send(prompt)
@@ -89,15 +105,8 @@ export function Conversation({
       body.set(
         "settings",
         JSON.stringify({
-          web: true,
-          auto: true,
           title: (prompt || files[0].name).slice(0, 80),
           prompt: prompt || "根据上传资料制作培训课程",
-          theme: "auto",
-          minutes: 10,
-          passing: 80,
-          questions: 0,
-          interactive: true,
           strict: !!files.length && draft.strict,
         })
       )
@@ -111,20 +120,12 @@ export function Conversation({
     })
   }
   const composer = (
-    <div className="rounded-2xl border bg-background p-3 shadow-sm focus-within:border-primary/60">
-      {focus && (
-        <button
-          className="rounded mb-2 flex w-full items-center gap-1 bg-muted p-1 text-xs"
-          onClick={() => choose("")}
-        >
-          <span className="truncate">已选元素 · {focus}</span>
-          <X className="size-4 shrink-0" />
-        </button>
-      )}
+    <div className="rounded-md border bg-background p-3 shadow-sm focus-within:border-primary/60">
+      {focus && <Reference text={focus} remove={() => choose("")} />}
       {files.map((f, i) => (
         <button
           key={i}
-          className="rounded mb-1 flex w-full items-center gap-2 bg-muted p-2 text-left"
+          className="mb-1 flex w-full items-center gap-2 rounded-sm bg-muted p-2 text-left"
           onClick={() => change({ files: files.filter((_, j) => j !== i) })}
         >
           <span className="flex-1 truncate">{f.name}</span>
@@ -136,9 +137,11 @@ export function Conversation({
         className="field-sizing-content max-h-44 min-h-16 w-full resize-none bg-transparent p-1 text-base outline-none md:text-sm"
         aria-label="课件需求"
         placeholder={
-          id
-            ? "描述修改，或先和 AI 讨论想法…"
-            : "想教什么、给谁学？可以描述一个想让学员动手完成的任务…"
+          pending
+            ? "可以先写下一个要求，完成后发送…"
+            : id
+              ? "描述修改，或先和 AI 讨论想法…"
+              : "想教什么、给谁学？可以描述一个想让学员动手完成的任务…"
         }
         value={input}
         onChange={(e) => change({ input: e.target.value })}
@@ -194,7 +197,7 @@ export function Conversation({
         )}
         {pending ? (
           <Button
-            className="ml-auto rounded-full"
+            className="ml-auto rounded-sm"
             variant="secondary"
             onClick={() =>
               run(async () => {
@@ -209,7 +212,7 @@ export function Conversation({
         ) : (
           <Button
             size="icon"
-            className="ml-auto rounded-full"
+            className="ml-auto rounded-sm"
             disabled={blocked}
             aria-label="发送"
             onClick={submit}
@@ -233,7 +236,7 @@ export function Conversation({
               <Button
                 key={name}
                 variant="outline"
-                className="rounded-full"
+                className="rounded-sm"
                 onClick={() => {
                   change({ input: text })
                   editor.current?.focus()
@@ -251,66 +254,174 @@ export function Conversation({
   if (versions)
     return (
       <div className="overflow-auto p-3">
-        {Array.from(
-          { length: record.revision },
-          (_, i) => record.revision - i
-        ).map((rev) => (
-          <button
-            key={rev}
-            className="rounded-lg grid w-full gap-1 p-3 text-left hover:bg-muted"
-            onClick={() =>
-              run(async () =>
-                showVersion(
-                  rev,
-                  await post<Content>("/" + id + "/snapshot", { revision: rev })
-                )
-              )
-            }
-          >
-            <strong>
-              版本 {rev} {rev === record.revision ? " · 当前" : ""}
-            </strong>
-            <span className="line-clamp-2 text-muted-foreground">
-              {record.turns?.find((t) => t.revision === rev)?.reply}
-            </span>
-          </button>
-        ))}
+        {record.turns
+          ?.filter((t) => t.revision > 0)
+          .reverse()
+          .map(({ revision: rev, createdAt, reply }) => (
+            <button
+              key={rev}
+              className="grid w-full gap-1 rounded-md p-3 text-left hover:bg-muted"
+              onClick={() => preview(rev)}
+            >
+              <strong>
+                版本 {rev} {rev === record.revision ? " · 当前" : ""}
+              </strong>
+              <time className="text-xs text-muted-foreground">
+                {new Date(createdAt).toLocaleString("zh-CN")}
+              </time>
+              <span className="line-clamp-2 text-muted-foreground">
+                {reply}
+              </span>
+            </button>
+          ))}
       </div>
     )
-  const message = (text: string) =>
-    text.startsWith("自动试学失败：") ? (
-      <div className="text-xs text-muted-foreground">
-        自动试学发现问题，已请求修复
-      </div>
-    ) : (
-      <div className="rounded-2xl ml-auto w-fit max-w-[90%] rounded-br-sm bg-primary/10 px-4 py-3 whitespace-pre-wrap">
-        {text}
-      </div>
+  function preview(rev: number) {
+    void run(async () =>
+      showVersion(
+        rev,
+        await post<Content>("/" + id + "/snapshot", { revision: rev })
+      )
     )
+  }
   return (
     <>
-      <div className="flex-1 overflow-auto" ref={scroll}>
-        <div className="mx-auto grid max-w-2xl grid-cols-1 gap-5 p-5 leading-6 wrap-anywhere">
+      <div
+        className="min-h-0 flex-1 overflow-auto"
+        ref={scroll}
+        onScroll={(e) => {
+          const el = e.currentTarget
+          follow.current = el.scrollHeight - el.clientHeight - el.scrollTop < 45
+          patch({ scroll: follow.current ? undefined : el.scrollTop })
+        }}
+      >
+        <div className="mx-auto grid max-w-2xl grid-cols-1 gap-5 p-4 leading-6 wrap-anywhere">
           {record.turns?.map((t, i) => (
-            <div key={i} className="grid min-w-0 gap-4">
-              {t.prompt && message(t.prompt)}
-              <div className="flex gap-2">
+            <div key={i} className="grid min-w-0 grid-cols-1 gap-3">
+              {t.prompt && (
+                <div className="min-w-0">
+                  <Prompt text={t.prompt} focus={t.focus} files={t.files} />
+                  <div className="mt-1 flex justify-end text-muted-foreground">
+                    <CopyMessage text={t.prompt} />
+                    <Button
+                      variant="ghost"
+                      size="icon"
+                      className="size-7"
+                      aria-label="编辑后重新发送"
+                      title="编辑后重新发送"
+                      disabled={disabled}
+                      onClick={() => {
+                        change({ input: t.prompt })
+                        choose(t.focus ?? "")
+                        editor.current?.focus()
+                      }}
+                    >
+                      <Pencil />
+                    </Button>
+                  </div>
+                </div>
+              )}
+              <div className="flex min-w-0 gap-2.5">
                 <Sparkles className="mt-1 size-4 shrink-0 text-primary" />
-                <div className="whitespace-pre-wrap">{t.reply}</div>
+                <div className="min-w-0 flex-1">
+                  <Reply text={t.reply} />
+                  {!!t.revision && (
+                    <button
+                      className="mt-3 flex w-full items-center gap-2 rounded-md border px-3 py-2.5 text-left hover:bg-muted disabled:opacity-60"
+                      disabled={disabled}
+                      onClick={() => preview(t.revision)}
+                    >
+                      <FileCode2 className="size-4 shrink-0 text-primary" />
+                      <span className="flex-1 text-sm font-medium">
+                        版本 {t.revision}
+                        {t.revision === record.revision ? " · 当前" : ""}
+                      </span>
+                      <span className="text-xs text-muted-foreground">
+                        {new Date(t.createdAt).toLocaleString("zh-CN", {
+                          month: "numeric",
+                          day: "numeric",
+                          hour: "2-digit",
+                          minute: "2-digit",
+                        })}
+                      </span>
+                      <ChevronRight className="size-4" />
+                    </button>
+                  )}
+                  <div className="mt-1 flex items-center text-muted-foreground">
+                    <CopyMessage text={t.reply} />
+                    {t.prompt && (
+                      <Button
+                        variant="ghost"
+                        size="icon"
+                        className="size-7"
+                        disabled={disabled}
+                        aria-label="重新生成"
+                        title="按这条要求重新生成"
+                        onClick={() => run(() => send(t.prompt, t.focus ?? ""))}
+                      >
+                        <RefreshCw />
+                      </Button>
+                    )}
+                    {!!t.revision && (
+                      <Button
+                        variant="ghost"
+                        size="icon"
+                        className="size-7"
+                        disabled={disabled}
+                        aria-label="引用这个版本"
+                        title="引用这个版本的说明"
+                        onClick={() => {
+                          choose(
+                            "版本 " + t.revision + " · " + t.reply.slice(0, 500)
+                          )
+                          editor.current?.focus()
+                        }}
+                      >
+                        <Quote />
+                      </Button>
+                    )}
+                  </div>
+                </div>
               </div>
             </div>
           ))}
-          {record.prompt && message(record.prompt)}
+          {record.prompt && (
+            <Prompt
+              text={record.prompt}
+              focus={record.focus}
+              files={record.files}
+            />
+          )}
+          {pending && record.partial && <Reply text={record.partial} />}
           {pending && (
-            <div role="status">
-              <LoaderCircle className="mr-2 inline size-4 animate-spin text-primary" />
-              {record.activity || "正在准备"}
-              <progress
-                className="mt-3 block h-1 w-full accent-primary"
-                value={record.progress}
-                max={100}
-              />
-            </div>
+            <details className="rounded-md border p-3 text-xs text-muted-foreground">
+              <summary className="cursor-pointer list-none">
+                <span
+                  role="status"
+                  className="flex items-center gap-2 text-foreground"
+                >
+                  <LoaderCircle className="size-4 shrink-0 animate-spin text-primary" />
+                  <span className="flex-1">
+                    {record.activity.split(" · ")[0] || "正在准备"}
+                  </span>
+                  {record.progress}%{" "}
+                  <ChevronRight className="size-3.5 in-[[open]]:rotate-90" />
+                </span>
+                <span className="mt-2 block h-1 overflow-hidden rounded-xs bg-muted">
+                  <span
+                    className="block h-full bg-primary transition-all"
+                    style={{ width: record.progress + "%" }}
+                  />
+                </span>
+              </summary>
+              <p className="mt-2 leading-5">
+                {record.activity.includes(" · ")
+                  ? record.activity.split(" · ").slice(1).join(" · ")
+                  : record.revision
+                    ? "处理当前指令时仍可操作上个版本，完成后自动刷新预览。"
+                    : "初稿生成后会自动显示预览，并在电脑和手机宽度下试学。"}
+              </p>
+            </details>
           )}
           {["failed", "cancelled"].includes(record.status) && (
             <div className="grid justify-items-start gap-2">
@@ -337,23 +448,8 @@ export function Conversation({
           )}
         </div>
       </div>
-      {!!record.revision && (
+      {(!!record.revision || pending) && (
         <div className="mx-auto w-full max-w-2xl p-3">{composer}</div>
-      )}
-      {pending && !record.revision && (
-        <Button
-          className="m-4 self-center"
-          variant="outline"
-          onClick={() =>
-            run(async () => {
-              await post("/" + id + "/cancel", {})
-              reload()
-            })
-          }
-        >
-          <Square />
-          停止生成
-        </Button>
       )}
     </>
   )

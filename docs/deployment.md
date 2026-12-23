@@ -173,12 +173,11 @@ server {
 
 #### AI 生成课件
 
-启用 SCORM 后，升级 Server、Web 及支持 `courseware.generate` v1 和 v2 的 Agent。v2 用于互动应用，只有 v1 的节点不能领取这类任务。新应用使用浏览器 Worker 和隔离的 iframe，反向代理需保留播放器的 Content-Security-Policy 响应头。当前制作台升级不新增表或配置项。旧分页作品仍使用 v1。默认镜像版本不会自动切换到开发分支。Agent 复用现有文本模型配置，需支持 JSON 输出。PDF 需要 Poppler（包括 pdftotext），DOCX 还需要 LibreOffice。无可用 Agent 时仍可上传 ZIP。
+启用 SCORM 后，同时升级 Server、Web 和支持 `courseware.generate` v2 的 Agent。互动应用使用浏览器 Worker 和隔离的 iframe，反向代理需保留播放器的 Content-Security-Policy 响应头。Agent 复用文本模型，需支持 JSON 输出，流式回复使用 Chat Completions 接口。PDF 提取需要 Poppler，DOCX 还需要 LibreOffice。无可用 Agent 时仍可上传 ZIP。
 
-旧分页作品可选配置 `AI_IMAGE_ENDPOINT`、`AI_IMAGE_MODEL` 和 `AI_IMAGE_API_KEY` 只注入 Agent。地址填写 API 基址，服务需支持 POST `/images/generations` 并以 b64_json 返回 PNG。未配置或模型未返回有效图片时使用内置图形。自动配图会发送培训标题或页面标题给图片服务。
+升级前备份数据库和附件存储。启动时同步创作记录名称、引用内容和资料名称字段。制作台仅编辑互动应用源稿。若环境中仍有旧分页测试源稿，升级前请先清理并解除课件包与旧源稿的关联，保留课件包、已发布课程和学员记录。应用启动时不会自动删除业务数据。
 
-升级前备份数据库和附件存储。启动迁移创建课件、素材和对话版本表，增加独立课件课程标记，并为 SCORM 包增加来源及版本字段。对话和版本按单位及创建人保存。单次对话提供当前课件、原始资料和最近十轮对话给模型。参考资料和配图作为源稿附件保留，供后续编辑。生成会向配置的模型发送教学要求、资料文字和课件内容。请按单位数据管理要求选择模型和设置存储权限。详见[课件制作说明](AI生成课件.md)。
-
+对话和版本按单位、创建人保存。模型可收到当前课件、参考资料文字、引用和最近十轮对话。请按单位数据要求选择模型和存储权限。详见[课件制作说明](AI生成课件.md)。
 
 ### 试卷 AI 导入
 

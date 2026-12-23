@@ -3,12 +3,7 @@ package courseware
 import (
 	"errors"
 	"strings"
-
-	"learnify/shared/agentapi"
 )
-
-// WebKey keeps application projects off workers that only understand pages.
-var WebKey = agentapi.Key{Kind: Key.Kind, Version: 2}
 
 // Application is a virtual three-file project. Script runs in a dedicated
 // worker and receives state and actions only. Test is a successful user path.
@@ -19,9 +14,9 @@ type Application struct {
 	Test   []string `json:"test"`
 }
 
-func (c Content) validateApp() error {
+func (c Content) Validate() error {
 	a := c.App
-	if c.Version != 2 || a == nil || len(c.Pages) != 0 || c.Cover != "" || !has(c.Title, 100) ||
+	if c.Version != 2 || a == nil || !has(c.Title, 100) ||
 		!fits(c.Subtitle, 300) ||
 		c.Minutes < 1 ||
 		c.Minutes > 120 ||

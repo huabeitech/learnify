@@ -14,7 +14,7 @@ import { Button } from "@/components/ui/button"
 import { errorMessage } from "@/api/client"
 import { cn } from "@/lib/utils"
 import { post, type Content, type AppFiles } from "./data"
-import { preparePackage } from "./Studio"
+import { preparePackage } from "./data"
 import type { Draft, Apply } from "./Workbench"
 
 const names = { html: "HTML", css: "CSS", script: "JS", test: "试学路径" }
@@ -35,7 +35,7 @@ type Props = {
   closeSnapshot: () => void
   reload: () => void
   run: (fn: () => Promise<void>) => Promise<void>
-  repair: (message: string) => void
+  repair: (message: string, manual?: boolean) => void
 }
 export function Application({
   id,
@@ -113,7 +113,7 @@ export function Application({
       controller.abort()
     }
   }, [id, content, editing, generation])
-  const pick = select
+
   useEffect(() => {
     main.current?.contentWindow?.postMessage({ select: selecting }, "*")
   }, [selecting])
@@ -131,7 +131,7 @@ export function Application({
         )
           repair(value)
       } else if (live && type === "focus" && typeof value === "string") {
-        pick(false)
+        select(false)
         focus(value)
         back()
         expand(false)
@@ -178,7 +178,7 @@ export function Application({
   }, [])
   const locked = pending || !revision
   const valid = passed && !issue && doc?.source === content
-  const app = content.app!
+  const app = content.app
   const action = (download: boolean) =>
     run(async () => {
       const pkg = await preparePackage(id, revision, download, content.title)
@@ -214,7 +214,7 @@ export function Application({
         expanded && "fixed inset-0 z-50"
       )}
     >
-      <div className="flex min-h-14 shrink-0 flex-wrap items-center gap-1 border-b px-2 py-1">
+      <div className="flex min-h-14 shrink-0 flex-wrap items-center gap-0.5 border-b px-2 py-1 max-sm:justify-center">
         {!expanded && (
           <Button
             variant="ghost"
@@ -227,9 +227,22 @@ export function Application({
           </Button>
         )}
         <span
-          className="mr-auto pl-1 text-xs text-muted-foreground"
+          className={cn(
+            "mr-auto flex items-center gap-1 px-1 text-xs max-sm:flex-1",
+            issue ? "text-destructive" : "text-muted-foreground"
+          )}
           title={"课件预览 · 版本 " + revision}
         >
+          <span
+            className={cn(
+              "size-2 rounded-xs",
+              issue
+                ? "bg-destructive"
+                : valid
+                  ? "bg-emerald-500"
+                  : "animate-pulse bg-primary"
+            )}
+          />
           {revision ? "V" + revision + " · " : "草稿 · "}
           {issue ? "试学失败" : valid ? "试学通过" : "试学中…"}
         </span>
@@ -275,30 +288,34 @@ export function Application({
           </>
         ) : (
           <>
-            {!locked &&
-              icon("选中元素修改", Scan, () => pick(!selecting), selecting)}
-            {!locked &&
-              icon("编辑源码", CodeXml, () => {
-                pick(false)
-                edit(content)
-              })}
-            {icon("手机预览", Smartphone, () => resize(!mobile), mobile)}
-            {icon("重新试学", RotateCcw, reset)}
-            {icon(
-              expanded ? "退出全屏" : "全屏预览",
-              expanded ? Minimize : Maximize,
-              () => expand(!expanded)
-            )}
-            <Button
-              size="icon"
-              variant="ghost"
-              disabled={locked || !valid}
-              aria-label="下载 SCORM"
-              title="下载 SCORM"
-              onClick={() => action(true)}
-            >
-              <Download />
-            </Button>
+            <div className="flex items-center gap-0.5 max-sm:order-last max-sm:w-full max-sm:justify-around max-sm:border-t max-sm:pt-1">
+              {!locked &&
+                icon("选中元素修改", Scan, () => select(!selecting), selecting)}
+              {!locked &&
+                icon("编辑源码", CodeXml, () => {
+                  select(false)
+                  edit(content)
+                })}
+              <div className="mx-1 h-4 w-px bg-border" />
+              {icon("手机预览", Smartphone, () => resize(!mobile), mobile)}
+              {icon("重新试学", RotateCcw, reset)}
+              {icon(
+                expanded ? "退出全屏" : "全屏预览",
+                expanded ? Minimize : Maximize,
+                () => expand(!expanded)
+              )}
+              <Button
+                size="icon"
+                variant="ghost"
+                className="mr-1"
+                disabled={locked || !valid}
+                aria-label="下载 SCORM"
+                title="下载 SCORM"
+                onClick={() => action(true)}
+              >
+                <Download />
+              </Button>
+            </div>
             <Button
               size="sm"
               disabled={locked || !valid}
@@ -346,19 +363,34 @@ export function Application({
       )}
       {issue && (
         <div
-          className="flex max-h-28 items-center gap-2 overflow-auto bg-destructive/5 p-2 text-xs wrap-anywhere text-destructive"
+          className="flex max-h-40 flex-wrap items-center gap-2 overflow-auto bg-destructive/5 px-3 py-2 text-xs wrap-anywhere text-destructive"
           role="alert"
         >
-          {issue}
+          <div className="min-w-36 flex-1">{issue}</div>
           {!pending && !editing && !snapshot && !!revision && (
-            <Button
-              className="ml-auto"
-              size="sm"
-              variant="outline"
-              onClick={() => focus("试学失败：" + issue)}
-            >
-              带入对话
-            </Button>
+            <div className="ml-auto flex gap-1">
+              <Button
+                size="sm"
+                variant="outline"
+                onClick={() => {
+                  expand(false)
+                  repair(issue, true)
+                }}
+              >
+                一键修复
+              </Button>
+              <Button
+                size="sm"
+                variant="outline"
+                onClick={() => {
+                  focus("试学失败：" + issue)
+                  back()
+                  expand(false)
+                }}
+              >
+                带入对话
+              </Button>
+            </div>
           )}
         </div>
       )}

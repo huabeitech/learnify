@@ -15,9 +15,16 @@ import {
 import { errorMessage, request } from "@/api/client"
 import { cn } from "@/lib/utils"
 import type { ScormPackage } from "../api"
-import { base, busy, type Content, type RecordItem } from "./data"
+import { base, busy, post, type Content, type RecordItem } from "./data"
 import { Layout } from "./Layout"
-import { Studio } from "./Studio"
+import { dialog } from "@/components/dialog"
+import {
+  DropdownMenu,
+  DropdownMenuTrigger,
+  DropdownMenuContent,
+  DropdownMenuItem,
+} from "@/components/ui/dropdown-menu"
+import { Ellipsis, Pencil, Trash2 } from "lucide-react"
 import { Conversation } from "./Conversation"
 import { Application } from "./Application"
 
@@ -27,6 +34,7 @@ export type Apply = (
   content: Content
 ) => void | Promise<void>
 export type Draft = {
+  scroll?: number
   input: string
   files: File[]
   strict?: boolean
@@ -63,6 +71,7 @@ export function Workbench({
   const [drawer, setDrawer] = useState(false)
   const [records, setRecords] = useState<RecordItem[]>([])
   const [historyError, setHistoryError] = useState("")
+  const [renaming, rename] = useState<number>()
   const [search, searchFor] = useState("")
   const [more, setMore] = useState(false)
   const [reload, refresh] = useState(0)
@@ -113,6 +122,27 @@ export function Workbench({
     }
     setDrawer(false)
   }
+  function remove(row: RecordItem) {
+    void dialog.confirm({
+      title: "删除创作记录？",
+      type: "danger",
+      content:
+        "将删除「" +
+        row.title +
+        "」的对话、参考资料和全部版本。已使用的课件包及学习记录不受影响。",
+      confirmText: "删除",
+      loadingText: "正在删除…",
+      onConfirm: async () => {
+        await request(base + "/" + row.id, { method: "DELETE" })
+        if (row.id === selected) {
+          setDraft(drafts.get(0) ?? { input: "", files: [] })
+          select(0)
+        }
+        drafts.delete(row.id)
+        refresh((v) => v + 1)
+      },
+    })
+  }
   const history = (
     <>
       <Button
@@ -142,28 +172,104 @@ export function Workbench({
                 {group(v)}
               </div>
             )}
-            <button
-              className={cn(
-                "flex h-10 w-full items-center gap-1 rounded-md px-2 text-left hover:bg-muted",
-                selected === v.id &&
-                  "bg-primary/10 font-medium text-primary hover:bg-primary/10"
-              )}
-              onClick={() => open(v.id)}
-              aria-current={selected === v.id}
-              title={v.title}
-            >
-              <span className="min-w-0 truncate">{v.title}</span>
-              {busy(v) && (
-                <LoaderCircle className="ml-auto size-3 shrink-0 animate-spin" />
-              )}
-            </button>
+            {renaming === v.id ? (
+              <form
+                className="flex items-center"
+                onSubmit={async (e) => {
+                  e.preventDefault()
+                  const name = String(
+                    new FormData(e.currentTarget).get("name")
+                  ).trim()
+                  if (!name) return
+                  try {
+                    await post("/" + v.id + "/rename", { name })
+                    rename(undefined)
+                    setRecords((list) =>
+                      list.map((item) =>
+                        item.id === v.id ? { ...item, title: name } : item
+                      )
+                    )
+                  } catch (err) {
+                    setHistoryError(errorMessage(err, "重命名失败"))
+                  }
+                }}
+              >
+                <input
+                  name="name"
+                  aria-label="记录名称"
+                  className="min-w-0 flex-1 rounded-sm border bg-background p-2"
+                  maxLength={100}
+                  required
+                  defaultValue={v.title}
+                  autoFocus
+                  onFocus={(e) => e.currentTarget.select()}
+                  onKeyDown={(e) => {
+                    if (e.key === "Escape") rename(undefined)
+                  }}
+                />
+                <Button type="submit" size="sm" variant="ghost">
+                  保存
+                </Button>
+              </form>
+            ) : (
+              <div
+                className={cn(
+                  "group flex items-center rounded-sm hover:bg-muted",
+                  selected === v.id &&
+                    "bg-primary/10 text-primary hover:bg-primary/10"
+                )}
+              >
+                <button
+                  className={cn(
+                    "flex h-10 min-w-0 flex-1 items-center gap-1 px-2 text-left",
+                    selected === v.id && "font-medium"
+                  )}
+                  onClick={() => open(v.id)}
+                  aria-current={selected === v.id}
+                  title={v.title}
+                >
+                  <span className="min-w-0 truncate">{v.title}</span>
+                  {busy(v) && (
+                    <LoaderCircle className="ml-auto size-3 shrink-0 animate-spin" />
+                  )}
+                </button>
+                <DropdownMenu>
+                  <DropdownMenuTrigger
+                    render={
+                      <Button
+                        size="icon"
+                        variant="ghost"
+                        aria-label={"管理 " + v.title}
+                        className="size-8 md:opacity-0 md:group-hover:opacity-100 md:focus:opacity-100 md:aria-expanded:opacity-100"
+                      />
+                    }
+                  >
+                    <Ellipsis />
+                  </DropdownMenuTrigger>
+                  <DropdownMenuContent align="end">
+                    <DropdownMenuItem onClick={() => rename(v.id)}>
+                      <Pencil />
+                      重命名
+                    </DropdownMenuItem>
+                    <DropdownMenuItem
+                      disabled={busy(v)}
+                      onClick={() => remove(v)}
+                      className="text-destructive"
+                    >
+                      <Trash2 />
+                      删除记录
+                    </DropdownMenuItem>
+                  </DropdownMenuContent>
+                </DropdownMenu>
+              </div>
+            )}
           </div>
         ))}
         {loading ? (
           <p className="p-2 text-muted-foreground">正在加载…</p>
         ) : historyError ? (
           <Button variant="ghost" onClick={() => refresh((x) => x + 1)}>
-            加载失败，重试
+            {historyError} · 重试
           </Button>
         ) : more ? (
           <Button
@@ -186,6 +292,7 @@ export function Workbench({
     <Desk
       key={selected}
       id={selected}
+      name={records.find((r) => r.id === selected)?.title}
       history={history}
       drawer={drawer}
       setDrawer={setDrawer}
@@ -199,6 +306,7 @@ export function Workbench({
 }
 
 function Desk({
+  name,
   id,
   history,
   drawer,
@@ -210,6 +318,7 @@ function Desk({
   refresh,
 }: {
   id: number
+  name?: string
   history: React.ReactNode
   drawer: boolean
   setDrawer: (v: boolean) => void
@@ -223,13 +332,12 @@ function Desk({
   const [error, setError] = useState("")
   const [lock, lockUI] = useState(false)
   const [mobile, setMobile] = useState(false)
-  const [legacy, setLegacy] = useState(true)
   const [versions, setVersions] = useState(false)
   const [snapshot, setSnapshot] = useState<{
     content: Content
     revision: number
   }>()
-  const [focus, setFocus] = useState(draft.selected ?? "")
+  const focus = draft.selected ?? ""
   const [retry, fetchAgain] = useState(0)
   const active = useRef(false)
   const generated = useRef(false)
@@ -265,7 +373,7 @@ function Desk({
             ? { ...row, content: old.content ?? row.content }
             : row
         )
-        if (busy(row)) timer = setTimeout(load, 1300)
+        if (busy(row)) timer = setTimeout(load, row.partial ? 400 : 900)
         else sync()
       } catch (e) {
         if (!controller.signal.aborted)
@@ -285,7 +393,6 @@ function Desk({
   }
   function choose(v: string) {
     patch({ selected: v })
-    setFocus(v)
   }
   function edit(v?: Content) {
     patch({ edit: v })
@@ -293,14 +400,22 @@ function Desk({
   }
   const pending = !!record && busy(record)
   const c = record?.content
-  const send = async (instruction: string) => {
+  const send = async (instruction: string, reference = focus) => {
     if (!record || pending) return
-    await postChat(id, record.revision, instruction, focus)
+    await post("/" + id + "/chat", {
+      revision: record.revision,
+      instruction,
+      focus: reference,
+      key: crypto.randomUUID(),
+    })
     choose("")
     setRecord({
       ...record,
       status: "queued",
       prompt: instruction,
+      focus: reference,
+      partial: "",
+      files: [],
       activity: "正在理解修改要求",
       progress: 0,
     })
@@ -328,19 +443,24 @@ function Desk({
         closeSnapshot={() => setSnapshot(undefined)}
         reload={reload}
         run={run}
-        repair={(message) => {
+        repair={(message, manual = false) => {
+          if (manual) {
+            void run(() => send("自动修复试学问题", "试学失败：" + message))
+            setMobile(false)
+            return
+          }
           if (
             disabled ||
             !generated.current ||
             draft.repair === record.revision ||
             !record.revision ||
             record.status !== "ready" ||
-            record.turns?.at(-1)?.prompt?.startsWith("自动试学失败")
+            record.turns?.at(-1)?.prompt?.startsWith("自动修复试学问题")
           )
             return
           generated.current = false
           patch({ repair: record.revision + 1 })
-          void run(() => send("自动试学失败：" + message))
+          void run(() => send("自动修复试学问题", "试学失败：" + message))
         }}
       />
     ) : null
@@ -360,7 +480,7 @@ function Desk({
               <h1 className="min-w-0 flex-1 truncate px-1 text-base font-semibold">
                 {versions
                   ? "历史版本"
-                  : record?.title || (id ? "加载中…" : "新建课件")}
+                  : name || record?.title || (id ? "加载中…" : "新建课件")}
               </h1>
               {id > 0 && (
                 <Button
@@ -403,62 +523,31 @@ function Desk({
                 </Button>
               </div>
             )}
-            {c && !c.app && record?.revision ? (
-              <Button className="m-auto" onClick={() => setLegacy(true)}>
-                编辑分页课件
-              </Button>
-            ) : (
-              <Conversation
-                {...{
-                  id,
-                  record,
-                  draft,
-                  patch,
-                  focus,
-                  choose,
-                  send,
-                  run,
-                  reload,
-                  open,
-                  versions,
-                  disabled,
-                }}
-                showVersion={(rev, content) => {
-                  setSnapshot({ revision: rev, content })
-                  setMobile(true)
-                }}
-              />
-            )}
+            <Conversation
+              {...{
+                id,
+                record,
+                draft,
+                patch,
+                focus,
+                choose,
+                send,
+                run,
+                reload,
+                open,
+                versions,
+                disabled,
+              }}
+              showVersion={(rev, content) => {
+                setSnapshot({ revision: rev, content })
+                setMobile(true)
+              }}
+            />
           </>
         )}
       </Layout>
-      {legacy && !!record?.revision && c && !c.app && (
-        <Studio
-          sourceID={id}
-          apply={apply}
-          close={() => {
-            setLegacy(false)
-            reload()
-          }}
-        />
-      )}
     </>
   )
-}
-
-import { post } from "./data"
-function postChat(
-  id: number,
-  revision: number,
-  instruction: string,
-  page: string
-) {
-  return post("/" + id + "/chat", {
-    revision,
-    instruction,
-    page,
-    key: crypto.randomUUID(),
-  })
 }
 
 export function CoursewareLauncher({

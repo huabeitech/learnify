@@ -30,7 +30,6 @@ import (
 var registry = aitask.Registry{
 	training.ExamGradeKey:    training.ExamGradeTask(),
 	training.PaperAgentKey:   training.PaperTask(),
-	courseware.WebKey:        training.CoursewareTask(),
 	courseware.Key:           training.CoursewareTask(),
 	agentapi.DocumentConvert: training.CourseDocumentTask(),
 }

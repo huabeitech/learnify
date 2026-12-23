@@ -1,39 +1,13 @@
-import { request } from "@/api/client"
-
+import { request, requestDownload } from "@/api/client"
+import { packages, type ScormPackage } from "../api"
 export const base = "/training/courseware"
-export const kinds = {
-  goals: "学习目标",
-  article: "图文讲解",
-  cards: "知识卡片",
-  steps: "操作步骤",
-  compare: "对比讲解",
-  notice: "重点提示",
-  summary: "知识总结",
-  scenario: "情景选择",
-  hotspot: "热点探索",
-  flip: "翻转卡片",
-  judgment: "判断练习",
-  practice: "单选练习",
-  single: "单选题",
-  multiple: "多选题",
-  boolean: "判断题",
-}
-export type Kind = keyof typeof kinds
-export const themes = {
-  tech: "科技蓝",
-  business: "商务简约",
-  green: "清新自然",
-  safety: "安全警示",
-}
-export type Item = { text: string; feedback: string; correct: boolean }
-export type Page = {
-  id: string
-  kind: Kind
-  title: string
-  text: string
-  image?: string
-  items: Item[] | null
-  source?: string
+export type Turn = {
+  prompt: string
+  reply: string
+  focus?: string
+  files?: string[]
+  revision: number
+  createdAt: string
 }
 export type AppFiles = {
   html: string
@@ -43,19 +17,19 @@ export type AppFiles = {
 }
 export type Content = {
   version: number
-  app?: AppFiles
+  app: AppFiles
   title: string
   subtitle: string
   theme: string
   passing: number
   minutes: number
-  pages: Page[]
-  cover?: string
-  warnings?: string[]
 }
 export type RecordItem = {
   prompt?: string
-  turns?: { prompt: string; reply: string; revision: number }[]
+  turns?: Turn[]
+  focus?: string
+  files?: string[]
+  partial?: string
   id: number
   title: string
   activity: string
@@ -65,10 +39,6 @@ export type RecordItem = {
   updatedAt: string
   content?: Content
 }
-export const quiz = (p: Page) =>
-  ["single", "multiple", "boolean"].includes(p.kind)
-export const busy = (r: RecordItem) =>
-  r.status === "running" || r.status === "queued"
 export function post<T>(
   path: string,
   body: unknown,
@@ -86,14 +56,35 @@ export function post<T>(
     90000
   )
 }
-export const selectStyle =
-  "h-10 w-full min-w-0 rounded-md border bg-background px-2 text-sm md:h-8"
-export const labelStyle = "grid min-w-0 gap-1.5 text-sm font-medium"
-export function newItems(kind: Kind) {
-  if (kind === "notice" || kind === "article") return []
-  return Array.from({ length: kind === "multiple" ? 3 : 2 }, (_, i) => ({
-    text: kind === "boolean" || kind === "judgment" ? ["正确", "错误"][i] : "",
-    feedback: "",
-    correct: i === 0 || (kind === "multiple" && i === 1),
-  }))
+export async function preparePackage(
+  id: number,
+  revision: number,
+  download: boolean,
+  title: string
+) {
+  let value = await post<ScormPackage>("/" + id + "/package", { revision })
+  for (
+    let n = 0;
+    n < 90 && ["pending", "processing"].includes(value.status);
+    n++
+  ) {
+    await new Promise((resolve) => setTimeout(resolve, 1000))
+    value = await request<ScormPackage>(packages + "/" + value.id, {})
+  }
+  if (value.status !== "ready")
+    throw Error(value.error || "课件仍在打包，请稍后重试")
+  if (download) {
+    const blob = await requestDownload(
+      packages + "/" + value.id + "/source",
+      90000
+    )
+    const a = document.createElement("a")
+    a.href = URL.createObjectURL(blob)
+    a.download = title + ".zip"
+    a.click()
+    setTimeout(() => URL.revokeObjectURL(a.href), 30000)
+  }
+  return value
 }
+export const busy = (record: RecordItem) =>
+  record.status === "queued" || record.status === "running"

@@ -7,6 +7,7 @@ type Courseware struct {
 	ID             uint64 `gorm:"primaryKey"`
 	OrganizationID uint64 `gorm:"not null;index"`
 	CreatedBy      string `gorm:"type:uuid;not null;index"`
+	Name           string // 自定义创作记录名称
 	Title          string
 	Settings       string `gorm:"type:jsonb;not null"`
 	Content        string `gorm:"type:jsonb;not null"`
@@ -24,7 +25,6 @@ type CoursewareAsset struct {
 	OrganizationID uint64 `gorm:"not null;index"`
 	CoursewareID   uint64 `gorm:"not null;index"`
 	AttachmentID   uint64 `gorm:"not null;uniqueIndex"`
-	Source         bool
 	CreatedAt      time.Time
 }
 
@@ -34,6 +34,8 @@ type CoursewareTurn struct {
 	OrganizationID uint64 `gorm:"not null;index"`
 	CoursewareID   uint64 `gorm:"not null;index"`
 	Prompt         string
+	Focus          string // 引用的试学错误或选中元素
+	Files          string // 本轮参考资料名称列表
 	Reply          string
 	Revision       int
 	Content        string

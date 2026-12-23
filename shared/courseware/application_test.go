@@ -22,7 +22,6 @@ func TestApplication(t *testing.T) {
 	}
 	for _, change := range []func(*Content){
 		func(v *Content) { v.Version = 1 },
-		func(v *Content) { v.Pages = []Page{{ID: "a"}} },
 		func(v *Content) { v.App.Test = nil },
 		func(v *Content) { v.App.Script = strings.Repeat("render act ", 13000) },
 		func(v *Content) { v.App = nil },

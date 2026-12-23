@@ -73,7 +73,11 @@
       fail(e.message + " · app.js " + e.lineno);
     };
     const style = document.createElement("style");
-    style.textContent = app.css;
+    // Keep fixed flex-panel minimums for wrapping, but never wider than their container.
+    style.textContent = app.css.replace(
+      /([;{]\s*min-width\s*:\s*)(\d+(?:\.\d+)?(?:px|rem|em))(?=\s*[;}])/gi,
+      "$1min($2, 100%)",
+    );
     document.head.append(style);
     function test() {
       if (document.documentElement.scrollWidth > innerWidth + 6)

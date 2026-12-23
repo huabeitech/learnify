@@ -27,6 +27,8 @@ func newCoursewareTurn(db *gorm.DB, opts ...gen.DOOption) coursewareTurn {
 	_coursewareTurn.OrganizationID = field.NewUint64(tableName, "organization_id")
 	_coursewareTurn.CoursewareID = field.NewUint64(tableName, "courseware_id")
 	_coursewareTurn.Prompt = field.NewString(tableName, "prompt")
+	_coursewareTurn.Focus = field.NewString(tableName, "focus")
+	_coursewareTurn.Files = field.NewString(tableName, "files")
 	_coursewareTurn.Reply = field.NewString(tableName, "reply")
 	_coursewareTurn.Revision = field.NewInt(tableName, "revision")
 	_coursewareTurn.Content = field.NewString(tableName, "content")
@@ -45,6 +47,8 @@ type coursewareTurn struct {
 	OrganizationID field.Uint64
 	CoursewareID   field.Uint64
 	Prompt         field.String
+	Focus          field.String
+	Files          field.String
 	Reply          field.String
 	Revision       field.Int
 	Content        field.String
@@ -69,6 +73,8 @@ func (c *coursewareTurn) updateTableName(table string) *coursewareTurn {
 	c.OrganizationID = field.NewUint64(table, "organization_id")
 	c.CoursewareID = field.NewUint64(table, "courseware_id")
 	c.Prompt = field.NewString(table, "prompt")
+	c.Focus = field.NewString(table, "focus")
+	c.Files = field.NewString(table, "files")
 	c.Reply = field.NewString(table, "reply")
 	c.Revision = field.NewInt(table, "revision")
 	c.Content = field.NewString(table, "content")
@@ -89,11 +95,13 @@ func (c *coursewareTurn) GetFieldByName(fieldName string) (field.OrderExpr, bool
 }
 
 func (c *coursewareTurn) fillFieldMap() {
-	c.fieldMap = make(map[string]field.Expr, 8)
+	c.fieldMap = make(map[string]field.Expr, 10)
 	c.fieldMap["id"] = c.ID
 	c.fieldMap["organization_id"] = c.OrganizationID
 	c.fieldMap["courseware_id"] = c.CoursewareID
 	c.fieldMap["prompt"] = c.Prompt
+	c.fieldMap["focus"] = c.Focus
+	c.fieldMap["files"] = c.Files
 	c.fieldMap["reply"] = c.Reply
 	c.fieldMap["revision"] = c.Revision
 	c.fieldMap["content"] = c.Content

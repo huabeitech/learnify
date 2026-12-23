@@ -118,7 +118,7 @@ export function Layout({
           startDrag(null)
         }}
       >
-        <div className="rounded h-10 w-1 shrink-0 bg-muted-foreground/35 group-hover:bg-primary group-focus-visible:bg-primary" />
+        <div className="h-10 w-1 shrink-0 rounded-xs bg-muted-foreground/35 group-hover:bg-primary group-focus-visible:bg-primary" />
       </div>
     )
   }
