@@ -229,7 +229,7 @@ export function WorkspaceTabs({
                   <Link
                     ref={t.path === pathname ? activeLink : undefined}
                     aria-current={t.path === pathname ? "page" : undefined}
-                    className="flex h-full scroll-mx-8 items-center gap-2 rounded-md pr-1 pl-3 text-[13px] whitespace-nowrap focus-visible:outline-offset-[-2px] max-[360px]:px-3 min-[360px]:max-md:pr-0 min-[360px]:max-md:pl-2"
+                    className="flex h-full scroll-mx-8 items-center rounded-md pr-1 pl-3 text-[13px] whitespace-nowrap focus-visible:outline-offset-[-2px] max-[360px]:px-3 min-[360px]:max-md:pr-0 min-[360px]:max-md:pl-2"
                     href={t.href}
                   >
                     {title(t.path)}

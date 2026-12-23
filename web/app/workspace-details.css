@@ -108,13 +108,11 @@
         background: var(--nav-selected-bg);
         color: var(--nav-selected-text);
         font-weight: 600;
+      }
 
-        & a::before {
-          content: "";
-          width: 6px;
-          height: 6px;
-          border-radius: 50%;
-          background: var(--menu-marker);
+      @media (hover: hover) and (pointer: fine) {
+        &:not(:hover) > a:not([aria-current]) + button:not(:focus-visible) {
+          opacity: 0;
         }
       }
 
