@@ -80,23 +80,93 @@
       background-color: var(--nav-selected-bg);
       color: var(--nav-selected-text);
     }
+  }
 
-    & [data-slot="data-grid-cell"],
-    & [data-slot="data-grid-header-cell"] {
-      border-inline-color: color-mix(in srgb, var(--border) 32%, transparent);
+  .dashboard-list {
+    & [data-slot="dashboard-toolbar"] :is([data-slot="button"], [data-slot="input"], [data-slot="select-trigger"], select) {
+      min-height: 34px;
+      border-radius: 4px;
     }
 
-    & [data-slot="data-grid-header-cell"] {
-      background-color: var(--muted);
+    & .text-primary {
+      color: var(--nav-selected-text);
+    }
+
+    & > [data-slot="alert"] {
+      border: 0;
+      padding: 16px;
+    }
+
+    @media (max-width: 767px) {
+      & [data-slot="dashboard-toolbar"] :is(button, input:not([type="hidden"]), select) {
+        min-height: 44px;
+      }
+
+      & [data-slot="dashboard-pagination"] button {
+        min-height: 36px;
+        padding-inline: 6px;
+      }
+    }
+
+    & [data-slot="dashboard-pagination"] > div {
+      font-size: 13px;
+      flex-wrap: wrap;
+    }
+
+    & :is([data-slot="data-grid-cell"], [data-slot="data-grid-header-cell"]) {
+      border-inline-color: transparent;
+    }
+
+    & :is([data-slot="data-grid-header-cell"], [data-slot="table-head"]) {
+      background-color: var(--list-header);
+      color: var(--muted-foreground);
+      font-size: 13px;
       font-weight: 500;
     }
 
-    & [data-slot="data-grid-row"]:hover [data-slot="data-grid-cell"].bg-background {
-      background-color: color-mix(in srgb, var(--muted) 65%, var(--background));
+    & [data-slot="data-grid-header-cell"] > button {
+      font-size: inherit;
+      font-weight: inherit;
+    }
+
+    & [data-slot="data-grid-header-cell"] > button:is(:hover, [data-open]) {
+      background-color: var(--muted);
+      color: var(--foreground);
+    }
+
+    & [data-column-id="actions"][role="columnheader"] > div {
+      justify-content: center;
+    }
+
+    & :is([data-slot="table-cell"], [data-slot="table-head"]) {
+      padding-inline: 12px;
+    }
+
+    & [data-slot="table-cell"] {
+      height: 48px;
+    }
+
+    & [data-slot="data-grid-row"] {
+      border-bottom-color: var(--list-line);
+    }
+
+    & [data-slot="data-grid-row"]:hover [data-slot="data-grid-cell"].bg-background,
+    & [data-slot="table-body"] tr:hover:not(.bg-accent) {
+      background-color: var(--list-hover);
+    }
+
+    & [data-slot="data-grid-cell"],
+    & [data-slot="table-cell"] {
+      font-size: 13px;
+      font-variant-numeric: tabular-nums;
+    }
+
+    & [data-slot="data-grid-header-cell"]:first-child > button,
+    & [data-slot="data-grid-cell"]:first-child:not([data-utility]) {
+      padding-inline-start: 16px;
     }
 
     & [data-slot="data-grid-cell"]:is([data-column-id="participants"], [data-column-id="started"], [data-column-id="submitted"], [data-column-id="score"]) {
-      font-variant-numeric: tabular-nums;
       text-align: end;
       padding-inline-end: 1rem;
 
@@ -105,10 +175,6 @@
       }
     }
   }
-}
-
-.dashboard-shell [data-slot="data-grid-header-cell"] > button:is(:hover, [data-open]) {
-  background-color: var(--border);
 }
 
 /* A quiet bookplate for courses without uploaded artwork. */

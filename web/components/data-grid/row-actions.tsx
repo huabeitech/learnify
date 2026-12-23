@@ -68,6 +68,11 @@ function RowActionsCell({
       {direct && (
         <Button
           variant={direct.destructive ? "destructive" : "ghost"}
+          className={
+            direct.destructive
+              ? undefined
+              : "text-(--nav-selected-text) hover:bg-(--nav-selected-bg)"
+          }
           size="xs"
           aria-label={`${direct.label} · ${label}`}
           aria-busy={busy || undefined}
@@ -87,7 +92,13 @@ function RowActionsCell({
       {menu.length > 0 && (
         <DropdownMenu>
           <DropdownMenuTrigger
-            render={<Button variant="ghost" size="icon-sm" />}
+            render={
+              <Button
+                variant="ghost"
+                size="icon-sm"
+                className="text-muted-foreground"
+              />
+            }
             aria-label={busy ? `${label}的操作正在处理` : `${label}的更多操作`}
             aria-busy={busy || undefined}
             data-slot="data-grid-row-actions-trigger"

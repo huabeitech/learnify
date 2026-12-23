@@ -60,7 +60,7 @@ const CELL_KEY_SEPARATOR = "\u001f"
 const SCROLLBAR_HITBOX_SIZE = 16
 
 const ROW_HEIGHTS: Record<RowHeightValue, number> = {
-  short: 36,
+  short: 48,
   medium: 56,
   tall: 76,
   "extra-tall": 96,

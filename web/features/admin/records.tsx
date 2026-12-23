@@ -14,13 +14,11 @@ import type { Actions } from "./platform"
 
 function State({ enabled }: { enabled: boolean }) {
   return (
-    <span
-      className={
-        enabled
-          ? "text-emerald-700 dark:text-emerald-400"
-          : "text-muted-foreground"
-      }
-    >
+    <span className={enabled ? "text-success" : "text-muted-foreground"}>
+      <span
+        aria-hidden
+        className="mr-1.5 inline-block size-1.5 rounded-full bg-current align-middle"
+      />
       {enabled ? "已启用" : "已停用"}
     </span>
   )
@@ -146,7 +144,7 @@ export function Directory({
     list.reload()
   }
   return (
-    <div className="flex h-full min-h-[400px] flex-col gap-3 rounded-md bg-card p-3 md:p-4">
+    <div className="h-full min-h-[400px]">
       <DataGrid<Org | Person>
         actions={
           organizations && (
@@ -330,7 +328,7 @@ export function Audit({
     col("ip", "来源 IP", (x) => x.clientIp),
   ]
   return (
-    <div className="flex h-full min-h-[360px] flex-col gap-3 rounded-md bg-card p-4">
+    <div className="h-full min-h-[360px]">
       <DataGrid
         label="平台日志"
         columns={columns}

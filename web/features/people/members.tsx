@@ -218,7 +218,10 @@ export function MemberList({
   ]
 
   return (
-    <section aria-label="人员列表" className="h-full min-w-0 p-3 md:p-4">
+    <section
+      aria-label="人员列表"
+      className="h-full min-h-[22rem] min-w-0 min-[851px]:p-4"
+    >
       <DataGrid
         label="人员列表"
         initialRowHeight="medium"

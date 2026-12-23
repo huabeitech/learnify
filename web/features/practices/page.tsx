@@ -168,7 +168,7 @@ export function Practices() {
     list.reload()
   }
   return (
-    <DashboardContent surface className="h-full">
+    <DashboardContent flush className="h-full min-h-[25rem]">
       <DataGrid
         label="练习管理"
         list={list}

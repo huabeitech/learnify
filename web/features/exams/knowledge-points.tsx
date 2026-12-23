@@ -5,8 +5,6 @@ import { z } from "zod"
 import { requiredText } from "@/lib/account-validation"
 import { toast } from "@/components/ui/toast"
 
-import { DashboardContent } from "@/components/dashboard-content"
-
 import { useState, type DragEvent } from "react"
 import {
   ChevronDown,
@@ -19,6 +17,7 @@ import {
 import { useDashboardAccount } from "@/components/dashboard-account"
 import { ReadError } from "@/components/dashboard/list/list-feedback"
 import {
+  DashboardPage,
   DashboardTableShell,
   DashboardTableStateRow,
   DashboardToolbar,
@@ -122,7 +121,7 @@ export function KnowledgePoints() {
     ])
   }
   return (
-    <DashboardContent surface className="grid content-start gap-3">
+    <DashboardPage>
       <DashboardToolbar
         actions={
           <>
@@ -165,12 +164,12 @@ export function KnowledgePoints() {
         <ReadError error={error} retry={reload} />
       ) : (
         <DashboardTableShell>
-          <Table aria-busy={loading}>
+          <Table aria-busy={loading} className="min-w-[680px]">
             <TableHeader>
               <TableRow>
                 <TableHead>名称</TableHead>
                 <TableHead>描述</TableHead>
-                <TableHead>操作</TableHead>
+                <TableHead className="w-[320px]">操作</TableHead>
               </TableRow>
             </TableHeader>
             <TableBody>
@@ -265,7 +264,7 @@ export function KnowledgePoints() {
                         <span>{point.name}</span>
                       </div>
                     </TableCell>
-                    <TableCell className="max-w-md wrap-anywhere whitespace-pre-wrap">
+                    <TableCell className="max-w-md min-w-40 wrap-anywhere whitespace-pre-wrap">
                       {point.description || "—"}
                     </TableCell>
                     <TableCell>
@@ -363,7 +362,7 @@ export function KnowledgePoints() {
           onSave={reload}
         />
       )}
-    </DashboardContent>
+    </DashboardPage>
   )
 }
 

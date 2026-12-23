@@ -12,7 +12,11 @@ export function DashboardPage({
 }) {
   return (
     <div
-      className={cn("flex min-w-0 flex-1 flex-col gap-4 p-4 lg:p-5", className)}
+      data-slot="dashboard-page"
+      className={cn(
+        "dashboard-list flex min-w-0 flex-col rounded-[5px] border bg-card text-card-foreground",
+        className
+      )}
     >
       {children}
     </div>
@@ -30,16 +34,17 @@ export function DashboardToolbar({
 }) {
   return (
     <div
+      data-slot="dashboard-toolbar"
       className={cn(
-        "flex flex-col gap-3 bg-background lg:flex-row lg:items-center lg:justify-between",
+        "flex min-w-0 flex-wrap items-center justify-between gap-2 border-b p-3 md:gap-3 md:p-4",
         className
       )}
     >
-      <div className="flex min-w-0 flex-1 flex-col gap-2 sm:flex-row sm:flex-wrap sm:items-center">
+      <div className="flex max-w-full min-w-0 flex-auto flex-wrap items-center gap-2 empty:hidden has-[>form]:basis-96 [&>form]:max-w-full">
         {children}
       </div>
       {actions ? (
-        <div className="flex shrink-0 flex-wrap items-center gap-2">
+        <div className="ml-auto flex max-w-full flex-wrap items-center gap-2 empty:hidden">
           {actions}
         </div>
       ) : null}
@@ -57,11 +62,13 @@ export function DashboardTableShell({
   children: ReactNode
 }) {
   return (
-    <div className={cn("space-y-3", className)}>
-      <div className="overflow-hidden rounded-md border border-border/70 bg-card text-card-foreground">
+    <div className={cn("min-w-0", className)}>
+      <div className="min-w-0 overflow-hidden first:rounded-t-[5px] last:rounded-b-[5px]">
         {children}
       </div>
-      {pagination ? <div>{pagination}</div> : null}
+      {pagination && (
+        <DashboardTableSummary>{pagination}</DashboardTableSummary>
+      )}
     </div>
   )
 }
@@ -91,7 +98,10 @@ export function DashboardTableStateRow({
 
 export function DashboardTableSummary({ children }: { children: ReactNode }) {
   return (
-    <div className="flex flex-wrap items-center justify-between gap-2 text-sm text-muted-foreground">
+    <div
+      data-slot="dashboard-pagination"
+      className="shrink-0 border-t px-3 py-2.5 tabular-nums md:px-4"
+    >
       {children}
     </div>
   )

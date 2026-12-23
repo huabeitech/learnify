@@ -144,7 +144,7 @@ export function Papers({ editId }: { editId?: number }) {
           />
         }
       >
-        <div className="h-full p-3 md:p-4">
+        <div className="h-full min-h-[22rem] min-[851px]:p-4">
           <DataGrid<PaperListRow>
             label="试卷管理"
             onSelectedRowsDragStart={(event, rows) => {

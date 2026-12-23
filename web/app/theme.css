@@ -168,7 +168,9 @@
 
 /* The mobile sheet renders outside the workspace. */
 .tenant-navigation,
-.tenant-workbench {
+.tenant-workbench,
+.dashboard-list-side,
+.dashboard-list {
   --nav-selected-text: #007756;
   --nav-selected-bg: #e6f6ef;
   --menu-marker: #009a69;
@@ -177,10 +179,31 @@
 }
 
 .dark .tenant-navigation,
-.dark .tenant-workbench {
+.dark .tenant-workbench,
+.dark .dashboard-list-side,
+.dark .dashboard-list {
   --nav-selected-text: #73e1bc;
   --nav-selected-bg: #143b32;
   --menu-marker: #39c898;
   --menu-text: #d9e1e8;
   --menu-icon: #a1b2c2;
+}
+
+.dashboard-list {
+  --color-primary: var(--primary);
+  --list-header: #f7f9fa;
+  --list-line: #eaedef;
+  --list-hover: #f5f8f9;
+  --primary: #008360;
+  --primary-foreground: #fff;
+  --input: #d3dce3;
+  --ring: var(--menu-marker);
+}
+
+.dark .dashboard-list {
+  --list-header: #252b31;
+  --list-line: #30363c;
+  --list-hover: #242c30;
+  --primary: #007957;
+  --input: #434c54;
 }

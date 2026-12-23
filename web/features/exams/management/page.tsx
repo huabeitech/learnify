@@ -116,7 +116,7 @@ export function ExamManagement({
   }
 
   return (
-    <DashboardContent surface className="h-full">
+    <DashboardContent flush className="h-full min-h-[25rem]">
       <DataGrid
         label="考试管理"
         list={list}

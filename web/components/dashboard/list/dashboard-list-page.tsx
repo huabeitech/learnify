@@ -3,6 +3,7 @@
 import type { Key, ReactNode } from "react"
 import type { useDashboardPagedList } from "@/hooks/use-dashboard-paged-list"
 import {
+  DashboardPage,
   DashboardTableShell,
   DashboardTableStateRow,
   DashboardToolbar,
@@ -43,7 +44,7 @@ export function DashboardListPage<T>(
 ) {
   const { list, filters, actions, emptyText } = props
   return (
-    <div className="grid min-w-0 gap-3">
+    <DashboardPage>
       {(filters || actions) && (
         <DashboardToolbar actions={actions}>{filters}</DashboardToolbar>
       )}
@@ -55,7 +56,10 @@ export function DashboardListPage<T>(
             list.rows.length ? (
               props.renderContent(list.rows)
             ) : (
-              <p role="status" className="p-4 text-muted-foreground">
+              <p
+                role="status"
+                className="px-4 py-12 text-center text-sm text-muted-foreground"
+              >
                 {list.loading ? "正在加载…" : emptyText}
               </p>
             )
@@ -90,6 +94,6 @@ export function DashboardListPage<T>(
           )}
         </DashboardTableShell>
       )}
-    </div>
+    </DashboardPage>
   )
 }

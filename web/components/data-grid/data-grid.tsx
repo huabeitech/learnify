@@ -6,7 +6,11 @@ import { useEffect, type DragEvent, type ReactNode } from "react"
 import { cn } from "@/lib/utils"
 import { Checkbox } from "@/components/ui/checkbox"
 
-import { DashboardToolbar } from "@/components/dashboard-page"
+import {
+  DashboardPage,
+  DashboardTableSummary,
+  DashboardToolbar,
+} from "@/components/dashboard-page"
 import { Pager, ReadError } from "@/components/dashboard/list/list-feedback"
 import { Button } from "@/components/ui/button"
 import {
@@ -114,7 +118,7 @@ export function DataGrid<T extends RowData>({
     .filter((column) => column.getCanHide())
 
   return (
-    <div className="flex h-full min-h-0 min-w-0 flex-col gap-3">
+    <DashboardPage className="h-full min-h-0">
       <DashboardToolbar
         className="shrink-0"
         actions={
@@ -170,7 +174,7 @@ export function DataGrid<T extends RowData>({
       {list.error ? (
         <ReadError error={list.error} retry={list.reload} />
       ) : (
-        <div className="flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden rounded-md border border-border/70 bg-background">
+        <div className="flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden rounded-b-[5px]">
           <TablecnGrid
             {...grid}
             onClick={
@@ -207,9 +211,8 @@ export function DataGrid<T extends RowData>({
             aria-busy={list.loading}
             stretchColumns
             className={cn(
-              "min-h-0 min-w-0 [&_[data-column-id=actions]]:grow-0 [&_[data-slot=data-grid-header]]:bg-muted/50 [&_[data-slot=data-grid]]:rounded-none [&_[data-slot=data-grid]]:border-0",
-              onRowClick &&
-                "[&_[data-slot=data-grid-cell]]:cursor-pointer [&_[data-slot=data-grid-row]:hover_[data-slot=data-grid-cell]]:bg-muted/60",
+              "min-h-0 min-w-0 [&_[data-column-id=actions]]:grow-0 [&_[data-slot=data-grid]]:rounded-none [&_[data-slot=data-grid]]:border-0",
+              onRowClick && "[&_[data-slot=data-grid-cell]]:cursor-pointer",
               showEmpty ? "shrink-0" : "flex-1"
             )}
           />
@@ -220,11 +223,11 @@ export function DataGrid<T extends RowData>({
               </EmptyTitle>
             </Empty>
           )}
-          <div className="shrink-0 px-3 py-1.5">
+          <DashboardTableSummary>
             <Pager paging={list} compact />
-          </div>
+          </DashboardTableSummary>
         </div>
       )}
-    </div>
+    </DashboardPage>
   )
 }

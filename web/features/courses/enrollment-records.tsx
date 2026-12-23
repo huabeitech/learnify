@@ -31,6 +31,7 @@ import {
 } from "@/components/project-dialog"
 import { cn } from "@/lib/utils"
 import { Pager, ReadError } from "@/components/dashboard/list/list-feedback"
+import { DashboardPage } from "@/components/dashboard-page"
 import { useIsMobile } from "@/hooks/use-mobile"
 import { CourseLearnerAvatar } from "./media"
 import {
@@ -484,7 +485,7 @@ export function CourseEnrollmentRecords() {
   )
   if (mobile)
     return (
-      <div className="flex h-full min-h-0 flex-col gap-3 overflow-auto">
+      <DashboardPage className="h-full min-h-0 gap-3 overflow-auto p-3">
         {filters}
         {list.error ? (
           <ReadError error={list.error} retry={list.reload} />
@@ -505,7 +506,7 @@ export function CourseEnrollmentRecords() {
             {list.total > list.size && <Pager paging={list} compact />}
           </>
         )}
-      </div>
+      </DashboardPage>
     )
   return (
     <DataGrid

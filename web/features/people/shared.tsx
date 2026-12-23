@@ -44,9 +44,18 @@ export function Workspace({
   label: string
 }) {
   if (!children)
-    return <div className="h-full min-h-0 w-full max-w-sm">{side}</div>
+    return (
+      <div className="dashboard-list-side h-full min-h-0 w-full max-w-sm">
+        {side}
+      </div>
+    )
   return (
-    <SplitPanel left={side} resizeLabel={label} minWidth={176}>
+    <SplitPanel
+      left={<div className="dashboard-list-side min-h-0 min-w-0">{side}</div>}
+      className="max-[850px]:grid-rows-[minmax(0,min(28%,180px))_minmax(0,1fr)]"
+      resizeLabel={label}
+      minWidth={176}
+    >
       <ScrollArea
         horizontal
         className="h-full min-h-0 min-w-0 [&_[data-slot=scroll-area-viewport]]:overscroll-contain"

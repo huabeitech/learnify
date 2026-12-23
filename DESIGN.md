@@ -163,6 +163,8 @@ web 使用 [PortalLayout](web/features/portal/layout.tsx) 提供页头、主内�
 
 ### 管理端工作区
 
+单位管理端与平台运营的常规列表共用 [DashboardPage](web/components/dashboard-page.tsx)、工具栏与分页容器。[DataGrid](web/components/data-grid/data-grid.tsx) 和 [DashboardListPage](web/components/dashboard/list/dashboard-list-page.tsx) 使用同一套 `.dashboard-list` 样式。列表外框为 1px 细边框、5px 圆角，表头浅底，行间以横线分隔。单行高 48px，多行按内容或虚拟表格行高设置。工具栏桌面内边距 16px，窄屏 12px，控件圆角 4px。列表主操作和选中态沿用绿色，危险操作保留警示色。宽表在列表内部横向滚动。
+
 单位管理端使用通高侧栏，首页、课程、考试、人员按权限分组，学员端入口固定在底部。侧栏默认宽 214px，901–1320px 时宽 190px，1600px 起宽 226px，收起后为 68px。视口宽度 ≤ 900px 时使用抽屉。顶栏高 60px，左侧为侧栏开关和当前页名称，右侧为单位和账户，低于 640px 隐藏单位名称。业务页签位于顶栏下方，高 44px。
 
 单位管理端与平台运营共用 [WorkspaceShell](web/components/nav-main.tsx)、[WorkspaceTabs](web/components/dashboard/tab-workspace.tsx) 和 [AccountMenu](web/components/nav-user.tsx)。平台运营使用一级菜单，单位详情归属[单位管理](docs/images/platform-organizations.png)，[窄屏用户列表](docs/images/platform-users-mobile.png)的筛选控件按行排列，个人资料和主题切换位于账户菜单。页签按平台和账号分别保存。两个登录入口共用登录模板，平台运营仅允许管理员邮箱登录。主内容区的四周内边距统一由页签内容容器提供，视口宽度 ≥ 768px 时为 16px，低于 768px 时为 12px。业务页面直接在这个范围内排版，卡片和表格内部间距按组件规范设置。页级操作放标题区，筛选与对应列表相邻，行内操作对应单条记录。窄屏允许操作区和筛选换行，宽表在容器内滚动。打开详情或切换页签后，返回时保留用户已经建立的查询上下文。
