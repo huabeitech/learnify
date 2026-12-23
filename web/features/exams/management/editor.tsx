@@ -457,7 +457,7 @@ export function ExamEditor({
         closeOnEsc={!busy}
         showCloseButton={!busy}
         headerClassName="border-b"
-        bodyClassName="bg-muted/40"
+        bodyClassName="workspace-canvas"
         onOpenChange={(open, details) => {
           if (!open && details.reason !== "outside-press") requestClose()
         }}
@@ -484,10 +484,7 @@ export function ExamEditor({
                     aria-current={step === index ? "step" : undefined}
                     disabled={busy || index > step + 1}
                     onClick={() => advance(index, Date.now())}
-                    className={cn(
-                      "min-h-9 gap-1 text-xs sm:gap-2 sm:text-sm",
-                      index === step && "bg-primary/10 text-primary"
-                    )}
+                    className="min-h-9"
                   >
                     <span
                       aria-hidden="true"
@@ -568,7 +565,7 @@ export function ExamEditor({
       >
         <form
           className={cn(
-            "mx-auto grid w-full gap-4 p-4 sm:p-6",
+            "mx-auto grid w-full gap-4",
             step === 2 ? "max-w-5xl" : "max-w-4xl"
           )}
           noValidate
@@ -894,10 +891,10 @@ function ExamPreview({
             </Button>
           </CardHeader>
           <CardContent>
-            <dl className="grid gap-2 text-sm sm:grid-cols-[8rem_minmax(0,1fr)]">
+            <dl className="workspace-fields">
               {block.rows.map(([name, value]) => (
-                <div key={name} className="contents">
-                  <dt className="text-muted-foreground">{name}</dt>
+                <div key={name}>
+                  <dt>{name}</dt>
                   <dd>{value}</dd>
                 </div>
               ))}

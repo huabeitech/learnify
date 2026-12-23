@@ -1,3 +1,4 @@
+import { DashboardFields } from "@/components/dashboard-content"
 import { BlankAnswers } from "@/components/blank-answers"
 import { QuestionHTML } from "@/components/question-html"
 import { ArrowLeft } from "lucide-react"
@@ -33,19 +34,6 @@ import {
 } from "./api"
 import { ExamSelect } from "./controls"
 
-function DisplayFields({ rows }: { rows: [string, React.ReactNode][] }) {
-  return (
-    <dl className="grid gap-2 text-sm sm:grid-cols-[8rem_minmax(0,1fr)]">
-      {rows.map(([key, value]) => (
-        <div className="contents" key={key}>
-          <dt className="text-muted-foreground">{key}</dt>
-          <dd className="wrap-anywhere whitespace-pre-wrap">{value}</dd>
-        </div>
-      ))}
-    </dl>
-  )
-}
-
 import { integritySummary } from "../integrity"
 export function ExamOverview({
   id,
@@ -62,7 +50,7 @@ export function ExamOverview({
         <ReadError error={detail.error} retry={detail.reload} />
       ) : value ? (
         <>
-          <DisplayFields
+          <DashboardFields
             rows={[
               ["考试阶段", phaseLabels[value.phase]],
               ["防作弊设置", integritySummary(value.integrity)],
@@ -183,7 +171,7 @@ export function ExamResults({ id }: { id: string }) {
   return (
     <div className="grid min-w-0 gap-4">
       {list.data && (
-        <dl className="grid grid-cols-3 gap-3 rounded-md bg-muted/50 p-4 text-sm">
+        <dl className="workspace-stats grid grid-cols-3">
           {(
             [
               ["应考人数", list.data.participants],
@@ -476,7 +464,7 @@ export function AttemptQuestion({
           responses={item.answer?.blanks ?? {}}
           graded={item.awardedPoints !== null && hasObjectiveKey(item.content)}
         />
-        <DisplayFields
+        <DashboardFields
           rows={[
             ...(item.content.kind !== "essay" && !item.content.blankIds?.length
               ? ([

@@ -67,8 +67,8 @@ export function Roster({
       }
     >
       {data && (
-        <div className="grid gap-3 rounded-md border p-3">
-          <dl className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+        <div className="workspace-panel grid gap-3">
+          <dl className="workspace-stats grid grid-cols-2 gap-y-3 sm:grid-cols-4">
             {(
               [
                 ["当前可参与", data.eligible],

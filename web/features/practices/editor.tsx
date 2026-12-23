@@ -549,9 +549,7 @@ export function PracticeEditor({
                       variant="ghost"
                       className={cn(
                         "h-auto min-h-11 flex-col gap-1 px-2 text-xs @min-[32rem]/dialog:min-h-9 @min-[32rem]/dialog:flex-row @min-[32rem]/dialog:gap-2 @min-[32rem]/dialog:px-3 @min-[32rem]/dialog:text-sm",
-                        active
-                          ? "bg-[var(--nav-selected-bg)] font-semibold text-[var(--nav-selected-text)] hover:bg-[var(--nav-selected-bg)] hover:text-[var(--nav-selected-text)] dark:hover:bg-[var(--nav-selected-bg)]"
-                          : !previous && "text-muted-foreground"
+                        !active && !previous && "text-muted-foreground"
                       )}
                       aria-current={active ? "step" : undefined}
                       disabled={busy}
@@ -583,7 +581,6 @@ export function PracticeEditor({
           <span className="text-xs text-muted-foreground">未保存修改</span>
         )
       }
-      footerClassName="px-4 sm:px-6"
       size="xxl"
       contentClassName="h-[min(52rem,calc(100dvh-2rem))]"
       closeOnEsc={!busy}
@@ -653,9 +650,9 @@ export function PracticeEditor({
     >
       <FieldError>{errors.root?.server?.message}</FieldError>
       {step === 0 && (
-        <div className="min-h-0 flex-1 overflow-y-auto bg-[color-mix(in_srgb,var(--nav-selected-bg)_45%,var(--background))] px-4 py-6 sm:px-6 @min-[48rem]/dialog:py-12 dark:bg-background">
-          <div className="mx-auto grid max-w-270 items-start gap-6 @min-[48rem]/dialog:grid-cols-2">
-            <Card className="min-w-0 ring-0 [--card-spacing:--spacing(6)]">
+        <div className="workspace-canvas min-h-0 flex-1 overflow-y-auto p-3 md:p-4">
+          <div className="mx-auto grid max-w-270 items-start gap-4 @min-[48rem]/dialog:grid-cols-2">
+            <Card className="min-w-0">
               <CardHeader>
                 <CardTitle className="font-semibold">练习内容</CardTitle>
               </CardHeader>
@@ -711,7 +708,7 @@ export function PracticeEditor({
               </CardContent>
             </Card>
             <div className="grid min-w-0 gap-4">
-              <Card className="min-w-0 p-6 ring-0">
+              <Card className="min-w-0 px-(--card-spacing)">
                 <FieldSet className="min-w-0">
                   <FieldLegend className="mb-4 font-semibold">
                     开放时间
@@ -753,7 +750,7 @@ export function PracticeEditor({
               </Card>
               <Card
                 id="practice-audience"
-                className="min-w-0 p-6 ring-0"
+                className="min-w-0 px-(--card-spacing)"
                 tabIndex={-1}
                 aria-describedby={errors.audience && "practice-audience-error"}
               >
@@ -947,8 +944,8 @@ export function PracticeEditor({
         </SplitPanel>
       )}
       {step === 2 && (
-        <ScrollArea className="[container-type:size] min-h-0 flex-1 border-t bg-[color-mix(in_srgb,var(--nav-selected-bg)_45%,var(--background))] dark:bg-background">
-          <div className="mx-auto grid max-w-282 items-start gap-6 px-4 py-6 sm:px-6 @min-[48rem]/dialog:grid-cols-[minmax(0,1fr)_minmax(14rem,27.22%)] @min-[48rem]/dialog:pt-9 @min-[48rem]/dialog:pb-7">
+        <ScrollArea className="workspace-canvas [container-type:size] min-h-0 flex-1 border-t">
+          <div className="mx-auto grid max-w-282 items-start gap-4 p-3 md:p-4 @min-[48rem]/dialog:grid-cols-[minmax(0,1fr)_minmax(14rem,27.22%)]">
             <Card className="min-w-0 gap-0 py-0 ring-0 @min-[48rem]/dialog:min-h-[calc(100cqh-4rem)]">
               <article aria-label="练习预览" className="@container">
                 <header className="flex flex-col gap-3 px-4 py-6 sm:px-8">

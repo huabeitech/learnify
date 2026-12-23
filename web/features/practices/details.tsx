@@ -85,10 +85,10 @@ export function PracticeSheet({
   items: Question[]
 }) {
   return (
-    <article className="mx-auto flex max-w-4xl flex-col gap-5 rounded-md border bg-card p-4 sm:p-8">
+    <article className="workspace-panel mx-auto flex max-w-4xl flex-col gap-4">
       <header className="grid gap-3">
         <div className="flex flex-wrap items-center gap-2">
-          <h2 className="text-xl font-semibold wrap-anywhere">
+          <h2 className="text-base font-semibold wrap-anywhere">
             {title || "未命名练习"}
           </h2>
           {status && (
@@ -100,7 +100,7 @@ export function PracticeSheet({
         {description && (
           <p className="wrap-anywhere whitespace-pre-wrap">{description}</p>
         )}
-        <dl className="flex flex-wrap gap-4 text-sm">
+        <dl className="flex flex-wrap gap-x-6 gap-y-3 border-t pt-3 [&_dd]:mt-1 [&_dd]:font-medium">
           <div>
             <dt className="text-muted-foreground">题数</dt>
             <dd>{items.length} 题</dd>
@@ -189,6 +189,7 @@ export function PracticeDetails({
   return (
     <ProjectDialog
       title="练习详情"
+      bodyClassName="workspace-canvas"
       open
       allowFullscreen
       defaultFullscreen

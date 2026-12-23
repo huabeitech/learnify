@@ -3,6 +3,7 @@
 @import "shadcn/tailwind.css";
 @import "./theme.css";
 @import "./workspace-forms.css";
+@import "./workspace-details.css";
 
 @custom-variant dark (&:is(.dark *));
 

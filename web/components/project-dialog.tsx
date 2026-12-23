@@ -108,7 +108,7 @@ function ProjectDialog({
         className={cn(
           "flex max-h-[calc(100dvh-2rem)] w-[calc(100%-2rem)] flex-col gap-0 overflow-hidden p-0",
           !fullscreen && dialogSizeClassName[size],
-          hasHeaderCenter && "@container/dialog",
+          hasHeaderCenter && "workspace-editor @container/dialog",
           contentClassName,
           fullscreen &&
             "top-2 left-2 h-[calc(100dvh-16px)] max-h-[calc(100dvh-16px)] w-[calc(100dvw-16px)] max-w-[calc(100dvw-16px)] translate-x-0 translate-y-0 sm:max-w-[calc(100dvw-16px)]"
@@ -163,8 +163,8 @@ function ProjectDialog({
               <div
                 className={cn(
                   "flex min-h-9 min-w-0 flex-wrap items-center gap-x-3 gap-y-1 @min-[50rem]/dialog:min-h-0",
-                  allowFullscreen && showCloseButton && "pr-16",
-                  allowFullscreen !== showCloseButton && "pr-8",
+                  allowFullscreen && showCloseButton && "pr-24",
+                  allowFullscreen !== showCloseButton && "pr-11",
                   "@min-[50rem]/dialog:pr-0"
                 )}
               >

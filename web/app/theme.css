@@ -209,6 +209,7 @@ body:has(.dashboard-shell) :is([data-dialog-layout], [data-slot="alert-dialog-co
 body:has(.dashboard-shell) {
   --message-overlay: #192e4538;
   --dialog-shadow: 0 12px 48px #11243626;
+  --workspace-canvas: #f5f7f8;
   --form-primary: #008360;
   --form-input: #d3dce3;
   --form-ring: #009a69;
@@ -218,6 +219,7 @@ body:has(.dashboard-shell) {
 .dark body:has(.dashboard-shell) {
   --message-overlay: #03080f99;
   --dialog-shadow: 0 12px 48px #0006;
+  --workspace-canvas: #111316;
   --form-primary: #007957;
   --form-input: #434c54;
   --form-ring: #39c898;

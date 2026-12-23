@@ -120,7 +120,7 @@ export function CourseProfile({
     setCoverError(false)
   }
   return (
-    <FieldGroup className="flex-1 gap-5 rounded-md bg-background p-4 sm:gap-6 sm:p-6 lg:p-8">
+    <FieldGroup className="workspace-panel flex-1">
       <div className="grid min-w-0 items-start gap-5 lg:grid-cols-[minmax(0,1fr)_18rem] lg:gap-8">
         <div className="grid min-w-0 gap-5">
           <div className="grid min-w-0 items-start gap-5 sm:grid-cols-[minmax(0,1fr)_minmax(9rem,0.52fr)] sm:gap-4">

@@ -238,11 +238,13 @@ export function Unit({ id, ...props }: Actions & { id: string }) {
   const [logs, setLogs] = useState(false)
   if (!o) return error ? <ReadError error={error} retry={reload} /> : "加载中…"
   return (
-    <div className="flex h-full flex-col gap-3">
-      <div className="grid gap-3 rounded-md bg-card p-4">
-        <div className="flex flex-wrap items-center gap-3">
-          <h1 className="mr-auto text-lg font-semibold break-all">{o.name}</h1>
-          <State enabled={o.enabled} />
+    <div className="flex h-full min-w-0 flex-col gap-3 md:gap-4">
+      <div className="workspace-panel workspace-form shrink-0">
+        <div className="flex flex-wrap items-center gap-2">
+          <div className="mr-auto flex min-w-0 flex-wrap items-center gap-2">
+            <h1 className="text-base font-semibold wrap-anywhere">{o.name}</h1>
+            <State enabled={o.enabled} />
+          </div>
           <Button
             variant="outline"
             onClick={() => props.edit({ kind: "rename", org: o })}
@@ -256,24 +258,48 @@ export function Unit({ id, ...props }: Actions & { id: string }) {
             {o.enabled ? "停用单位" : "启用单位"}
           </Button>
         </div>
-        <p className="break-all text-muted-foreground">
-          编码 {o.code} · 开通于 {date(o.createdAt)} · 管理员{" "}
-          {o.admins?.join("、") || "—"}
-        </p>
-        <p>
-          用户 {o.users}　课程 {o.courses}　正式考试 {o.exams}
-        </p>
-      </div>
-      <div className="flex gap-2">
-        {["单位用户", "操作记录"].map((v, i) => (
-          <Button
-            key={v}
-            variant={logs === !!i ? "default" : "outline"}
-            onClick={() => setLogs(!!i)}
-          >
-            {v}
-          </Button>
-        ))}
+        <div className="mt-3 flex flex-wrap items-center justify-between gap-4">
+          <div className="flex min-w-0 flex-wrap gap-x-5 gap-y-2 wrap-anywhere">
+            <span>
+              <span className="text-muted-foreground">编码 </span>
+              {o.code}
+            </span>
+            <span>
+              <span className="text-muted-foreground">开通于 </span>
+              {date(o.createdAt)}
+            </span>
+            <span>
+              <span className="text-muted-foreground">管理员 </span>
+              {o.admins?.join("、") || "—"}
+            </span>
+          </div>
+          <dl className="workspace-stats grid grid-cols-3 max-sm:w-full">
+            <div>
+              <dt>用户</dt>
+              <dd>{o.users}</dd>
+            </div>
+            <div>
+              <dt>课程</dt>
+              <dd>{o.courses}</dd>
+            </div>
+            <div>
+              <dt>正式考试</dt>
+              <dd>{o.exams}</dd>
+            </div>
+          </dl>
+        </div>
+        <div className="workspace-tabs mt-3 flex gap-6">
+          {["单位用户", "操作记录"].map((v, i) => (
+            <Button
+              key={v}
+              variant="ghost"
+              aria-pressed={logs === !!i}
+              onClick={() => setLogs(!!i)}
+            >
+              {v}
+            </Button>
+          ))}
+        </div>
       </div>
       <div className="min-h-[400px] flex-1">
         {logs ? (

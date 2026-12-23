@@ -155,10 +155,10 @@ function Roster({
             </Button>
           )}
         </div>
-        <div className="grid gap-4 rounded-md bg-muted/50 px-3 py-4 sm:px-5">
+        <div className="workspace-panel grid gap-4">
           <dl
             className={cn(
-              "grid gap-1 text-center",
+              "workspace-stats grid text-center",
               task.examReady
                 ? "grid-cols-3 gap-y-3 sm:grid-cols-6"
                 : "grid-cols-5"

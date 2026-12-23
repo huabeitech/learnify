@@ -1,3 +1,4 @@
+import { DashboardFields } from "@/components/dashboard-content"
 import { useState, type FormEvent } from "react"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
@@ -13,24 +14,19 @@ function Member({ url }: { url: string }) {
   const { data: u, error, reload } = useResource<Person>(url, admin)
   if (!u) return error ? <Button onClick={reload}>重试</Button> : "加载中…"
   return (
-    <dl className="grid grid-cols-[6rem_1fr] gap-4">
-      {Object.entries({
-        姓名: u.displayName,
-        用户名: u.username,
-        所属单位: u.organizationName,
-        所属部门: u.departmentName,
-        角色: u.roleNames?.join("、"),
-        邮箱: u.email,
-        手机号: u.phone,
-        最近登录: date(u.lastLoginAt),
-        创建时间: date(u.createdAt),
-      }).map(([k, v]) => (
-        <div key={k} className="contents">
-          <dt className="text-muted-foreground">{k}</dt>
-          <dd className="break-all">{v || "—"}</dd>
-        </div>
-      ))}
-    </dl>
+    <DashboardFields
+      rows={[
+        ["姓名", u.displayName || "—"],
+        ["用户名", u.username || "—"],
+        ["所属单位", u.organizationName || "—"],
+        ["所属部门", u.departmentName || "—"],
+        ["角色", u.roleNames?.join("、") || "—"],
+        ["邮箱", u.email || "—"],
+        ["手机号", u.phone || "—"],
+        ["最近登录", date(u.lastLoginAt) || "—"],
+        ["创建时间", date(u.createdAt) || "—"],
+      ]}
+    />
   )
 }
 function Password({ generate }: { generate: boolean }) {

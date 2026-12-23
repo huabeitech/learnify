@@ -773,7 +773,6 @@ export function CourseEditor({
       contentClassName="[&>[data-slot=project-dialog-controls]]:right-2 [&>[data-slot=project-dialog-controls]]:top-1 [&>[data-slot=project-dialog-controls]_button]:size-11 md:[&>[data-slot=project-dialog-controls]]:top-2"
       headerClassName="min-h-15 gap-y-0 border-b px-3 py-1.5 md:px-6 [&>div:first-child]:flex-nowrap [&_h2]:min-w-0"
       bodyClassName="flex min-w-0 flex-col overflow-hidden"
-      footerClassName="bg-background p-0"
       title={
         <span className="flex min-w-0 items-center gap-2">
           <span className="truncate" title={title}>
@@ -895,12 +894,12 @@ export function CourseEditor({
           previewOpen
             ? "hidden"
             : view === "profile"
-              ? "min-h-0 min-w-0 flex-1 overflow-y-auto [background:var(--page-background)]"
+              ? "workspace-canvas min-h-0 min-w-0 flex-1 overflow-y-auto"
               : "flex min-h-0 min-w-0 flex-1 flex-col bg-background"
         }
       >
         {view === "profile" ? (
-          <div className="container mx-auto flex min-h-full flex-col px-3 py-3 md:px-4 md:py-5">
+          <div className="container mx-auto flex min-h-full flex-col p-3 md:p-4">
             <CourseProfile
               standalone={standalone}
               finalPapers={finalPapers}

@@ -343,8 +343,8 @@ export function PaperEditor({
       title={paper ? "试卷编辑" : "新建试卷"}
       bodyScrollable={false}
       bodyClassName="min-h-0 overflow-hidden"
-      contentClassName="[&_[data-slot=dialog-title]]:text-xl"
-      headerClassName="flex-row flex-wrap items-center"
+      contentClassName="workspace-editor"
+      headerClassName="flex-row flex-wrap items-center max-md:pr-14"
       closeOnEsc={!busy}
       showCloseButton={!busy}
       onOpenChange={(open, details) => {
@@ -460,8 +460,8 @@ export function PaperEditor({
           <ScrollArea className="h-full">
             <div
               className={cn(
-                "flex items-center justify-between gap-x-5 gap-y-2 px-6 max-[690px]:px-3",
-                preview || !paper ? "flex-wrap py-4" : "h-16"
+                "flex flex-wrap items-center justify-between gap-x-4 gap-y-2 px-5 max-[690px]:px-3",
+                preview || !paper ? "py-4" : "min-h-16 py-2"
               )}
             >
               {preview ? (
@@ -473,7 +473,7 @@ export function PaperEditor({
                   id="paper-name"
                   aria-invalid={!!errors.name}
                   aria-describedby={errors.name && "paper-name-error"}
-                  className="min-w-0 flex-1 font-semibold placeholder:font-normal"
+                  className="min-w-0 flex-[1_1_12rem] font-semibold placeholder:font-normal"
                   aria-label="试卷名称"
                   placeholder="输入试卷名称"
                   value={name}

@@ -2,6 +2,7 @@
 import { createContext, useContext, useState, type ReactNode } from "react"
 import { usePathname, useRouter } from "next/navigation"
 import { Building2, Users, BookOpen, ClipboardList, Plus } from "lucide-react"
+import { DashboardFields } from "@/components/dashboard-content"
 import { AdminNavigation } from "@/components/nav-main"
 import { AccountMenu } from "@/components/nav-user"
 import { WorkspaceTabs } from "@/components/dashboard/tab-workspace"
@@ -240,24 +241,21 @@ function Overview({ open, edit, revision }: Actions) {
 }
 function Profile({ user, edit }: { user: Person; edit: Actions["edit"] }) {
   return (
-    <div className="grid max-w-2xl gap-5 rounded-md bg-card p-6 text-card-foreground">
-      <h1 className="text-lg font-semibold">个人资料</h1>
+    <div className="workspace-panel workspace-form grid max-w-2xl gap-4">
+      <h1 className="text-base font-semibold">个人资料</h1>
       {user.avatarUrl && (
         <div
           className="size-16 rounded-md bg-cover"
           style={{ backgroundImage: "url(" + avatar(user) + ")" }}
         />
       )}
-      {[
-        ["姓名", user.displayName],
-        ["管理员邮箱", user.email],
-        ["手机号", user.phone],
-      ].map(([k, v]) => (
-        <div key={k} className="grid grid-cols-[6rem_1fr] break-all">
-          <span className="text-muted-foreground">{k}</span>
-          {v || "—"}
-        </div>
-      ))}
+      <DashboardFields
+        rows={[
+          ["姓名", user.displayName || "—"],
+          ["管理员邮箱", user.email || "—"],
+          ["手机号", user.phone || "—"],
+        ]}
+      />
       <div className="flex flex-wrap gap-2">
         <Button onClick={() => edit({ kind: "profile", user })}>
           编辑资料

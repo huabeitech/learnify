@@ -1,0 +1,173 @@
+@layer utilities {
+  body:has(.dashboard-shell) {
+    --panel-inset: 20px;
+
+    & .workspace-canvas {
+      background: var(--workspace-canvas);
+    }
+
+    & .workspace-panel,
+    & [data-dialog-layout] [data-slot="card"] {
+      min-width: 0;
+      border: 1px solid var(--border);
+      border-radius: 5px;
+      background-color: var(--card);
+      color: var(--card-foreground);
+      font-size: 13px;
+      line-height: 20px;
+    }
+
+    & .workspace-panel {
+      padding: 16px var(--panel-inset);
+    }
+
+    & [data-dialog-layout] [data-slot="card"] {
+      --card-spacing: var(--panel-inset);
+      box-shadow: none;
+    }
+
+    &
+      [data-dialog-layout]
+      :is([data-slot="card-title"], [data-slot="field-legend"]) {
+      font-size: 15px;
+      line-height: 22px;
+      font-weight: 600;
+    }
+
+    & .workspace-fields {
+      min-width: 0;
+      font-size: 13px;
+      line-height: 21px;
+      overflow-wrap: anywhere;
+
+      & > div {
+        display: grid;
+        grid-template-columns: clamp(5rem, 22%, 8rem) minmax(0, 1fr);
+        gap: 12px;
+        padding-block: 10px;
+        border-bottom: 1px solid var(--border);
+      }
+      & > div:first-child {
+        padding-top: 0;
+      }
+      & > div:last-child {
+        border-bottom: 0;
+        padding-bottom: 0;
+      }
+      & dt {
+        color: var(--muted-foreground);
+      }
+    }
+
+    & .workspace-stats {
+      text-align: center;
+      & > div {
+        padding-inline: clamp(4px, 1.6vw, 24px);
+        overflow-wrap: anywhere;
+      }
+      @media (min-width: 640px) {
+        & > div + div {
+          border-inline-start: 1px solid var(--border);
+        }
+      }
+      & dt {
+        font-size: 12px;
+        color: var(--muted-foreground);
+      }
+      & dd {
+        margin-top: 3px;
+        font-size: 18px;
+        font-weight: 600;
+        line-height: 24px;
+        font-variant-numeric: tabular-nums;
+      }
+    }
+
+    & .workspace-panel:has(> .workspace-tabs) {
+      padding-bottom: 0;
+    }
+    & .workspace-tabs > [data-slot="button"] {
+      height: 44px;
+      border: 0;
+      border-radius: 0;
+      padding-inline: 0;
+      background: transparent;
+      color: var(--muted-foreground);
+      font-size: 13px;
+
+      &:enabled:hover {
+        background: transparent;
+        color: var(--nav-selected-text);
+      }
+      &[aria-pressed="true"] {
+        color: var(--nav-selected-text);
+        font-weight: 600;
+        border-bottom: 2px solid var(--menu-marker);
+      }
+    }
+
+    & .workspace-editor {
+      & > [data-slot="dialog-header"] {
+        padding-inline-start: var(--panel-inset);
+      }
+      & [data-slot="dialog-title"] {
+        font-size: 16px;
+      }
+      & > [data-slot="dialog-footer"] {
+        padding: 12px var(--panel-inset);
+      }
+      & [data-slot="dialog-header"] nav button {
+        border-radius: 4px;
+        font-size: 13px;
+        gap: 6px;
+        & > span[aria-hidden] {
+          border-radius: 4px;
+        }
+        &[aria-current="step"] {
+          color: var(--nav-selected-text);
+          background: var(--nav-selected-bg);
+          font-weight: 600;
+        }
+      }
+      & [data-slot="dialog-body"] {
+        padding: 16px;
+      }
+    }
+
+    @container dialog (width < 32rem) {
+      & .workspace-editor [data-slot="dialog-header"] nav button {
+        flex-direction: column;
+        height: auto;
+        padding: 4px 6px;
+        gap: 3px;
+      }
+    }
+
+    @media (max-width: 767px) {
+      --panel-inset: 13px;
+      & .workspace-editor {
+        & [data-slot="dialog-body"] {
+          padding: 12px;
+        }
+        & > [data-slot="dialog-header"] {
+          padding-inline-start: 12px;
+        }
+        & [data-slot="dialog-header"] nav button {
+          font-size: 12px;
+          min-height: 44px;
+        }
+        & > [data-slot="project-dialog-controls"] {
+          top: 7px;
+          right: 6px;
+        }
+        & > [data-slot="project-dialog-controls"] button {
+          width: 44px;
+          height: 44px;
+        }
+        & > [data-slot="dialog-footer"] {
+          padding: 10px 12px;
+        }
+      }
+    }
+  }
+}

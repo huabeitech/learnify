@@ -45,11 +45,7 @@ export function CourseSteps({
                 aria-current={active ? "step" : undefined}
                 disabled={disabled}
                 onClick={() => onChange(id)}
-                className={cn(
-                  "h-11 gap-1.5 px-2 text-muted-foreground sm:gap-2 sm:px-4 md:h-9",
-                  active &&
-                    "bg-[var(--nav-selected-bg)] font-semibold text-[var(--nav-selected-text)] hover:bg-[var(--nav-selected-bg)] hover:text-[var(--nav-selected-text)]"
-                )}
+                className="h-11 px-2 text-muted-foreground sm:px-4 md:h-9"
               >
                 <span
                   aria-hidden
@@ -159,7 +155,7 @@ export function CourseEditorBar({
                   ? "没有待发布的修改"
                   : "暂无修改"
   return (
-    <div className="flex w-full flex-wrap items-center justify-between gap-x-3 gap-y-1 px-3 py-2 md:px-6 md:py-3">
+    <div className="flex w-full flex-wrap items-center justify-between gap-x-3 gap-y-1">
       {saveError ? (
         <p
           role="alert"
