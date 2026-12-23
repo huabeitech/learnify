@@ -109,7 +109,10 @@ export function ProfileSettings() {
   }, [attempt, router])
 
   return (
-    <section aria-label="个人设置" className="min-w-0 p-1 md:p-2">
+    <section
+      aria-label="个人设置"
+      className="workspace-form min-w-0 p-1 md:p-2"
+    >
       {error ? (
         <div className="grid gap-3">
           <FieldError>{error}</FieldError>

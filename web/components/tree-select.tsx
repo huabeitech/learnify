@@ -225,6 +225,7 @@ export function TreeSelect(props: TreeSelectProps) {
           className="z-50 w-max max-w-(--available-width) min-w-[min(var(--anchor-width),var(--available-width))]"
         >
           <Popover.Popup
+            data-slot="popover-content"
             aria-label={placeholder}
             onKeyDown={navigateResults}
             initialFocus={(type) =>

@@ -101,6 +101,9 @@ function ProjectDialog({
       }}
     >
       <DialogContent
+        data-dialog-layout={
+          bodyScrollable && !hasHeaderCenter ? "standard" : "custom"
+        }
         backdropProps={backdropProps}
         className={cn(
           "flex max-h-[calc(100dvh-2rem)] w-[calc(100%-2rem)] flex-col gap-0 overflow-hidden p-0",
@@ -188,7 +191,9 @@ function ProjectDialog({
               bodyClassName
             )}
           >
-            <div className="w-full space-y-4 p-6">{children}</div>
+            <div data-slot="dialog-body" className="w-full space-y-4 p-6">
+              {children}
+            </div>
           </div>
         ) : (
           <div className={cn("min-h-0 flex-1", bodyClassName)}>{children}</div>

@@ -172,6 +172,8 @@ web 使用 [PortalLayout](web/features/portal/layout.tsx) 提供页头、主内�
 - 三端业务页面默认省略面包屑导航。页面位置通过顶部导航、侧栏选中态或页签表达。
 - Console 和 Admin 共用全局滚动条样式，采用细滚动条、透明轨道和随主题变化的滑块，系统强制配色下沿用原生样式。需要可拖动的自绘滚动条时，复用管理端 ScrollArea 组件。
 
+单位管理端与平台运营共用[表单和弹窗样式](web/app/workspace-forms.css)。常规弹窗圆角 5px，正文内边距为上下 20px、左右 22px，标题栏和操作栏用细线分隔。字段标签与控件间距 6px，字段组内行距 16px，默认控件圆角 4px、最小高度 35px。视口低于 768px 时，弹窗左右内边距缩至 16px，默认控件最小高度增至 44px。全屏编辑器保留自身的标题栏、滚动区域和操作布局。
+
 ### 消息对话框
 
 学员端和 dashboard 的消息确认使用 [MessageDialog](web/components/dialog/message-dialog.tsx)。默认宽 420px，较长正文可用 480px。桌面内边距 24px，低于 640px 时内边距 20px、两侧至少留 16px，按钮触控高度至少 44px。

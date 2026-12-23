@@ -170,7 +170,9 @@
 .tenant-navigation,
 .tenant-workbench,
 .dashboard-list-side,
-.dashboard-list {
+.dashboard-list,
+.workspace-form,
+body:has(.dashboard-shell) :is([data-dialog-layout], [data-slot="alert-dialog-content"]) {
   --nav-selected-text: #007756;
   --nav-selected-bg: #e6f6ef;
   --menu-marker: #009a69;
@@ -181,7 +183,9 @@
 .dark .tenant-navigation,
 .dark .tenant-workbench,
 .dark .dashboard-list-side,
-.dark .dashboard-list {
+.dark .dashboard-list,
+.dark .workspace-form,
+.dark body:has(.dashboard-shell) :is([data-dialog-layout], [data-slot="alert-dialog-content"]) {
   --nav-selected-text: #73e1bc;
   --nav-selected-bg: #143b32;
   --menu-marker: #39c898;
@@ -190,20 +194,47 @@
 }
 
 .dashboard-list {
-  --color-primary: var(--primary);
   --list-header: #f7f9fa;
   --list-line: #eaedef;
   --list-hover: #f5f8f9;
-  --primary: #008360;
-  --primary-foreground: #fff;
-  --input: #d3dce3;
-  --ring: var(--menu-marker);
 }
 
 .dark .dashboard-list {
   --list-header: #252b31;
   --list-line: #30363c;
   --list-hover: #242c30;
-  --primary: #007957;
-  --input: #434c54;
+}
+
+/* Management overlays are portalled outside .dashboard-shell. */
+body:has(.dashboard-shell) {
+  --message-overlay: #192e4538;
+  --dialog-shadow: 0 12px 48px #11243626;
+  --form-primary: #008360;
+  --form-input: #d3dce3;
+  --form-ring: #009a69;
+  --action-hover: #006e50;
+}
+
+.dark body:has(.dashboard-shell) {
+  --message-overlay: #03080f99;
+  --dialog-shadow: 0 12px 48px #0006;
+  --form-primary: #007957;
+  --form-input: #434c54;
+  --form-ring: #39c898;
+}
+
+body:has(.dashboard-shell) :is(
+  .dashboard-list,
+  .workspace-form,
+  [data-dialog-layout],
+  [data-slot="alert-dialog-content"],
+  [data-slot="sheet-content"],
+  [data-slot="popover-content"],
+  [data-slot="select-content"]
+) {
+  --color-primary: var(--primary);
+  --primary: var(--form-primary);
+  --primary-foreground: #fff;
+  --input: var(--form-input);
+  --ring: var(--form-ring);
 }

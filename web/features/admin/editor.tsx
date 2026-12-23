@@ -40,7 +40,10 @@ function Password({ generate }: { generate: boolean }) {
   return (
     <div className="grid gap-3">
       <div className="flex items-center justify-between">
-        <span>{generate ? "初始密码" : "新密码"}</span>
+        <span className="text-[13px] font-medium">
+          {generate ? "初始密码" : "新密码"}
+          <span className="text-destructive"> *</span>
+        </span>
         <div>
           {generate && (
             <Button
@@ -220,8 +223,10 @@ export function Editor({
     maxLength = 64
   ) => (
     <label className="grid gap-1.5">
-      {label}
-      {required ? " *" : ""}
+      <span>
+        {label}
+        {required && <span className="text-destructive"> *</span>}
+      </span>
       <Input
         name={key}
         required={required}
@@ -295,7 +300,7 @@ export function Editor({
         <form
           id="platform-editor"
           onSubmit={submit}
-          className="grid gap-4 text-sm"
+          className="grid min-w-0 gap-4 text-[13px]"
         >
           {kind === "create" && (
             <>
@@ -303,7 +308,9 @@ export function Editor({
               <div className="grid gap-3 sm:grid-cols-2">
                 {field("name", "单位名称", true, "", "text", 128)}
                 <label className="grid gap-1.5">
-                  单位编码 *
+                  <span>
+                    单位编码 <span className="text-destructive">*</span>
+                  </span>
                   <Input
                     required
                     name="code"

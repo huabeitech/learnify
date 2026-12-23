@@ -56,7 +56,10 @@ export function OptionCombobox(props: OptionComboboxProps) {
           sideOffset={4}
           className="z-50 w-(--anchor-width) max-w-(--available-width)"
         >
-          <Combobox.Popup className="rounded-md border bg-popover p-1 text-sm text-popover-foreground shadow-md">
+          <Combobox.Popup
+            data-slot="popover-content"
+            className="rounded-md border bg-popover p-1 text-sm text-popover-foreground shadow-md"
+          >
             <Combobox.Input
               render={<Input />}
               placeholder={props.searchPlaceholder ?? "搜索选项"}

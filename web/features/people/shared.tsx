@@ -151,7 +151,7 @@ export function ActionDialog({
   }
   const content = (
     <>
-      <div className="min-h-0 overflow-auto p-1">
+      <div data-slot="dialog-body" className="min-h-0 overflow-auto p-1">
         <fieldset className="min-w-0" disabled={busy}>
           <FieldGroup>{children}</FieldGroup>
         </fieldset>
@@ -174,6 +174,7 @@ export function ActionDialog({
       }}
     >
       <DialogContent
+        data-dialog-layout="standard"
         showCloseButton={!busy}
         className="max-h-[calc(100dvh-2rem)] sm:max-w-lg"
       >
@@ -231,6 +232,7 @@ export function ReadDialog({
       }
     >
       <DialogContent
+        data-dialog-layout="standard"
         className={cn(
           "grid max-h-[calc(100dvh-2rem)] grid-rows-[auto_minmax(0,1fr)] sm:max-w-2xl",
           fillHeight && "h-[calc(100dvh-2rem)]"
@@ -239,7 +241,9 @@ export function ReadDialog({
         <DialogHeader>
           <DialogTitle>{title}</DialogTitle>
         </DialogHeader>
-        <div className="min-h-0 overflow-auto p-1">{children}</div>
+        <div data-slot="dialog-body" className="min-h-0 overflow-auto p-1">
+          {children}
+        </div>
       </DialogContent>
     </Dialog>
   )
