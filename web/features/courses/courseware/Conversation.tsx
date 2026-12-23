@@ -350,6 +350,13 @@ export function Conversation({
                 <Sparkles className="mt-1 size-4 shrink-0 text-primary" />
                 <div className="min-w-0 flex-1">
                   <Reply text={t.reply} />
+                  {t.revision > 0 &&
+                    t.revision === record.revision &&
+                    record.content?.verification && (
+                      <VerificationReport
+                        report={record.content.verification}
+                      />
+                    )}
                   {!!t.revision && (
                     <button
                       className="mt-3 flex w-full items-center gap-2 rounded-md border px-3 py-2.5 text-left hover:bg-muted disabled:opacity-60"
@@ -493,5 +500,45 @@ function Thumbnail({ file }: { file: File }) {
       ref={ref}
       className="size-10 shrink-0 rounded-sm bg-contain bg-center bg-no-repeat"
     />
+  )
+}
+
+function VerificationReport({
+  report,
+}: {
+  report: NonNullable<Content["verification"]>
+}) {
+  const repairs = report.repairs ?? []
+  return (
+    <details
+      onToggle={(event) => {
+        const panel = event.currentTarget
+        if (panel.open) panel.scrollIntoView({ block: "nearest" })
+      }}
+      className="mt-3 scroll-m-3 rounded-md bg-muted/60 text-xs leading-5 text-muted-foreground"
+    >
+      <summary className="cursor-pointer rounded-md px-3 py-2 text-foreground focus-visible:ring-2 focus-visible:ring-ring">
+        验证报告 · 双端通过
+        {repairs.length > 0 && ` · 自动修复 ${repairs.length} 次`}
+      </summary>
+      <div className="grid gap-2 px-3 pb-3">
+        <p>{report.goal}</p>
+        <p>
+          手机和桌面各完成 {report.steps} 步。
+          {report.branches > 0
+            ? `另执行 ${report.branches} 次分支操作。`
+            : "未发现可供试操作的其他控件。"}
+          已在模拟学习环境核对 SCORM 成绩、完成状态和断点续学。
+        </p>
+        <p>{report.visual}</p>
+        {repairs.length > 0 && (
+          <ol className="list-inside list-decimal">
+            {repairs.map((v, i) => (
+              <li key={i}>{v}</li>
+            ))}
+          </ol>
+        )}
+      </div>
+    </details>
   )
 }

@@ -16,6 +16,13 @@ export type AppFiles = {
   test: string[]
 }
 export type Content = {
+  verification?: {
+    goal: string
+    steps: number
+    branches: number
+    visual: string
+    repairs: string[] | null
+  }
   version: number
   app: AppFiles
   title: string

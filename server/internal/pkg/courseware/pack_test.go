@@ -16,12 +16,12 @@ func TestApplicationArchive(t *testing.T) {
 	c := cw.Content{Version: 2, Title: "A & B", Minutes: 5, Passing: 80, App: &cw.Application{
 		HTML: end, CSS: "body{color:blue}", Script: "function render(){return 'ok'}function act(){}", Test: []string{"start"},
 	}}
-	preview, err := Preview(c)
+	preview, err := cw.Preview(c)
 	if err != nil || strings.Contains(preview, end) ||
 		!strings.Contains(preview, "sandbox=\"allow-scripts\"") {
 		t.Fatal("unsafe preview", err)
 	}
-	data, err := Pack(c)
+	data, err := cw.Pack(c)
 	if err != nil {
 		t.Fatal(err)
 	}

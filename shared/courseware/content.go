@@ -10,7 +10,7 @@ import (
 	"learnify/shared/agentapi"
 )
 
-var Key = agentapi.Key{Kind: "courseware.generate", Version: 2}
+var Key = agentapi.Key{Kind: "courseware.generate", Version: 3}
 
 type Settings struct {
 	Title  string `json:"title"`
@@ -41,14 +41,23 @@ type Update struct {
 	Progress   int      `json:"progress"`
 	Content    *Content `json:"content,omitempty"`
 }
+type Verification struct {
+	Goal     string   `json:"goal"`
+	Repairs  []string `json:"repairs"`
+	Steps    int      `json:"steps"`
+	Branches int      `json:"branches"`
+	Visual   string   `json:"visual"`
+}
+
 type Content struct {
-	App      *Application `json:"app,omitempty"`
-	Version  int          `json:"version"`
-	Title    string       `json:"title"`
-	Subtitle string       `json:"subtitle"`
-	Theme    string       `json:"theme"`
-	Minutes  int          `json:"minutes"`
-	Passing  int          `json:"passing"`
+	Verification *Verification `json:"verification,omitempty"`
+	App          *Application  `json:"app,omitempty"`
+	Version      int           `json:"version"`
+	Title        string        `json:"title"`
+	Subtitle     string        `json:"subtitle"`
+	Theme        string        `json:"theme"`
+	Minutes      int           `json:"minutes"`
+	Passing      int           `json:"passing"`
 }
 
 func fits(

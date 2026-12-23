@@ -35,7 +35,7 @@ type Props = {
   closeSnapshot: () => void
   reload: () => void
   run: (fn: () => Promise<void>) => Promise<void>
-  repair: (message: string, manual?: boolean) => void
+  repair: (message: string) => void
 }
 export function Application({
   id,
@@ -121,15 +121,6 @@ export function Application({
     (type: string, value: unknown, live: boolean) => {
       if (type === "error" && typeof value === "string") {
         report(value)
-        if (
-          !live &&
-          !snapshot &&
-          !editing &&
-          !pending &&
-          revision &&
-          doc?.source === content
-        )
-          repair(value)
       } else if (live && type === "focus" && typeof value === "string") {
         select(false)
         focus(value)
@@ -244,7 +235,13 @@ export function Application({
             )}
           />
           {revision ? "V" + revision + " · " : "草稿 · "}
-          {issue ? "试学失败" : valid ? "试学通过" : "试学中…"}
+          {pending && !revision
+            ? "初稿验证中"
+            : issue
+              ? "试学失败"
+              : valid
+                ? "试学通过"
+                : "试学中…"}
         </span>
         {snapshot ? (
           <>
@@ -361,7 +358,7 @@ export function Application({
           />
         </div>
       )}
-      {issue && (
+      {issue && !pending && (
         <div
           className="flex max-h-40 flex-wrap items-center gap-2 overflow-auto bg-destructive/5 px-3 py-2 text-xs wrap-anywhere text-destructive"
           role="alert"
@@ -374,7 +371,7 @@ export function Application({
                 variant="outline"
                 onClick={() => {
                   expand(false)
-                  repair(issue, true)
+                  repair(issue)
                 }}
               >
                 一键修复

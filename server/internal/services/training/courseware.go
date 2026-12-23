@@ -9,7 +9,6 @@ import (
 	"time"
 
 	"learnify/server/internal/model"
-	engine "learnify/server/internal/pkg/courseware"
 	"learnify/server/internal/pkg/dto"
 	"learnify/server/internal/services/aitask"
 	cw "learnify/shared/courseware"
@@ -101,7 +100,7 @@ func (s *Service) Courseware(id uint64) (CoursewareView, error) {
 		var u cw.Update
 		if row.Status == "running" && json.Unmarshal([]byte(task.Result), &u) == nil {
 			out.Partial = u.Reply
-			if row.Revision == 0 && u.Progress <= 75 && u.Content != nil {
+			if row.Revision == 0 && u.Content != nil {
 				out.Content = u.Content
 			}
 		}
@@ -166,6 +165,7 @@ func editable(row *model.Courseware, revision int) error {
 }
 
 func (s *Service) SaveCourseware(id uint64, revision int, c cw.Content, restore int) error {
+	c.Verification = nil
 	note := "已保存编辑"
 	if restore > 0 {
 		data, err := s.Snapshot(id, restore)
@@ -225,6 +225,7 @@ func (s *Service) ChatCourseware(
 		return invalid("请检查引用内容")
 	}
 	in.Instruction = instruction
+	c.Verification = nil
 	in.Course = &c
 	in.Focus = focus
 	turns, err := s.turns(id)
@@ -336,7 +337,7 @@ func (s *Service) PreviewCourseware(id uint64, c cw.Content) (string, error) {
 	if _, e := s.ownedCourseware(id, false); e != nil {
 		return "", e
 	}
-	return engine.Preview(c)
+	return cw.Preview(c)
 }
 func (s *Service) PackCourseware(id uint64, revision int) (dto.ScormPackage, error) {
 	var out dto.ScormPackage
@@ -359,7 +360,7 @@ func (s *Service) PackCourseware(id uint64, revision int) (dto.ScormPackage, err
 	if json.Unmarshal([]byte(row.Content), &content) != nil || content.Validate() != nil {
 		return out, invalid("请检查课件内容")
 	}
-	data, e := engine.Pack(content)
+	data, e := cw.Pack(content)
 	if e != nil {
 		return out, e
 	}

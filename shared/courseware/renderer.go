@@ -3,8 +3,6 @@ package courseware
 import (
 	_ "embed"
 	"encoding/json"
-
-	cw "learnify/shared/courseware"
 )
 
 //go:embed sandbox.js
@@ -20,7 +18,7 @@ func sandboxDocument() string {
 	return document + `<meta http-equiv="Content-Security-Policy" content="default-src 'none'; base-uri 'none'; form-action 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; worker-src blob:"><style>` + baseStyle + `</style></head><body><div id="app"></div><script>` + sandbox + "</script></body></html>"
 }
 
-func application(c cw.Content, preview bool) string {
+func application(c Content, preview bool) string {
 	app := *c.App
 	app.Test = nil
 	source := ""

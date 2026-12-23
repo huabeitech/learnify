@@ -39,7 +39,6 @@ export type Draft = {
   strict?: boolean
   state?: string
   revision?: number
-  repair?: number
   selected?: string
   edit?: Content
 }
@@ -320,7 +319,6 @@ function Desk({
   const focus = draft.selected ?? ""
   const [retry, fetchAgain] = useState(0)
   const active = useRef(false)
-  const generated = useRef(false)
   const [editing, setEditing] = useState(draft.edit)
   const run = async (fn: () => Promise<void>) => {
     if (active.current) return
@@ -347,9 +345,10 @@ function Desk({
           signal: controller.signal,
         })
         if (controller.signal.aborted) return
-        if (busy(row)) generated.current = true
         setRecord((old) =>
-          old && old.revision === row.revision
+          old &&
+          old.revision === row.revision &&
+          (row.revision > 0 || (old.progress === row.progress && busy(row)))
             ? { ...row, content: old.content ?? row.content }
             : row
         )
@@ -433,24 +432,11 @@ function Desk({
         closeSnapshot={() => setSnapshot(undefined)}
         reload={reload}
         run={run}
-        repair={(message, manual = false) => {
-          if (manual) {
-            void run(() => send("自动修复试学问题", "试学失败：" + message))
-            setMobile(false)
-            return
-          }
-          if (
-            disabled ||
-            !generated.current ||
-            draft.repair === record.revision ||
-            !record.revision ||
-            record.status !== "ready" ||
-            record.turns?.at(-1)?.prompt?.startsWith("自动修复试学问题")
+        repair={(message) => {
+          void run(() =>
+            send("请修复试学问题并重新验证", "试学失败：" + message)
           )
-            return
-          generated.current = false
-          patch({ repair: record.revision + 1 })
-          void run(() => send("自动修复试学问题", "试学失败：" + message))
+          setMobile(false)
         }}
       />
     ) : null

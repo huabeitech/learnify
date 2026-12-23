@@ -30,8 +30,8 @@ func (c Content) Validate() error {
 		!strings.Contains(a.Script, "act") {
 		return errors.New("请提供完整的样式、render 和 act 函数，项目总大小不超过 240 KB")
 	}
-	if len(a.Test) == 0 || len(a.Test) > 60 {
-		return errors.New("请提供 1 到 60 步试学路径")
+	if len(a.Test) == 0 || len(a.Test) > 180 {
+		return errors.New("请提供 1 到 180 步试学路径")
 	}
 	for _, step := range a.Test {
 		if !has(step, 160) {

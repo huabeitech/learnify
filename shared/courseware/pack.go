@@ -7,8 +7,6 @@ import (
 	"encoding/xml"
 	"fmt"
 	"sort"
-
-	cw "learnify/shared/courseware"
 )
 
 const document = `<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>互动课件</title>`
@@ -19,23 +17,25 @@ const manifest = `<?xml version="1.0" encoding="UTF-8"?>
 <item identifier="LESSON" identifierref="R"><title>%s</title></item></organization></organizations>
 <resources><resource identifier="R" type="webcontent" adlcp:scormType="sco" href="index.html">%s</resource></resources></manifest>`
 
-func Preview(c cw.Content) (string, error) {
+func Preview(c Content) (string, error) {
 	if err := c.Validate(); err != nil {
 		return "", err
 	}
 	return application(c, true), nil
 }
-func Pack(c cw.Content) ([]byte, error) {
+func Pack(c Content) ([]byte, error) {
 	if err := c.Validate(); err != nil {
 		return nil, err
 	}
-	return archive(
-		c.Title,
-		map[string][]byte{
-			"index.html":            []byte(application(c, false)),
-			"learnify-sandbox.html": []byte(sandboxDocument()),
-		},
-	)
+	return archive(c.Title, PlaybackFiles(c))
+}
+
+// PlaybackFiles provides the exact SCO documents for packaging and isolated trial runs.
+func PlaybackFiles(c Content) map[string][]byte {
+	return map[string][]byte{
+		"index.html":            []byte(application(c, false)),
+		"learnify-sandbox.html": []byte(sandboxDocument()),
+	}
 }
 func archive(name string, files map[string][]byte) ([]byte, error) {
 	var names []string
