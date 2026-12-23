@@ -89,18 +89,18 @@
     }
 
     & .workspace-page-tab {
-      position: relative;
       display: flex;
       flex: none;
       align-items: center;
       height: 32px;
       border-radius: var(--radius);
       font-weight: 500;
+      background: var(--muted);
       color: var(--muted-foreground);
 
       &:hover,
       &[data-popup-open] {
-        background: var(--muted);
+        background: color-mix(in srgb, var(--foreground) 5%, var(--muted));
         color: var(--foreground);
       }
 
@@ -108,21 +108,6 @@
         background: var(--nav-selected-bg);
         color: var(--nav-selected-text);
         font-weight: 600;
-      }
-
-      @media (hover: hover) and (pointer: fine) {
-        &:not(:hover) > a:not([aria-current]) + button:not(:focus-visible) {
-          opacity: 0;
-        }
-      }
-
-      &:not(:hover, :has([aria-current]))
-        + .workspace-page-tab:not(:hover, :has([aria-current]))::before {
-        content: "";
-        position: absolute;
-        left: -3px;
-        height: 14px;
-        border-left: 1px solid var(--border);
       }
 
       @media (max-width: 767px) {
