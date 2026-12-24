@@ -6,174 +6,132 @@ import (
 	"fmt"
 	"image/jpeg"
 	"regexp"
-	"strconv"
-	"strings"
+	"slices"
 )
 
-// The author supplies content only. Runtime controls, scores and checks are derived.
+const Version = 4
+const MaxScenes = 20
+const MaxImageBytes = 112 << 10
+const MaxAssetBytes = 640 << 10
+
+var Themes = []string{"ocean", "jade", "sunset", "iris", "ink", "sand", "rose", "night"}
+var identifier = regexp.MustCompile(`^[a-zA-Z][a-zA-Z0-9_-]{0,39}$`)
+
 type Scene struct {
-	Kind    string  `json:"kind"`
-	Title   string  `json:"title"`
-	Intro   string  `json:"intro"`
-	Items   []Item  `json:"items"`
-	Art     string  `json:"art,omitempty"`
-	Drawing []Shape `json:"drawing,omitempty"`
-	Image   []byte  `json:"image,omitempty"`
+	ID     string  `json:"id"`
+	Title  string  `json:"title"`
+	Goal   string  `json:"goal"`
+	Blocks []Block `json:"blocks"`
+	Visual *Visual `json:"visual,omitempty"`
 }
-type Item struct {
+
+type Marker struct {
+	X      int    `json:"x"`
+	Y      int    `json:"y"`
 	Label  string `json:"label"`
 	Detail string `json:"detail"`
-	Answer string `json:"answer,omitempty"`
-	Other  string `json:"other,omitempty"`
 }
 
-// Absolute SVG paths in a 240 × 160 canvas. No markup, URLs, CSS or event attributes.
-type Shape struct {
-	Path  string `json:"path"`
-	Color string `json:"color"`
+// A visual belongs to a scene. Source identifies an uploaded figure; otherwise
+// Description is a brief for the illustration service.
+type Visual struct {
+	Markers     []Marker `json:"markers,omitempty"`
+	Source      string   `json:"source,omitempty"`
+	Description string   `json:"description"`
+	Image       []byte   `json:"image,omitempty"`
 }
 
-var pathData = regexp.MustCompile(`^M[0-9., MmLlQqTtCcSsVvHhZz-]{2,480}$`)
-var paint = regexp.MustCompile(`^#[0-9A-Fa-f]{6}$`)
-
-func ValidDrawing(shapes []Shape) bool {
-	if len(shapes) > 24 {
-		return false
-	}
-	for _, v := range shapes {
-		if !paint.MatchString(v.Color) || !pathData.MatchString(v.Path) {
-			return false
-		}
-	}
-	return true
-}
-
-const Version = 3
-
-func Theme(t string) bool {
-	switch t {
-	case "ocean", "jade", "sunset", "iris", "ink", "sand", "rose", "night":
-		return true
-	}
-	return false
-}
 func (c Content) Validate() error {
-	if c.Version != Version || !Theme(c.Theme) || !has(c.Title, 100) || !fits(c.Subtitle, 300) ||
+	if c.Version != Version || !slices.Contains(Themes, c.Theme) || !has(c.Title, 100) ||
+		!fits(c.Subtitle, 300) ||
 		c.Minutes < 1 ||
 		c.Minutes > 120 ||
 		c.Passing < 1 ||
 		c.Passing > 100 ||
 		len(c.Scenes) < 1 ||
-		len(c.Scenes) > 12 {
-		return errors.New("课件需要标题、主题和 1 至 12 个任务，请检查时长和通过分数")
+		len(c.Scenes) > MaxScenes {
+		return errors.New("请检查课程名称、目标、主题、时长和场景数量")
 	}
-	images := 0
+	seen := map[string]bool{}
+	size := 0
 	for i, s := range c.Scenes {
-		if e := s.validate(); e != nil {
-			return fmt.Errorf("任务 %d：%w", i+1, e)
+		if seen[s.ID] {
+			return errors.New("场景编号重复")
 		}
-		if len(s.Image) > 0 {
-			images++
+		seen[s.ID] = true
+		if err := s.Validate(); err != nil {
+			return fmt.Errorf("场景 %d：%w", i+1, err)
 		}
-	}
-	if images > 3 {
-		return errors.New("每份课件最多使用三张生成图片")
-	}
-	return nil
-}
-func (s Scene) validate() error {
-	n := len(s.Items)
-	if !has(s.Title, 80) || !has(s.Intro, 360) || !fits(s.Art, 260) || !ValidDrawing(s.Drawing) ||
-		n < 1 ||
-		n > 8 {
-		return errors.New("请检查任务标题、说明、插画及 1 至 8 个互动项")
-	}
-	if len(s.Image) > 0 {
-		info, err := jpeg.DecodeConfig(bytes.NewReader(s.Image))
-		if err != nil || len(s.Image) > 112<<10 || info.Width > 1024 || info.Height > 1024 {
-			return errors.New("插画无效或过大")
+		if s.Visual != nil {
+			size += len(s.Visual.Image)
 		}
 	}
-	switch s.Kind {
-	case "inspect":
-		if n != 4 {
-			return errors.New("办公室巡查需要四处隐患")
-		}
-	case "desk", "mail":
-		if n != 3 {
-			return errors.New("工位或邮件练习需要三项")
-		}
-	case "sort", "match", "order":
-		if n < 2 {
-			return errors.New("排序、配对和分类至少需要两项")
-		}
-	case "dialog", "quiz", "cards", "compare", "checklist", "range":
-	default:
-		return errors.New("未知互动类型")
-	}
-	labels := map[string]bool{}
-	groups := map[string]bool{}
-	for idx, v := range s.Items {
-		if !has(v.Detail, 360) {
-			return fmt.Errorf("第%d项需要detail反馈说明，最多360字", idx+1)
-		}
-		if !has(v.Label, 160) || !fits(v.Answer, 160) || !fits(v.Other, 160) ||
-			labels[strings.TrimSpace(v.Label)] {
-			return errors.New("请提供不重复的内容和反馈")
-		}
-		labels[strings.TrimSpace(v.Label)] = true
-		switch s.Kind {
-		case "quiz", "dialog", "compare":
-			if !has(v.Answer, 160) || !has(v.Other, 160) ||
-				strings.TrimSpace(v.Answer) == strings.TrimSpace(v.Other) {
-				return errors.New("每项需要两个不同的回应")
-			}
-		case "sort", "match":
-			if !has(v.Answer, 80) {
-				return errors.New("缺少分类或配对内容")
-			}
-			groups[v.Answer] = true
-		case "range":
-			x, e := strconv.Atoi(v.Answer)
-			if e != nil || x < 0 || x > 100 || strconv.Itoa(x) != v.Answer {
-				return errors.New("滑块目标必须是 0 到 100 的整数字符串")
-			}
-		}
-	}
-	if s.Kind == "sort" && len(groups) < 2 || s.Kind == "match" && len(groups) != n {
-		return errors.New("至少两个分类，配对须一一对应")
+	if size > MaxAssetBytes {
+		return errors.New("课件图片总大小超限")
 	}
 	return nil
 }
 
-// Steps matches the component controls, including navigation between tasks.
-func (c Content) Steps() []string {
-	var out []string
-	for i, s := range c.Scenes {
-		if i > 0 {
-			out = append(out, "next")
+func (s Scene) ValidHeader() bool {
+	return identifier.MatchString(s.ID) && has(s.Title, 80) && has(s.Goal, 240)
+}
+
+func (s Scene) Validate() error {
+	if !s.ValidHeader() ||
+		len(s.Blocks) < 1 ||
+		len(s.Blocks) > 8 {
+		return errors.New("需要场景编号、标题、目标与 1 至 8 个内容块")
+	}
+	if v := s.Visual; v != nil {
+		if !has(v.Description, 300) || !fits(v.Source, 80) {
+			return errors.New("请检查图片说明")
 		}
-		for j, item := range s.Items {
-			id := strconv.Itoa(j)
-			switch s.Kind {
-			case "dialog", "quiz", "compare":
-				out = append(out, "choice"+strconv.Itoa((i+j+1)%2))
-			case "match", "sort":
-				out = append(out, "pick"+id, "group"+strconv.Itoa(group(s.Items, item.Answer)))
-			case "range":
-				out = append(out, "value="+item.Answer, "confirm")
-			default:
-				out = append(out, "pick"+id)
+		if len(v.Markers) > 6 || len(v.Markers) > 0 && v.Source == "" {
+			return errors.New("仅原图可标注，最多六处")
+		}
+		for _, m := range v.Markers {
+			if m.X < 0 || m.X > 100 || m.Y < 0 || m.Y > 100 || !has(m.Label, 60) ||
+				!has(m.Detail, 240) {
+				return errors.New("图片标注需要有效的百分比位置、名称及说明")
+			}
+		}
+		if len(v.Image) > 0 {
+			info, err := jpeg.DecodeConfig(bytes.NewReader(v.Image))
+			if err != nil || len(v.Image) > MaxImageBytes || info.Width > 1280 ||
+				info.Height > 1280 {
+				return errors.New("图片无效或过大")
 			}
 		}
 	}
-	return out
-}
-func group(items []Item, name string) int {
-	for i, v := range items {
-		if v.Answer == name {
-			return i
+	seen := map[string]bool{}
+	for i, b := range s.Blocks {
+		if seen[b.ID] || !identifier.MatchString(b.ID) {
+			return errors.New("内容块编号无效或重复")
+		}
+		seen[b.ID] = true
+		if err := b.Validate(); err != nil {
+			return fmt.Errorf("内容块 %d：%w", i+1, err)
 		}
 	}
-	return -1
+	return nil
+}
+
+// Steps uses stable control IDs, independent of the shuffled presentation order.
+func (c Content) Steps() []string {
+	var steps []string
+	for _, s := range c.Scenes {
+		for _, b := range s.Blocks {
+			for _, action := range b.actions() {
+				steps = append(steps, b.ID+"."+action)
+			}
+		}
+		steps = append(steps, "next")
+	}
+	return steps
+}
+
+func (s Scene) HasExercise() bool {
+	return slices.ContainsFunc(s.Blocks, func(b Block) bool {
+		return b.Choice != nil || b.Range != nil || b.Order != nil || b.Match != nil
+	})
 }

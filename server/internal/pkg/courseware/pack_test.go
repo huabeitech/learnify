@@ -20,7 +20,7 @@ func TestSceneArchive(t *testing.T) {
 		Passing: 80,
 		Theme:   "ocean",
 		Scenes: []cw.Scene{
-			{Kind: "cards", Title: end, Intro: end, Items: []cw.Item{{Label: end, Detail: end}}},
+			{ID: "s1", Title: end, Goal: "理解", Blocks: []cw.Block{{ID: "b1", Text: end}}},
 		},
 	}
 	preview, err := cw.Preview(c)
