@@ -63,7 +63,7 @@ sh deploy/demo/start.sh
 
 [Server](https://github.com/orgs/huabeitech/packages/container/package/learnify-server)、[Web](https://github.com/orgs/huabeitech/packages/container/package/learnify-web) 和可选的 [Agent](https://github.com/orgs/huabeitech/packages/container/package/learnify-agent) 均提供 Linux AMD64 和 ARM64 镜像。部署时推荐使用 [Compose 示例](deploy/docker/compose.yaml)中经过验证的版本。
 
-- **自行部署**　Go + PostgreSQL 提供业务服务，Next.js 提供官网、学员端和管理后台。附件可使用本地目录或阿里云 OSS。[开发与部署指南](docs/deployment.md)包含首个单位的开通方法、存储配置和 Agent 自检。
+- **自行部署**　Go + PostgreSQL 提供业务服务，Next.js 提供学员端和管理后台，访问根路径 `/` 自动跳转至登录页 `/login`。附件可使用本地目录或阿里云 OSS。[开发与部署指南](docs/deployment.md)包含首个单位的开通方法、存储配置和 Agent 自检。
 - **需要协助**　可咨询内网部署、数据迁移、定制开发和持续维护。[了解服务范围](docs/services.md) · [提交公开咨询](https://github.com/huabeitech/learnify/issues/new?template=service.yml)。请只描述大致需求，勿上传内部资料或个人联系方式。
 
 ## 参与项目

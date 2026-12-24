@@ -6,6 +6,7 @@ const nextConfig: NextConfig = {
   experimental: { proxyClientMaxBodySize: 52 * 1024 * 1024 },
   async redirects() {
     return [
+      { source: "/", destination: "/login", permanent: false },
       ...["courses", "practice", "exams", "user"].map((section) => ({
         source: `/${section}/:path*`,
         destination: `/learn/${section}/:path*`,
