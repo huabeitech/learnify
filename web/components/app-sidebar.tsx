@@ -45,6 +45,7 @@ const icons: Record<string, LucideIcon> = {
   运营概览: LayoutDashboardIcon,
   组织管理: Building2Icon,
   用户管理: UsersIcon,
+  平台管理员: ShieldCheckIcon,
   操作日志: HistoryIcon,
   首页: LayoutDashboardIcon,
   学员端: GraduationCapIcon,

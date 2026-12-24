@@ -9,8 +9,60 @@ import {
 import { Input } from "@/components/ui/input"
 import { Button } from "@/components/ui/button"
 import { ReadError } from "@/components/dashboard/list/list-feedback"
-import { admin, date, type Person, type Log, type Org } from "./api"
+import { Switch } from "@/components/ui/switch"
+import { toast } from "@/components/ui/toast"
+import {
+  updateStatus,
+  admin,
+  date,
+  type Person,
+  type Log,
+  type Org,
+} from "./api"
 import type { Actions } from "./platform"
+
+function StatusSwitch({
+  target,
+  disabled,
+  reload,
+}: {
+  target: Org | Person
+  disabled: boolean
+  reload: () => void
+}) {
+  const checked = "enabled" in target ? target.enabled : target.status === 1
+  const label =
+    "enabled" in target
+      ? target.name + "的组织状态"
+      : target.username + "的账号状态"
+  const [pending, setPending] = useState(false)
+  async function toggle(enabled: boolean) {
+    if (pending || disabled) return
+    setPending(true)
+    try {
+      await updateStatus(target, enabled)
+      reload()
+    } catch (error) {
+      toast.add({
+        type: "error",
+        title: error instanceof Error ? error.message : "状态更新失败",
+      })
+    } finally {
+      setPending(false)
+    }
+  }
+  return (
+    <div className="flex items-center gap-2">
+      <Switch
+        aria-label={label}
+        checked={checked}
+        disabled={pending || disabled}
+        onCheckedChange={toggle}
+      />
+      <span>{checked ? "启用" : "停用"}</span>
+    </div>
+  )
+}
 
 function State({ enabled }: { enabled: boolean }) {
   return (
@@ -43,16 +95,31 @@ function col<T extends object>(
 }
 export function Directory({
   organizations,
+  currentAdminId,
   orgId,
   open,
   edit,
+  refresh,
   revision,
-}: Actions & { organizations?: boolean; orgId?: string }) {
+}: Actions & {
+  organizations?: boolean
+  currentAdminId?: string
+  orgId?: string
+}) {
   const [search, setSearch] = useState(""),
     [filter, setFilter] = useState("")
-  const title = organizations ? "组织管理" : "用户管理"
+  const administrators = !!currentAdminId
+  const title = administrators
+    ? "平台管理员"
+    : organizations
+      ? "组织管理"
+      : "用户管理"
   const list = useDashboardPagedList<Org | Person>(
-    (organizations ? "organizations?" : "users?userType=user&") +
+    (organizations
+      ? "organizations?"
+      : administrators
+        ? "users?userType=admin&"
+        : "users?userType=user&") +
       (orgId ? "organizationId=" + orgId + "&" : "") +
       filter,
     10,
@@ -65,7 +132,9 @@ export function Directory({
   }
   const [selectedOrg, selectOrg] = useState("")
   const orgs = useResource<{ items: Org[] }>(
-    !orgId && !organizations ? "organization-options?v=" + revision : "",
+    !orgId && !organizations && !administrators
+      ? "organization-options?v=" + revision
+      : "",
     admin
   )
   const orgColumns: DataGridColumn<Org>[] = [
@@ -79,7 +148,14 @@ export function Directory({
       id: "state",
       header: "状态",
       size: 92,
-      cell: ({ row }) => <State enabled={row.original.enabled} />,
+      accessorFn: (org) => (org.enabled ? "启用" : "停用"),
+      cell: ({ row }) => (
+        <StatusSwitch
+          target={row.original}
+          disabled={list.loading}
+          reload={refresh}
+        />
+      ),
     },
     col("created", "创建时间", (o) => date(o.createdAt), 188),
     dataGridActionsColumn<Org>(
@@ -91,45 +167,59 @@ export function Directory({
         },
         items: [
           { label: "编辑", onSelect: () => edit({ kind: "rename", org }) },
-          {
-            label: org.enabled ? "停用" : "启用",
-            destructive: org.enabled,
-            onSelect: () => edit({ kind: "orgStatus", org }),
-          },
         ],
       }),
       { inline: true }
     ),
   ]
   const users: DataGridColumn<Person>[] = [
-    col("name", "姓名", (u) => u.displayName),
-    col("username", "用户名", (u) => u.username),
-    col("org", "所属组织", (u) => u.organizationName),
+    col("name", "姓名", (u) => u.displayName, administrators ? 112 : undefined),
+    col(
+      "username",
+      "用户名",
+      (u) => u.username,
+      administrators ? 120 : undefined
+    ),
+    administrators
+      ? col<Person>("email", "登录邮箱", (u) => u.email || "—", 200)
+      : col<Person>("org", "所属组织", (u) => u.organizationName),
     col(
       "phone",
       "手机号",
-      (u) => u.phone?.replace(/^(\d{3})\d{4}/, "$1****") || "—"
+      (u) => u.phone?.replace(/^(\d{3})\d{4}/, "$1****") || "—",
+      administrators ? 124 : undefined
     ),
     {
       id: "state",
       header: "状态",
       size: 92,
-      cell: ({ row }) => <State enabled={row.original.status === 1} />,
+      accessorFn: (u) => (u.status === 1 ? "启用" : "停用"),
+      cell: ({ row }) => (
+        <StatusSwitch
+          target={row.original}
+          disabled={row.original.id === currentAdminId || list.loading}
+          reload={list.reload}
+        />
+      ),
     },
     col("last", "最近登录", (u) => date(u.lastLoginAt), 188),
     dataGridActionsColumn<Person>(
       (user) => ({
         label: user.username,
         primary: {
-          label: "详情",
-          onSelect: () => edit({ kind: "member", user }),
+          label: "编辑",
+          onSelect: () =>
+            edit({ kind: administrators ? "adminEdit" : "memberEdit", user }),
         },
         items: [
-          { label: "重置密码", onSelect: () => edit({ kind: "reset", user }) },
-          {
-            label: user.status === 1 ? "停用" : "启用",
-            destructive: user.status === 1,
-            onSelect: () => edit({ kind: "userStatus", user }),
+          !administrators && {
+            label: "详情",
+            onSelect: () => edit({ kind: "member", user }),
+          },
+          user.id !== currentAdminId && {
+            label: "重置密码",
+            onSelect: () =>
+              edit({ kind: administrators ? "adminReset" : "reset", user }),
           },
         ],
       }),
@@ -147,8 +237,14 @@ export function Directory({
     <div className="h-full min-h-[400px]">
       <DataGrid<Org | Person>
         actions={
-          organizations && (
-            <Button onClick={() => edit({ kind: "create" })}>创建组织</Button>
+          administrators ? (
+            <Button onClick={() => edit({ kind: "adminCreate" })}>
+              新增管理员
+            </Button>
+          ) : (
+            organizations && (
+              <Button onClick={() => edit({ kind: "create" })}>创建组织</Button>
+            )
           )
         }
         label={title}
@@ -183,7 +279,7 @@ export function Directory({
               value={search}
               onChange={(e) => setSearch(e.target.value)}
             />
-            {!orgId && !organizations && (
+            {!orgId && !organizations && !administrators && (
               <div className="w-full sm:w-40">
                 <input
                   type="hidden"
@@ -316,9 +412,15 @@ const actions: Record<string, string> = {
   "organization:update": "修改组织",
   "organization:enable": "启用组织",
   "organization:disable": "停用组织",
+  "user:update": "编辑用户",
   "user:reset-password": "重置密码",
   "user:enable": "启用用户",
   "user:disable": "停用用户",
+  "admin:create": "新增平台管理员",
+  "admin:update": "编辑平台管理员",
+  "admin:reset-password": "重置平台管理员密码",
+  "admin:disable": "停用平台管理员",
+  "admin:enable": "启用平台管理员",
   "profile:update": "修改资料",
   "password:change": "修改密码",
   login: "登录平台",

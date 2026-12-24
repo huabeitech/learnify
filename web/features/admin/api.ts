@@ -1,5 +1,6 @@
 import { ApiError } from "@/api/client"
 export type Person = {
+  userType: "admin" | "user"
   id: string
   username: string
   displayName: string
@@ -62,4 +63,18 @@ export async function admin<T>(
 }
 export function write(path: string, method: string, data: unknown) {
   return admin(path, { method, body: JSON.stringify(data) })
+}
+
+export function accountPath(user: Person) {
+  return user.userType === "admin"
+    ? "administrators/" + user.id
+    : "organizations/" + user.organizationId + "/users/" + user.id
+}
+
+export function updateStatus(target: Org | Person, enabled: boolean) {
+  return "enabled" in target
+    ? write("organizations/" + target.id + "/status", "PATCH", { enabled })
+    : write(accountPath(target) + "/status", "PATCH", {
+        status: enabled ? 1 : 2,
+      })
 }

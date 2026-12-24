@@ -190,3 +190,12 @@ func (s *platformService) OrganizationOptions(
 	err := o.WithContext(ctx).Select(o.ID, o.Name, o.Code).Order(o.Name, o.ID).Scan(&rows)
 	return rows, err
 }
+
+func (s *platformService) EditMember(ctx context.Context, org uint64, id string, input dto.UpdateProfileRequest) error {
+	scoped := UserService.WithContext(tenant.WithOrganization(ctx, org))
+	u := scoped.query().User
+	if _, err := u.Select(u.ID).Where(u.ID.Eq(id), u.OrganizationID.Eq(org), u.UserType.Eq(string(enums.UserTypeUser))).First(); err != nil {
+		return err
+	}
+	return scoped.UpdateProfile(id, input)
+}

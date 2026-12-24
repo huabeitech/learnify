@@ -74,8 +74,11 @@ func TestPlatformAuthenticationAndTenantManagement(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := services.UserService.EnsurePlatformAdmin(ctx, config.InitialAdminConfig{Username: "tenant-admin", Password: "Platform-123!"}); err == nil {
-		t.Fatal("tenant account was accepted as platform admin")
+	if err := services.UserService.EnsurePlatformAdmin(ctx, config.InitialAdminConfig{Username: "tenant-admin", Password: "Platform-123!"}); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := services.UserService.LoginForType(ctx, "tenant-admin", "Tenant-123!", dto.RequestMeta{}, enums.UserTypeAdmin); err == nil {
+		t.Fatal("tenant account was promoted")
 	}
 	tenantLogin, err := services.UserService.Login(
 		ctx,
@@ -1213,12 +1216,81 @@ func TestPlatformAuthenticationAndTenantManagement(t *testing.T) {
 		403,
 		httpx.CodeForbidden,
 	)
+	t.Run("platform administrator lifecycle", func(t *testing.T) {
+		const path = "/api/v1/admin/administrators"
+		const body = `{"username":"second","email":"second@example.test","displayName":"Second","password":"Second123"}`
+		token := root.AccessToken
+		call("POST", path, "", body, 401, httpx.CodeUnauthorized)
+		call("POST", path, otherTenantLogin.AccessToken, body, 403, httpx.CodeForbidden)
+		call("PATCH", path+"/"+root.User.ID+"/status", token, `{"status":2}`, 400, httpx.CodeInvalidParam)
+		call("POST", path+"/"+root.User.ID+"/reset-password", token, body, 400, httpx.CodeInvalidParam)
+		call("PUT", path+"/"+otherTenantLogin.User.ID, token, body, 404, httpx.CodeNotFound)
+		var created struct{ ID string }
+		if err := json.Unmarshal(call("POST", path, token, body, 201, 0), &created); err != nil {
+			t.Fatal(err)
+		}
+		call("POST", path, token, body, 400, httpx.CodeInvalidParam)
+		target := path + "/" + created.ID
+		call("PUT", target, token, `{"displayName":"New","email":"invalid"}`, 400, httpx.CodeInvalidParam)
+		call("PUT", target, token, `{"username":"tenant-admin","displayName":"New","email":"new@example.test"}`, 400, httpx.CodeInvalidParam)
+		call("PUT", target, token, `{"username":"renamed-admin","displayName":"New","email":"new@example.test"}`, 200, 0)
+		call("PUT", target, token, `{"username":"renamed-admin","displayName":"New","email":"new@example.test"}`, 200, 0)
+		call("PUT", path+"/"+root.User.ID, token, `{"username":"new-root","displayName":"Root","email":"new-root@example.test"}`, 200, 0)
+		if err := services.UserService.EnsurePlatformAdmin(ctx, initial); err != nil {
+			t.Fatal(err)
+		}
+		if free, err := services.UserService.UsernameAvailable("", initial.Username); err != nil || !free {
+			t.Fatal("old administrator was recreated", err)
+		}
+		login := func(password string) string {
+			t.Helper()
+			result, err := services.UserService.LoginByEmailForType(ctx, "new@example.test", password, dto.RequestMeta{}, enums.UserTypeAdmin)
+			if err != nil {
+				t.Fatal(err)
+			}
+			return result.AccessToken
+		}
+		old := login("Second123")
+		call("POST", target+"/reset-password", token, `{"password":"Updated123"}`, 200, 0)
+		call("GET", "/api/v1/admin/auth/me", old, "", 401, httpx.CodeUnauthorized)
+		latest := login("Updated123")
+		call("PATCH", target+"/status", token, `{"status":2}`, 200, 0)
+		if _, err := services.UserService.LoginByEmailForType(ctx, "new@example.test", "Updated123", dto.RequestMeta{}, enums.UserTypeAdmin); err == nil {
+			t.Fatal("disabled administrator logged in")
+		}
+		call("PATCH", target+"/status", token, `{"status":1}`, 200, 0)
+		call("GET", "/api/v1/admin/auth/me", latest, "", 401, httpx.CodeUnauthorized)
+		login("Updated123")
+	})
 	memberPath := fmt.Sprintf(
 		"/api/v1/admin/organizations/%d/users/%s",
 		*otherTenantLogin.User.OrganizationID,
 		otherTenantLogin.User.ID,
 	)
-	call("GET", memberPath, root.AccessToken, "", 200, 0)
+	t.Run("edit organization user from platform", func(t *testing.T) {
+		const edit = `{"username":"new-member","displayName":"王华","email":"hua@example.test","phone":"13800138001"}`
+		token := root.AccessToken
+		call("PUT", memberPath, "", edit, 401, httpx.CodeUnauthorized)
+		call("PUT", memberPath, otherTenantLogin.AccessToken, edit, 403, httpx.CodeForbidden)
+		call("PUT", orgPath+"/users/"+otherTenantLogin.User.ID, token, edit, 404, httpx.CodeNotFound)
+		call("PUT", memberPath, token, edit, 200, 0)
+		for _, invalid := range []string{
+			`{"username":"renamed-admin","displayName":"冲突"}`,
+			`{"username":"another","displayName":"冲突","email":"new@example.test"}`,
+			`{"username":"another","displayName":"无效","email":"bad"}`,
+			`{"username":"another","displayName":" "}`,
+		} {
+			call("PUT", memberPath, token, invalid, 400, httpx.CodeInvalidParam)
+		}
+		var got dto.UserResponse
+		if err := json.Unmarshal(call("GET", memberPath, token, "", 200, 0), &got); err != nil {
+			t.Fatal(err)
+		}
+		if got.Username != "new-member" || got.DisplayName != "王华" || got.Phone != "13800138001" || got.Email == nil || *got.Email != "hua@example.test" || !got.IsOrgAdmin {
+			t.Fatal("user profile or permissions changed unexpectedly")
+		}
+		call("PUT", memberPath, token, fmt.Sprintf(`{"username":%q,"displayName":%q,"email":"","phone":""}`, otherTenantLogin.User.Username, otherTenantLogin.User.DisplayName), 200, 0)
+	})
 	call(
 		"PATCH",
 		memberPath+"/status",

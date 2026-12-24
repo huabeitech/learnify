@@ -4,6 +4,7 @@ const cookie = "__Host-learnify-admin"
 const routes = [
   /^auth\/(login|logout|me|password|profile|avatar(?:\/[a-f0-9-]+)?)$/,
   /^(logs|users|overview|organization-options)$/,
+  /^administrators(?:\/[a-f0-9-]+(?:\/(reset-password|status))?)?$/,
   /^organizations(?:\/\d+(?:\/status|\/users\/[a-f0-9-]+(?:\/(reset-password|status))?)?)?$/,
 ]
 async function proxy(

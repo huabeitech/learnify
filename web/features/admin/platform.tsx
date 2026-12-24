@@ -22,6 +22,7 @@ const home = { href: "/admin", title: "运营概览" }
 const sections = [
   { href: "/admin/organizations", title: "组织管理" },
   { href: "/admin/users", title: "用户管理" },
+  { href: "/admin/administrators", title: "平台管理员" },
   { href: "/admin/logs", title: "操作日志" },
 ]
 const unit = /^\/admin\/organizations\/([1-9]\d*)$/
@@ -70,7 +71,8 @@ function Workspace({ path, children }: { path: string; children: ReactNode }) {
   const me = useResource<Person>("auth/me", admin)
   const [loggingOut, setLoggingOut] = useState(false)
   const [edit, setEdit] = useState<Edit>()
-  const [revision, refresh] = useState(0)
+  const [revision, setRevision] = useState(0)
+  const refresh = () => setRevision((v) => v + 1)
   async function logout() {
     setLoggingOut(true)
     try {
@@ -94,7 +96,13 @@ function Workspace({ path, children }: { path: string; children: ReactNode }) {
   const storageKey = "learnify.admin.tabs." + user.id
   return (
     <AdminContext.Provider
-      value={{ user, open: (url) => router.push(url), edit: setEdit, revision }}
+      value={{
+        user,
+        open: (url) => router.push(url),
+        edit: setEdit,
+        revision,
+        refresh,
+      }}
     >
       <WorkspaceShell
         sidebar={
@@ -134,7 +142,7 @@ function Workspace({ path, children }: { path: string; children: ReactNode }) {
           edit={edit}
           close={() => setEdit(undefined)}
           saved={() => {
-            refresh((v) => v + 1)
+            refresh()
             me.reload()
           }}
         />
@@ -168,7 +176,13 @@ function Content({ path }: { path: string }) {
       ) : id ? (
         <Unit {...props} id={id} />
       ) : title(path) ? (
-        <Directory {...props} organizations={path === "/admin/organizations"} />
+        <Directory
+          {...props}
+          currentAdminId={
+            path === "/admin/administrators" ? user.id : undefined
+          }
+          organizations={path === "/admin/organizations"}
+        />
       ) : (
         <Button onClick={() => props.open("/admin")}>返回运营概览</Button>
       )}
@@ -179,6 +193,7 @@ export type Actions = {
   open: (path: string) => void
   edit: (e: Edit) => void
   revision: number
+  refresh: () => void
 }
 function Overview({ edit, revision }: Pick<Actions, "edit" | "revision">) {
   const { data, error, reload } = useResource<Record<string, number>>(
