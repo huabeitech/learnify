@@ -94,3 +94,24 @@ func OrganizationOptions(c *gin.Context) error {
 	}
 	return httpx.WriteJSON(c, gin.H{"items": items})
 }
+
+func EditMember(c *gin.Context) error {
+	org, err := organizationIDFromPath(c)
+	if err != nil {
+		return err
+	}
+	id, err := httpx.GetPathUUID(c, "userID")
+	if err != nil {
+		return err
+	}
+	var in dto.UpdateProfileRequest
+	if err = params.ReadBody(c, &in); err != nil {
+		return err
+	}
+	err = services.PlatformService.EditMember(c.Request.Context(), org, id, in)
+	logPlatformAudit(c, "user:update", id, err)
+	if err != nil {
+		return err
+	}
+	return httpx.WriteJSON(c, nil)
+}

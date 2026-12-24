@@ -5,11 +5,28 @@ import { Input } from "@/components/ui/input"
 import { ProjectDialog } from "@/components/project-dialog"
 import { toast } from "@/components/ui/toast"
 import { useResource } from "@/hooks/use-dashboard-paged-list"
-import { admin, write, date, type Person, type Org } from "./api"
+import {
+  accountPath,
+  updateStatus,
+  admin,
+  write,
+  date,
+  type Person,
+  type Org,
+} from "./api"
 export type Edit =
-  | { kind: "create" | "password" }
+  | { kind: "create" | "password" | "adminCreate" }
   | { kind: "rename" | "orgStatus"; org: Org }
-  | { kind: "userStatus" | "member" | "reset" | "profile"; user: Person }
+  | {
+      kind:
+        | "adminEdit"
+        | "adminReset"
+        | "memberEdit"
+        | "member"
+        | "reset"
+        | "profile"
+      user: Person
+    }
 function Member({ url }: { url: string }) {
   const { data: u, error, reload } = useResource<Person>(url, admin)
   if (!u) return error ? <Button onClick={reload}>重试</Button> : "加载中…"
@@ -29,7 +46,13 @@ function Member({ url }: { url: string }) {
     />
   )
 }
-function Password({ generate }: { generate: boolean }) {
+function Password({
+  generate,
+  platform,
+}: {
+  generate: boolean
+  platform: boolean
+}) {
   const [password, set] = useState(""),
     [repeat, confirm] = useState(""),
     [show, toggle] = useState(false)
@@ -88,7 +111,9 @@ function Password({ generate }: { generate: boolean }) {
       />
       {generate && (
         <p className="text-xs text-muted-foreground">
-          登录后需先修改初始密码。
+          {platform
+            ? "请通过安全渠道交付密码，并提醒管理员登录后修改。"
+            : "登录后需先修改初始密码。"}
         </p>
       )}
     </div>
@@ -110,13 +135,22 @@ export function Editor({
   const { kind } = edit
   const org = "org" in edit ? edit.org : undefined,
     user = "user" in edit ? edit.user : undefined
-  const url = "organizations/" + user?.organizationId + "/users/" + user?.id
-  const status = kind === "orgStatus" || kind === "userStatus",
-    disable = org?.enabled ?? user?.status === 1
+  const platform = kind.startsWith("admin")
+  const accountForm =
+    kind === "adminCreate" || kind === "adminEdit" || kind === "memberEdit"
+  const creating = kind === "create" || kind === "adminCreate"
+  const resetting = kind === "reset" || kind === "adminReset"
+  const url = user ? accountPath(user) : ""
+  const status = kind === "orgStatus"
+  const disable = org?.enabled
   const action = disable ? "停用" : "启用"
   const title = receipt
     ? "操作成功"
     : {
+        adminCreate: "新增平台管理员",
+        adminEdit: "编辑平台管理员",
+        adminReset: "重置管理员密码",
+        memberEdit: "编辑用户",
         create: "创建组织",
         rename: "编辑组织",
         reset: "重置密码",
@@ -124,7 +158,6 @@ export function Editor({
         profile: "编辑资料",
         member: "用户详情",
         orgStatus: action + "组织",
-        userStatus: action + "用户",
       }[kind]
   async function submit(e: FormEvent<HTMLFormElement>) {
     e.preventDefault()
@@ -143,6 +176,21 @@ export function Editor({
     setError("")
     try {
       switch (kind) {
+        case "adminCreate":
+        case "adminEdit":
+        case "memberEdit":
+          await write(
+            creating ? "administrators" : url,
+            creating ? "POST" : "PUT",
+            {
+              displayName: v.displayName,
+              email: v.email,
+              phone: v.phone,
+              username: v.username.trim(),
+              ...(creating ? { password: v.password } : {}),
+            }
+          )
+          break
         case "create":
           await write("organizations", "POST", {
             name: v.name,
@@ -160,13 +208,9 @@ export function Editor({
           await write("organizations/" + org!.id, "PATCH", { name: v.name })
           break
         case "orgStatus":
-          await write("organizations/" + org!.id + "/status", "PATCH", {
-            enabled: !disable,
-          })
+          await updateStatus(org!, !disable)
           break
-        case "userStatus":
-          await write(url + "/status", "PATCH", { status: disable ? 2 : 1 })
-          break
+        case "adminReset":
         case "reset":
           await write(url + "/reset-password", "POST", {
             password: v.password,
@@ -191,12 +235,14 @@ export function Editor({
         }
       }
       saved()
-      if (kind === "create" || kind === "reset")
+      if (creating || resetting)
         setReceipt(
           [
-            v.name || user?.organizationName,
-            location.origin + "/login",
-            "用户名 " + (v.username?.trim() || user?.username),
+            platform ? "平台管理员" : v.name || user?.organizationName,
+            location.origin + (platform ? "/admin/login" : "/login"),
+            platform
+              ? "登录邮箱 " + (v.email || user?.email)
+              : "用户名 " + (v.username?.trim() || user?.username),
             "初始密码 " + v.password,
           ].join("\n")
         )
@@ -218,8 +264,8 @@ export function Editor({
     type = "text",
     maxLength = 64
   ) => (
-    <label className="grid gap-1.5">
-      <span>
+    <label className="grid min-w-0 gap-1.5">
+      <span className="font-medium">
         {label}
         {required && <span className="text-destructive"> *</span>}
       </span>
@@ -237,7 +283,7 @@ export function Editor({
     <ProjectDialog
       open
       title={title}
-      size={kind === "create" ? "lg" : "sm"}
+      size={kind === "create" ? "lg" : accountForm && !receipt ? "md" : "sm"}
       onOpenChange={(open) => {
         if (!open && !working) close()
       }}
@@ -267,9 +313,9 @@ export function Editor({
                   ? "提交中…"
                   : status
                     ? "确认" + action
-                    : kind === "create"
+                    : creating
                       ? "确认创建"
-                      : kind === "reset"
+                      : resetting
                         ? "确认重置"
                         : "保存"}
               </Button>
@@ -325,6 +371,21 @@ export function Editor({
               </div>
             </>
           )}
+          {accountForm && (
+            <div className="grid gap-4 sm:grid-cols-2 sm:gap-x-5">
+              {field("username", "用户名", true, user?.username)}
+              {field(
+                "email",
+                platform ? "登录邮箱" : "邮箱",
+                platform,
+                user?.email ?? "",
+                "email",
+                128
+              )}
+              {field("displayName", "姓名", true, user?.displayName)}
+              {field("phone", "手机号", false, user?.phone, "tel", 32)}
+            </div>
+          )}
           {kind === "rename" &&
             field("name", "组织名称", true, org?.name, "text", 128)}
           {kind === "profile" && (
@@ -345,6 +406,11 @@ export function Editor({
                 : "启用后允许重新登录。"}
             </p>
           )}
+          {kind === "adminReset" && (
+            <p className="break-all">
+              重置「{user?.email}」的密码后，现有会话将失效。
+            </p>
+          )}
           {kind === "reset" && (
             <p>
               重置 {user?.organizationName} 的 {user?.username}{" "}
@@ -353,8 +419,8 @@ export function Editor({
           )}
           {kind === "password" &&
             field("currentPassword", "当前密码", true, "", "password", 72)}
-          {["create", "password", "reset"].includes(kind) && (
-            <Password generate={kind !== "password"} />
+          {(creating || resetting || kind === "password") && (
+            <Password platform={platform} generate={kind !== "password"} />
           )}
           {error && (
             <p role="alert" className="text-destructive">
