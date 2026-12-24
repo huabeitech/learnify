@@ -1,11 +1,5 @@
 import { useCallback, useEffect, useEffectEvent, useRef, useState } from "react"
-import {
-  History,
-  SquarePen,
-  PanelLeftOpen,
-  ArrowLeft,
-  LoaderCircle,
-} from "lucide-react"
+import { History, SquarePen, PanelLeftOpen, LoaderCircle } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import {
   ProjectDialog,
@@ -14,8 +8,8 @@ import {
 import { errorMessage, request } from "@/api/client"
 import { cn } from "@/lib/utils"
 import type { ScormPackage } from "../api"
-import { base, busy, post, type Content, type RecordItem } from "./data"
-import { Layout } from "./Layout"
+import { base, busy, post, preparePackage, type RecordItem } from "./data"
+import { Sheet, SheetContent, SheetTitle } from "@/components/ui/sheet"
 import { dialog } from "@/components/dialog"
 import {
   DropdownMenu,
@@ -30,18 +24,15 @@ import { Preview } from "./Preview"
 export type Apply = (
   pkg: ScormPackage,
   graded: boolean,
-  content: Content
+  subtitle: string
 ) => void | Promise<void>
 export type Draft = {
-  scroll?: number
   input: string
   files: File[]
-  state?: string
-  revision?: number
-  selected?: string
-  edit?: Content
+  ask?: boolean
+  keep?: number[]
+  key?: string
 }
-
 function group(row: RecordItem) {
   const now = new Date()
   now.setHours(0, 0, 0, 0)
@@ -59,10 +50,12 @@ export function Workbench({
   initial = 0,
   apply,
   title = "",
+  choosing = false,
 }: {
   initial?: number
   apply: Apply
   title?: string
+  choosing?: boolean
 }) {
   const [selected, select] = useState(initial)
   const [drawer, setDrawer] = useState(false)
@@ -114,6 +107,7 @@ export function Workbench({
       setDraft(drafts.get(id) ?? { input: "", files: [] })
       select(id)
     }
+    rename(undefined)
     setDrawer(false)
   }
   function remove(row: RecordItem) {
@@ -145,7 +139,7 @@ export function Workbench({
         onClick={() => open(0)}
       >
         <SquarePen />
-        新建课件
+        新对话
       </Button>
       <div className="min-h-0 flex-1 overflow-auto pb-4">
         {records.map((v, i) => (
@@ -270,7 +264,7 @@ export function Workbench({
     <Desk
       key={selected}
       id={selected}
-      name={records.find((r) => r.id === selected)?.title}
+      choosing={choosing}
       history={history}
       drawer={drawer}
       setDrawer={setDrawer}
@@ -284,7 +278,7 @@ export function Workbench({
 }
 
 function Desk({
-  name,
+  choosing,
   id,
   history,
   drawer,
@@ -296,7 +290,7 @@ function Desk({
   refresh,
 }: {
   id: number
-  name?: string
+  choosing: boolean
   history: React.ReactNode
   drawer: boolean
   setDrawer: (v: boolean) => void
@@ -310,15 +304,10 @@ function Desk({
   const [error, setError] = useState("")
   const [lock, lockUI] = useState(false)
   const [mobile, setMobile] = useState(false)
-  const [versions, setVersions] = useState(false)
-  const [snapshot, setSnapshot] = useState<{
-    content: Content
-    revision: number
-  }>()
-  const focus = draft.selected ?? ""
+  const [original, setOriginal] = useState(false)
+  const [snapshot, setSnapshot] = useState<number>()
   const [retry, fetchAgain] = useState(0)
   const active = useRef(false)
-  const [editing, setEditing] = useState(draft.edit)
   const run = async (fn: () => Promise<void>) => {
     if (active.current) return
     active.current = true
@@ -334,6 +323,17 @@ function Desk({
     }
   }
   const sync = useEffectEvent(refresh)
+  const initialPreview = useEffectEvent((row: RecordItem) => {
+    if (
+      row.status === "review" ||
+      (!record?.revision &&
+        record &&
+        busy(record) &&
+        row.revision &&
+        !draft.input)
+    )
+      setMobile(true)
+  })
   useEffect(() => {
     if (!id) return
     const controller = new AbortController()
@@ -344,13 +344,8 @@ function Desk({
           signal: controller.signal,
         })
         if (controller.signal.aborted) return
-        setRecord((old) =>
-          old &&
-          old.revision === row.revision &&
-          (row.revision > 0 || (old.progress === row.progress && busy(row)))
-            ? { ...row, content: old.content ?? row.content }
-            : row
-        )
+        setRecord(row)
+        initialPreview(row)
         if (busy(row)) timer = setTimeout(load, row.partial ? 400 : 900)
         else sync()
       } catch (e) {
@@ -369,162 +364,154 @@ function Desk({
     fetchAgain((v) => v + 1)
     refresh()
   }
-  function choose(v: string) {
-    patch({ selected: v })
+  function view(revision: number) {
+    setSnapshot(revision === record?.revision ? undefined : revision)
+    setMobile(true)
   }
-  function edit(v?: Content) {
-    patch({ edit: v })
-    setEditing(v)
-  }
-  const pending = !!record && busy(record)
-  const c = record?.content
-  const send = async (
-    instruction: string,
-    reference = focus,
-    files: File[] = []
-  ) => {
-    if (!record || pending) return
-    const message = {
-      revision: record.revision,
-      instruction,
-      focus: reference,
-      key: crypto.randomUUID(),
-    }
-    if (files.length) {
-      const body = new FormData()
-      body.set("message", JSON.stringify(message))
-      files.forEach((file) => body.append("files", file))
-      await request(base + "/" + id + "/chat", { method: "POST", body }, 120000)
-    } else await post("/" + id + "/chat", message)
-    choose("")
-    setRecord({
-      ...record,
-      status: "queued",
-      prompt: instruction,
-      focus: reference,
-      partial: "",
-      files: files.map((f) => f.name),
-      activity: "正在理解修改要求",
-      progress: 0,
+  function control(action: string) {
+    void run(async () => {
+      await post("/" + id + "/" + action, {})
+      reload()
     })
-    reload()
   }
-  const shown = snapshot?.content ?? editing ?? c
-  const disabled = lock || pending || !!snapshot || !!editing
-  const panel =
-    shown?.scenes?.length && record ? (
-      <Preview
-        key={snapshot ? "v" + snapshot.revision : record.revision}
-        id={id}
-        content={shown}
-        revision={snapshot?.revision ?? record.revision}
-        patch={patch}
-        currentRevision={record.revision}
-        draft={draft}
-        snapshot={!!snapshot}
-        editing={!!editing}
-        pending={pending || lock}
-        apply={apply}
-        focus={choose}
-        edit={edit}
-        back={() => setMobile(false)}
-        closeSnapshot={() => setSnapshot(undefined)}
-        reload={reload}
-        run={run}
-        repair={(message) => {
-          void run(() =>
-            send("请修复试学问题并重新验证", "试学失败：" + message)
-          )
-          setMobile(false)
-        }}
-      />
-    ) : null
+  function decide(accept: boolean) {
+    if (!record?.proposal) return
+    const { proposal, revision } = record
+    void run(async () => {
+      await post("/" + id + "/decision", {
+        proposalId: proposal.id,
+        revision,
+        decision: accept ? "accept" : "discard",
+      })
+      setOriginal(false)
+      reload()
+    })
+  }
+  function restore() {
+    void run(async () => {
+      await post(
+        "/" + id,
+        { revision: record?.revision, restore: snapshot },
+        "PUT"
+      )
+      setSnapshot(undefined)
+      reload()
+    })
+  }
+  function publish(download: boolean) {
+    if (!record) return
+    void run(async () => {
+      const pkg = await preparePackage(
+        id,
+        record.revision,
+        download,
+        record.courseTitle || record.title
+      )
+      if (!download) await apply(pkg, true, record.subtitle ?? "")
+    })
+  }
   return (
-    <>
-      <Layout
-        history={history}
-        drawer={drawer}
-        setDrawer={setDrawer}
-        preview={panel}
-        showPreview={mobile}
-      >
-        {(opener, compact) => (
-          <>
-            <div className="flex h-14 shrink-0 items-center gap-1 border-b px-3">
-              {opener}
-              <h1 className="min-w-0 flex-1 truncate px-1 text-base font-semibold">
-                {versions
-                  ? "历史版本"
-                  : name || record?.title || (id ? "加载中…" : "新建课件")}
-              </h1>
-              {id > 0 && (
-                <Button
-                  variant="ghost"
-                  size="icon"
-                  aria-label="新建课件"
-                  onClick={() => open(0)}
-                >
-                  <SquarePen />
-                </Button>
-              )}
-              {!!record?.revision && !!c?.scenes?.length && (
-                <Button
-                  variant="ghost"
-                  size="icon"
-                  aria-label={versions ? "返回对话" : "历史版本"}
-                  disabled={!!editing || pending}
-                  onClick={() => {
-                    setVersions(!versions)
-                    setSnapshot(undefined)
-                  }}
-                >
-                  {versions ? <ArrowLeft /> : <History />}
-                </Button>
-              )}
-              {compact && panel && (
-                <Button variant="secondary" onClick={() => setMobile(true)}>
-                  预览
-                </Button>
-              )}
+    <div className="@container flex size-full min-h-0 flex-col overflow-hidden bg-background text-sm">
+      <Sheet open={drawer} onOpenChange={setDrawer}>
+        <SheetContent side="left" className="w-72 gap-0 px-3">
+          <SheetTitle className="flex h-14 items-center pl-2 text-sm">
+            历史对话
+          </SheetTitle>
+          {history}
+        </SheetContent>
+      </Sheet>
+      <div className="flex shrink-0 justify-center gap-2 border-b py-0.5 @min-[800px]:hidden">
+        {[false, true].map((v) => (
+          <Button
+            size="sm"
+            key={String(v)}
+            className="h-11 px-5"
+            variant={mobile === v ? "secondary" : "ghost"}
+            aria-pressed={mobile === v}
+            onClick={() => setMobile(v)}
+          >
+            {v ? "预览" : "对话"}
+          </Button>
+        ))}
+      </div>
+      <div className="flex min-h-0 flex-1">
+        <section
+          className={cn(
+            "min-h-0 w-full min-w-0 shrink-0 flex-col @min-[800px]:flex @min-[800px]:w-[clamp(340px,34cqw,460px)] @min-[800px]:border-r",
+            mobile ? "hidden" : "flex"
+          )}
+        >
+          <div className="flex h-12 shrink-0 items-center justify-between border-b px-2">
+            <Button
+              variant="ghost"
+              size="sm"
+              className="max-md:h-11"
+              disabled={lock}
+              onClick={() => setDrawer(true)}
+            >
+              <History />
+              历史对话
+            </Button>
+            <Button
+              variant="ghost"
+              size="sm"
+              className="max-md:h-11"
+              disabled={lock || !id}
+              onClick={() => open(0)}
+            >
+              <SquarePen />
+              新对话
+            </Button>
+          </div>
+          <Conversation
+            {...{
+              record,
+              draft,
+              patch,
+              lock: lock || !!snapshot,
+              run,
+              open,
+              reload,
+              control,
+              view,
+              error,
+              loading: !!id && !record,
+            }}
+          />
+        </section>
+        <div
+          className={cn(
+            "min-h-0 min-w-0 flex-1 flex-col @min-[800px]:flex",
+            mobile ? "flex" : "hidden"
+          )}
+        >
+          {error && (
+            <div
+              role="alert"
+              className="p-2 text-destructive @min-[800px]:hidden"
+            >
+              {error}
             </div>
-            {error && (
-              <div
-                role="alert"
-                className="flex items-center justify-between gap-2 p-3 text-destructive"
-              >
-                {error}
-                <Button variant="outline" onClick={reload}>
-                  刷新
-                </Button>
-              </div>
-            )}
-            <Conversation
-              {...{
-                id,
-                record,
-                draft,
-                patch,
-                focus,
-                choose,
-                send,
-                run,
-                reload,
-                open,
-                versions,
-                disabled,
-              }}
-              showVersion={(rev, content) => {
-                setSnapshot({ revision: rev, content })
-                setMobile(true)
-              }}
-            />
-          </>
-        )}
-      </Layout>
-    </>
+          )}
+          <Preview
+            {...{
+              record,
+              original,
+              setOriginal,
+              snapshot,
+              view,
+              decide,
+              lock,
+              restore,
+              publish,
+              choosing,
+            }}
+          />
+        </div>
+      </div>
+    </div>
   )
 }
-
 export function CoursewareLauncher({
   pkg,
   disabled,
@@ -555,10 +542,11 @@ export function CoursewareLauncher({
           backdropProps={nestedDialogBackdrop}
           title="AI 课件制作"
           bodyScrollable={false}
-          bodyClassName="flex min-h-0 flex-col"
+          bodyClassName="flex min-h-0 flex-col p-0"
           onOpenChange={setOpen}
         >
           <Workbench
+            choosing
             initial={pkg?.coursewareId}
             title={title}
             apply={async (...args) => {

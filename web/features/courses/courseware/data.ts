@@ -4,85 +4,15 @@ export const base = "/training/courseware"
 export type Turn = {
   prompt: string
   reply: string
-  focus?: string
+  activities?: string[]
   files?: string[]
   revision: number
   createdAt: string
 }
-export const themes = {
-  ocean: ["海蓝", "#2054d6"],
-  jade: ["森绿", "#007561"],
-  sunset: ["赤橙", "#b63d21"],
-  iris: ["紫藤", "#6241be"],
-  ink: ["墨灰", "#374151"],
-  sand: ["麦金", "#89561a"],
-  rose: ["玫瑰", "#ab3359"],
-  night: ["夜幕", "#142039"],
-} as const
-export type Theme = keyof typeof themes
-export type Choice = {
-  speaker?: string
-  question: string
-  options: {
-    text: string
-    correct: boolean
-    response?: string
-    feedback: string
-    followUp?: Choice
-  }[]
-}
-type Point = { title: string; body: string }
-export type Block = {
-  id: string
-  text?: string
-  note?: string
-  steps?: Point[]
-  order?: Point[]
-  cards?: Point[]
-  table?: { headers: string[]; rows: string[][] }
-  range?: {
-    question: string
-    min: number
-    max: number
-    target: number
-    unit: string
-    feedback: string
-  }
-  choice?: Choice
-  match?: { term: string; meaning: string; feedback: string }[]
-}
-export type Scene = {
-  id: string
-  title: string
-  goal: string
-  visual?: {
-    source?: string
-    description: string
-    image?: string
-    markers?: { x: number; y: number; label: string; detail: string }[]
-  }
-  blocks: Block[]
-}
-export type Content = {
-  verification?: {
-    goal: string
-    steps: number
-    branches: number
-    visual: string
-    repairs: string[] | null
-  }
-  version: number
-  scenes: Scene[]
-  title: string
-  subtitle: string
-  theme: Theme
-  passing: number
-  minutes: number
-}
 export type RecordItem = {
   prompt?: string
   turns?: Turn[]
-  focus?: string
+  activities?: string[]
   files?: string[]
   partial?: string
   id: number
@@ -92,7 +22,15 @@ export type RecordItem = {
   revision: number
   progress: number
   updatedAt: string
-  content?: Content
+  subtitle?: string
+  courseTitle?: string
+  ask?: boolean
+  legacy?: boolean
+  retryable?: boolean
+  sources?: { id: number; name: string }[]
+  proposal?: Pick<Turn, "files" | "prompt" | "reply" | "activities"> & {
+    id: number
+  }
 }
 export function post<T>(
   path: string,

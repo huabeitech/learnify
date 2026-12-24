@@ -345,32 +345,47 @@ func TestScormReplica(t *testing.T) {
 
 func TestCoursewareVersions(t *testing.T) {
 	f := newExamTestSetup(t)
+	c := sampleCourseware()
+	data, _ := json.Marshal(c)
 	row := model.Courseware{
+		Title:     c.Title,
 		CreatedBy: f.svc.User,
 		Settings:  "{}",
-		Content:   "{}",
+		Content:   string(data),
 		Revision:  1,
-		Status:    "ready",
+		Status:    "review",
 	}
 	if err := f.svc.Q.Courseware.Create(&row); err != nil {
 		t.Fatal(err)
 	}
-	c := sampleCourseware()
-	if err := f.svc.SaveCourseware(row.ID, 1, c, 0); err != nil {
+	first := model.CoursewareTurn{CoursewareID: row.ID, Revision: 1, Content: string(data)}
+	if err := f.svc.Q.CoursewareTurn.Create(&first); err != nil {
 		t.Fatal(err)
 	}
 	c.Title = "新标题"
-	if err := f.svc.SaveCourseware(row.ID, 1, c, 0); err == nil {
-		t.Fatal("stale edit")
-	}
-	if err := f.svc.SaveCourseware(row.ID, 2, c, 0); err != nil {
+	c.CSS = "button{border-radius:0}"
+	data, _ = json.Marshal(c)
+	proposal := model.CoursewareTurn{CoursewareID: row.ID, Content: string(data)}
+	if err := f.svc.Q.CoursewareTurn.Create(&proposal); err != nil {
 		t.Fatal(err)
 	}
-	if err := f.svc.SaveCourseware(row.ID, 3, cw.Content{}, 2); err != nil {
+	if _, err := f.svc.PreviewCourseware(row.ID, 1, proposal.ID); err != nil {
+		t.Fatal(err)
+	}
+	if err := f.svc.DecideCourseware(row.ID, 1, proposal.ID+1, true); err == nil {
+		t.Fatal("stale proposal")
+	}
+	if err := f.svc.DecideCourseware(row.ID, 1, proposal.ID, true); err != nil {
+		t.Fatal(err)
+	}
+	if err := f.svc.RestoreCourseware(row.ID, 1, 1); err == nil {
+		t.Fatal("stale restore")
+	}
+	if err := f.svc.RestoreCourseware(row.ID, 2, 1); err != nil {
 		t.Fatal(err)
 	}
 	result, err := f.svc.Courseware(row.ID)
-	if err != nil || result.Title != "培训" || result.Revision != 4 || len(result.Turns) != 3 {
+	if err != nil || result.Title != "培训" || result.Revision != 3 || len(result.Turns) != 3 {
 		t.Fatal(result, err)
 	}
 	if _, err = training.New(f.svc.DB, "11111111-1111-4111-8111-111111111111").Snapshot(row.ID, 2); err == nil {
@@ -382,12 +397,10 @@ func sampleCourseware() cw.Content {
 	return cw.Content{
 		Version: cw.Version,
 		Title:   "培训",
-		Minutes: 5,
-		Passing: 80,
-		Theme:   "jade",
-		Scenes: []cw.Scene{
-			{ID: "s1", Title: "培训", Goal: "理解", Blocks: []cw.Block{{ID: "b1", Text: "培训"}}},
-		},
+		HTML:    `<button data-action="done">完成</button>`,
+		CSS:     "button{border-radius:8px}",
+		JS:      `document.querySelector('button').onclick=()=>lesson.finish(100)`,
+		Steps:   []string{"done"}, Passing: 80,
 	}
 }
 
@@ -408,11 +421,11 @@ func TestCoursewareConversation(t *testing.T) {
 	if err := f.svc.Q.Courseware.Create(&row); err != nil {
 		t.Fatal(err)
 	}
-	const focus = "试学失败：找不到可用操作 grind"
+	const step = "完成课件试学"
 	turn := model.CoursewareTurn{
 		CoursewareID: row.ID,
 		Prompt:       "帮我分析",
-		Focus:        focus,
+		Activities:   `["完成课件试学"]`,
 		Reply:        "调整顺序",
 		Files:        `["讲义.txt"]`,
 	}
@@ -433,7 +446,8 @@ func TestCoursewareConversation(t *testing.T) {
 		t.Fatal("history", e)
 	}
 	got, e := f.svc.Courseware(row.ID)
-	if e != nil || got.Title != "拿铁实验" || len(got.Turns) != 1 || got.Turns[0].Focus != focus ||
+	if e != nil || got.Title != "拿铁实验" || len(got.Turns) != 1 ||
+		got.Turns[0].Activities[0] != step ||
 		got.Turns[0].Files[0] != "讲义.txt" ||
 		got.Turns[0].CreatedAt.IsZero() {
 		t.Fatal(got, e)
@@ -443,5 +457,78 @@ func TestCoursewareConversation(t *testing.T) {
 	}
 	if _, e = f.svc.Courseware(row.ID); e == nil {
 		t.Fatal("record still exists")
+	}
+}
+
+func TestLegacyCoursewareKeptReadOnly(t *testing.T) {
+	f := newExamTestSetup(t)
+	row := model.Courseware{
+		Title:     "旧版",
+		CreatedBy: f.svc.User,
+		Settings:  "{}",
+		Content:   `{"version":4,"scenes":[]}`,
+		Revision:  1,
+		Status:    "ready",
+	}
+	if err := f.svc.Q.Courseware.Create(&row); err != nil {
+		t.Fatal(err)
+	}
+	turn := model.CoursewareTurn{
+		CoursewareID: row.ID,
+		Revision:     1,
+		Content:      row.Content,
+		Prompt:       "补充案例",
+		Reply:        "已完成",
+		Focus:        "课前须知",
+	}
+	if err := f.svc.Q.CoursewareTurn.Create(&turn); err != nil {
+		t.Fatal(err)
+	}
+	view, err := f.svc.Courseware(row.ID)
+	if err != nil || !view.Legacy || len(view.Turns) != 1 || view.Turns[0].Reply != "已完成" {
+		t.Fatal(view, err)
+	}
+	if _, err = f.svc.PreviewCourseware(row.ID, 1, 0); err == nil {
+		t.Fatal("unexpected legacy preview")
+	}
+	if err = f.svc.ChatCourseware(row.ID, 1, "生成", "", false, nil); err == nil {
+		t.Fatal("legacy draft accepted")
+	}
+}
+
+func TestDiscardCoursewareProposal(t *testing.T) {
+	f := newExamTestSetup(t)
+	raw, _ := json.Marshal(sampleCourseware())
+	row := model.Courseware{
+		CreatedBy: f.svc.User,
+		Settings:  "{}",
+		Content:   string(raw),
+		Revision:  1,
+		Status:    "review",
+	}
+	if err := f.svc.Q.Courseware.Create(&row); err != nil {
+		t.Fatal(err)
+	}
+	turn := model.CoursewareTurn{
+		CoursewareID: row.ID,
+		Prompt:       "改为两栏",
+		Reply:        "已调整",
+		Content:      string(raw),
+		Activities:   `["已更新布局"]`,
+	}
+	if err := f.svc.Q.CoursewareTurn.Create(&turn); err != nil {
+		t.Fatal(err)
+	}
+	if err := f.svc.DecideCourseware(row.ID, 1, turn.ID, false); err != nil {
+		t.Fatal(err)
+	}
+	view, err := f.svc.Courseware(row.ID)
+	if err != nil || view.Status != "ready" || view.Revision != 1 || view.Proposal != nil ||
+		len(view.Turns) != 1 ||
+		len(view.Turns[0].Activities) != 1 {
+		t.Fatal(view, err)
+	}
+	if err = f.svc.DecideCourseware(row.ID, 1, turn.ID, true); err == nil {
+		t.Fatal("accepted discarded proposal")
 	}
 }

@@ -92,7 +92,7 @@ func WithPlayer(app http.Handler, origin string) http.Handler {
 			if name == "learnify-sandbox.html" {
 				h.Set(
 					"Content-Security-Policy",
-					"default-src 'none'; base-uri 'none'; form-action 'none'; frame-ancestors "+s.Origin+" "+origin+"; sandbox allow-scripts; script-src 'unsafe-inline'; style-src 'unsafe-inline'; worker-src blob:",
+					"default-src 'none'; base-uri 'none'; form-action 'none'; frame-ancestors "+s.Origin+" "+origin+"; sandbox allow-scripts; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data: blob:; media-src data: blob:; font-src data:; worker-src blob:",
 				)
 			}
 			loc := s.Location

@@ -31,17 +31,33 @@ type Material struct {
 }
 
 func (s *Service) StartCourseware(
+	id uint64, keep []uint64,
 	prompt string,
 	files []Material,
 	key string,
 ) (uint64, error) {
+	sources, previous, e := s.retainedSources(id, keep)
+	if e != nil {
+		return 0, e
+	}
+	if len(sources)+len(files) > 5 {
+		return 0, invalid("请提供最多五份参考资料")
+	}
+	var in cw.Input
+	for _, source := range sources {
+		in.Files = append(in.Files, source.Name)
+	}
+	digest, e := materials(files, &in.Files)
+	if e != nil {
+		return 0, e
+	}
 	prompt = strings.TrimSpace(prompt)
-	if prompt == "" && len(files) == 0 {
+	if prompt == "" && len(in.Files) == 0 {
 		return 0, invalid("请描述课件需求或添加参考资料")
 	}
 	title := prompt
 	if title == "" {
-		title = files[0].Name
+		title = in.Files[0]
 		prompt = "根据上传资料制作培训课程"
 	}
 	runes := []rune(title)
@@ -49,15 +65,8 @@ func (s *Service) StartCourseware(
 	if e := settings.Validate(); e != nil {
 		return 0, invalid(e.Error())
 	}
-	if len(files) > 5 {
-		return 0, invalid("请提供最多五份参考资料")
-	}
-	in := cw.Input{Settings: settings}
-	digest, e := materials(files, &in.Files)
-	if e != nil {
-		return 0, e
-	}
-	task, e := s.generationTask(in, key, digest)
+	in.Settings = settings
+	task, e := s.generationTask(in, key, fmt.Sprintf("%d/%v/%s", id, keep, digest))
 	if e != nil {
 		return 0, e
 	}
@@ -69,7 +78,6 @@ func (s *Service) StartCourseware(
 	if e != nil {
 		return 0, e
 	}
-	var id uint64
 	e = s.Tx(func(tx *Service) error {
 		if e := aitask.Create(tx.DB, task, workspaceBytes()); e != nil {
 			return e
@@ -80,19 +88,36 @@ func (s *Service) StartCourseware(
 			return err
 		}
 		b, _ := json.Marshal(settings)
-		row := model.Courseware{
-			Title:     settings.Title,
-			Settings:  string(b),
-			Content:   "{}",
-			Status:    "queued",
-			Activity:  "等待生成",
-			CreatedBy: s.User,
-			AITaskID:  task.ID,
+		q := tx.Q.Courseware
+		if id == 0 {
+			row := model.Courseware{
+				Title:     settings.Title,
+				Settings:  string(b),
+				Content:   "{}",
+				Status:    "queued",
+				Activity:  "等待生成",
+				CreatedBy: s.User,
+				AITaskID:  task.ID,
+			}
+			if e := q.Create(&row); e != nil {
+				return e
+			}
+			id = row.ID
+		} else {
+			row, e := tx.ownedCourseware(id, true)
+			if e != nil {
+				return e
+			}
+			if row.AITaskID != previous || row.Revision != 0 || (row.Status != "failed" && row.Status != "cancelled") {
+				return conflict("生成状态已变化，请刷新后重试")
+			}
+			if e = tx.discardCoursewareSources(id, keep); e != nil {
+				return e
+			}
+			if _, e = q.Where(q.ID.Eq(id)).UpdateSimple(q.Title.Value(settings.Title), q.Settings.Value(string(b)), q.Status.Value("queued"), q.Activity.Value("等待生成"), q.Progress.Value(0), q.AITaskID.Value(task.ID)); e != nil {
+				return e
+			}
 		}
-		if e := tx.Q.Courseware.Create(&row); e != nil {
-			return e
-		}
-		id = row.ID
 		a := tx.Q.AITask
 		if _, e := a.Where(a.ID.Eq(task.ID)).UpdateSimple(a.BusinessID.Value(strconv.FormatUint(id, 10))); e != nil {
 			return e
@@ -100,6 +125,11 @@ func (s *Service) StartCourseware(
 		space, e := aitask.Space(tx.DB, task.ID)
 		if e != nil {
 			return e
+		}
+		for i, source := range sources {
+			if e = aitask.Reference(tx.DB, space.ID, source.AttachmentID, "inputs/"+strconv.Itoa(i+1)); e != nil {
+				return e
+			}
 		}
 		for i, f := range files {
 			aid, e := aitask.AcceptInput(tx.DB, s.User, f.Name, f.Data, staged[i].ID)
@@ -109,7 +139,7 @@ func (s *Service) StartCourseware(
 			if e = tx.Q.CoursewareAsset.Create(&model.CoursewareAsset{CoursewareID: id, AttachmentID: aid}); e != nil {
 				return e
 			}
-			if e = aitask.Reference(tx.DB, space.ID, aid, "inputs/"+strconv.Itoa(i+1)); e != nil {
+			if e = aitask.Reference(tx.DB, space.ID, aid, "inputs/"+strconv.Itoa(len(sources)+i+1)); e != nil {
 				return e
 			}
 		}
@@ -212,7 +242,8 @@ func projectCourseware(db *gorm.DB, t *model.AITask, o aitask.Outcome) (time.Tim
 			json.Unmarshal([]byte(t.Result), &u) != nil ||
 			u.Content == nil ||
 			u.Content.Validate() != nil ||
-			(!u.AnswerOnly && (u.Content.Verification == nil || u.Content.Verification.Steps != len(u.Content.Steps()))) ||
+			(in.Ask && !u.AnswerOnly) ||
+			(!u.AnswerOnly && (u.Content.Verification == nil || u.Content.Verification.Steps != len(u.Content.Steps))) ||
 			(u.AnswerOnly && (in.Course == nil || strings.TrimSpace(u.Reply) == "")) {
 			row.Status = "failed"
 			row.Activity = "课件内容校验失败，请重试"
@@ -229,19 +260,26 @@ func projectCourseware(db *gorm.DB, t *model.AITask, o aitask.Outcome) (time.Tim
 			}
 			v, data := 0, ""
 			if !u.AnswerOnly {
-				row.Revision++
-				row.Title = u.Content.Title
-				raw, err := json.Marshal(u.Content)
-				if err != nil {
-					return time.Time{}, err
+				switch {
+				case in.Course == nil:
+					row.Revision++
+					row.Title = u.Content.Title
+					raw, _ := json.Marshal(u.Content)
+					row.Content = string(raw)
+					v, data = row.Revision, row.Content
+				case in.Course.SameDraft(*u.Content):
+					u.Reply = "课件内容没有变化，请说明需要调整的内容。"
+				default:
+					raw, _ := json.Marshal(u.Content)
+					data = string(raw)
+					row.Status = "review"
+					row.Activity = "修改待确认"
 				}
-				row.Content = string(raw)
-				v, data = row.Revision, row.Content
 			}
 			if u.Reply == "" {
 				u.Reply = "课件已生成，可直接在预览区体验。"
 			}
-			turn := cw.Turn{Files: in.Attachments, Prompt: prompt, Reply: u.Reply, Revision: v, Focus: in.Focus}
+			turn := cw.Turn{Files: in.Attachments, Prompt: prompt, Reply: u.Reply, Revision: v, Activities: u.Activities}
 			if in.Course == nil {
 				turn.Files = in.Files
 			}

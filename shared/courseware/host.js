@@ -1,6 +1,6 @@
-// This trusted host owns the SCORM API. The isolated renderer receives structured data only.
+// This trusted host owns the SCORM API. The isolated renderer receives the authored files through a private port.
 (() => {
-  const { course, source, steps } = JSON.parse(
+  const { course, source } = JSON.parse(
     document.getElementById("project").textContent,
   );
   const frame = document.querySelector("iframe"),
@@ -75,19 +75,13 @@
   }
   function load() {
     channel?.close();
+    channel = null;
     if (source) frame.srcdoc = source;
     else frame.src = "learnify-sandbox.html";
   }
-  const check = source && window.name === "check";
-  if (source && window.name.startsWith("state:")) {
-    try {
-      state = JSON.parse(window.name.slice(6));
-    } catch {}
-  }
   addEventListener("message", (e) => {
-    if (source && e.source === parent && e.data?.select !== undefined)
-      channel?.postMessage({ select: e.data.select });
     if (
+      channel ||
       e.source !== frame.contentWindow ||
       e.origin !== "null" ||
       e.data !== "learnify-course-ready"
@@ -96,24 +90,25 @@
     const port = new MessageChannel();
     channel = port.port1;
     channel.onmessage = ({ data }) => {
-      if (source) parent.postMessage(data, "*");
-      if (data.type === "error" && !source)
-        fail("课件运行失败，请联系课程管理员");
-      if (data.type === "state" && !check && !review && !state.done) {
-        state = data.value;
-        save();
+      if (data?.type === "error") {
+        fail("课件运行失败，请重新生成或联系课程管理员");
+        return;
       }
+      if (data?.type !== "state" || review || state.done || ended) return;
+      const v = data.value;
+      if (!Number.isFinite(v?.progress) || !Number.isFinite(v?.score)) return;
+      state = {
+        data: v.data,
+        progress: v.done === true ? 1 : Math.max(0, Math.min(1, v.progress)),
+        location: String(v.location || "").slice(0, 200),
+        score: Math.max(0, Math.min(100, v.score)),
+        done: v.done === true,
+      };
+      save();
     };
-    frame.contentWindow.postMessage(
-      {
-        course,
-        initial: state,
-        steps: check ? steps : null,
-        inspect: !!source,
-      },
-      "*",
-      [port.port2],
-    );
+    frame.contentWindow.postMessage({ course, initial: state }, "*", [
+      port.port2,
+    ]);
   });
   retry.querySelector("button").onclick = () => {
     state = {};

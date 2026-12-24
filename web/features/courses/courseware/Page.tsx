@@ -11,7 +11,6 @@ import {
   type ScormPackage,
 } from "../api"
 import { CourseEditor } from "../CourseEditor"
-import { makeCover } from "./cover"
 import { Workbench } from "./Workbench"
 
 function Workspace() {
@@ -21,7 +20,6 @@ function Workspace() {
     pkg: ScormPackage
     summary: string
     graded: boolean
-    cover?: File
   }>()
   if (options.error)
     return <ReadError error={options.error} retry={options.reload} />
@@ -34,12 +32,11 @@ function Workspace() {
   return (
     <>
       <Workbench
-        apply={async (pkg, graded, content) =>
+        apply={(pkg, graded, subtitle) =>
           set({
             pkg,
             graded,
-            summary: Array.from(content.subtitle).slice(0, 200).join(""),
-            cover: await makeCover(content),
+            summary: Array.from(subtitle).slice(0, 200).join(""),
           })
         }
       />

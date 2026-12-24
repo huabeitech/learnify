@@ -11,17 +11,16 @@ import (
 	cw "learnify/shared/courseware"
 )
 
-func TestSceneArchive(t *testing.T) {
+func TestWebArchive(t *testing.T) {
 	const end = "</script><script>unexpected()</script>"
 	c := cw.Content{
 		Version: cw.Version,
 		Title:   "A & B",
-		Minutes: 5,
-		Passing: 80,
-		Theme:   "ocean",
-		Scenes: []cw.Scene{
-			{ID: "s1", Title: end, Goal: "理解", Blocks: []cw.Block{{ID: "b1", Text: end}}},
-		},
+		HTML:    `<button data-action="done">完成</button>`,
+		CSS:     "button{border-radius:8px}",
+		JS:      `document.querySelector('button').onclick=()=>lesson.finish(100)`,
+		Steps:   []string{"done"}, Passing: 80,
+		Subtitle: end,
 	}
 	preview, err := cw.Preview(c)
 	if err != nil || strings.Contains(preview, end) ||

@@ -11,7 +11,6 @@ import (
 	"learnify/server/internal/pkg/httpx"
 	tr "learnify/server/internal/services/training"
 	"learnify/shared/agentapi"
-	cw "learnify/shared/courseware"
 
 	"github.com/gin-gonic/gin"
 )
@@ -54,7 +53,23 @@ func GenerateCourseware(c *gin.Context) error {
 	if e != nil {
 		return e
 	}
-	id, e := newTrainingService(c).StartCourseware(c.PostForm("prompt"), files, c.PostForm("key"))
+	var restart uint64
+	var keep []uint64
+	if v := c.PostForm("restart"); v != "" {
+		if restart, e = strconv.ParseUint(v, 10, 64); e != nil || restart == 0 {
+			return httpx.NewError(httpx.CodeInvalidParam, "课件编号无效")
+		}
+		for _, raw := range c.PostFormArray("keep") {
+			id, e := strconv.ParseUint(raw, 10, 64)
+			if e != nil || len(keep) >= 5 {
+				return httpx.NewError(httpx.CodeInvalidParam, "资料编号无效")
+			}
+			keep = append(keep, id)
+		}
+	}
+	id, e := newTrainingService(
+		c,
+	).StartCourseware(restart, keep, c.PostForm("prompt"), files, c.PostForm("key"))
 	if e != nil {
 		return e
 	}
@@ -68,13 +83,14 @@ func Courseware(c *gin.Context) error {
 	}
 	s := newTrainingService(c)
 	var in struct {
-		Revision    int        `json:"revision"`
-		Restore     int        `json:"restore"`
-		Content     cw.Content `json:"content"`
-		Focus       string     `json:"focus"`
-		Name        string     `json:"name"`
-		Instruction string     `json:"instruction"`
-		Key         string     `json:"key"`
+		Ask         bool   `json:"ask"`
+		ProposalID  uint64 `json:"proposalId"`
+		Decision    string `json:"decision"`
+		Revision    int    `json:"revision"`
+		Restore     int    `json:"restore"`
+		Name        string `json:"name"`
+		Instruction string `json:"instruction"`
+		Key         string `json:"key"`
 	}
 	op := path.Base(c.FullPath())
 	var result any
@@ -102,17 +118,27 @@ func Courseware(c *gin.Context) error {
 		}
 		switch op {
 		case "preview":
-			result, e = s.PreviewCourseware(id, in.Content)
-		case "snapshot":
-			result, e = s.Snapshot(id, in.Revision)
+			result, e = s.PreviewCourseware(id, in.Revision, in.ProposalID)
 		case "chat":
-			e = s.ChatCourseware(id, in.Revision, in.Focus, in.Instruction, in.Key, files)
+			e = s.ChatCourseware(
+				id,
+				in.Revision,
+				in.Instruction,
+				in.Key,
+				in.Ask,
+				files,
+			)
+		case "decision":
+			if in.Decision != "accept" && in.Decision != "discard" {
+				return httpx.NewError(httpx.CodeInvalidParam, "请选择采用或放弃修改")
+			}
+			e = s.DecideCourseware(id, in.Revision, in.ProposalID, in.Decision == "accept")
 		case "rename":
 			e = s.RenameCourseware(id, in.Name)
 		case "package":
 			result, e = s.PackCourseware(id, in.Revision)
 		case ":id":
-			e = s.SaveCourseware(id, in.Revision, in.Content, in.Restore)
+			e = s.RestoreCourseware(id, in.Revision, in.Restore)
 		}
 	}
 	if e != nil {
