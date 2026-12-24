@@ -27,6 +27,7 @@ var Models = []any{
 	&CourseChapter{}, &CourseEnrollment{}, &CourseChapterProgress{}, &CourseReadingPosition{},
 	&AIWorker{}, &AITask{}, &AITaskRun{}, &AITaskOperation{}, &AITaskEvent{}, &AIWorkspace{}, &AIWorkspaceFile{}, &AIWorkspaceState{}, &QuestionAsset{},
 	&PaperImport{}, &PaperImportSource{}, &PaperImportItem{},
+	&QuestionGeneration{}, &QuestionGenerationItem{}, &QuestionGenerationTurn{},
 	&ImportTask{}, &ImportTaskItem{},
 	&Question{},
 	&KnowledgePoint{},

@@ -1,4 +1,5 @@
 "use client"
+import { StudioButton } from "./studio/Studio"
 
 import { MessageDialog } from "@/components/dialog"
 import { useWorkbenchAction } from "@/hooks/use-workbench-action"
@@ -149,7 +150,8 @@ export function Questions() {
               />
             </div>
           </div>
-          <div className="ml-auto flex gap-2">
+          <div className="ml-auto flex flex-wrap gap-2">
+            <StudioButton reload={list.reload} />
             <Button variant="outline" onClick={() => setImporting(true)}>
               批量导入
             </Button>
