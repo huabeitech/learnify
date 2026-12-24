@@ -45,11 +45,9 @@
 
 在主站的 `/admin/login` 使用初始化的平台管理员邮箱和密码登录。进入「组织管理 → 创建组织」，填写组织信息以及首位管理员账号。初始密码只在本次操作中展示，请通过可信渠道交付。组织管理员在 `/login` 登录，修改初始密码后重新进入 `/dashboard`。平台与组织登录状态独立，可在同一个浏览器中同时使用。
 
-生产环境使用 HTTPS。反向代理保持原始 Host，把 `/admin` 和 `/admin/*`（包括 `/admin/api/*`）交给 Web，禁止公网访问原始平台 API 和内部接口。可按管理网络同时限制平台页面和接口。Web 只转发允许的平台路由，使用独立 HttpOnly Cookie。示例见 [Caddy 配置](../deploy/docker/Caddyfile.example)。本地开发可通过 `http://localhost:3000/admin/login` 访问。
+生产环境使用 HTTPS。反向代理保持原始 Host，把 `/admin` 和 `/admin/*`（包括 `/admin/api/*`）交给 Web，禁止公网访问原始平台 API 和内部接口。可按管理网络同时限制平台页面和接口。Web 只转发允许的平台路由，使用独立 HttpOnly Cookie。示例见 [Caddy 配置](docker/Caddyfile.example)。本地开发可通过 `http://localhost:3000/admin/login` 访问。
 
 升级时同步更新 Server 和 Web。系统新增平台操作日志、会话入口和首次改密标记。旧会话没有入口信息，升级后须重新登录。历史账号不会自动触发改密。新组织的管理员和重置密码的组织用户需要修改密码后才能使用业务接口。停用组织会撤销组织入口会话，重新启用不会恢复旧会话。
-
-![组织管理](images/platform-organizations.png)
 
 也可以在受信网络内通过 Server API 创建组织。下面的脚本在本机调用默认端口，创建一个组织及其首位管理员。先确保是目标实例，账号邮箱互不重复，密码至少 8 位并包含字母和数字。脚本需要 Python 3，密码在终端交互输入。
 
@@ -86,7 +84,7 @@ PYTHON
 
 ### 使用预构建镜像
 
-三个镜像都支持 Linux AMD64 和 ARM64。使用 [Compose 示例](../deploy/docker/compose.yaml)部署时，Server 和 Web 共用 `LEARNIFY_VERSION`，也可用 `SERVER_IMAGE` 和 `WEB_IMAGE` 指定完整地址或固定摘要。可选的 Agent 通过 `AGENT_IMAGE` 单独选版。线上部署应固定经验证的版本或摘要，升级前备份数据库和附件。
+三个镜像都支持 Linux AMD64 和 ARM64。使用 [Compose 示例](docker/compose.yaml)部署时，Server 和 Web 共用 `LEARNIFY_VERSION`，也可用 `SERVER_IMAGE` 和 `WEB_IMAGE` 指定完整地址或固定摘要。可选的 Agent 通过 `AGENT_IMAGE` 单独选版。线上部署应固定经验证的版本或摘要，升级前备份数据库和附件。
 
 | 镜像 | 用途 |
 | --- | --- |
@@ -94,7 +92,7 @@ PYTHON
 | `ghcr.io/huabeitech/learnify-web` | Next.js 服务，默认监听宿主机回环地址 3000 端口 |
 | `ghcr.io/huabeitech/learnify-agent` | 可选的文档转换和 AI 任务执行器，无需入站端口 |
 
-Server 和 Web 的 [Images 工作流](https://github.com/huabeitech/learnify/actions/workflows/images.yml)会在 `main` 更新后发布 `edge` 和 `sha-<12 位提交号>`。仅修改 Markdown、`docs/`、部署 YAML 或演示启动脚本时跳过发布。PR 只验证。手动运行时可选择 server、web 或 all，默认只验证，在 `main` 勾选 publish 才会推送。单独验证 Web 时也会构建测试所需的 Server。Agent 由独立工作流发布，版本和提交号与主仓库分开。
+Server 和 Web 的 [Images 工作流](https://github.com/huabeitech/learnify/actions/workflows/images.yml)会在 `main` 更新后发布 `edge` 和 `sha-<12 位提交号>`。仅修改 Markdown、`.github/images/`、部署 YAML 或演示启动脚本时跳过发布。PR 只验证。手动运行时可选择 server、web 或 all，默认只验证，在 `main` 勾选 publish 才会推送。单独验证 Web 时也会构建测试所需的 Server。Agent 由独立工作流发布，版本和提交号与主仓库分开。
 
 维护者推送形如 `v1.2.3` 的版本标签后，工作流发布 `1.2.3` 并按版本顺序维护 `1.2`、`1` 和 `latest`。预发布版本如 `v1.2.3-rc.1` 不更新稳定别名。已发布的精确版本不可覆盖。构建过程中产生的 `build-<运行编号>-<架构>` 是单架构中间标签。自动化仅发布镜像，不更新任何已部署环境。
 
@@ -102,7 +100,7 @@ Server 和 Web 的 [Images 工作流](https://github.com/huabeitech/learnify/act
 
 官方 Agent 是可选的闭源服务。镜像可从 GHCR 匿名拉取，允许免费自部署和商用。不开启它也能管理题库、导入 Excel、开展练习和考试、阅读图文及 PDF。AI 试卷导入与课程 DOCX 转换需要运行 Agent。镜像使用许可见镜像内的 `/app/LICENSE.txt`。
 
-[部署示例](../deploy/docker/compose.yaml)使用 `ghcr.io/huabeitech/learnify-agent:sha-7df615ed51bf`。镜像包含 Linux AMD64 和 ARM64 两种架构。使用 `openssl rand -hex 32` 生成随机 `AGENT_TOKEN`，Server 和 Agent 必须配置相同的值。模型密钥仅注入 Agent。将下列配置填入部署环境文件，勿提交到仓库：
+[部署示例](docker/compose.yaml)使用 `ghcr.io/huabeitech/learnify-agent:sha-7df615ed51bf`。镜像包含 Linux AMD64 和 ARM64 两种架构。使用 `openssl rand -hex 32` 生成随机 `AGENT_TOKEN`，Server 和 Agent 必须配置相同的值。模型密钥仅注入 Agent。将下列配置填入部署环境文件，勿提交到仓库：
 
 ```dotenv
 AGENT_IMAGE=ghcr.io/huabeitech/learnify-agent:sha-7df615ed51bf
@@ -181,7 +179,7 @@ server {
 
 可选配置 Agent 的 `AI_IMAGE_ENDPOINT`（接口根地址，含版本路径）、`AI_IMAGE_MODEL` 和 `AI_IMAGE_API_KEY`。画图服务会收到画面描述和风格，需支持 `POST /images/generations`，在 `data[].b64_json` 返回 PNG 或 JPEG。无服务或缺图时按无图版式呈现，其余课件功能可正常使用。
 
-对话和版本按组织、创建人保存。模型可收到当前课件、资料文字、截图、文档插图页、引用、最近十轮对话和两种宽度下各页的截图。上传图片及图文资料需使用支持视觉输入的模型。资料按需保存在任务检查点，使用的图片嵌入课件包。请按组织数据要求选择模型和存储权限。详见[课件制作说明](AI生成课件.md)。
+对话和版本按组织、创建人保存。模型可收到当前课件、资料文字、截图、文档插图页、引用、最近十轮对话和两种宽度下各页的截图。上传图片及图文资料需使用支持视觉输入的模型。资料按需保存在任务检查点，使用的图片嵌入课件包。请按组织数据要求选择模型和存储权限。详见[课件制作说明](../GUIDE.md#ai-课件制作)。
 
 ### 试卷 AI 导入
 
@@ -217,9 +215,9 @@ Server 独占 PostgreSQL 与附件存储，负责授权、任务调度、用量�
 
 Compose 默认启动 Server 和 Web，跳过 Agent。即使未启用 Agent 也需生成随机的 `AGENT_TOKEN`，可省略模型配置。需要 Agent 时，在 Server 就绪后显式指定 `agent` 服务或启用 `--profile agent`。每个 Agent 可独立增减实例。停机时预留 30 秒，Agent 先停止领取，等待 10 秒后取消仍在执行的请求，尝试交还任务。异常退出由后续实例等租约过期后接管。已确认的进度和结果保存在 Server。请求超时后按相同操作标识重发，避免重复提交或重复计费。
 
-[Compose 示例](../deploy/docker/compose.yaml) 使用外部 PostgreSQL。部署环境文件中填写容器可访问的 `DB_DSN`、管理员、存储、`AGENT_TOKEN` 和模型配置。Compose 按服务注入变量，只有 Server 挂载附件卷。命令在仓库根目录执行。
+[Compose 示例](docker/compose.yaml) 使用外部 PostgreSQL。部署环境文件中填写容器可访问的 `DB_DSN`、管理员、存储、`AGENT_TOKEN` 和模型配置。Compose 按服务注入变量，只有 Server 挂载附件卷。命令在仓库根目录执行。
 
-如果 Docker 宿主机启用了 AppArmor（例如 Ubuntu 24.04），请先在宿主机执行 `sudo apparmor_parser -r deploy/docker/learnify-agent.apparmor`，为文档转换加载[专用规则](../deploy/docker/learnify-agent.apparmor)。随后在下方涉及 Agent 的每条命令中，紧跟 `-f deploy/docker/compose.yaml` 加上 `-f deploy/docker/compose.apparmor.yaml`。宿主机重启后需重新加载该规则，或将其安装到系统的 AppArmor 配置目录以便随系统加载。
+如果 Docker 宿主机启用了 AppArmor（例如 Ubuntu 24.04），请先在宿主机执行 `sudo apparmor_parser -r deploy/docker/learnify-agent.apparmor`，为文档转换加载[专用规则](docker/learnify-agent.apparmor)。随后在下方涉及 Agent 的每条命令中，紧跟 `-f deploy/docker/compose.yaml` 加上 `-f deploy/docker/compose.apparmor.yaml`。宿主机重启后需重新加载该规则，或将其安装到系统的 AppArmor 配置目录以便随系统加载。
 
 ```sh
 docker compose --env-file /path/to/deploy.env -f deploy/docker/compose.yaml up -d server web
@@ -229,7 +227,7 @@ docker compose --env-file /path/to/deploy.env -f deploy/docker/compose.yaml run 
 docker compose --env-file /path/to/deploy.env -f deploy/docker/compose.yaml up -d agent
 ```
 
-Agent 镜像随附转换工具、中文和数学字体。示例使用非 root 用户、只读根文件系统、独立 tmpfs 和专用 [seccomp 规则](../deploy/docker/agent-seccomp.json)，允许 Bubblewrap 在非特权用户命名空间内创建隔离挂载。宿主机仍须支持非特权用户命名空间。更换宿主架构、内核或基础镜像后复跑自检和实际样卷。不要用特权容器或取消隔离解决自检失败。
+Agent 镜像随附转换工具、中文和数学字体。示例使用非 root 用户、只读根文件系统、独立 tmpfs 和专用 [seccomp 规则](docker/agent-seccomp.json)，允许 Bubblewrap 在非特权用户命名空间内创建隔离挂载。宿主机仍须支持非特权用户命名空间。更换宿主架构、内核或基础镜像后复跑自检和实际样卷。不要用特权容器或取消隔离解决自检失败。
 
 #### 调度与排障
 
@@ -291,7 +289,7 @@ storage:
 - Web 使用 Next.js。运行时将 `LEARNIFY_API_ORIGIN` 设为 Web 进程可访问的 Go 服务源地址，默认 `http://127.0.0.1:8080`。执行 `task build:web` 构建，再用 `pnpm --dir web start` 启动。在构建时需要访问 Google Fonts。修改代理目标后重启 Web 容器或进程即可。
 - 独立部署示例包含 Server、Web 与可选的 Agent。请另行部署数据库、TLS 入口与备份。Next.js 会代理 `/api/v1/`，对外入口应限制 `/api/v1/admin/`，不要把内部 Agent 接口暴露给浏览器。上线前用独立环境验证权限、附件读写、备份恢复和升级流程。
 
-开发约定见[技术规范](技术规范.md)。
+开发约定见[技术规范](../DEVELOPMENT.md)。
 
 ## Go 代码格式化
 

@@ -1,6 +1,19 @@
-# Learnify 技术规范
+# Learnify 开发规范
 
-Learnify 使用 Go 开发。以下约定供项目初始化和后续开发使用，目录按实际功能逐步建立。
+## 平台职责划分
+
+| 入口 | 访问对象 | 职责 |
+| --- | --- | --- |
+| `/` | 公开访问 | 跳转至组织账号登录页 `/login`。 |
+| `/learn` | 已登录的组织学员 | 学习课程、完成练习和考试，查看个人学习记录与维护账户。 |
+| `/dashboard` | 拥有相应权限的组织管理人员 | 管理组织成员、权限、培训内容、考试和统计。 |
+| `/admin` | 平台管理人员 | 管理组织与平台级数据，使用独立的平台管理员身份。服务端入口为 `/api/v1/admin`。 |
+
+[官网](https://learnify.huabei.pro/) 由 learnify-website 独立部署。学员端和组织管理端由同一个 Next.js 应用提供。学员端和组织管理端共用组织账号体系，服务端按接口校验组织身份和管理权限。平台管理员通过 `/admin/login` 使用邮箱登录，Web 通过 `/admin/api/` 调用平台服务。平台运营入口保持独立，并从官网导航中省略。
+
+匿名用户访问学员页面或组织管理页面时，统一进入 `/login`。登录成功后返回本应用内原本要访问的页面。普通学员访问管理工作台时收到权限提示并返回学员端。
+
+原先位于根目录下的 `/courses`、`/practice`、`/exams`、`/user` 及其子路由跳转到 `/learn` 下的对应地址，保留查询参数。组织业务 API 继续使用 `/api/v1/org`。
 
 ## 领域术语
 
@@ -97,13 +110,13 @@ Handler 解析参数后调用 service，涉及关联数据或展示字段时交�
 
 ## Web 客户端
 
-界面设计、组件选型和设计稿评审遵循[DESIGN.md](../DESIGN.md)。当前 `web/` 的管理页面按下面的 Next.js 约定开发。
+界面设计、组件选型和设计稿评审遵循[DESIGN.md](DESIGN.md)。当前 `web/` 的管理页面按下面的 Next.js 约定开发。
 
 ### 当前 Next.js 管理页面
 
 - `web/app/` 定义路由，`/dashboard` 是当前组织管理工作区，登录入口为 `/login`。使用 React、TypeScript、Tailwind CSS 和本地 shadcn/Base UI 组件。需要状态、事件或浏览器 API 的组件声明 `"use client"`。
 - 业务表单、权限判断和资源操作放在 `web/features/<功能>/`。跨页面组件放在 `web/components/`，通用 Hook 放在 `web/hooks/`。页面通过 `web/api/client.ts` 的 `request` 调用组织接口，请求层负责认证、会话失效和响应解包。
-- 新建常规分页表格优先使用 [DataGrid](../web/components/data-grid/data-grid.tsx)，配置稳定的行键和列，通过 `filters`、`actions` 提供筛选和操作。既有列表可继续使用 [DashboardListPage](../web/components/dashboard/list/dashboard-list-page.tsx)，其中 `renderContent` 支持自定义内容。自定义布局可直接使用 [useDashboardPagedList](../web/hooks/use-dashboard-paged-list.ts) 和 [ListPagination](../web/components/list-pagination.tsx)。公共组件通过参数接受业务文案和回调。
+- 新建常规分页表格优先使用 [DataGrid](web/components/data-grid/data-grid.tsx)，配置稳定的行键和列，通过 `filters`、`actions` 提供筛选和操作。既有列表可继续使用 [DashboardListPage](web/components/dashboard/list/dashboard-list-page.tsx)，其中 `renderContent` 支持自定义内容。自定义布局可直接使用 [useDashboardPagedList](web/hooks/use-dashboard-paged-list.ts) 和 [ListPagination](web/components/list-pagination.tsx)。公共组件通过参数接受业务文案和回调。
 - 点击搜索才生效的表单区分输入值和已提交条件。刷新保留当前条件，搜索和每页条数变化回到首页。加载失败在列表位置提供重试，空态区分没有记录和没有匹配结果。
 - 需要搜索的选择框复用 OptionCombobox。编辑、详情和选择器等业务弹窗复用 ProjectDialog，长正文在弹窗内滚动。提交期间防止重复操作，服务端确认成功后关闭，失败时保留输入。删除或移出操作的确认文案写明对象及后果。
 - 修改公共组件后运行 `pnpm typecheck` 和 `pnpm lint`。在实际页面或测试页面验证桌面和窄屏布局、键盘操作和焦点。涉及数据的改动覆盖加载、有数据、无匹配、失败重试和成功刷新。
@@ -114,7 +127,7 @@ Handler 解析参数后调用 service，涉及关联数据或展示字段时交�
 
 ### 消息对话框
 
-- 学员端和组织管理端统一从 [@/components/dialog](../web/components/dialog/index.ts) 导入。需要用户阅读的提示用 `await dialog.alert("提示正文")`。普通成功反馈用 Toast，页面内错误用 Alert。
+- 学员端和组织管理端统一从 [@/components/dialog](web/components/dialog/index.ts) 导入。需要用户阅读的提示用 `await dialog.alert("提示正文")`。普通成功反馈用 Toast，页面内错误用 Alert。
 - 确认操作用 `await dialog.confirm({ title, content, confirmText })`，取消和 Escape 返回 `false`。正文必填，说明对象、后果或下一步。危险操作使用 `type: "danger"`。
 - 接口操作传入 `loadingText` 和异步 `onConfirm`。回调完成后关闭，抛错时保留对话框并显示可重试的错误。回调内不要吞掉错误或再次等待全局对话框。
 - 在业务弹窗内做二次确认，或需要倒计时、第三个操作、表单校验时，将 `MessageDialog` 按条件挂载在当前页面或父弹窗内，由调用方控制关闭。开考时在点击事件中预先打开窗口。刷新或关闭浏览器的离开提醒继续通过 `beforeunload` 处理。
@@ -137,14 +150,14 @@ Handler 解析参数后调用 service，涉及关联数据或展示字段时交�
 - 学员端门户共用 `web/features/portal/layout.tsx` 的 `PortalLayout`，与 `/dashboard` 工作区分开。学员首页、课程、练习和考试共用 `web/app/(workspace)/learn/(protected)/(learner-lists)/` 布局。入口集中维护在 `navigation.ts`，桌面左栏和窄屏抽屉复用 `PortalNavigation`。
 - 使用 **shadcn/ui + Tailwind CSS**，基础交互组件复用 `web/components/ui/`。新增组件沿用 `web/components.json` 的配置。图标使用 Lucide。
 - 页头高 56px，页头、主内容区和页脚统一使用 `container mx-auto px-3 md:px-4`。学习导航在 1280px 起占左栏 220px，栏间距 10px，更窄时使用左侧 Sheet。课程范围、分类、搜索保留在主内容区，记录页复用原有地址和查询参数。
-- 学员端、Dashboard 和 Admin 的配色与默认圆角集中在 `web/app/theme.css`。两个管理端共用[管理端工作区](../DESIGN.md#管理端工作区)样式。学员端沿用 bbs-go 蓝色主色和淡色渐变，圆角上限为 `rounded-md`（8px）。门户布局样式在 `web/features/portal/portal.css`，学习导航默认透明、悬停弱灰，通过 `aria-current` 标识当前页并应用 `nav-selected-bg` 浅蓝背景和 `nav-selected-text` 蓝色文字。各端复用 `AccountThemeMenu` 和根级 ThemeProvider，共享 `learnify-theme` 偏好，页面和浮层支持浅色、深色和跟随系统。
+- 学员端、Dashboard 和 Admin 的配色与默认圆角集中在 `web/app/theme.css`。两个管理端共用[管理端工作区](DESIGN.md#管理端工作区)样式。学员端沿用 bbs-go 蓝色主色和淡色渐变，圆角上限为 `rounded-md`（8px）。门户布局样式在 `web/features/portal/portal.css`，学习导航默认透明、悬停弱灰，通过 `aria-current` 标识当前页并应用 `nav-selected-bg` 浅蓝背景和 `nav-selected-text` 蓝色文字。各端复用 `AccountThemeMenu` 和根级 ThemeProvider，共享 `learnify-theme` 偏好，页面和浮层支持浅色、深色和跟随系统。
 - 只初始化框架的页面留空，避免示例数据、说明性占位文字和空侧栏。登录入口复用 `/login?redirect=...`，保留来源路径、查询参数和锚点；成功后只回跳到站内已允许的页面。未指定回跳地址或地址无效时，有后台权限的用户进入 `/dashboard`，其余用户进入 `/learn`。已登录用户访问登录页遵循相同规则。前台与 dashboard 共用根布局的 `AccountProvider`、同一 access token 和 `/auth/me` 用户资料。登录、退出和跨标签页的 token 变更同步更新用户状态；资料更新沿用 `profileUpdatedEvent`。业务根路径 `/` 跳转到 `/login`，学员端和 dashboard 要求登录。前台账户菜单显示头像、姓名，个人中心进入学员端 `/learn/user` 独立首页（dashboard 仍使用 `/dashboard/profile`）；退出成功后受保护页面回到带来源的登录页。
 
 ### 管理端考试记录
 
 - `/dashboard/exams/records` 使用共享 DataGrid，每次开考一行，按开考时间和记录 ID 倒序分页。本组织具有 `exam:results` 或 `exam:grade` 权限的人员可查看列表和答卷详情。暂存评分及完成阅卷需要 `exam:grade` 权限，服务端用阅卷修订号检查并发修改。支持学员姓名或账号、考试名称、作答状态、待阅卷、通过结果和开考日期范围组合查询，姓名和部门取发布名单快照。
 - 开考日期按浏览器本地日期选取，接口 `GET /api/v1/org/training/exam-records` 接收带时区的 `from`（包含）和 `until`（不包含）。作答中的记录展示已保存进度，已交卷记录可逐题查看答案与得分。
-- [正式考试防作弊](考试防作弊.md)支持按作答编号、交卷方式和复核状态筛选。切屏明细与窗口接管历史仅在交卷后对 `exam:results` 开放。复核意见另需 `exam:integrity`，使用独立修订号防止重复提交，禁止自审。应考名单内的人员在整场截止前不能从管理端查看答卷内容、阅卷或复核。
+- [正式考试防作弊](GUIDE.md#正式考试防作弊)支持按作答编号、交卷方式和复核状态筛选。切屏明细与窗口接管历史仅在交卷后对 `exam:results` 开放。复核意见另需 `exam:integrity`，使用独立修订号防止重复提交，禁止自审。应考名单内的人员在整场截止前不能从管理端查看答卷内容、阅卷或复核。
 - 原始离开与接管记录在整场截止 90 天后分批清理，待复核和需跟进的答卷延后至完成。保留汇总、交卷方式和复核意见。复核不影响评分、最高分和可用考次。
 
 ### 学员端考试
@@ -171,6 +184,13 @@ Handler 解析参数后调用 service，涉及关联数据或展示字段时交�
 - 账号设置提供当前密码、新密码与确认密码，通过 `PUT /auth/password` 提交。密码规则复用共享校验；成功后清除共享会话，重新登录后返回当前账号设置页。
 - 表单复用 React Hook Form / Zod 的 `ValidatedForm` 与 `ValidatedField`，保存失败保留输入，提交期间防止重复操作。头像或资料更新后发送 `profileUpdatedEvent`，刷新前台和 dashboard 的共享资料。操作结果通过 Toast 提示。
 
+### 学员端与管理后台切换
+
+- 两端用户下拉菜单通过 `target="_blank"` 在新标签页打开目标端：学员端按权限显示“进入管理后台”（`/dashboard`），后台提供“返回学员端”（`/learn`）。两端共用登录状态与主题偏好。
+- `canAccessDashboard` 复用 `dashboardPages` 的权限配置：组织管理员或有任一后台业务页面权限的用户可以进入。入口显示、菜单过滤与直接 URL 访问使用同源权限规则，不另建权限清单。
+- DashboardAccountProvider 等待用户资料加载成功后才挂载业务页面。未登录回登录页并保留来源；无后台权限回学员端并提示；有后台权限但无当前页权限回后台首页并提示。资料读取失败显示重试，不当作无权限。具体管理接口继续由服务端独立鉴权。
+- 双向入口使用链接并设置 `rel="noopener noreferrer"`；当前页面及未保存的编辑保持原样，不触发离开确认。
+
 ## 格式化与生成命令
 
 修改 Go 文件后运行 `task fmt:go`。Go 源码使用制表符缩进，先用 `golines` 按 100 列目标行宽换行，再用 `gofmt` 和 `goimports` 统一格式和导入。生成文件由生成器维护，格式化和检查都会跳过。
@@ -183,10 +203,3 @@ Handler 解析参数后调用 service，涉及关联数据或展示字段时交�
 | `task gen:enums` | 将 Go 枚举和权限目录同步到前端 |
 | `task fmt:web` | 使用 Prettier 格式化 Web 源码 |
 | `task check:web` | 检查 Web 类型、ESLint 规则和格式 |
-
-### 学员端与管理后台切换
-
-- 两端用户下拉菜单通过 `target="_blank"` 在新标签页打开目标端：学员端按权限显示“进入管理后台”（`/dashboard`），后台提供“返回学员端”（`/learn`）。两端共用登录状态与主题偏好。
-- `canAccessDashboard` 复用 `dashboardPages` 的权限配置：组织管理员或有任一后台业务页面权限的用户可以进入。入口显示、菜单过滤与直接 URL 访问使用同源权限规则，不另建权限清单。
-- DashboardAccountProvider 等待用户资料加载成功后才挂载业务页面。未登录回登录页并保留来源；无后台权限回学员端并提示；有后台权限但无当前页权限回后台首页并提示。资料读取失败显示重试，不当作无权限。具体管理接口继续由服务端独立鉴权。
-- 双向入口使用链接并设置 `rel="noopener noreferrer"`；当前页面及未保存的编辑保持原样，不触发离开确认。

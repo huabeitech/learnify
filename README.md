@@ -10,15 +10,15 @@
   <p>
     <a href="#本机体验">本机体验</a> ·
     <a href="#产品截图">产品截图</a> ·
-    <a href="docs/deployment.md">开发与部署</a> ·
-    <a href="docs/services.md">商业服务</a> ·
+    <a href="deploy/README.md">开发与部署</a> ·
+    <a href="#商业服务">商业服务</a> ·
     <a href="https://github.com/huabeitech/learnify/issues/new?template=service.yml">咨询私有部署与定制</a>
   </p>
 </div>
 
 培训负责人可以把入职手册做成分章课程，用现有题库发布练习，再组织限时考试、阅卷和查成绩。学员用同一个账号读课件、做题、查记录。课程、题库和学员数据可以保存在自己的服务器上。
 
-![组织管理工作台展示近期练习、参与进度、课程和常用操作](docs/images/admin.png)
+![组织管理工作台展示近期练习、参与进度、课程和常用操作](.github/images/admin.png)
 
 ## 本机体验
 
@@ -47,7 +47,9 @@ sh deploy/demo/start.sh
 | 制度考核 | 限时作答、继续未完成的考试、查成绩 | 组卷、指定人员、发布考试、人工阅卷 |
 | 多组织培训 | 查看本人的课程与任务 | 按组织管理人员、部门、角色和权限 |
 
-**有现成试卷？** 可以直接批量导入 Excel 题库。Word、PDF 试卷的 AI 导入和课程 DOCX 转 PDF 依赖可选的闭源 Agent。官方 Agent 镜像可以匿名下载，普通部署可直接使用 PDF 课件。AI 导入会向所选模型服务发送原文或页面图片，请先确认资料允许发送。[查看 Agent 配置](docs/deployment.md#agent-配置)
+**有现成试卷？** 可以直接批量导入 Excel 题库。Word、PDF 试卷的 AI 导入和课程 DOCX 转 PDF 依赖可选的闭源 Agent。官方 Agent 镜像可以匿名下载，普通部署可直接使用 PDF 课件。AI 导入会向所选模型服务发送原文或页面图片，请先确认资料允许发送。[查看 Agent 配置](deploy/README.md#agent-配置)
+
+查看使用指南中的 [AI 课件制作](GUIDE.md#ai-课件制作)、[考试自动批卷](GUIDE.md#考试自动批卷)和[正式考试防作弊](GUIDE.md#正式考试防作弊)。
 
 ## 产品截图
 
@@ -55,21 +57,43 @@ sh deploy/demo/start.sh
 
 | 学员首页 | 课程阅读 |
 | --- | --- |
-| [![学员首页展示待练习和开放课程](docs/images/learner.png)](docs/images/learner.png) | [![课程阅读页展示章节、正文和本章目录](docs/images/reader.png)](docs/images/reader.png) |
+| [![学员首页展示待练习和开放课程](.github/images/learner.png)](.github/images/learner.png) | [![课程阅读页展示章节、正文和本章目录](.github/images/reader.png)](.github/images/reader.png) |
 
 <details>
 <summary>查看管理端题库</summary>
 
-![题库中的选项和标准答案](docs/images/questions.png)
+![题库中的选项和标准答案](.github/images/questions.png)
 
 </details>
 
-## 自行部署与商业服务
+## 自行部署
 
 [Server](https://github.com/orgs/huabeitech/packages/container/package/learnify-server)、[Web](https://github.com/orgs/huabeitech/packages/container/package/learnify-web) 和可选的 [Agent](https://github.com/orgs/huabeitech/packages/container/package/learnify-agent) 均提供 Linux AMD64 和 ARM64 镜像。部署时推荐使用 [Compose 示例](deploy/docker/compose.yaml)中经过验证的版本。
 
-- **自行部署**　Go + PostgreSQL 提供业务服务，Next.js 提供学员端和管理后台，访问根路径 `/` 自动跳转至登录页 `/login`。附件可使用本地目录或阿里云 OSS。[开发与部署指南](docs/deployment.md)介绍了如何创建首个组织、配置存储和执行 Agent 自检。
-- **需要协助**　可咨询内网部署、数据迁移、定制开发和持续维护。[了解服务范围](docs/services.md) · [提交公开咨询](https://github.com/huabeitech/learnify/issues/new?template=service.yml)。请只描述大致需求，勿上传内部资料或个人联系方式。
+Go + PostgreSQL 提供业务服务，Next.js 提供学员端和管理后台，访问根路径 `/` 自动跳转至登录页 `/login`。附件可使用本地目录或阿里云 OSS。[开发与部署指南](deploy/README.md)介绍了如何创建首个组织、配置存储和执行 Agent 自检。
+
+## 商业服务
+
+可以先在[本机试用](#本机体验)，再决定哪些工作由自己的团队完成，哪些需要协助。自行部署无需购买服务。
+
+| 你遇到的问题 | 可以一起评估的工作 | 验收示例 |
+| --- | --- | --- |
+| 培训资料要留在组织内网 | 环境评估、安装、存储配置、备份恢复、管理员培训 | 在目标网络里发布一门课，用测试账号学习，并完成一次恢复演练 |
+| 旧系统有大量试题和人员 | 字段映射、小批量试导、异常清单、正式迁移和数量核对 | 核对导入前后的题数、选项、答案和异常记录 |
+| 自有账号体系、流程或报表需要对接 | 梳理接口、权限和异常流程，按确认的范围开发 | 用约定角色完成登录、授权、学习和报表核对 |
+| 缺少长期运维人手 | 升级评估、故障排查、巡检和技术支持 | 确认支持时段、响应方式、升级和回退步骤 |
+
+以上是可洽谈的服务范围。费用、交付时间、支持时段与验收标准由双方按项目约定。购买部署或开发服务不会自动改变开源许可。
+
+### 如何咨询
+
+[新建商业咨询 Issue](https://github.com/huabeitech/learnify/issues/new?template=service.yml)，说明业务场景、人数区间和最希望解决的问题。例如：
+
+> 我们计划给约 300 名员工做入职培训。已有一批 Excel 题目，需要部署到内网。希望先用一门课和一场考试做试点，想了解迁移前需要准备哪些材料。
+
+Issue 对所有人可见。请勿留下姓名、电话、邮箱、微信号、组织全名、内网地址、账号、原始试卷、日志或合同。后续通过 GitHub 通知跟进，涉及保密信息时先约定私下沟通方式。
+
+发现可复现的产品问题？请使用[问题反馈](https://github.com/huabeitech/learnify/issues/new?template=bug.yml)。安全问题请看[安全策略](SECURITY.md)。
 
 ## 参与项目
 
