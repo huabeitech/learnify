@@ -113,7 +113,7 @@ export function PaperImport() {
         </TabsContent>
         <TabsContent
           value="history"
-          className="min-h-0 overflow-auto p-3 md:p-5"
+          className="min-h-0 overflow-auto max-md:p-3 [&>.dashboard-list]:rounded-t-none! [&>.dashboard-list]:border-0!"
         >
           <ImportHistory open={open} active={!detail && !review} />
         </TabsContent>
