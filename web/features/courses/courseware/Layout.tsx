@@ -4,7 +4,7 @@ import { Button } from "@/components/ui/button"
 import { Sheet, SheetContent, SheetTitle } from "@/components/ui/sheet"
 import { cn } from "@/lib/utils"
 
-const defaults = { left: 224, middle: 381, hide: false }
+const defaults = { left: 204, middle: 340, hide: false }
 const storage = "learnify.studio.layout"
 const clamp = (n: number, low: number, high: number) =>
   Math.max(low, Math.min(high, n))

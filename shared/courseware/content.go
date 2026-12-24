@@ -10,18 +10,15 @@ import (
 	"learnify/shared/agentapi"
 )
 
-var Key = agentapi.Key{Kind: "courseware.generate", Version: 4}
+var Key = agentapi.Key{Kind: "courseware.generate", Version: 5}
 
 type Settings struct {
 	Title  string `json:"title"`
 	Prompt string `json:"prompt"`
-	Theme  string `json:"theme,omitempty"`
-	Images bool   `json:"images,omitempty"`
-	Strict bool   `json:"strict"`
 }
 
 func (s Settings) Validate() error {
-	if (s.Theme != "" && !Theme(s.Theme)) || !has(s.Title, 100) || !has(s.Prompt, 3000) {
+	if !has(s.Title, 100) || !has(s.Prompt, 3000) {
 		return errors.New("请检查标题和创作需求")
 	}
 	return nil

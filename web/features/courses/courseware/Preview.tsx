@@ -17,6 +17,7 @@ import { post, type Content, type Scene } from "./data"
 import { preparePackage } from "./data"
 import type { Draft, Apply } from "./Workbench"
 
+import { BlockEditor } from "./BlockEditor"
 import { ThemePicker } from "./ThemePicker"
 import { Input } from "@/components/ui/input"
 import { Textarea } from "@/components/ui/textarea"
@@ -290,7 +291,7 @@ export function Preview({
               {!locked &&
                 icon("选中元素修改", Scan, () => select(!selecting), selecting)}
               {!locked &&
-                icon("编辑任务与主题", PencilLine, () => {
+                icon("编辑课件", PencilLine, () => {
                   select(false)
                   edit(content)
                 })}
@@ -422,9 +423,8 @@ function EditScenes({
   return (
     <div className="grid h-[45%] min-h-32 shrink-0 grid-cols-1 gap-3 overflow-auto border-b p-3 text-sm">
       <ThemePicker
-        auto={false}
         value={content.theme}
-        onChange={(theme) => theme && edit({ ...content, theme })}
+        onChange={(theme) => edit({ ...content, theme })}
       />
       <label>
         课件名称
@@ -450,12 +450,12 @@ function EditScenes({
             variant={index === i ? "secondary" : "ghost"}
             onClick={() => setIndex(i)}
           >
-            任务 {i + 1}
+            第 {i + 1} 页
           </Button>
         ))}
       </div>
       <label>
-        任务标题
+        页面标题
         <Input
           value={scene.title}
           maxLength={80}
@@ -463,42 +463,21 @@ function EditScenes({
         />
       </label>
       <label>
-        情境说明
+        本页目标
         <Textarea
-          value={scene.intro}
+          value={scene.goal}
           maxLength={360}
-          onChange={(e) => update({ intro: e.target.value })}
+          onChange={(e) => update({ goal: e.target.value })}
         />
       </label>
-      {scene.items.map((t, i) => (
-        <div key={i} className="grid gap-2 rounded-md border p-2">
-          {(["label", "answer", "other", "detail"] as const).map((k) =>
-            t[k] === undefined ? null : (
-              <label key={k}>
-                {i + 1} ·{" "}
-                {
-                  {
-                    label: "内容",
-                    answer: "正确回应、目标或归类",
-                    other: "干扰项",
-                    detail: "反馈说明",
-                  }[k]
-                }
-                <Textarea
-                  value={t[k]}
-                  maxLength={k === "detail" ? 360 : 160}
-                  onChange={(e) =>
-                    update({
-                      items: scene.items.map((item, j) =>
-                        j === i ? { ...item, [k]: e.target.value } : item
-                      ),
-                    })
-                  }
-                />
-              </label>
-            )
-          )}
-        </div>
+      {scene.blocks.map((block, i) => (
+        <BlockEditor
+          key={block.id}
+          block={block}
+          change={(next) =>
+            update({ blocks: scene.blocks.map((b, j) => (j === i ? next : b)) })
+          }
+        />
       ))}
     </div>
   )

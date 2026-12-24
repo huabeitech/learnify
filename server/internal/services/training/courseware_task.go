@@ -31,14 +31,25 @@ type Material struct {
 }
 
 func (s *Service) StartCourseware(
-	settings cw.Settings,
+	prompt string,
 	files []Material,
 	key string,
 ) (uint64, error) {
+	prompt = strings.TrimSpace(prompt)
+	if prompt == "" && len(files) == 0 {
+		return 0, invalid("请描述课件需求或添加参考资料")
+	}
+	title := prompt
+	if title == "" {
+		title = files[0].Name
+		prompt = "根据上传资料制作培训课程"
+	}
+	runes := []rune(title)
+	settings := cw.Settings{Title: string(runes[:min(80, len(runes))]), Prompt: prompt}
 	if e := settings.Validate(); e != nil {
 		return 0, invalid(e.Error())
 	}
-	if len(files) > 5 || settings.Strict && len(files) == 0 {
+	if len(files) > 5 {
 		return 0, invalid("请提供最多五份参考资料")
 	}
 	in := cw.Input{Settings: settings}
@@ -215,9 +226,6 @@ func projectCourseware(db *gorm.DB, t *model.AITask, o aitask.Outcome) (time.Tim
 			prompt := in.Instruction
 			if prompt == "" {
 				prompt = in.Settings.Prompt
-				if prompt == "" {
-					prompt = in.Settings.Title
-				}
 			}
 			v, data := 0, ""
 			if !u.AnswerOnly {

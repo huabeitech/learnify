@@ -1,3 +1,4 @@
+import { cn } from "@/lib/utils"
 import { Prompt, Reference, Reply, CopyMessage } from "./Message"
 import { Pencil, RefreshCw, BookOpen, ChevronRight, Quote } from "lucide-react"
 import { useEffect, useLayoutEffect, useRef, useState } from "react"
@@ -12,24 +13,8 @@ import {
 import { Button } from "@/components/ui/button"
 import { request } from "@/api/client"
 import { base, busy, post, type Content, type RecordItem } from "./data"
-import { ThemePicker } from "./ThemePicker"
 import type { Draft } from "./Workbench"
 
-const ideas = [
-  [
-    "入职安全",
-    "制作新员工入职安全培训。先找办公室里的隐患，再识别可疑邮件、接待临时访客、完成离岗检查。",
-  ],
-  [
-    "客户沟通",
-    "新客服的售后沟通实训，用情境对话和对比辨析学习倾听，再按顺序处理工单。",
-  ],
-  [
-    "垃圾分类",
-    "以办公室垃圾分类为主题，设计分类投放、常见误区翻卡和物品配对练习。",
-  ],
-  ["参数实验", "用滑块模拟设置一场会议的时间预算，再对会议准备流程进行排序。"],
-]
 export function Conversation({
   id,
   record,
@@ -111,16 +96,7 @@ export function Conversation({
       }
       const body = new FormData()
       body.set("key", key)
-      body.set(
-        "settings",
-        JSON.stringify({
-          title: (prompt || files[0].name).slice(0, 80),
-          prompt: prompt || "根据上传资料制作培训课程",
-          strict: !!files.length && draft.strict,
-          theme: draft.theme,
-          images: draft.images ?? true,
-        })
-      )
+      body.set("prompt", prompt)
       files.forEach((f) => body.append("files", f))
       const r = await request<{ id: number }>(
         base,
@@ -167,18 +143,21 @@ export function Conversation({
           add(incoming)
         }}
         ref={editor}
-        className="field-sizing-content max-h-44 min-h-16 w-full resize-none bg-transparent p-1 text-base outline-none md:text-sm"
+        className={cn(
+          "field-sizing-content max-h-52 w-full resize-none bg-transparent p-1 text-base outline-none md:text-sm",
+          id ? "min-h-16" : "min-h-32"
+        )}
         aria-label="课件需求"
         placeholder={
           pending
             ? "可以先写下一个要求，完成后发送…"
             : id
               ? "描述修改，或粘贴图片、文件…"
-              : "想教什么、给谁学？可以描述一个想让学员动手完成的任务…"
+              : "描述你想制作的课件，或直接上传参考资料…"
         }
         value={input}
         onChange={(e) => change({ input: e.target.value })}
-        maxLength={id ? 1000 : 2000}
+        maxLength={id ? 1000 : 3000}
         onKeyDown={(e) => {
           if (
             e.key === "Enter" &&
@@ -192,41 +171,30 @@ export function Conversation({
         }}
       />
       <div className="flex items-center gap-2">
-        <>
-          <input
-            type="file"
-            accept=".png,.jpg,.jpeg,.docx,.pdf,.txt"
-            multiple
-            hidden
-            ref={upload}
-            onChange={(e) => {
-              add(Array.from(e.target.files ?? []))
-              e.target.value = ""
-            }}
-          />
-          <Button
-            variant="ghost"
-            size="sm"
-            onClick={() => upload.current?.click()}
-            title="可粘贴或选择 PNG、JPEG、PDF、DOCX、TXT"
-          >
-            <Paperclip />
-            添加资料
-          </Button>
-          {!id && !!files.length && (
-            <label className="flex items-center gap-1 text-xs">
-              <input
-                type="checkbox"
-                checked={!!draft.strict}
-                onChange={(e) => change({ strict: e.target.checked })}
-              />
-              仅依据资料
-            </label>
-          )}
-        </>
+        <input
+          type="file"
+          accept=".png,.jpg,.jpeg,.docx,.pdf,.txt"
+          multiple
+          hidden
+          ref={upload}
+          onChange={(e) => {
+            add(Array.from(e.target.files ?? []))
+            e.target.value = ""
+          }}
+        />
+        <Button
+          variant="ghost"
+          size="sm"
+          className="max-md:min-h-11"
+          onClick={() => upload.current?.click()}
+          title="可粘贴或选择 PNG、JPEG、PDF、DOCX、TXT"
+        >
+          <Paperclip />
+          添加资料
+        </Button>
         {pending ? (
           <Button
-            className="ml-auto rounded-sm"
+            className="ml-auto rounded-sm max-md:min-h-11 max-md:min-w-11"
             variant="secondary"
             onClick={() =>
               run(async () => {
@@ -240,13 +208,13 @@ export function Conversation({
           </Button>
         ) : (
           <Button
-            size="icon"
-            className="ml-auto rounded-sm"
+            size={id ? "icon" : "default"}
+            className="ml-auto rounded-sm max-md:min-h-11 max-md:min-w-11"
             disabled={blocked}
-            aria-label="发送"
+            aria-label={id ? "发送" : "生成课件"}
             onClick={submit}
           >
-            <ArrowUp />
+            {id ? <ArrowUp /> : "生成课件"}
           </Button>
         )}
       </div>
@@ -256,42 +224,8 @@ export function Conversation({
     return (
       <div className="flex flex-1 overflow-auto p-5">
         <div className="m-auto grid w-full max-w-xl min-w-0 gap-6">
-          <h2 className="text-center text-2xl font-semibold">
-            今天想做什么课件？
-          </h2>
-          <div className="grid gap-3">
-            {composer}
-            <ThemePicker
-              value={draft.theme}
-              onChange={(theme) => change({ theme })}
-            />
-            <label className="flex items-center gap-2 text-sm">
-              <input
-                type="checkbox"
-                checked={draft.images ?? true}
-                onChange={(e) => change({ images: e.target.checked })}
-              />
-              AI 生成插画
-              <span className="text-xs text-muted-foreground">
-                最多 3 张，失败时使用内置素材
-              </span>
-            </label>
-          </div>
-          <div className="flex flex-wrap justify-center gap-2">
-            {ideas.map(([name, text]) => (
-              <Button
-                key={name}
-                variant="outline"
-                className="rounded-sm"
-                onClick={() => {
-                  change({ input: text })
-                  editor.current?.focus()
-                }}
-              >
-                {name}
-              </Button>
-            ))}
-          </div>
+          <h2 className="text-center text-2xl font-semibold">创建 AI 课件</h2>
+          {composer}
         </div>
       </div>
     )

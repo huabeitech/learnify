@@ -3,11 +3,7 @@ package courseware
 import (
 	_ "embed"
 	"encoding/json"
-	"strings"
 )
-
-//go:embed office.svg
-var office string
 
 //go:embed sandbox.js
 var sandbox string
@@ -19,12 +15,7 @@ var host string
 var baseStyle string
 
 func sandboxDocument() string {
-	return document + `<meta http-equiv="Content-Security-Policy" content="default-src 'none'; base-uri 'none'; form-action 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data:"><style>` + baseStyle + `</style></head><body><div id="app"></div><script>` + strings.Replace(
-		sandbox,
-		"__OFFICE__",
-		office,
-		1,
-	) + "</script></body></html>"
+	return document + `<meta http-equiv="Content-Security-Policy" content="default-src 'none'; base-uri 'none'; form-action 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data:"><style>` + baseStyle + `</style></head><body><div id="app"></div><script>` + sandbox + "</script></body></html>"
 }
 
 func renderCourse(c Content, preview bool) string {

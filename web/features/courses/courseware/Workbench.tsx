@@ -36,9 +36,6 @@ export type Draft = {
   scroll?: number
   input: string
   files: File[]
-  strict?: boolean
-  images?: boolean
-  theme?: import("./data").Theme
   state?: string
   revision?: number
   selected?: string

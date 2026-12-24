@@ -54,11 +54,7 @@ func GenerateCourseware(c *gin.Context) error {
 	if e != nil {
 		return e
 	}
-	var settings cw.Settings
-	if json.Unmarshal([]byte(c.PostForm("settings")), &settings) != nil {
-		return httpx.NewError(httpx.CodeInvalidParam, "请检查生成参数")
-	}
-	id, e := newTrainingService(c).StartCourseware(settings, files, c.PostForm("key"))
+	id, e := newTrainingService(c).StartCourseware(c.PostForm("prompt"), files, c.PostForm("key"))
 	if e != nil {
 		return e
 	}

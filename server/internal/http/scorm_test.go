@@ -372,12 +372,7 @@ func sampleCourseware() cw.Content {
 		Passing: 80,
 		Theme:   "jade",
 		Scenes: []cw.Scene{
-			{
-				Kind:  "cards",
-				Title: "培训",
-				Intro: "导语",
-				Items: []cw.Item{{Label: "操作", Detail: "说明"}},
-			},
+			{ID: "s1", Title: "培训", Goal: "理解", Blocks: []cw.Block{{ID: "b1", Text: "培训"}}},
 		},
 	}
 }

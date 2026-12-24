@@ -20,14 +20,48 @@ export const themes = {
   night: ["夜幕", "#142039"],
 } as const
 export type Theme = keyof typeof themes
+export type Choice = {
+  speaker?: string
+  question: string
+  options: {
+    text: string
+    correct: boolean
+    response?: string
+    feedback: string
+    followUp?: Choice
+  }[]
+}
+type Point = { title: string; body: string }
+export type Block = {
+  id: string
+  text?: string
+  note?: string
+  steps?: Point[]
+  order?: Point[]
+  cards?: Point[]
+  table?: { headers: string[]; rows: string[][] }
+  range?: {
+    question: string
+    min: number
+    max: number
+    target: number
+    unit: string
+    feedback: string
+  }
+  choice?: Choice
+  match?: { term: string; meaning: string; feedback: string }[]
+}
 export type Scene = {
-  kind: string
+  id: string
   title: string
-  intro: string
-  art?: string
-  image?: string
-  drawing?: { path: string; color: string }[]
-  items: { label: string; detail: string; answer?: string; other?: string }[]
+  goal: string
+  visual?: {
+    source?: string
+    description: string
+    image?: string
+    markers?: { x: number; y: number; label: string; detail: string }[]
+  }
+  blocks: Block[]
 }
 export type Content = {
   verification?: {
