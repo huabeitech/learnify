@@ -24,6 +24,11 @@ import {
 } from "@/components/ui/dropdown-menu"
 import { dialog } from "@/components/dialog"
 import { ProjectDialog } from "@/components/project-dialog"
+import {
+  DashboardPage,
+  DashboardToolbar,
+  DashboardTableSummary,
+} from "@/components/dashboard-page"
 import { Pager, ReadError } from "@/components/dashboard/list/list-feedback"
 import { useDashboardPagedList } from "@/hooks/use-dashboard-paged-list"
 import { useIsMobile } from "@/hooks/use-mobile"
@@ -361,43 +366,49 @@ export function CourseAssignments() {
       },
     })
   }
-  return (
-    <div className="flex h-full min-h-0 flex-col gap-3 text-sm max-md:[&_button]:min-h-11">
-      <div
-        data-slot="dashboard-toolbar"
-        className="flex flex-wrap items-center gap-2"
-      >
-        <div className="relative w-full md:w-64">
-          <Search className="absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground" />
-          <Input
-            className="pl-9 max-md:h-11"
-            aria-label="搜索任务或课程"
-            type="search"
-            value={keyword}
-            onChange={(e) => setKeyword(e.target.value)}
-            placeholder="搜索任务或课程"
-          />
-        </div>
-        <CourseFilter
-          value={status}
-          onChange={setStatus}
-          label="任务状态"
-          options={statuses}
-          className="w-36"
+  const filters = (
+    <>
+      <div className="relative max-md:col-span-full md:w-64">
+        <Search className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground" />
+        <Input
+          className="pl-9 max-md:h-11"
+          aria-label="搜索任务或课程"
+          type="search"
+          value={keyword}
+          onChange={(e) => setKeyword(e.target.value)}
+          placeholder="搜索任务或课程"
         />
-        <Button
-          className="ml-auto"
-          onClick={() => setAction({ mode: "create" })}
-        >
-          <Plus />
-          指派学习
-        </Button>
       </div>
+      <CourseFilter
+        value={status}
+        onChange={setStatus}
+        label="任务状态"
+        options={statuses}
+        className="w-full md:w-36"
+      />
+    </>
+  )
+  const create = (
+    <Button onClick={() => setAction({ mode: "create" })}>
+      <Plus />
+      指派学习
+    </Button>
+  )
+  return (
+    <DashboardPage className="h-full min-h-0 text-sm max-md:gap-3 max-md:overflow-auto max-md:pt-3 max-md:[&_button]:min-h-11">
+      {mobile ? (
+        <div className="grid grid-cols-[minmax(0,1fr)_auto] gap-2 px-3">
+          {filters}
+          {create}
+        </div>
+      ) : (
+        <DashboardToolbar actions={create}>{filters}</DashboardToolbar>
+      )}
       {list.error ? (
         <ReadError error={list.error} retry={list.reload} />
       ) : (
         <>
-          <ul className="min-h-0 flex-1 divide-y overflow-auto border-y">
+          <ul className="@container min-h-40 flex-1 overflow-auto max-md:mx-3 max-md:space-y-3 md:min-h-0 md:divide-y">
             {!list.rows.length && (
               <li className="py-16 text-center text-muted-foreground">
                 {list.loading
@@ -413,12 +424,12 @@ export function CourseAssignments() {
               return (
                 <li
                   key={t.id}
-                  className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-4 gap-y-3 py-4 md:grid-cols-[minmax(0,1fr)_11rem_7.5rem] lg:grid-cols-[minmax(0,1fr)_12rem_12rem_7.5rem] lg:gap-x-6"
+                  className="grid grid-cols-1 items-center gap-x-4 gap-y-3 p-4 max-md:rounded-md max-md:border max-md:p-3 md:grid-cols-[minmax(0,1fr)_11rem_7.5rem] @4xl:grid-cols-[minmax(0,1fr)_12rem_12rem_7.5rem] @4xl:gap-x-6"
                 >
-                  <div className="min-w-0 space-y-1.5 max-md:col-span-full">
+                  <div className="min-w-0 space-y-1.5">
                     <div className="flex items-start gap-2">
                       <button
-                        className="min-w-0 cursor-pointer text-left font-semibold wrap-anywhere hover:text-primary max-md:my-[-0.5rem] md:text-base"
+                        className="min-w-0 cursor-pointer text-left text-base font-semibold wrap-anywhere hover:text-primary"
                         onClick={view}
                       >
                         {t.title}
@@ -436,7 +447,7 @@ export function CourseAssignments() {
                       {format(new Date(t.createdAt), "yyyy-MM-dd")} 指派
                     </p>
                   </div>
-                  <span className="flex items-center gap-1.5 text-xs text-muted-foreground max-lg:col-span-full max-lg:row-start-2">
+                  <span className="flex items-center gap-1.5 text-xs text-muted-foreground @max-4xl:col-span-full @max-4xl:row-start-2">
                     <CalendarDays className="size-3.5" />
                     {dueLabel(t.deadlineAt)}
                   </span>
@@ -452,6 +463,7 @@ export function CourseAssignments() {
                   <div className="flex items-center justify-end gap-1">
                     <Button
                       variant="outline"
+                      className="max-md:flex-1"
                       aria-label={"查看 " + t.title}
                       onClick={view}
                     >
@@ -506,7 +518,11 @@ export function CourseAssignments() {
               )
             })}
           </ul>
-          {!!list.total && <Pager paging={list} compact={mobile} />}
+          {!!list.total && (
+            <DashboardTableSummary>
+              <Pager paging={list} compact />
+            </DashboardTableSummary>
+          )}
         </>
       )}
       {action &&
@@ -520,6 +536,6 @@ export function CourseAssignments() {
             saved={list.reload}
           />
         ))}
-    </div>
+    </DashboardPage>
   )
 }
