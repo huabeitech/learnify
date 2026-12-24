@@ -1222,8 +1222,22 @@ func TestPlatformAuthenticationAndTenantManagement(t *testing.T) {
 		token := root.AccessToken
 		call("POST", path, "", body, 401, httpx.CodeUnauthorized)
 		call("POST", path, otherTenantLogin.AccessToken, body, 403, httpx.CodeForbidden)
-		call("PATCH", path+"/"+root.User.ID+"/status", token, `{"status":2}`, 400, httpx.CodeInvalidParam)
-		call("POST", path+"/"+root.User.ID+"/reset-password", token, body, 400, httpx.CodeInvalidParam)
+		call(
+			"PATCH",
+			path+"/"+root.User.ID+"/status",
+			token,
+			`{"status":2}`,
+			400,
+			httpx.CodeInvalidParam,
+		)
+		call(
+			"POST",
+			path+"/"+root.User.ID+"/reset-password",
+			token,
+			body,
+			400,
+			httpx.CodeInvalidParam,
+		)
 		call("PUT", path+"/"+otherTenantLogin.User.ID, token, body, 404, httpx.CodeNotFound)
 		var created struct{ ID string }
 		if err := json.Unmarshal(call("POST", path, token, body, 201, 0), &created); err != nil {
@@ -1231,20 +1245,62 @@ func TestPlatformAuthenticationAndTenantManagement(t *testing.T) {
 		}
 		call("POST", path, token, body, 400, httpx.CodeInvalidParam)
 		target := path + "/" + created.ID
-		call("PUT", target, token, `{"displayName":"New","email":"invalid"}`, 400, httpx.CodeInvalidParam)
-		call("PUT", target, token, `{"username":"tenant-admin","displayName":"New","email":"new@example.test"}`, 400, httpx.CodeInvalidParam)
-		call("PUT", target, token, `{"username":"renamed-admin","displayName":"New","email":"new@example.test"}`, 200, 0)
-		call("PUT", target, token, `{"username":"renamed-admin","displayName":"New","email":"new@example.test"}`, 200, 0)
-		call("PUT", path+"/"+root.User.ID, token, `{"username":"new-root","displayName":"Root","email":"new-root@example.test"}`, 200, 0)
+		call(
+			"PUT",
+			target,
+			token,
+			`{"displayName":"New","email":"invalid"}`,
+			400,
+			httpx.CodeInvalidParam,
+		)
+		call(
+			"PUT",
+			target,
+			token,
+			`{"username":"tenant-admin","displayName":"New","email":"new@example.test"}`,
+			400,
+			httpx.CodeInvalidParam,
+		)
+		call(
+			"PUT",
+			target,
+			token,
+			`{"username":"renamed-admin","displayName":"New","email":"new@example.test"}`,
+			200,
+			0,
+		)
+		call(
+			"PUT",
+			target,
+			token,
+			`{"username":"renamed-admin","displayName":"New","email":"new@example.test"}`,
+			200,
+			0,
+		)
+		call(
+			"PUT",
+			path+"/"+root.User.ID,
+			token,
+			`{"username":"new-root","displayName":"Root","email":"new-root@example.test"}`,
+			200,
+			0,
+		)
 		if err := services.UserService.EnsurePlatformAdmin(ctx, initial); err != nil {
 			t.Fatal(err)
 		}
-		if free, err := services.UserService.UsernameAvailable("", initial.Username); err != nil || !free {
+		if free, err := services.UserService.UsernameAvailable("", initial.Username); err != nil ||
+			!free {
 			t.Fatal("old administrator was recreated", err)
 		}
 		login := func(password string) string {
 			t.Helper()
-			result, err := services.UserService.LoginByEmailForType(ctx, "new@example.test", password, dto.RequestMeta{}, enums.UserTypeAdmin)
+			result, err := services.UserService.LoginByEmailForType(
+				ctx,
+				"new@example.test",
+				password,
+				dto.RequestMeta{},
+				enums.UserTypeAdmin,
+			)
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -1272,7 +1328,14 @@ func TestPlatformAuthenticationAndTenantManagement(t *testing.T) {
 		token := root.AccessToken
 		call("PUT", memberPath, "", edit, 401, httpx.CodeUnauthorized)
 		call("PUT", memberPath, otherTenantLogin.AccessToken, edit, 403, httpx.CodeForbidden)
-		call("PUT", orgPath+"/users/"+otherTenantLogin.User.ID, token, edit, 404, httpx.CodeNotFound)
+		call(
+			"PUT",
+			orgPath+"/users/"+otherTenantLogin.User.ID,
+			token,
+			edit,
+			404,
+			httpx.CodeNotFound,
+		)
 		call("PUT", memberPath, token, edit, 200, 0)
 		for _, invalid := range []string{
 			`{"username":"renamed-admin","displayName":"冲突"}`,
@@ -1286,10 +1349,24 @@ func TestPlatformAuthenticationAndTenantManagement(t *testing.T) {
 		if err := json.Unmarshal(call("GET", memberPath, token, "", 200, 0), &got); err != nil {
 			t.Fatal(err)
 		}
-		if got.Username != "new-member" || got.DisplayName != "王华" || got.Phone != "13800138001" || got.Email == nil || *got.Email != "hua@example.test" || !got.IsOrgAdmin {
+		if got.Username != "new-member" || got.DisplayName != "王华" || got.Phone != "13800138001" ||
+			got.Email == nil ||
+			*got.Email != "hua@example.test" ||
+			!got.IsOrgAdmin {
 			t.Fatal("user profile or permissions changed unexpectedly")
 		}
-		call("PUT", memberPath, token, fmt.Sprintf(`{"username":%q,"displayName":%q,"email":"","phone":""}`, otherTenantLogin.User.Username, otherTenantLogin.User.DisplayName), 200, 0)
+		call(
+			"PUT",
+			memberPath,
+			token,
+			fmt.Sprintf(
+				`{"username":%q,"displayName":%q,"email":"","phone":""}`,
+				otherTenantLogin.User.Username,
+				otherTenantLogin.User.DisplayName,
+			),
+			200,
+			0,
+		)
 	})
 	call(
 		"PATCH",

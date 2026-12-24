@@ -30,12 +30,16 @@ func (s *userService) EnsurePlatformAdmin(
 	email := strings.TrimSpace(input.Email)
 	q := s.query()
 	// 初始管理员可以改名，不能再根据配置中的旧用户名重复初始化。
-	count, err := q.User.WithContext(ctx).Where(q.User.UserType.Eq(string(enums.UserTypeAdmin))).Count()
+	count, err := q.User.WithContext(ctx).
+		Where(q.User.UserType.Eq(string(enums.UserTypeAdmin))).
+		Count()
 	if err != nil || count > 0 {
 		return err
 	}
 	if username == "" && input.Password == "" && email == "" {
-		return errors.New("configure auth.initialAdmin username, email and password to create the first platform administrator")
+		return errors.New(
+			"configure auth.initialAdmin username, email and password to create the first platform administrator",
+		)
 	}
 	if username == "" || input.Password == "" {
 		return errors.New(
@@ -62,7 +66,10 @@ func (s *userService) EnsurePlatformAdmin(
 	return err
 }
 
-func (s *userService) createAdministrator(ctx context.Context, username, name, email, phone, password string) (string, error) {
+func (s *userService) createAdministrator(
+	ctx context.Context,
+	username, name, email, phone, password string,
+) (string, error) {
 	if err := validatePassword(password); err != nil {
 		return "", err
 	}
@@ -80,8 +87,18 @@ func (s *userService) createAdministrator(ctx context.Context, username, name, e
 	return user.ID, err
 }
 
-func (s *platformService) SaveAdministrator(ctx context.Context, id string, in dto.CreateUserRequest) (string, error) {
-	name, email, phone := strings.TrimSpace(in.DisplayName), strings.TrimSpace(in.Email), strings.TrimSpace(in.Phone)
+func (s *platformService) SaveAdministrator(
+	ctx context.Context,
+	id string,
+	in dto.CreateUserRequest,
+) (string, error) {
+	name, email, phone := strings.TrimSpace(
+		in.DisplayName,
+	), strings.TrimSpace(
+		in.Email,
+	), strings.TrimSpace(
+		in.Phone,
+	)
 	if email == "" {
 		return id, httpx.NewError(httpx.CodeInvalidParam, "请填写登录邮箱")
 	}
@@ -97,14 +114,18 @@ func (s *platformService) SaveAdministrator(ctx context.Context, id string, in d
 		u := svc.query().User
 		err := affected(u.WithContext(ctx).
 			Where(u.ID.Eq(id), u.UserType.Eq(string(enums.UserTypeAdmin))).
-			UpdateSimple(u.Username.Value(username), u.DisplayName.Value(name), u.Email.Value(email), u.Phone.Value(phone)))
+			UpdateSimple(u.Username.Value(username), u.DisplayName.Value(name), u.Email.Value(email), u.Phone.Value(phone)),
+		)
 		return id, svc.userWriteError(err, id, username, httpx.CodeInvalidParam)
 	}
 	id, err := svc.createAdministrator(ctx, username, name, email, phone, in.Password)
 	return id, svc.userWriteError(err, "", username, httpx.CodeInvalidParam)
 }
 
-func (s *platformService) ResetAdministratorPassword(ctx context.Context, actor, id, password string) error {
+func (s *platformService) ResetAdministratorPassword(
+	ctx context.Context,
+	actor, id, password string,
+) error {
 	if actor == id {
 		return httpx.NewError(httpx.CodeInvalidParam, "请在个人资料中修改自己的密码")
 	}
@@ -118,7 +139,11 @@ func (s *platformService) ResetAdministratorPassword(ctx context.Context, actor,
 	return UserService.WithDB(sqls.DB().WithContext(ctx)).updatePassword(id, password, false)
 }
 
-func (s *platformService) SetAdministratorStatus(ctx context.Context, actor, id string, status constant.UserStatus) error {
+func (s *platformService) SetAdministratorStatus(
+	ctx context.Context,
+	actor, id string,
+	status constant.UserStatus,
+) error {
 	if status != constant.UserStatusEnabled && status != constant.UserStatusDisabled {
 		return httpx.NewError(httpx.CodeInvalidParam, "管理员状态无效")
 	}
@@ -129,7 +154,10 @@ func (s *platformService) SetAdministratorStatus(ctx context.Context, actor, id 
 		q := repositories.Use(tx)
 		u := q.User
 		// 按固定顺序锁定操作者与目标，防止两名管理员并发互相停用。
-		rows, err := u.Clauses(clause.Locking{Strength: "UPDATE"}).Where(u.UserType.Eq(string(enums.UserTypeAdmin)), u.ID.In(actor, id)).Order(u.ID).Find()
+		rows, err := u.Clauses(clause.Locking{Strength: "UPDATE"}).
+			Where(u.UserType.Eq(string(enums.UserTypeAdmin)), u.ID.In(actor, id)).
+			Order(u.ID).
+			Find()
 		if err != nil {
 			return err
 		}

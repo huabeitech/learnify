@@ -34,7 +34,16 @@ func EditAdministrator(c *gin.Context) error {
 	if err = params.ReadBody(c, &in); err != nil {
 		return err
 	}
-	_, err = services.PlatformService.SaveAdministrator(c.Request.Context(), id, dto.CreateUserRequest{Username: in.Username, DisplayName: in.DisplayName, Email: in.Email, Phone: in.Phone})
+	_, err = services.PlatformService.SaveAdministrator(
+		c.Request.Context(),
+		id,
+		dto.CreateUserRequest{
+			Username:    in.Username,
+			DisplayName: in.DisplayName,
+			Email:       in.Email,
+			Phone:       in.Phone,
+		},
+	)
 	logPlatformAudit(c, "admin:update", id, err)
 	if err != nil {
 		return err
@@ -52,7 +61,12 @@ func ResetAdministratorPassword(c *gin.Context) error {
 		return err
 	}
 	actor, _ := middleware.CurrentUser(c)
-	err = services.PlatformService.ResetAdministratorPassword(c.Request.Context(), actor.ID, id, in.Password)
+	err = services.PlatformService.ResetAdministratorPassword(
+		c.Request.Context(),
+		actor.ID,
+		id,
+		in.Password,
+	)
 	logPlatformAudit(c, "admin:reset-password", id, err)
 	if err != nil {
 		return err
@@ -70,7 +84,12 @@ func AdministratorStatus(c *gin.Context) error {
 		return err
 	}
 	actor, _ := middleware.CurrentUser(c)
-	err = services.PlatformService.SetAdministratorStatus(c.Request.Context(), actor.ID, id, in.Status)
+	err = services.PlatformService.SetAdministratorStatus(
+		c.Request.Context(),
+		actor.ID,
+		id,
+		in.Status,
+	)
 	action := "admin:disable"
 	if in.Status == 1 {
 		action = "admin:enable"

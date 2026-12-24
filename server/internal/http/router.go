@@ -108,7 +108,10 @@ func NewRouter() http.Handler {
 		adminProtected.GET("/users", handle(admin.ListUsers))
 		adminProtected.POST("/administrators", handle(admin.CreateAdministrator))
 		adminProtected.PUT("/administrators/:userID", handle(admin.EditAdministrator))
-		adminProtected.POST("/administrators/:userID/reset-password", handle(admin.ResetAdministratorPassword))
+		adminProtected.POST(
+			"/administrators/:userID/reset-password",
+			handle(admin.ResetAdministratorPassword),
+		)
 		adminProtected.PATCH("/administrators/:userID/status", handle(admin.AdministratorStatus))
 		adminProtected.GET("/organizations", handle(admin.ListOrganizations))
 		adminProtected.POST("/organizations", handle(admin.CreateOrganization))
