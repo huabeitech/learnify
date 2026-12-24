@@ -1,6 +1,7 @@
-import type { ReactNode } from "react"
+import { Children, cloneElement, isValidElement, type ReactNode } from "react"
 
 import { cn } from "@/lib/utils"
+import { Button } from "@/components/ui/button"
 import { TableCell, TableRow } from "@/components/ui/table"
 
 export function DashboardPage({
@@ -23,6 +24,34 @@ export function DashboardPage({
   )
 }
 
+// 表单末尾的查询和重置、刷新等操作应一起换行。
+function groupFilterActions(child: ReactNode) {
+  if (!isValidElement<{ children?: ReactNode }>(child) || child.type !== "form")
+    return child
+
+  const fields = Children.toArray(child.props.children)
+  const start = fields.findIndex(
+    (field) =>
+      isValidElement<{ type?: string }>(field) && field.props.type === "submit"
+  )
+  if (start < 0 || start === fields.length - 1) return child
+
+  const actions = fields.slice(start)
+  if (
+    !actions.every((action) => isValidElement(action) && action.type === Button)
+  )
+    return child
+
+  return cloneElement(
+    child,
+    {},
+    fields.slice(0, start),
+    <div className="flex max-w-full flex-wrap items-center gap-2">
+      {actions}
+    </div>
+  )
+}
+
 export function DashboardToolbar({
   className,
   actions,
@@ -36,12 +65,12 @@ export function DashboardToolbar({
     <div
       data-slot="dashboard-toolbar"
       className={cn(
-        "flex min-w-0 flex-wrap items-center justify-between gap-2 border-b p-3 md:gap-3 md:p-4",
+        "flex min-w-0 flex-wrap items-start justify-between gap-2 border-b p-3 md:gap-3 md:p-4",
         className
       )}
     >
       <div className="flex max-w-full min-w-0 flex-auto flex-wrap items-center gap-2 empty:hidden has-[>form]:basis-96 [&>form]:max-w-full">
-        {children}
+        {Children.map(children, groupFilterActions)}
       </div>
       {actions ? (
         <div className="ml-auto flex max-w-full flex-wrap items-center gap-2 empty:hidden">

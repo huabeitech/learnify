@@ -126,6 +126,13 @@
   }
 
   [data-slot="dashboard-toolbar"] {
+    @media (min-width: 768px) {
+      & form:has(> [data-slot="input"] ~ [data-slot="input"]) > [data-slot="input"] {
+        flex: 1 1 8rem;
+        max-width: 10rem;
+      }
+    }
+
     & :is([data-slot="button"]:not([data-size="icon-xs"]), [data-slot="input"], [data-slot="select-trigger"], select) {
       min-height: 34px;
       font-size: 13px;
