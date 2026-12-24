@@ -184,19 +184,19 @@ body:has(.dashboard-shell),
   --list-hover: #242c30;
 }
 
-.tenant-workspace {
+.dashboard-shell {
   --workspace-width: 214px;
   --workspace-menu-height: clamp(28px, 5svh - 2px, 36px);
 }
 
 @media (max-width: 1320px) {
-  .tenant-workspace {
+  .dashboard-shell {
     --workspace-width: 190px;
   }
 }
 
 @media (min-width: 1600px) {
-  .tenant-workspace {
+  .dashboard-shell {
     --workspace-width: 226px;
   }
 }
