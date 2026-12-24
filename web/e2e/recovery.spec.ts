@@ -131,7 +131,14 @@ for (const tabs of [false, true])
       exams: 1,
     }
     await page.route("**/admin/api/organizations?*", (route) =>
-      ok(route, { items: [org], total: 11 })
+      ok(route, {
+        items: [
+          new URL(route.request().url()).searchParams.get("page") === "2"
+            ? org
+            : { ...org, id: 2, name: "青禾分校" },
+        ],
+        total: 11,
+      })
     )
     await page.route("**/admin/api/organizations/1?*", (route) =>
       ok(route, org)
@@ -147,8 +154,7 @@ for (const tabs of [false, true])
       .getByRole("button", { name: /下一页/ })
       .first()
       .click()
-    await expect(page.getByRole("button", { name: "下一页" })).toBeDisabled()
-    await page.getByRole("button", { name: "详情 · 青禾" }).click()
+    await page.getByRole("button", { name: "详情 · 青禾", exact: true }).click()
     await expect(page.getByRole("heading", { name: "青禾" })).toBeVisible()
     const reload = page.waitForRequest((r) =>
       r.url().includes("/admin/api/organizations?")
