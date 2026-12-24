@@ -39,7 +39,7 @@ tasks:
     desc: 从本地源码启动 Agent
     preconditions: &require_agent
       - sh: *has_agent
-        msg: 缺少 agent/go.mod，此命令需要本地 Agent 源码。镜像部署见 docs/deployment.md。
+        msg: 缺少 agent/go.mod，此命令需要本地 Agent 源码。镜像部署见 deploy/README.md。
     cmds: [go -C agent run ./cmd/agent]
 
   dev:web:

@@ -1,5 +1,5 @@
 import { expect, test, type Page } from "@playwright/test"
-import { existsSync, readFileSync } from "node:fs"
+import { readFileSync } from "node:fs"
 const schema = JSON.parse(
   readFileSync(
     new URL("../src/question-content.schema.json", import.meta.url),
@@ -65,20 +65,11 @@ test("规范样例通过编辑器回填，未知版本或字段保留当前输�
   )
   expect(schema).toEqual(JSON.parse(readFileSync(source, "utf8")))
 
-  // A public checkout includes the shared schema and editor examples.
-  const examples = new URL("../README.md", import.meta.url)
-  const spec = new URL(
-    "../../../docs/docs/question-schema/试题内容格式规范.md",
-    import.meta.url
+  const examples = readFileSync(
+    new URL("../README.md", import.meta.url),
+    "utf8"
   )
-  if (existsSync(spec)) {
-    const original = new URL("question-content.schema.json", spec)
-    expect(schema).toEqual(JSON.parse(readFileSync(original, "utf8")))
-  }
-  const docs = (existsSync(spec) ? [spec, examples] : [examples])
-    .flatMap((file) => [
-      ...readFileSync(file, "utf8").matchAll(/^```json\n([\s\S]*?)\n```/gm),
-    ])
+  const docs = [...examples.matchAll(/^```json\n([\s\S]*?)\n```/gm)]
     .map((m) => JSON.parse(m[1]))
     .map((v) => v.doc ?? v)
     .filter((v) => v.type === "doc")
