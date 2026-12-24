@@ -78,7 +78,7 @@ func newExamTestSetup(t *testing.T) examTestSetup {
 	check(u.Create(&peer))
 	peerLogin, err := services.UserService.Login(ctx, peer.Username, password, dto.RequestMeta{})
 	check(err)
-	_, err = services.OrganizationService.Create(ctx, "other-exam", "其他单位",
+	_, err = services.OrganizationService.Create(ctx, "other-exam", "其他组织",
 		dto.CreateUserRequest{Username: otherUsername, Password: password})
 	check(err)
 	other, err := services.UserService.Login(ctx, otherUsername, password, dto.RequestMeta{})

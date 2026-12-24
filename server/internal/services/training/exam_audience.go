@@ -123,7 +123,7 @@ func (s *Service) examParticipants(
 		if row.UserID != nil {
 			user := byUser[*row.UserID]
 			if user == nil {
-				return nil, invalid("请选择本单位的启用人员")
+				return nil, invalid("请选择本组织的启用人员")
 			}
 			direct[user.ID] = dto.ExamAudienceMatch{
 				AudienceID: row.ID,
@@ -134,7 +134,7 @@ func (s *Service) examParticipants(
 		}
 		if row.DepartmentID != nil {
 			if byDepartment[*row.DepartmentID] == nil {
-				return nil, invalid("请选择本单位的部门")
+				return nil, invalid("请选择本组织的部门")
 			}
 			departmentRules[*row.DepartmentID] = row
 		}
@@ -149,7 +149,7 @@ func (s *Service) examParticipants(
 				dto.ExamAudienceMatch{
 					AudienceID: audience[0].ID,
 					Type:       audience[0].TargetType,
-					Name:       "本单位全员",
+					Name:       "本组织全员",
 				},
 			)
 		}

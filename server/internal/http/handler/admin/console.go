@@ -24,7 +24,7 @@ func Logs(c *gin.Context) error {
 		return err
 	}
 	var org uint64
-	if err = q.ReadFilters(params.Filter("organizationId", &org, params.PositiveUint64("单位 ID 无效")).IgnoringEmpty()); err != nil {
+	if err = q.ReadFilters(params.Filter("organizationId", &org, params.PositiveUint64("组织 ID 无效")).IgnoringEmpty()); err != nil {
 		return err
 	}
 	data, err := services.PlatformService.Logs(c.Request.Context(), page, org, q.Get("keyword"))

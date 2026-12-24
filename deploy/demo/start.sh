@@ -35,5 +35,5 @@ docker compose "$@" run --rm -T --no-deps -e DEMO_PLATFORM_PASSWORD -e DEMO_ADMI
     -e DEMO_LEARNER_PASSWORD web node --input-type=module - < seed.mjs
 printf '\n青禾学院  http://127.0.0.1:%s/login\n' "${DEMO_PORT:-3100}"
 printf '学员       learner@example.com  %s\n' "$DEMO_LEARNER_PASSWORD"
-printf '单位管理员 admin@example.com    %s\n' "$DEMO_ADMIN_PASSWORD"
+printf '组织管理员 admin@example.com    %s\n' "$DEMO_ADMIN_PASSWORD"
 printf '仅用于本机体验，请勿分享终端输出。修改过密码后，请使用新密码。\n'

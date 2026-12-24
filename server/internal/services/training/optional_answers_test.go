@@ -25,7 +25,7 @@ func TestOptionalAnswerScoring(t *testing.T) {
 	t.Cleanup(func() { _ = conn.Close() })
 	must(db.AutoMigrate(model.Models...))
 	tenant.Register(db)
-	org := model.Organization{Code: "optional", Name: "测试单位"}
+	org := model.Organization{Code: "optional", Name: "测试组织"}
 	must(db.Create(&org).Error)
 	svc := New(tenant.DB(db, tenant.WithOrganization(t.Context(), org.ID)), "author")
 	learner := model.User{Username: "learner", PasswordHash: "unused"}

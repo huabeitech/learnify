@@ -276,7 +276,7 @@ export function ExamEditor({
   async function validateAudience() {
     const value = getValues("audience")
     if (!value.all && value.users.length + value.departments.length === 0) {
-      setError("audience", { message: "请选择本单位全员、部门或指定用户" })
+      setError("audience", { message: "请选择本组织全员、部门或指定用户" })
       return false
     }
     const key = JSON.stringify(value)
@@ -788,7 +788,7 @@ function ExamPreview({
         [
           "参与方式",
           values.audience.all
-            ? "本单位全员"
+            ? "本组织全员"
             : `指定 ${values.audience.departments.length} 个部门、${values.audience.users.length} 位用户`,
         ],
         ...(!values.audience.all && directory

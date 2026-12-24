@@ -40,7 +40,7 @@ auth:
   sessionTTLHours: 24
 
 
-# maxConcurrent 限制同一单位跨进程的并发。文件配额单位为 MiB。
+# maxConcurrent 限制同一组织跨进程的并发。文件配额单位为 MiB。
 agent:
   token: ""
   maxConcurrent: 1

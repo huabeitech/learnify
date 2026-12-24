@@ -18,7 +18,7 @@
 
 培训负责人可以把入职手册做成分章课程，用现有题库发布练习，再组织限时考试、阅卷和查成绩。学员用同一个账号读课件、做题、查记录。课程、题库和学员数据可以保存在自己的服务器上。
 
-![单位管理工作台展示近期练习、参与进度、课程和常用操作](docs/images/admin.png)
+![组织管理工作台展示近期练习、参与进度、课程和常用操作](docs/images/admin.png)
 
 ## 本机体验
 
@@ -45,13 +45,13 @@ sh deploy/demo/start.sh
 | 新员工入职 | 自主加入课程，按章节读图文、PDF | 编辑课程草稿、发布新版、查看学习记录 |
 | 岗位练习 | 逐题练习或背题，查看答案和解析 | 维护知识点，录入含公式的试题，批量导入 Excel 题库 |
 | 制度考核 | 限时作答、继续未完成的考试、查成绩 | 组卷、指定人员、发布考试、人工阅卷 |
-| 多单位培训 | 查看本人的课程与任务 | 按单位管理人员、部门、角色和权限 |
+| 多组织培训 | 查看本人的课程与任务 | 按组织管理人员、部门、角色和权限 |
 
 **有现成试卷？** 可以直接批量导入 Excel 题库。Word、PDF 试卷的 AI 导入和课程 DOCX 转 PDF 依赖可选的闭源 Agent。官方 Agent 镜像可以匿名下载，普通部署可直接使用 PDF 课件。AI 导入会向所选模型服务发送原文或页面图片，请先确认资料允许发送。[查看 Agent 配置](docs/deployment.md#agent-配置)
 
 ## 产品截图
 
-以下截图来自上面的体验环境，使用虚构的单位、学员和课程。
+以下截图来自上面的体验环境，使用虚构的组织、学员和课程。
 
 | 学员首页 | 课程阅读 |
 | --- | --- |
@@ -68,7 +68,7 @@ sh deploy/demo/start.sh
 
 [Server](https://github.com/orgs/huabeitech/packages/container/package/learnify-server)、[Web](https://github.com/orgs/huabeitech/packages/container/package/learnify-web) 和可选的 [Agent](https://github.com/orgs/huabeitech/packages/container/package/learnify-agent) 均提供 Linux AMD64 和 ARM64 镜像。部署时推荐使用 [Compose 示例](deploy/docker/compose.yaml)中经过验证的版本。
 
-- **自行部署**　Go + PostgreSQL 提供业务服务，Next.js 提供学员端和管理后台，访问根路径 `/` 自动跳转至登录页 `/login`。附件可使用本地目录或阿里云 OSS。[开发与部署指南](docs/deployment.md)包含首个单位的开通方法、存储配置和 Agent 自检。
+- **自行部署**　Go + PostgreSQL 提供业务服务，Next.js 提供学员端和管理后台，访问根路径 `/` 自动跳转至登录页 `/login`。附件可使用本地目录或阿里云 OSS。[开发与部署指南](docs/deployment.md)介绍了如何创建首个组织、配置存储和执行 Agent 自检。
 - **需要协助**　可咨询内网部署、数据迁移、定制开发和持续维护。[了解服务范围](docs/services.md) · [提交公开咨询](https://github.com/huabeitech/learnify/issues/new?template=service.yml)。请只描述大致需求，勿上传内部资料或个人联系方式。
 
 ## 参与项目

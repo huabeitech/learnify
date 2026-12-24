@@ -42,7 +42,7 @@ var (
 	ErrCannotDisableSelf = httpx.NewError(httpx.CodeInvalidParam, "cannot disable current user")
 	ErrLastEnabledAdmin  = httpx.NewError(
 		httpx.CodeInvalidParam,
-		"单位至少需要保留一名已启用的超级管理员",
+		"组织至少需要保留一名已启用的超级管理员",
 	)
 )
 

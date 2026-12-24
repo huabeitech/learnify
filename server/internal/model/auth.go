@@ -12,7 +12,7 @@ import (
 // User 表示系统用户实体。
 type User struct {
 	ID                 string              `gorm:"type:uuid;primaryKey"`                                                                                                                                           // 用户ID
-	OrganizationID     *uint64             `gorm:"index;check:ck_user_identity_v2,(user_type='user' AND coalesce(organization_id,0)>0) OR (user_type='admin' AND (organization_id IS NULL OR organization_id>0))"` // 所属单位ID，普通用户必填，平台管理员可选
+	OrganizationID     *uint64             `gorm:"index;check:ck_user_identity_v2,(user_type='user' AND coalesce(organization_id,0)>0) OR (user_type='admin' AND (organization_id IS NULL OR organization_id>0))"` // 所属组织ID，普通用户必填，平台管理员可选
 	DepartmentID       *uint64             `gorm:"index"`                                                                                                                                                          // 所属部门ID
 	UserType           enums.UserType      `gorm:"type:varchar(16);not null;default:user;index"`                                                                                                                   // 用户类型
 	Username           string              `gorm:"type:varchar(64);not null;uniqueIndex:uk_user_username"`                                                                                                         // 登录用户名
@@ -31,10 +31,10 @@ type User struct {
 	UpdatedAt          time.Time           // 更新时间
 }
 
-// Role 表示单位内的内置或自定义角色。
+// Role 表示组织内的内置或自定义角色。
 type Role struct {
 	ID             uint64         `gorm:"primaryKey;autoIncrement"`                                                   // 角色ID
-	OrganizationID uint64         `gorm:"not null;index;uniqueIndex:uk_role_org_admin,where:role_type = 'org_admin'"` // 所属单位ID，创建后不可修改
+	OrganizationID uint64         `gorm:"not null;index;uniqueIndex:uk_role_org_admin,where:role_type = 'org_admin'"` // 所属组织ID，创建后不可修改
 	RoleType       enums.RoleType `gorm:"type:varchar(32);not null;default:custom"`                                   // 角色类型
 	Name           string         `gorm:"type:varchar(128);not null"`                                                 // 角色名称
 	Description    string         `gorm:"type:text"`                                                                  // 角色说明
@@ -56,7 +56,7 @@ type Permission struct {
 // UserRole 表示用户与角色的关联实体。
 type UserRole struct {
 	ID             uint64    `gorm:"primaryKey;autoIncrement"`                                                       // 关联记录ID
-	OrganizationID uint64    `gorm:"not null;index"`                                                                 // 所属单位ID，创建后不可修改
+	OrganizationID uint64    `gorm:"not null;index"`                                                                 // 所属组织ID，创建后不可修改
 	UserID         string    `gorm:"type:uuid;not null;uniqueIndex:uk_user_role_user_role;index:idx_user_role_user"` // 用户ID
 	RoleID         uint64    `gorm:"not null;uniqueIndex:uk_user_role_user_role;index:idx_user_role_role"`           // 角色ID
 	CreatedAt      time.Time // 创建时间
@@ -65,7 +65,7 @@ type UserRole struct {
 // RolePermission 表示角色与权限的关联实体。
 type RolePermission struct {
 	ID             uint64    `gorm:"primaryKey;autoIncrement"`                                                     // 关联记录ID
-	OrganizationID uint64    `gorm:"not null;index"`                                                               // 所属单位ID，创建后不可修改
+	OrganizationID uint64    `gorm:"not null;index"`                                                               // 所属组织ID，创建后不可修改
 	RoleID         uint64    `gorm:"not null;uniqueIndex:uk_role_permission;index:idx_role_permission_role"`       // 角色ID
 	PermissionID   uint64    `gorm:"not null;uniqueIndex:uk_role_permission;index:idx_role_permission_permission"` // 权限ID
 	CreatedAt      time.Time // 创建时间

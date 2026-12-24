@@ -60,7 +60,7 @@ func (s *organizationService) Create(
 		admin.Username == "" ||
 		len([]rune(admin.Username)) > 64 ||
 		len(admin.Email) > 128 {
-		return nil, httpx.NewError(httpx.CodeInvalidParam, "请检查单位名称、编码及管理员用户名")
+		return nil, httpx.NewError(httpx.CodeInvalidParam, "请检查组织名称、编码及管理员用户名")
 	}
 	if err := validatePassword(admin.Password); err != nil {
 		return nil, err

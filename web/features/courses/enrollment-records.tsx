@@ -263,7 +263,7 @@ const columns: DataGridColumn<Enrollment>[] = [
   },
   {
     id: "departmentName",
-    header: "组织",
+    header: "部门",
     size: 120,
     accessorFn: (record) => record.departmentName || "未分配",
   },
@@ -437,8 +437,8 @@ export function CourseEnrollmentRecords() {
         value={department}
         onChange={(e) => setDepartment(e.target.value)}
         className="sm:w-32"
-        placeholder="组织名称"
-        aria-label="组织名称"
+        placeholder="部门名称"
+        aria-label="部门名称"
       />
       <Input
         name="title"

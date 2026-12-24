@@ -36,7 +36,7 @@ func (s *platformService) Organizations(
 	}
 	if status != "" {
 		if status != "enabled" && status != "disabled" {
-			return nil, 0, httpx.NewError(httpx.CodeInvalidParam, "单位状态错误")
+			return nil, 0, httpx.NewError(httpx.CodeInvalidParam, "组织状态错误")
 		}
 		query = query.Where(q.Organization.Enabled.Is(status == "enabled"))
 	}
@@ -53,7 +53,7 @@ func (s *platformService) Organization(
 func (s *platformService) RenameOrganization(ctx context.Context, id uint64, name string) error {
 	name = strings.TrimSpace(name)
 	if name == "" || len([]rune(name)) > 128 {
-		return httpx.NewError(httpx.CodeInvalidParam, "租户名称不能为空且不能超过128字")
+		return httpx.NewError(httpx.CodeInvalidParam, "组织名称不能为空且不能超过128字")
 	}
 	q := repositories.Use(sqls.DB())
 	return affected(

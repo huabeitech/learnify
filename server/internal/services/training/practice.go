@@ -54,7 +54,7 @@ func (s *Service) saveAudience(id uint64, in dto.Audience) error {
 	rows := []*model.PracticeAudience{}
 	for _, uid := range in.Users {
 		if _, err := s.practiceUsers().Where(u.ID.Eq(uid)).First(); err != nil {
-			return invalid("请选择本单位的启用人员")
+			return invalid("请选择本组织的启用人员")
 		}
 		rows = append(
 			rows,

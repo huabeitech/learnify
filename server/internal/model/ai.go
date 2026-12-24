@@ -5,7 +5,7 @@ import "time"
 // AITask owns scheduling, independently of the consuming business object.
 type AITask struct {
 	ID                   uint64    `gorm:"primaryKey"`                                                  // AI任务ID
-	OrganizationID       uint64    `gorm:"not null;uniqueIndex:uk_ai_request;index:idx_ai_concurrency"` // 所属单位ID
+	OrganizationID       uint64    `gorm:"not null;uniqueIndex:uk_ai_request;index:idx_ai_concurrency"` // 所属组织ID
 	CreatedBy            string    `gorm:"type:uuid;not null;uniqueIndex:uk_ai_request"`                // 创建人ID
 	Kind                 string    `gorm:"not null;uniqueIndex:uk_ai_request"`                          // 任务类型
 	Version              int       // 任务版本
@@ -27,7 +27,7 @@ type AITask struct {
 
 type AITaskRun struct {
 	ID             uint64     `gorm:"primaryKey"`                   // 执行记录ID
-	OrganizationID uint64     `gorm:"not null;index"`               // 所属单位ID
+	OrganizationID uint64     `gorm:"not null;index"`               // 所属组织ID
 	TaskID         uint64     `gorm:"uniqueIndex:uk_ai_attempt"`    // AI任务ID
 	WorkerID       string     `gorm:"type:uuid;default:null;index"` // 执行节点ID
 	Attempt        int        `gorm:"uniqueIndex:uk_ai_attempt"`    // 执行轮次
@@ -45,7 +45,7 @@ type AITaskRun struct {
 
 type AITaskEvent struct {
 	ID             uint64    `gorm:"primaryKey"`          // 事件ID
-	OrganizationID uint64    `gorm:"not null;index"`      // 所属单位ID
+	OrganizationID uint64    `gorm:"not null;index"`      // 所属组织ID
 	TaskID         uint64    `gorm:"index:idx_ai_events"` // AI任务ID
 	Attempt        int       // 执行轮次
 	Kind           string    // 事件类型
@@ -55,7 +55,7 @@ type AITaskEvent struct {
 
 type AIWorkspace struct {
 	ID             uint64    `gorm:"primaryKey"`           // 工作区ID
-	OrganizationID uint64    `gorm:"not null;index"`       // 所属单位ID
+	OrganizationID uint64    `gorm:"not null;index"`       // 所属组织ID
 	TaskID         uint64    `gorm:"not null;uniqueIndex"` // AI任务ID
 	Status         string    // 工作区状态
 	Quota          int64     // 空间配额
@@ -71,7 +71,7 @@ type AIWorkspace struct {
 // WorkspaceID zero denotes a staged input awaiting business acceptance.
 type AIWorkspaceFile struct {
 	ID             uint64    `gorm:"primaryKey"`                      // 文件ID
-	OrganizationID uint64    `gorm:"not null;index"`                  // 所属单位ID
+	OrganizationID uint64    `gorm:"not null;index"`                  // 所属组织ID
 	WorkspaceID    uint64    `gorm:"not null;uniqueIndex:uk_ai_path"` // 工作区ID，零表示待业务接收的暂存输入
 	Path           string    `gorm:"not null;uniqueIndex:uk_ai_path"` // 工作区内路径
 	Operation      string    // 文件操作标识
@@ -90,7 +90,7 @@ type AIWorkspaceFile struct {
 
 type AIWorkspaceState struct {
 	ID             uint64    `gorm:"primaryKey"`                       // 状态记录ID
-	OrganizationID uint64    `gorm:"not null;index"`                   // 所属单位ID
+	OrganizationID uint64    `gorm:"not null;index"`                   // 所属组织ID
 	WorkspaceID    uint64    `gorm:"not null;uniqueIndex:uk_ai_state"` // 工作区ID
 	Namespace      string    `gorm:"not null;uniqueIndex:uk_ai_state"` // 状态命名空间
 	Key            string    `gorm:"not null;uniqueIndex:uk_ai_state"` // 状态键
@@ -102,7 +102,7 @@ type AIWorkspaceState struct {
 // QuestionAsset is the permanent ownership record after business publication.
 type QuestionAsset struct {
 	ID             string    `gorm:"primaryKey;type:uuid"` // 资源归属记录ID
-	OrganizationID uint64    `gorm:"not null;index"`       // 所属单位ID
+	OrganizationID uint64    `gorm:"not null;index"`       // 所属组织ID
 	PaperID        uint64    `gorm:"not null;index"`       // 试卷ID
 	AttachmentID   uint64    `gorm:"not null;uniqueIndex"` // 试题资源附件ID
 	CreatedAt      time.Time // 创建时间
@@ -126,7 +126,7 @@ type AIWorker struct {
 // AITaskOperation is a small receipt, scoped to one execution attempt.
 type AITaskOperation struct {
 	ID             uint64    `gorm:"primaryKey"`                                     // 操作记录ID
-	OrganizationID uint64    `gorm:"not null;index"`                                 // 所属单位ID
+	OrganizationID uint64    `gorm:"not null;index"`                                 // 所属组织ID
 	TaskID         uint64    `gorm:"not null;uniqueIndex:uk_ai_operation"`           // AI任务ID
 	Attempt        int       `gorm:"not null;uniqueIndex:uk_ai_operation"`           // 执行轮次
 	OperationID    string    `gorm:"type:uuid;not null;uniqueIndex:uk_ai_operation"` // 操作幂等标识

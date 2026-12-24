@@ -62,7 +62,7 @@ func (s *Service) SaveCourseCategory(id uint64, name string) error {
 			return err
 		}
 		if count > 0 {
-			return conflict("本单位已存在同名课程分类")
+			return conflict("本组织已存在同名课程分类")
 		}
 		if id != 0 {
 			info, err := q.Where(q.ID.Eq(id)).UpdateSimple(q.Name.Value(name))

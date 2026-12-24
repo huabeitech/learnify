@@ -20,7 +20,7 @@ import { Editor, type Edit } from "./editor"
 
 const home = { href: "/admin", title: "运营概览" }
 const sections = [
-  { href: "/admin/organizations", title: "单位管理" },
+  { href: "/admin/organizations", title: "组织管理" },
   { href: "/admin/users", title: "用户管理" },
   { href: "/admin/logs", title: "操作日志" },
 ]
@@ -28,7 +28,7 @@ const unit = /^\/admin\/organizations\/([1-9]\d*)$/
 function title(path: string) {
   if (path === home.href) return home.title
   if (path === "/admin/profile") return "个人资料"
-  if (unit.test(path)) return "单位详情 #" + path.split("/").pop()
+  if (unit.test(path)) return "组织详情 #" + path.split("/").pop()
   return sections.find((section) => section.href === path)?.title
 }
 
@@ -192,8 +192,8 @@ function Overview({ edit, revision }: Pick<Actions, "edit" | "revision">) {
       <div className="workspace-panel grid grid-cols-2 gap-y-4 md:grid-cols-4">
         {(
           [
-            ["单位总数", "organizations", Building2],
-            ["单位用户", "users", Users],
+            ["组织总数", "organizations", Building2],
+            ["组织用户", "users", Users],
             ["课程总数", "courses", BookOpen],
             ["正式考试", "exams", ClipboardList],
           ] as const
@@ -215,12 +215,12 @@ function Overview({ edit, revision }: Pick<Actions, "edit" | "revision">) {
       {data.organizations === 0 && (
         <div className="workspace-panel grid min-h-60 content-center justify-items-center gap-3 text-center">
           <Building2 size={32} className="text-muted-foreground" />
-          <h2 className="text-lg font-medium">开通第一个单位</h2>
+          <h2 className="text-lg font-medium">创建第一个组织</h2>
           <p className="text-muted-foreground">
-            同时创建单位管理员，方便对方登录工作台并添加学员。
+            同时创建组织管理员，方便对方登录工作台并添加学员。
           </p>
           <Button variant="outline" onClick={() => edit({ kind: "create" })}>
-            开始开通
+            创建组织
           </Button>
         </div>
       )}

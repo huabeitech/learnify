@@ -18,7 +18,7 @@ function Member({ url }: { url: string }) {
       rows={[
         ["姓名", u.displayName || "—"],
         ["用户名", u.username || "—"],
-        ["所属单位", u.organizationName || "—"],
+        ["所属组织", u.organizationName || "—"],
         ["所属部门", u.departmentName || "—"],
         ["角色", u.roleNames?.join("、") || "—"],
         ["邮箱", u.email || "—"],
@@ -117,13 +117,13 @@ export function Editor({
   const title = receipt
     ? "操作成功"
     : {
-        create: "开通单位",
-        rename: "编辑单位",
+        create: "创建组织",
+        rename: "编辑组织",
         reset: "重置密码",
         password: "修改密码",
         profile: "编辑资料",
         member: "用户详情",
-        orgStatus: action + "单位",
+        orgStatus: action + "组织",
         userStatus: action + "用户",
       }[kind]
   async function submit(e: FormEvent<HTMLFormElement>) {
@@ -268,7 +268,7 @@ export function Editor({
                   : status
                     ? "确认" + action
                     : kind === "create"
-                      ? "确认开通"
+                      ? "确认创建"
                       : kind === "reset"
                         ? "确认重置"
                         : "保存"}
@@ -300,12 +300,12 @@ export function Editor({
         >
           {kind === "create" && (
             <>
-              <h3 className="font-semibold">单位信息</h3>
+              <h3 className="font-semibold">组织信息</h3>
               <div className="grid gap-3 sm:grid-cols-2">
-                {field("name", "单位名称", true, "", "text", 128)}
+                {field("name", "组织名称", true, "", "text", 128)}
                 <label className="grid gap-1.5">
                   <span>
-                    单位编码 <span className="text-destructive">*</span>
+                    组织编码 <span className="text-destructive">*</span>
                   </span>
                   <Input
                     required
@@ -316,7 +316,7 @@ export function Editor({
                   />
                 </label>
               </div>
-              <h3 className="border-t pt-4 font-semibold">首位单位管理员</h3>
+              <h3 className="border-t pt-4 font-semibold">首位组织管理员</h3>
               <div className="grid gap-3 sm:grid-cols-2">
                 {field("username", "用户名", true)}
                 {field("displayName", "姓名")}
@@ -326,7 +326,7 @@ export function Editor({
             </>
           )}
           {kind === "rename" &&
-            field("name", "单位名称", true, org?.name, "text", 128)}
+            field("name", "组织名称", true, org?.name, "text", 128)}
           {kind === "profile" && (
             <>
               {field("displayName", "姓名", true, user?.displayName)}

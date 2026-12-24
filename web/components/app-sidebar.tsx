@@ -43,7 +43,7 @@ import {
 
 const icons: Record<string, LucideIcon> = {
   运营概览: LayoutDashboardIcon,
-  单位管理: Building2Icon,
+  组织管理: Building2Icon,
   用户管理: UsersIcon,
   操作日志: HistoryIcon,
   首页: LayoutDashboardIcon,

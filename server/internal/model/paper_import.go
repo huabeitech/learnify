@@ -5,7 +5,7 @@ import "time"
 // PaperImport owns the review and publication lifecycle. AITask owns execution.
 type PaperImport struct {
 	ID                  uint64     `gorm:"primaryKey"`                                        // 试卷导入ID
-	OrganizationID      uint64     `gorm:"not null;index:idx_paper_import_history"`           // 所属单位ID
+	OrganizationID      uint64     `gorm:"not null;index:idx_paper_import_history"`           // 所属组织ID
 	CreatedBy           string     `gorm:"type:uuid;not null;index:idx_paper_import_history"` // 创建人ID
 	AITaskID            uint64     `gorm:"not null;uniqueIndex"`                              // AI任务ID
 	Status              string     `gorm:"not null"`                                          // 导入状态
@@ -33,7 +33,7 @@ type PaperImport struct {
 // PaperImportItem has a stable key while its position and question are edited.
 type PaperImportItem struct {
 	ID             uint64 `gorm:"primaryKey"`                                                             // 导入题目ID
-	OrganizationID uint64 `gorm:"not null;index"`                                                         // 所属单位ID
+	OrganizationID uint64 `gorm:"not null;index"`                                                         // 所属组织ID
 	ImportID       uint64 `gorm:"not null;uniqueIndex:uk_paper_import_item;index:idx_paper_import_order"` // 试卷导入ID
 	ItemKey        string `gorm:"type:uuid;not null;uniqueIndex:uk_paper_import_item"`                    // 编辑和排序时保持不变的题目标识
 	Position       int    `gorm:"not null;index:idx_paper_import_order"`                                  // 题目顺序
@@ -44,7 +44,7 @@ type PaperImportItem struct {
 // PaperImportSource belongs to one task. Position determines the initial reading order.
 type PaperImportSource struct {
 	ID             uint64 `gorm:"primaryKey"`                                     // 来源记录ID
-	OrganizationID uint64 `gorm:"not null;index"`                                 // 所属单位ID
+	OrganizationID uint64 `gorm:"not null;index"`                                 // 所属组织ID
 	ImportID       uint64 `gorm:"not null;uniqueIndex:uk_import_source_position"` // 试卷导入ID
 	Position       int    `gorm:"not null;uniqueIndex:uk_import_source_position"` // 初始读取顺序
 	FileID         uint64 // 工作区文件ID

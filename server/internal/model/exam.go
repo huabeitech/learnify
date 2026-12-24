@@ -11,7 +11,7 @@ import (
 
 type Exam struct {
 	ID              string     `gorm:"type:uuid;primaryKey"`                                        // 考试ID
-	OrganizationID  uint64     `gorm:"not null;index:idx_exam_org_published;index:idx_exam_course"` // 所属单位ID
+	OrganizationID  uint64     `gorm:"not null;index:idx_exam_org_published;index:idx_exam_course"` // 所属组织ID
 	CourseID        *uint64    `gorm:"index:idx_exam_course"`                                       // 所属课程ID，普通考试为空
 	Title           string     `gorm:"not null"`                                                    // 考试标题
 	Description     string     `gorm:"not null"`                                                    // 考试说明
@@ -35,7 +35,7 @@ type Exam struct {
 
 type ExamAudience struct {
 	ID                 uint64                       `gorm:"primaryKey"`                                                                                                                                                                                                                                                                                                                       // 考试范围记录ID
-	OrganizationID     uint64                       `gorm:"not null"`                                                                                                                                                                                                                                                                                                                         // 所属单位ID
+	OrganizationID     uint64                       `gorm:"not null"`                                                                                                                                                                                                                                                                                                                         // 所属组织ID
 	ExamID             string                       `gorm:"type:uuid;not null;index;uniqueIndex:uk_exam_audience_all,where:target_type = 'all';uniqueIndex:uk_exam_audience_user,where:target_type = 'user';uniqueIndex:uk_exam_audience_department,where:target_type = 'department'"`                                                                                                        // 考试ID
 	TargetType         enums.ExamAudienceTargetType `gorm:"not null;check:ck_exam_audience_target,(target_type = 'all' AND user_id IS NULL AND department_id IS NULL AND NOT include_descendants) OR (target_type = 'user' AND user_id IS NOT NULL AND department_id IS NULL AND NOT include_descendants) OR (target_type = 'department' AND user_id IS NULL AND department_id IS NOT NULL)"` // 范围类型
 	UserID             *string                      `gorm:"type:uuid;uniqueIndex:uk_exam_audience_user"`                                                                                                                                                                                                                                                                                      // 指定用户ID
@@ -45,7 +45,7 @@ type ExamAudience struct {
 
 type ExamParticipant struct {
 	ID               uint64  `gorm:"primaryKey"`                                                                                    // 参考人员记录ID
-	OrganizationID   uint64  `gorm:"not null;index:idx_exam_participant_user,priority:1"`                                           // 所属单位ID
+	OrganizationID   uint64  `gorm:"not null;index:idx_exam_participant_user,priority:1"`                                           // 所属组织ID
 	ExamID           string  `gorm:"type:uuid;not null;uniqueIndex:uk_exam_participant;index:idx_exam_participant_user,priority:3"` // 考试ID
 	UserID           string  `gorm:"type:uuid;not null;uniqueIndex:uk_exam_participant;index:idx_exam_participant_user,priority:2"` // 考生ID
 	DisplayName      string  `gorm:"not null"`                                                                                      // 考生姓名快照
@@ -56,7 +56,7 @@ type ExamParticipant struct {
 
 type ExamRule struct {
 	ID             uint64              `gorm:"primaryKey"`                                                                      // 组卷规则ID
-	OrganizationID uint64              `gorm:"not null"`                                                                        // 所属单位ID
+	OrganizationID uint64              `gorm:"not null"`                                                                        // 所属组织ID
 	ExamID         string              `gorm:"type:uuid;not null;uniqueIndex"`                                                  // 考试ID
 	RuleType       *enums.ExamRuleType `gorm:"check:ck_exam_rule_type,rule_type = 'fixed_paper' OR rule_type = 'random_rules'"` // 规则类型
 	Config         string              `gorm:"type:jsonb;not null;default:'{}'"`                                                // 组卷规则配置
@@ -66,7 +66,7 @@ type ExamRule struct {
 
 type ExamSourceQuestion struct {
 	ID                uint64    `gorm:"primaryKey"`                                             // 题源记录ID
-	OrganizationID    uint64    `gorm:"not null"`                                               // 所属单位ID
+	OrganizationID    uint64    `gorm:"not null"`                                               // 所属组织ID
 	ExamID            string    `gorm:"type:uuid;not null;uniqueIndex:uk_exam_source_question"` // 考试ID
 	QuestionID        string    `gorm:"type:uuid;not null;uniqueIndex:uk_exam_source_question"` // 题库试题ID
 	QuestionUpdatedAt time.Time `gorm:"not null"`                                               // 试题快照对应的更新时间
@@ -80,7 +80,7 @@ type ExamSourceQuestion struct {
 
 type ExamPaper struct {
 	ID             string    `gorm:"type:uuid;primaryKey"`  // 考生试卷ID
-	OrganizationID uint64    `gorm:"not null"`              // 所属单位ID
+	OrganizationID uint64    `gorm:"not null"`              // 所属组织ID
 	ExamID         string    `gorm:"type:uuid;not null"`    // 考试ID
 	UserID         string    `gorm:"type:uuid;not null"`    // 考生ID
 	GeneratedAt    time.Time `gorm:"not null"`              // 组卷时间
@@ -90,7 +90,7 @@ type ExamPaper struct {
 
 type ExamPaperItem struct {
 	ID               uint64            `gorm:"primaryKey"`                                                                                       // 考生试卷题目ID
-	OrganizationID   uint64            `gorm:"not null"`                                                                                         // 所属单位ID
+	OrganizationID   uint64            `gorm:"not null"`                                                                                         // 所属组织ID
 	ExamPaperID      string            `gorm:"type:uuid;not null;uniqueIndex:uk_exam_paper_item_position;uniqueIndex:uk_exam_paper_item_source"` // 考生试卷ID
 	SourceQuestionID uint64            `gorm:"not null;uniqueIndex:uk_exam_paper_item_source"`                                                   // 考试题源ID
 	ExamRuleID       uint64            `gorm:"not null"`                                                                                         // 组卷规则ID
@@ -110,7 +110,7 @@ type ExamPaperItem struct {
 
 type ExamAttempt struct {
 	ID                 string                  `gorm:"type:uuid;primaryKey"`                                                                                                   // 考试记录ID
-	OrganizationID     uint64                  `gorm:"not null"`                                                                                                               // 所属单位ID
+	OrganizationID     uint64                  `gorm:"not null"`                                                                                                               // 所属组织ID
 	ExamID             string                  `gorm:"type:uuid;not null;uniqueIndex:uk_exam_attempt_no;uniqueIndex:uk_exam_attempt_in_progress,where:status = 'in_progress'"` // 考试ID
 	UserID             string                  `gorm:"type:uuid;not null;uniqueIndex:uk_exam_attempt_no;uniqueIndex:uk_exam_attempt_in_progress,where:status = 'in_progress'"` // 考生ID
 	ExamPaperID        string                  `gorm:"type:uuid;not null;uniqueIndex"`                                                                                         // 考生试卷ID

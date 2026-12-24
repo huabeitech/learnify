@@ -27,7 +27,7 @@ func ExternalLoginOptions(c *gin.Context) error {
 	c.Writer.Header().Set("Cache-Control", "no-store")
 	code := strings.TrimSpace(c.Query("organizationCode"))
 	if code == "" || len(code) > 64 {
-		return httpx.NewError(httpx.CodeInvalidParam, "请输入单位编码")
+		return httpx.NewError(httpx.CodeInvalidParam, "请输入组织编码")
 	}
 	result, err := services.UserService.ExternalLoginOptions(c.Request.Context(), code)
 	if err != nil {
@@ -226,7 +226,7 @@ func externalLoginError(err error) error {
 		return httpx.NewError(httpx.CodeInvalidParam, err.Error())
 	case errors.Is(err, services.ErrInvalidCredentials),
 		errors.Is(err, services.ErrAccountDisabled):
-		return httpx.NewError(httpx.CodeInvalidParam, "邮箱或密码错误，或账号不属于当前启用的单位")
+		return httpx.NewError(httpx.CodeInvalidParam, "邮箱或密码错误，或账号不属于当前启用的组织")
 	case errors.Is(err, gorm.ErrRecordNotFound):
 		return httpx.NewError(httpx.CodeNotFound, "未找到可用的第三方登录配置或绑定")
 	default:

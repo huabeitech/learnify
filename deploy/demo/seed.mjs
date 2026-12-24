@@ -149,7 +149,7 @@ await session(
   async (api) => {
     const { total } = await api("/organizations");
     if (total) {
-      console.log("已有单位，保留当前账号和数据，跳过初始化。");
+      console.log("已有组织，保留当前账号和数据，跳过初始化。");
       return;
     }
     const temporary = "Tmp9" + crypto.randomUUID();

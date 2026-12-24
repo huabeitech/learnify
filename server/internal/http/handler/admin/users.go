@@ -28,7 +28,7 @@ func ListUsers(c *gin.Context) error {
 	if err := query.ReadFilters(
 		params.Filter("userType", &input.UserType, parseUserType).IgnoringEmpty(),
 		params.Filter("userId", &input.UserID, httpx.ParseUUID).IgnoringEmpty(),
-		params.Filter("organizationId", &input.OrganizationID, params.PositiveUint64("租户ID错误")).IgnoringEmpty(),
+		params.Filter("organizationId", &input.OrganizationID, params.PositiveUint64("组织ID错误")).IgnoringEmpty(),
 		params.Filter("status", &input.Status, parseUserStatus).IgnoringEmpty(),
 	); err != nil {
 		return err

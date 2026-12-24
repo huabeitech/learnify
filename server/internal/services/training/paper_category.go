@@ -55,7 +55,7 @@ func (s *Service) SavePaperCategory(id uint64, name string) error {
 		return err
 	}
 	if n > 0 {
-		return conflict("本单位已存在同名试卷分类")
+		return conflict("本组织已存在同名试卷分类")
 	}
 	if id == 0 {
 		return c.Create(&model.PaperCategory{Name: name})

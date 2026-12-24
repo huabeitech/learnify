@@ -4,7 +4,7 @@ import "time"
 
 type ImportTask struct {
 	ID                 uint64     `gorm:"primaryKey"`                                                      // 导入任务ID
-	OrganizationID     uint64     `gorm:"not null;uniqueIndex:uk_import_request;index:idx_import_history"` // 所属单位ID
+	OrganizationID     uint64     `gorm:"not null;uniqueIndex:uk_import_request;index:idx_import_history"` // 所属组织ID
 	CreatedBy          string     `gorm:"type:uuid;not null;uniqueIndex:uk_import_request"`                // 创建人ID
 	RequestKey         string     `gorm:"type:uuid;not null;uniqueIndex:uk_import_request"`                // 请求幂等键
 	RequestHash        string     // 请求内容哈希
@@ -29,7 +29,7 @@ type ImportTask struct {
 
 type ImportTaskItem struct {
 	ID             uint64 // 导入明细ID
-	OrganizationID uint64 `gorm:"not null;index"`                      // 所属单位ID
+	OrganizationID uint64 `gorm:"not null;index"`                      // 所属组织ID
 	TaskID         uint64 `gorm:"uniqueIndex:uk_import_item;not null"` // 导入任务ID
 	ItemNo         int    `gorm:"uniqueIndex:uk_import_item;not null"` // 明细序号
 	SourceRow      int    // 源文件行号

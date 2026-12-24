@@ -9,5 +9,5 @@ const (
 
 var roleTypeLabelMap = map[RoleType]string{
 	RoleTypeCustom:   "自定义角色",
-	RoleTypeOrgAdmin: "内置单位管理员",
+	RoleTypeOrgAdmin: "内置组织管理员",
 }

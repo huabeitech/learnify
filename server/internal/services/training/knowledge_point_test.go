@@ -61,7 +61,7 @@ func TestQuestionKnowledgePoints(t *testing.T) {
 	}
 	root := add(author, "账号安全", nil)
 	child := add(author, "多因素认证", &root)
-	other := add(foreign, "其他单位", nil)
+	other := add(foreign, "其他组织", nil)
 
 	if err := author.SaveKnowledgePoint(0, dto.KnowledgePointInput{Name: " 账号安全 "}); err == nil {
 		t.Fatal("accepted duplicate root name")

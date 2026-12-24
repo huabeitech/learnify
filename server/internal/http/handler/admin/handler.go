@@ -86,7 +86,7 @@ func CreateOrganization(c *gin.Context) error {
 		if e, ok := err.(*httpx.CodeError); ok {
 			return e
 		}
-		return httpx.NewError(httpx.CodeInvalidParam, "开通失败，请检查单位编码、登录账号或邮箱是否重复")
+		return httpx.NewError(httpx.CodeInvalidParam, "创建失败，请检查组织编码、登录账号或邮箱是否重复")
 	}
 	return httpx.WriteHTTPStatusJSON(c, http.StatusCreated, renders.PlatformOrganization(value))
 }

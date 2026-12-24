@@ -107,8 +107,8 @@ export function ExamAudienceStep({
         <FieldGroup className="grid gap-3 sm:grid-cols-2">
           <ExamChoice
             name="exam-audience"
-            title="本单位全员"
-            hint="本单位当前启用的用户"
+            title="本组织全员"
+            hint="本组织当前启用的用户"
             selected={audience.all}
             disabled={disabled}
             change={() => change({ ...audience, all: true })}
@@ -180,7 +180,7 @@ export function ExamAudienceStep({
         )}
         <p className="text-sm text-muted-foreground">
           {audience.all
-            ? "最终名单在发布时按本单位启用用户确认。"
+            ? "最终名单在发布时按本组织启用用户确认。"
             : "重复命中的用户只计一次，最终名单在发布时确认。"}
         </p>
       </CardContent>

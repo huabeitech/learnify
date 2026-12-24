@@ -4,7 +4,7 @@ import "time"
 
 type OrganizationLoginProvider struct {
 	ID             uint64    `gorm:"primaryKey;autoIncrement"`                                    // 登录配置ID
-	OrganizationID uint64    `gorm:"not null;uniqueIndex:uk_org_login_provider"`                  // 所属单位ID
+	OrganizationID uint64    `gorm:"not null;uniqueIndex:uk_org_login_provider"`                  // 所属组织ID
 	Provider       string    `gorm:"type:varchar(16);not null;uniqueIndex:uk_org_login_provider"` // 登录服务商
 	Config         string    `gorm:"type:text;not null"`                                          // 服务商配置
 	Enabled        bool      `gorm:"not null;default:false"`                                      // 是否启用
@@ -14,7 +14,7 @@ type OrganizationLoginProvider struct {
 
 type UserExternalIdentity struct {
 	ID                 uint64    `gorm:"primaryKey;autoIncrement"`                                                        // 外部身份记录ID
-	OrganizationID     uint64    `gorm:"not null;index"`                                                                  // 所属单位ID
+	OrganizationID     uint64    `gorm:"not null;index"`                                                                  // 所属组织ID
 	LoginProviderID    uint64    `gorm:"not null;uniqueIndex:uk_external_identity;uniqueIndex:uk_external_identity_user"` // 登录配置ID
 	UserID             string    `gorm:"type:uuid;not null;uniqueIndex:uk_external_identity_user"`                        // 本地用户ID
 	ExternalUserIDType string    `gorm:"type:varchar(16);not null;uniqueIndex:uk_external_identity"`                      // 外部用户标识类型

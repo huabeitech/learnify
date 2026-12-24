@@ -219,7 +219,7 @@ export function CredentialsForm({
             path && "min-[960px]:text-left"
           )}
         >
-          忘记密码？请联系单位管理员
+          忘记密码？请联系组织管理员
         </p>
       )}
     </>

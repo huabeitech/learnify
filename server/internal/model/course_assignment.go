@@ -4,7 +4,7 @@ import "time"
 
 type CourseAssignment struct {
 	ID             uint64     `gorm:"primaryKey"`                                                                                      // 指派任务ID
-	OrganizationID uint64     `gorm:"not null;index:idx_assignment_course;index:idx_assignment_created;index:idx_assignment_deadline"` // 所属单位ID
+	OrganizationID uint64     `gorm:"not null;index:idx_assignment_course;index:idx_assignment_created;index:idx_assignment_deadline"` // 所属组织ID
 	CourseID       uint64     `gorm:"not null;index:idx_assignment_course"`                                                            // 课程ID
 	Title          string     `gorm:"not null"`                                                                                        // 任务名称
 	Description    string     // 学习要求
@@ -18,7 +18,7 @@ type CourseAssignment struct {
 
 type CourseAssignmentMember struct {
 	ID             uint64     `gorm:"primaryKey"`                                                                    // 名单记录ID
-	OrganizationID uint64     `gorm:"not null;uniqueIndex:uk_assignment_member;index:idx_assigned_user"`             // 所属单位ID
+	OrganizationID uint64     `gorm:"not null;uniqueIndex:uk_assignment_member;index:idx_assigned_user"`             // 所属组织ID
 	AssignmentID   uint64     `gorm:"not null;uniqueIndex:uk_assignment_member;index:idx_assigned_user,priority:30"` // 指派任务ID
 	UserID         string     `gorm:"type:uuid;not null;uniqueIndex:uk_assignment_member;index:idx_assigned_user"`   // 学员ID
 	DisplayName    string     `gorm:"not null"`                                                                      // 加入时的姓名

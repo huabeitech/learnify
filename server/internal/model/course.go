@@ -30,7 +30,7 @@ type CourseContent struct {
 
 type Course struct {
 	ID             uint64         `gorm:"primaryKey"`                                                                               // 课程ID
-	OrganizationID uint64         `gorm:"not null;index:idx_console_course_org;index:idx_course_org_category"`                      // 所属单位ID
+	OrganizationID uint64         `gorm:"not null;index:idx_console_course_org;index:idx_course_org_category"`                      // 所属组织ID
 	CategoryID     *uint64        `gorm:"index:idx_course_org_category"`                                                            // 课程分类ID
 	Status         string         `gorm:"not null;default:draft;check:course_status_check,status IN ('draft','listed','unlisted')"` // 上架状态
 	CourseContent                 // 课程展示内容
@@ -48,14 +48,14 @@ type Course struct {
 // CourseDraft exists only for pending edits after the first publication.
 type CourseDraft struct {
 	ID             uint64 `gorm:"primaryKey"`           // 草稿ID
-	OrganizationID uint64 `gorm:"not null"`             // 所属单位ID
+	OrganizationID uint64 `gorm:"not null"`             // 所属组织ID
 	CourseID       uint64 `gorm:"not null;uniqueIndex"` // 所属课程ID
 	CourseContent         // 待发布的课程内容
 }
 
 type CourseCategory struct {
 	ID             uint64    `gorm:"primaryKey"`                                                                                     // 课程分类ID
-	OrganizationID uint64    `gorm:"not null;uniqueIndex:uk_course_category_name"`                                                   // 所属单位ID
+	OrganizationID uint64    `gorm:"not null;uniqueIndex:uk_course_category_name"`                                                   // 所属组织ID
 	Name           string    `gorm:"not null;uniqueIndex:uk_course_category_name;check:course_category_name_check,trim(name) <> ''"` // 分类名称
 	SortOrder      int32     `gorm:"not null;default:0"`                                                                             // 排序值
 	CreatedAt      time.Time `gorm:"not null"`                                                                                       // 创建时间
@@ -64,7 +64,7 @@ type CourseCategory struct {
 
 type CourseChapter struct {
 	ID                  uint64  `gorm:"primaryKey"`                                                    // 章节ID
-	OrganizationID      uint64  `gorm:"not null"`                                                      // 所属单位ID
+	OrganizationID      uint64  `gorm:"not null"`                                                      // 所属组织ID
 	CourseID            uint64  `gorm:"not null;uniqueIndex:uk_course_chapter_position"`               // 课程ID
 	IsDraft             bool    `gorm:"not null;default:false;uniqueIndex:uk_course_chapter_position"` // 是否为草稿章节
 	SourceID            *uint64 // 草稿对应的原章节ID，发布时沿用该ID
@@ -84,7 +84,7 @@ type CourseChapter struct {
 // CourseEnrollment records a learner's enrollment in a course.
 type CourseEnrollment struct {
 	ID                  uint64     `gorm:"primaryKey"`                                                                                      // 选课记录ID
-	OrganizationID      uint64     `gorm:"not null;index:idx_course_learning_owner"`                                                        // 所属单位ID
+	OrganizationID      uint64     `gorm:"not null;index:idx_course_learning_owner"`                                                        // 所属组织ID
 	UserID              string     `gorm:"type:uuid;not null;index:idx_course_learning_owner;uniqueIndex:uk_course_enrollment_user_course"` // 学员ID
 	CourseID            uint64     `gorm:"not null;uniqueIndex:uk_course_enrollment_user_course"`                                           // 课程ID
 	StartedAt           *time.Time // 首次学习时间
@@ -99,7 +99,7 @@ type CourseEnrollment struct {
 
 type CourseChapterProgress struct {
 	ID             uint64     `gorm:"primaryKey"`                                                                         // 章节学习记录ID
-	OrganizationID uint64     `gorm:"not null;index:idx_progress_org_chapter"`                                            // 所属单位ID
+	OrganizationID uint64     `gorm:"not null;index:idx_progress_org_chapter"`                                            // 所属组织ID
 	EnrollmentID   uint64     `gorm:"not null;uniqueIndex:uk_progress_enrollment_chapter"`                                // 选课记录ID
 	ChapterID      uint64     `gorm:"not null;uniqueIndex:uk_progress_enrollment_chapter;index:idx_progress_org_chapter"` // 章节ID
 	StudySeconds   int64      `gorm:"not null;default:0"`                                                                 // 累计有效学习时长（秒）
@@ -111,7 +111,7 @@ type CourseChapterProgress struct {
 // CourseReadingPosition is scoped to the learner's enrollment and source revision.
 type CourseReadingPosition struct {
 	ID             uint64    `gorm:"primaryKey"`                              // 阅读位置ID
-	OrganizationID uint64    `gorm:"not null;uniqueIndex:uk_course_position"` // 所属单位ID
+	OrganizationID uint64    `gorm:"not null;uniqueIndex:uk_course_position"` // 所属组织ID
 	EnrollmentID   uint64    `gorm:"not null;uniqueIndex:uk_course_position"` // 选课记录ID
 	ChapterID      uint64    `gorm:"not null;uniqueIndex:uk_course_position"` // 章节ID
 	AttachmentID   uint64    `gorm:"not null"`                                // 标识文件版本的源附件ID

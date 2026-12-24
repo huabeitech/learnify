@@ -50,7 +50,7 @@ export function Directory({
 }: Actions & { organizations?: boolean; orgId?: string }) {
   const [search, setSearch] = useState(""),
     [filter, setFilter] = useState("")
-  const title = organizations ? "单位管理" : "用户管理"
+  const title = organizations ? "组织管理" : "用户管理"
   const list = useDashboardPagedList<Org | Person>(
     (organizations ? "organizations?" : "users?userType=user&") +
       (orgId ? "organizationId=" + orgId + "&" : "") +
@@ -69,8 +69,8 @@ export function Directory({
     admin
   )
   const orgColumns: DataGridColumn<Org>[] = [
-    col("name", "单位名称", (o) => o.name, 184),
-    col("code", "单位编码", (o) => o.code),
+    col("name", "组织名称", (o) => o.name, 184),
+    col("code", "组织编码", (o) => o.code),
     col("admins", "管理员", (o) => o.admins?.join("、") || "—"),
     col("users", "用户", (o) => o.users, 82),
     col("courses", "课程", (o) => o.courses, 82),
@@ -81,7 +81,7 @@ export function Directory({
       size: 92,
       cell: ({ row }) => <State enabled={row.original.enabled} />,
     },
-    col("created", "开通时间", (o) => date(o.createdAt), 188),
+    col("created", "创建时间", (o) => date(o.createdAt), 188),
     dataGridActionsColumn<Org>(
       (org) => ({
         label: org.name,
@@ -104,7 +104,7 @@ export function Directory({
   const users: DataGridColumn<Person>[] = [
     col("name", "姓名", (u) => u.displayName),
     col("username", "用户名", (u) => u.username),
-    col("org", "所属单位", (u) => u.organizationName),
+    col("org", "所属组织", (u) => u.organizationName),
     col(
       "phone",
       "手机号",
@@ -148,7 +148,7 @@ export function Directory({
       <DataGrid<Org | Person>
         actions={
           organizations && (
-            <Button onClick={() => edit({ kind: "create" })}>开通单位</Button>
+            <Button onClick={() => edit({ kind: "create" })}>创建组织</Button>
           )
         }
         label={title}
@@ -178,7 +178,7 @@ export function Directory({
               name="keyword"
               type="search"
               placeholder={
-                organizations ? "单位名称、编码" : "用户名、姓名、邮箱、手机号"
+                organizations ? "组织名称、编码" : "用户名、姓名、邮箱、手机号"
               }
               value={search}
               onChange={(e) => setSearch(e.target.value)}
@@ -191,10 +191,10 @@ export function Directory({
                   value={selectedOrg}
                 />
                 <OptionCombobox
-                  placeholder="全部单位"
-                  searchPlaceholder="搜索单位名称或编码"
+                  placeholder="全部组织"
+                  searchPlaceholder="搜索组织名称或编码"
                   options={[
-                    { label: "全部单位", value: "" },
+                    { label: "全部组织", value: "" },
                     ...(orgs.data?.items ?? []).map((o) => ({
                       label: o.name + " · " + o.code,
                       value: String(o.id),
@@ -205,7 +205,7 @@ export function Directory({
                 />
                 {orgs.error && (
                   <button type="button" onClick={orgs.reload}>
-                    重新加载单位
+                    重新加载组织
                   </button>
                 )}
               </div>
@@ -255,7 +255,7 @@ export function Unit({ id, ...props }: Actions & { id: string }) {
             variant="outline"
             onClick={() => props.edit({ kind: "orgStatus", org: o })}
           >
-            {o.enabled ? "停用单位" : "启用单位"}
+            {o.enabled ? "停用组织" : "启用组织"}
           </Button>
         </div>
         <div className="mt-3 flex flex-wrap items-center justify-between gap-4">
@@ -265,7 +265,7 @@ export function Unit({ id, ...props }: Actions & { id: string }) {
               {o.code}
             </span>
             <span>
-              <span className="text-muted-foreground">开通于 </span>
+              <span className="text-muted-foreground">创建于 </span>
               {date(o.createdAt)}
             </span>
             <span>
@@ -289,7 +289,7 @@ export function Unit({ id, ...props }: Actions & { id: string }) {
           </dl>
         </div>
         <div className="workspace-section-tabs mt-3 flex">
-          {["单位用户", "操作记录"].map((v, i) => (
+          {["组织用户", "操作记录"].map((v, i) => (
             <Button
               key={v}
               variant="ghost"
@@ -312,10 +312,10 @@ export function Unit({ id, ...props }: Actions & { id: string }) {
   )
 }
 const actions: Record<string, string> = {
-  "organization:create": "开通单位",
-  "organization:update": "修改单位",
-  "organization:enable": "启用单位",
-  "organization:disable": "停用单位",
+  "organization:create": "创建组织",
+  "organization:update": "修改组织",
+  "organization:enable": "启用组织",
+  "organization:disable": "停用组织",
   "user:reset-password": "重置密码",
   "user:enable": "启用用户",
   "user:disable": "停用用户",
@@ -349,7 +349,7 @@ export function Audit({
     col("operator", "操作人", (x) => x.operatorName),
     col("action", "操作内容", (x) => actions[x.action] || x.action),
     col("result", "结果", (x) => (x.success ? "成功" : "失败"), 90),
-    col("org", "单位 ID", (x) => x.organizationId || "—", 100),
+    col("org", "组织 ID", (x) => x.organizationId || "—", 100),
     col("target", "对象 ID", (x) => x.target),
     col("ip", "来源 IP", (x) => x.clientIp),
   ]

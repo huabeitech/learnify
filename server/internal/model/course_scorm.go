@@ -4,7 +4,7 @@ import "time"
 
 type CourseScormPackage struct {
 	ID                 uint64    `gorm:"primaryKey"`           // 课件 ID
-	OrganizationID     uint64    `gorm:"not null;index"`       // 单位 ID
+	OrganizationID     uint64    `gorm:"not null;index"`       // 组织 ID
 	AttachmentID       uint64    `gorm:"not null;uniqueIndex"` // ZIP 附件 ID
 	CoursewareID       *uint64   `gorm:"uniqueIndex:uk_courseware_revision"`
 	CoursewareRevision int       `gorm:"uniqueIndex:uk_courseware_revision"`
@@ -19,7 +19,7 @@ type CourseScormPackage struct {
 
 type CourseScormProgress struct {
 	ID               uint64     `gorm:"primaryKey"`                                   // 记录 ID
-	OrganizationID   uint64     `gorm:"not null;index"`                               // 单位 ID
+	OrganizationID   uint64     `gorm:"not null;index"`                               // 组织 ID
 	EnrollmentID     uint64     `gorm:"not null;uniqueIndex:uk_scorm_progress"`       // 报名记录 ID
 	ChapterID        uint64     `gorm:"not null;uniqueIndex:uk_scorm_progress;index"` // 章节 ID
 	PackageID        uint64     `gorm:"not null;uniqueIndex:uk_scorm_progress"`       // 课件 ID

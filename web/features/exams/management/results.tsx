@@ -97,7 +97,7 @@ export function ExamOverview({
               [
                 "参与范围",
                 value.audience.all
-                  ? "本单位全员"
+                  ? "本组织全员"
                   : `指定 ${value.audience.departments.length} 个部门、${value.audience.users.length} 位用户`,
               ],
               ...(value.phase !== "draft"

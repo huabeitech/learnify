@@ -6,7 +6,7 @@ body:
     attributes:
       value: |
         **这是公开页面。** 仅需概述需求，后续通过 GitHub 通知跟进。
-        请勿填写联系方式、单位全名、真实人员信息、内网地址或凭据，不要上传文件。
+        请勿填写联系方式、组织全名、真实人员信息、内网地址或凭据，不要上传文件。
   - type: dropdown
     id: service
     attributes:

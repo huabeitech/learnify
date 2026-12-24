@@ -77,7 +77,7 @@ const eventStyles = {
 }
 type Entry = [string, string, LucideIcon]
 const metrics: Record<string, Entry> = {
-  users: ["单位人员", "settings/departments", UsersRound],
+  users: ["组织成员", "settings/departments", UsersRound],
   courses: ["课程总数", "courses", BookOpen],
   questions: ["题库试题", "exams/questions", LibraryBig],
   papers: ["试卷总数", "exams/papers", Files],

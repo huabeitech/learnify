@@ -5,7 +5,7 @@ export const permissionDefinitions = [
     "Name": "管理考试",
     "Module": "exam",
     "ModuleName": "考试管理",
-    "Description": "创建、发布和启停本单位考试",
+    "Description": "创建、发布和启停本组织考试",
     "Dependencies": [],
     "Delegable": true
   },
@@ -14,7 +14,7 @@ export const permissionDefinitions = [
     "Name": "查看考试成绩",
     "Module": "exam",
     "ModuleName": "考试管理",
-    "Description": "查看本单位应考名单、成绩与答卷",
+    "Description": "查看本组织应考名单、成绩与答卷",
     "Dependencies": [],
     "Delegable": true
   },
@@ -23,7 +23,7 @@ export const permissionDefinitions = [
     "Name": "复核考试异常",
     "Module": "exam",
     "ModuleName": "考试管理",
-    "Description": "核实本单位已交卷的异常记录并填写复核意见",
+    "Description": "核实本组织已交卷的异常记录并填写复核意见",
     "Dependencies": [
       "exam:results"
     ],
@@ -34,7 +34,7 @@ export const permissionDefinitions = [
     "Name": "阅卷评分",
     "Module": "exam",
     "ModuleName": "考试管理",
-    "Description": "查看并评阅本单位已交卷的答卷",
+    "Description": "查看并评阅本组织已交卷的答卷",
     "Dependencies": [],
     "Delegable": true
   },
@@ -70,7 +70,7 @@ export const permissionDefinitions = [
     "Name": "维护部门",
     "Module": "user",
     "ModuleName": "用户管理",
-    "Description": "维护本单位部门",
+    "Description": "维护本组织部门",
     "Dependencies": [],
     "Delegable": false
   },

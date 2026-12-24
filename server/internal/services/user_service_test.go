@@ -326,7 +326,7 @@ func openAuthTestDB(t *testing.T) *gorm.DB {
 	if err := db.AutoMigrate(model.Models...); err != nil {
 		t.Fatal(err)
 	}
-	if err := db.Create(&model.Organization{ID: 1, Code: "default", Name: "默认租户", Enabled: true}).Error; err != nil {
+	if err := db.Create(&model.Organization{ID: 1, Code: "default", Name: "默认组织", Enabled: true}).Error; err != nil {
 		t.Fatal(err)
 	}
 	return db.WithContext(tenant.WithOrganization(context.Background(), 1))

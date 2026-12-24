@@ -115,7 +115,7 @@ for (const recovery of ["手动重试", "恢复联网"])
   })
 
 for (const tabs of [false, true])
-  test("单位详情返回保留查询和分页，多页签 " + tabs, async ({ page }) => {
+  test("组织详情返回保留查询和分页，多页签 " + tabs, async ({ page }) => {
     await page.addInitScript(
       (value) =>
         localStorage.setItem("learnify.workspace.tabs-enabled", String(value)),
@@ -147,7 +147,8 @@ for (const tabs of [false, true])
       .getByRole("button", { name: /下一页/ })
       .first()
       .click()
-    await page.getByText("详情", { exact: true }).first().click()
+    await expect(page.getByRole("button", { name: "下一页" })).toBeDisabled()
+    await page.getByRole("button", { name: "详情 · 青禾" }).click()
     await expect(page.getByRole("heading", { name: "青禾" })).toBeVisible()
     const reload = page.waitForRequest((r) =>
       r.url().includes("/admin/api/organizations?")

@@ -72,7 +72,7 @@ export enum RoleType {
 }
 export const RoleTypeLabels: Record<RoleType, string> = {
   [RoleType.Custom]: '自定义角色',
-  [RoleType.OrgAdmin]: '内置单位管理员',
+  [RoleType.OrgAdmin]: '内置组织管理员',
 };
 
 export enum UserType {

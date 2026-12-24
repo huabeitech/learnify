@@ -4,7 +4,7 @@ import "time"
 
 type Attachment struct {
 	ID             uint64    `gorm:"primaryKey"`                                // 附件ID
-	OrganizationID uint64    `gorm:"not null;index"`                            // 所属单位ID
+	OrganizationID uint64    `gorm:"not null;index"`                            // 所属组织ID
 	Name           string    `gorm:"not null"`                                  // 文件名
 	Size           int64     `gorm:"not null"`                                  // 文件大小（字节）
 	ContentType    string    `gorm:"not null"`                                  // 媒体类型

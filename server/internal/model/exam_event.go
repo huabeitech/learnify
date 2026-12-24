@@ -9,7 +9,7 @@ import (
 // ExamEvent stores observed absences, window transfers and review decisions separately from grades.
 type ExamEvent struct {
 	ID             string    `gorm:"type:uuid;primaryKey"`     // 考试事件ID
-	OrganizationID uint64    `gorm:"not null"`                 // 所属单位ID
+	OrganizationID uint64    `gorm:"not null"`                 // 所属组织ID
 	AttemptID      string    `gorm:"type:uuid;not null;index"` // 考试记录ID
 	Kind           string    `gorm:"not null"`                 // 事件类型
 	WindowVersion  int       // 作答窗口版本

@@ -26,7 +26,7 @@ func (s *Service) saveCourseChapters(
 		}
 		file, e := s.courseSource(node.AttachmentID, false)
 		if missing(e) {
-			return invalid("文档不属于本单位或已不存在")
+			return invalid("文档不属于本组织或已不存在")
 		}
 		if e != nil {
 			return e
@@ -76,7 +76,7 @@ func (s *Service) saveCourseChapters(
 			if node.ScormPackageID != 0 {
 				q := s.Q.CourseScormPackage
 				if _, e := q.Clauses(lock).Where(q.ID.Eq(node.ScormPackageID)).First(); e != nil {
-					return invalid("课件不存在或不属于本单位")
+					return invalid("课件不存在或不属于本组织")
 				}
 				lesson.ScormPackageID = &node.ScormPackageID
 			}
