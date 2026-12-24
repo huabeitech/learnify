@@ -3,9 +3,11 @@
 import Image from "next/image"
 import { BrandLogo } from "@/components/brand-logo"
 import { cn } from "@/lib/utils"
-import { dashboardHome } from "@/lib/dashboard-menu"
+
 import Link from "next/link"
 import {
+  Building2Icon,
+  UsersIcon,
   BookOpenIcon,
   PanelsTopLeftIcon,
   UserRoundCheckIcon,
@@ -40,6 +42,10 @@ import {
 } from "@/components/ui/sidebar"
 
 const icons: Record<string, LucideIcon> = {
+  运营概览: LayoutDashboardIcon,
+  单位管理: Building2Icon,
+  用户管理: UsersIcon,
+  操作日志: HistoryIcon,
   首页: LayoutDashboardIcon,
   学员端: GraduationCapIcon,
   课程列表: BookOpenIcon,
@@ -107,9 +113,13 @@ function NavigationItem({
 }
 
 export function AppSidebar({
+  home,
+  showLearnerLink = false,
   sections,
   pathname,
 }: {
+  home: MenuItem
+  showLearnerLink?: boolean
   sections: { title: string; items: MenuItem[] }[]
   pathname: string
 }) {
@@ -118,7 +128,7 @@ export function AppSidebar({
     <Sidebar collapsible="icon" className="border-border">
       <SidebarHeader className="h-[60px] shrink-0 flex-row items-center justify-between border-b px-5 group-data-[collapsible=icon]:justify-center group-data-[collapsible=icon]:px-0">
         <Link
-          href={dashboardHome.href}
+          href={home.href}
           aria-label="青禾学院首页"
           className="flex h-11 items-center"
           onClick={() => setOpenMobile(false)}
@@ -153,10 +163,7 @@ export function AppSidebar({
           className="space-y-[clamp(6px,3svh-12px,12px)]"
         >
           <SidebarMenu>
-            <NavigationItem
-              item={dashboardHome}
-              active={pathname === dashboardHome.href}
-            />
+            <NavigationItem item={home} active={pathname === home.href} />
           </SidebarMenu>
           {sections.map((section) => (
             <SidebarGroup key={section.title} className="p-0">
@@ -179,11 +186,16 @@ export function AppSidebar({
           ))}
         </nav>
       </SidebarContent>
-      <SidebarFooter className="shrink-0 border-t px-3 py-[9px] group-data-[collapsible=icon]:px-2.5">
-        <SidebarMenu>
-          <NavigationItem item={{ title: "学员端", href: "/learn" }} external />
-        </SidebarMenu>
-      </SidebarFooter>
+      {showLearnerLink && (
+        <SidebarFooter className="shrink-0 border-t px-3 py-[9px] group-data-[collapsible=icon]:px-2.5">
+          <SidebarMenu>
+            <NavigationItem
+              item={{ title: "学员端", href: "/learn" }}
+              external
+            />
+          </SidebarMenu>
+        </SidebarFooter>
+      )}
     </Sidebar>
   )
 }

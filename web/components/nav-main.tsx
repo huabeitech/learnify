@@ -1,12 +1,10 @@
 "use client"
 
 import { Building2Icon } from "lucide-react"
-import Link from "next/link"
 import { usePathname } from "next/navigation"
 import type { CSSProperties, ReactNode } from "react"
 
 import { useResource } from "@/hooks/use-dashboard-paged-list"
-import { BrandLogo } from "@/components/brand-logo"
 import {
   dashboardTitle,
   TabWorkspace,
@@ -15,7 +13,6 @@ import { AppSidebar } from "@/components/app-sidebar"
 import { useDashboardAccount } from "@/components/dashboard-account"
 import { WorkspacePreferences } from "@/components/dashboard/workspace-preferences"
 import { NavUser } from "@/components/nav-user"
-import { cn } from "@/lib/utils"
 import {
   SidebarInset,
   SidebarProvider,
@@ -36,15 +33,6 @@ const sections = [
   { title: "考试管理", items: examItems },
   { title: "人员管理", items: personnelItems },
 ]
-
-function navItemClassName(current = false) {
-  return cn(
-    "inline-flex h-11 shrink-0 items-center rounded-sm px-1.5 text-[13px] font-medium whitespace-nowrap focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none focus-visible:ring-inset md:h-9 md:px-3 md:text-sm",
-    current
-      ? "bg-[color:var(--nav-selected-bg)] text-[color:var(--nav-selected-text)]"
-      : "bg-transparent text-foreground hover:bg-muted"
-  )
-}
 
 export function DashboardNavigation({ children }: { children: ReactNode }) {
   const pathname = usePathname()
@@ -70,9 +58,17 @@ export function DashboardNavigation({ children }: { children: ReactNode }) {
     .filter((section) => section.items.length > 0)
   return (
     <WorkspaceShell
-      sidebar={<AppSidebar sections={allowedSections} pathname={menuPath} />}
+      sidebar={
+        <AppSidebar
+          home={dashboardHome}
+          showLearnerLink
+          sections={allowedSections}
+          pathname={menuPath}
+        />
+      }
       header={
-        <DashboardHeader
+        <WorkspaceHeader
+          account={<NavUser />}
           title={dashboardTitle(pathname, profile) ?? dashboardHome.title}
           organization={profile.organizationName}
         />
@@ -91,10 +87,12 @@ export function DashboardNavigation({ children }: { children: ReactNode }) {
   )
 }
 
-function DashboardHeader({
+export function WorkspaceHeader({
+  account,
   title,
   organization,
 }: {
+  account: ReactNode
   title: string
   organization?: string
 }) {
@@ -122,17 +120,17 @@ function DashboardHeader({
           </span>
         </div>
       )}
-      <NavUser />
+      {account}
     </header>
   )
 }
 
-function WorkspaceShell({
+export function WorkspaceShell({
   sidebar,
   header,
   children,
 }: {
-  sidebar?: ReactNode
+  sidebar: ReactNode
   header: ReactNode
   children: ReactNode
 }) {
@@ -145,10 +143,7 @@ function WorkspaceShell({
           "--sidebar-width-icon": "68px",
         } as CSSProperties
       }
-      className={cn(
-        "dashboard-shell h-dvh min-h-0 overflow-hidden [background:var(--page-background)]",
-        sidebar && "tenant-workspace"
-      )}
+      className="dashboard-shell h-dvh min-h-0 overflow-hidden [background:var(--page-background)]"
     >
       {sidebar}
       <SidebarInset className="min-h-0 min-w-0 overflow-hidden bg-transparent">
@@ -158,55 +153,5 @@ function WorkspaceShell({
         </WorkspacePreferences>
       </SidebarInset>
     </SidebarProvider>
-  )
-}
-
-export function AdminNavigation({
-  sections,
-  menuPath,
-  account,
-  children,
-}: {
-  sections: { title: string; href: string }[]
-  menuPath: string
-  account: ReactNode
-  children: ReactNode
-}) {
-  return (
-    <WorkspaceShell
-      header={
-        <header className="sticky top-0 z-20 grid h-24 shrink-0 grid-cols-[auto_minmax(0,1fr)_auto] grid-rows-[3.25rem_minmax(0,1fr)] items-center gap-x-3 border-b bg-background px-3 md:h-[60px] md:grid-rows-1 md:gap-x-7 md:px-4">
-          <Link
-            href="/admin"
-            aria-label="平台管理后台"
-            className="col-start-1 row-start-1 flex min-h-11 shrink-0 items-center gap-2 rounded-md font-semibold focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
-          >
-            <BrandLogo decorative />
-          </Link>
-          <div className="col-span-3 col-start-1 row-start-2 flex min-w-0 items-center gap-1 md:col-span-1 md:col-start-2 md:row-start-1">
-            <nav
-              aria-label="一级菜单"
-              className="no-scrollbar flex min-w-0 gap-1 overflow-x-auto md:gap-2"
-            >
-              {sections.map(({ href, title }) => (
-                <Link
-                  key={href}
-                  href={href}
-                  aria-current={menuPath === href ? "page" : undefined}
-                  className={navItemClassName(menuPath === href)}
-                >
-                  {title}
-                </Link>
-              ))}
-            </nav>
-          </div>
-          <div className="col-start-3 row-start-1 justify-self-end">
-            {account}
-          </div>
-        </header>
-      }
-    >
-      {children}
-    </WorkspaceShell>
   )
 }

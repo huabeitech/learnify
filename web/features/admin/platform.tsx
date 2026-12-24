@@ -1,9 +1,10 @@
 "use client"
 import { createContext, useContext, useState, type ReactNode } from "react"
 import { usePathname, useRouter } from "next/navigation"
-import { Building2, Users, BookOpen, ClipboardList, Plus } from "lucide-react"
+import { Building2, Users, BookOpen, ClipboardList } from "lucide-react"
 import { DashboardFields } from "@/components/dashboard-content"
-import { AdminNavigation } from "@/components/nav-main"
+import { AppSidebar } from "@/components/app-sidebar"
+import { WorkspaceShell, WorkspaceHeader } from "@/components/nav-main"
 import { AccountMenu } from "@/components/nav-user"
 import { WorkspaceTabs } from "@/components/dashboard/tab-workspace"
 import { WorkspacePage } from "@/components/dashboard/workspace-page"
@@ -17,14 +18,15 @@ import { admin, write, type Person } from "./api"
 import { Directory, Unit, Audit } from "./records"
 import { Editor, type Edit } from "./editor"
 
+const home = { href: "/admin", title: "运营概览" }
 const sections = [
-  { href: "/admin", title: "运营概览" },
   { href: "/admin/organizations", title: "单位管理" },
   { href: "/admin/users", title: "用户管理" },
   { href: "/admin/logs", title: "操作日志" },
 ]
 const unit = /^\/admin\/organizations\/([1-9]\d*)$/
 function title(path: string) {
+  if (path === home.href) return home.title
   if (path === "/admin/profile") return "个人资料"
   if (unit.test(path)) return "单位详情 #" + path.split("/").pop()
   return sections.find((section) => section.href === path)?.title
@@ -94,17 +96,27 @@ function Workspace({ path, children }: { path: string; children: ReactNode }) {
     <AdminContext.Provider
       value={{ user, open: (url) => router.push(url), edit: setEdit, revision }}
     >
-      <AdminNavigation
-        sections={sections}
-        menuPath={unit.test(path) ? "/admin/organizations" : path}
-        account={
-          <AccountMenu
-            name={user.displayName || user.email || "平台管理员"}
-            email={user.email}
-            avatar={avatar(user)}
-            profileHref="/admin/profile"
-            endSession={logout}
-            loggingOut={loggingOut}
+      <WorkspaceShell
+        sidebar={
+          <AppSidebar
+            home={home}
+            sections={[{ title: "平台管理", items: sections }]}
+            pathname={unit.test(path) ? "/admin/organizations" : path}
+          />
+        }
+        header={
+          <WorkspaceHeader
+            title={title(path) ?? "平台管理"}
+            account={
+              <AccountMenu
+                name={user.displayName || user.email || "平台管理员"}
+                email={user.email}
+                avatar={avatar(user)}
+                profileHref="/admin/profile"
+                endSession={logout}
+                loggingOut={loggingOut}
+              />
+            }
           />
         }
       >
@@ -116,7 +128,7 @@ function Workspace({ path, children }: { path: string; children: ReactNode }) {
         >
           {children}
         </WorkspaceTabs>
-      </AdminNavigation>
+      </WorkspaceShell>
       {edit && (
         <Editor
           edit={edit}
@@ -148,7 +160,7 @@ function Content({ path }: { path: string }) {
   return (
     <div className="h-full text-sm">
       {path === "/admin" ? (
-        <Overview {...props} />
+        <Overview edit={props.edit} revision={props.revision} />
       ) : path === "/admin/profile" ? (
         <Profile user={user} edit={props.edit} />
       ) : path === "/admin/logs" ? (
@@ -168,7 +180,7 @@ export type Actions = {
   edit: (e: Edit) => void
   revision: number
 }
-function Overview({ open, edit, revision }: Actions) {
+function Overview({ edit, revision }: Pick<Actions, "edit" | "revision">) {
   const { data, error, reload } = useResource<Record<string, number>>(
     "overview?v=" + revision,
     admin
@@ -177,13 +189,6 @@ function Overview({ open, edit, revision }: Actions) {
     return error ? <ReadError error={error} retry={reload} /> : "加载中…"
   return (
     <div className="grid grid-cols-1 gap-3 text-[13px] md:gap-4 max-md:[&>div>button]:min-h-11">
-      <div className="flex items-center justify-between">
-        <h1 className="text-base font-semibold">运营概览</h1>
-        <Button onClick={() => edit({ kind: "create" })}>
-          <Plus />
-          开通单位
-        </Button>
-      </div>
       <div className="workspace-panel grid grid-cols-2 gap-y-4 md:grid-cols-4">
         {(
           [
@@ -207,7 +212,7 @@ function Overview({ open, edit, revision }: Actions) {
           </div>
         ))}
       </div>
-      {data.organizations === 0 ? (
+      {data.organizations === 0 && (
         <div className="workspace-panel grid min-h-60 content-center justify-items-center gap-3 text-center">
           <Building2 size={32} className="text-muted-foreground" />
           <h2 className="text-lg font-medium">开通第一个单位</h2>
@@ -216,20 +221,6 @@ function Overview({ open, edit, revision }: Actions) {
           </p>
           <Button variant="outline" onClick={() => edit({ kind: "create" })}>
             开始开通
-          </Button>
-        </div>
-      ) : (
-        <div className="workspace-panel flex flex-wrap items-center gap-x-5 gap-y-3">
-          <h2 className="text-[15px] font-semibold">单位运行情况</h2>
-          <p className="mr-auto text-muted-foreground">
-            已启用 {data.enabled} 家 · 已停用{" "}
-            {data.organizations - data.enabled} 家
-          </p>
-          <Button
-            variant="outline"
-            onClick={() => open("/admin/organizations")}
-          >
-            查看单位列表
           </Button>
         </div>
       )}
@@ -242,7 +233,6 @@ function Overview({ open, edit, revision }: Actions) {
 function Profile({ user, edit }: { user: Person; edit: Actions["edit"] }) {
   return (
     <div className="workspace-panel workspace-form grid max-w-2xl gap-4">
-      <h1 className="text-base font-semibold">个人资料</h1>
       {user.avatarUrl && (
         <div
           className="size-16 rounded-md bg-cover"
