@@ -1,6 +1,6 @@
 "use client"
 
-import { useEffect, useRef, useState, type ReactNode } from "react"
+import { useCallback, useEffect, useRef, useState, type ReactNode } from "react"
 import Link from "next/link"
 import { ChevronRight, FileText, LoaderCircle } from "lucide-react"
 import { errorMessage, request } from "@/api/client"
@@ -12,68 +12,98 @@ import {
 } from "./learner-section"
 import { Button } from "@/components/ui/button"
 import { Separator } from "@/components/ui/separator"
-import { useResource, type PageResult } from "@/hooks/use-dashboard-paged-list"
+import { useLearningRefresh } from "./use-learning-refresh"
+import type { PageResult } from "@/hooks/use-dashboard-paged-list"
 import { cn } from "@/lib/utils"
 import { PortalTaskError, PortalTaskLoading } from "./task-access"
 
 const pageSize = 10
 type TaskIdentity = { id: string | number }
 
+// Tasks can move between groups. On return, refresh all previously visible pages.
+async function fetchTasks<T extends TaskIdentity>(
+  url: string,
+  signal: AbortSignal,
+  depth: number,
+  previous?: PageResult<T>
+) {
+  const rows = new Map(previous?.items.map((row) => [row.id, row]))
+  let page = previous ? depth + 1 : 1
+  while (true) {
+    const result = await request<PageResult<T>>(`${url}&page=${page}`, {
+      signal,
+      cache: "no-store",
+    })
+    signal.throwIfAborted()
+    for (const row of result.items) rows.set(row.id, row)
+    const hasMore = result.items.length > 0 && page * pageSize < result.total
+    if (page >= depth || !hasMore)
+      return { items: [...rows.values()], total: result.total, hasMore, page }
+    page++
+  }
+}
+
 function useTaskGroup<T extends TaskIdentity>(
   path: string,
   group: "active" | "other"
 ) {
   const url = `${path}?group=${group}&pageSize=${pageSize}`
-  const first = useResource<PageResult<T>>(`${url}&page=1`)
   const controller = useRef<AbortController | null>(null)
-  const [next, setNext] = useState<{
-    rows: T[]
-    page: number
-    hasMore: boolean
-  }>()
+  const depth = useRef(1)
+  const [data, setData] = useState<PageResult<T> & { hasMore: boolean }>()
   const [loadingMore, setLoadingMore] = useState(false)
   const [error, setError] = useState("")
-  const rows = next?.rows ?? first.data?.items ?? []
-  const hasMore = next?.hasMore ?? (first.data?.total ?? 0) > pageSize
-
-  useEffect(() => () => controller.current?.abort(), [])
-
-  async function loadMore() {
-    if (controller.current || !hasMore) return
-    const requestController = new AbortController()
-    controller.current = requestController
-    const page = (next?.page ?? 1) + 1
-    setLoadingMore(true)
-    setError("")
-    try {
-      const result = await request<PageResult<T>>(`${url}&page=${page}`, {
-        signal: requestController.signal,
-        cache: "no-store",
-      })
-      if (requestController.signal.aborted) return
-      const ids = new Set(rows.map(({ id }) => id))
-      setNext({
-        rows: [...rows, ...result.items.filter(({ id }) => !ids.has(id))],
-        page,
-        hasMore: result.items.length > 0 && page * pageSize < result.total,
-      })
-    } catch (cause) {
-      if (!requestController.signal.aborted)
-        setError(errorMessage(cause, "加载失败，请重试"))
-    } finally {
-      controller.current = null
-      if (!requestController.signal.aborted) setLoadingMore(false)
-    }
-  }
+  const [moreError, setMoreError] = useState("")
+  const load = useCallback(
+    (previous?: PageResult<T>) => {
+      controller.current?.abort()
+      const current = new AbortController()
+      controller.current = current
+      void fetchTasks(url, current.signal, depth.current, previous)
+        .then((result) => {
+          if (current.signal.aborted) return
+          depth.current = result.page
+          setError("")
+          setMoreError("")
+          setData(result)
+        })
+        .catch((cause) => {
+          if (current.signal.aborted) return
+          const report = previous ? setMoreError : setError
+          report(errorMessage(cause, "加载失败，请重试"))
+        })
+        .finally(() => {
+          if (!current.signal.aborted) {
+            controller.current = null
+            setLoadingMore(false)
+          }
+        })
+    },
+    [url]
+  )
+  const reload = useCallback(() => void load(), [load])
+  useLearningRefresh(
+    reload,
+    path === "/practices" ? "/practice-records" : "/exam-records"
+  )
+  useEffect(() => {
+    reload()
+    return () => controller.current?.abort()
+  }, [reload])
 
   return {
-    first,
-    rows,
-    hasMore,
-    loadedMore: Boolean(next),
+    first: { data, loading: !data && !error, error, reload },
+    rows: data?.items ?? [],
+    hasMore: data?.hasMore,
+    loadedMore: !!data && data.items.length > pageSize,
     loadingMore,
-    error,
-    loadMore,
+    error: moreError,
+    loadMore: () => {
+      if (controller.current || !data) return
+      setLoadingMore(true)
+      setMoreError("")
+      void load(data)
+    },
   }
 }
 

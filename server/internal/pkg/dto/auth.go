@@ -35,11 +35,19 @@ type CreateUserRequest struct {
 	DisplayName        string  `json:"displayName"`
 }
 
+type UserEditSnapshot struct {
+	DepartmentID uint64 `json:"departmentId"`
+	Email        string `json:"email"`
+	Phone        string `json:"phone"`
+	DisplayName  string `json:"displayName"`
+}
+
 type UpdateUserRequest struct {
-	DepartmentID *uint64 `json:"departmentId"`
-	Email        string  `json:"email"`
-	Phone        string  `json:"phone"`
-	DisplayName  string  `json:"displayName"`
+	Expected     *UserEditSnapshot `json:"expected"`
+	DepartmentID *uint64           `json:"departmentId"`
+	Email        string            `json:"email"`
+	Phone        string            `json:"phone"`
+	DisplayName  string            `json:"displayName"`
 }
 
 type UpdateUserStatusRequest struct {
@@ -51,7 +59,8 @@ type ResetPasswordRequest struct {
 }
 
 type AssignRolesRequest struct {
-	RoleIDs []uint64 `json:"roleIds"`
+	ExpectedRoleIDs []uint64 `json:"expectedRoleIds"`
+	RoleIDs         []uint64 `json:"roleIds"`
 }
 
 type CreateRoleRequest struct {
@@ -65,7 +74,8 @@ type UpdateRoleRequest struct {
 }
 
 type UpdateRolePermissionsRequest struct {
-	PermissionCodes []string `json:"permissionCodes"`
+	ExpectedPermissionCodes []string `json:"expectedPermissionCodes"`
+	PermissionCodes         []string `json:"permissionCodes"`
 }
 
 type UserResponse struct {

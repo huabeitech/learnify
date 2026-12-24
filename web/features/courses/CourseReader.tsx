@@ -2,6 +2,7 @@
 
 import { ScormPlayer } from "./scorm/ScormPlayer"
 import { ProgressMeter } from "./LearningProgress"
+import { useLearningRefresh } from "@/features/portal/use-learning-refresh"
 import { StudyBar } from "./CourseStudy"
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react"
 import {
@@ -185,6 +186,7 @@ export function CourseReader({
   standalone = false,
   lessons: initial,
   studyPath,
+  reload,
   rules,
   pdfUrl,
   headerAction,
@@ -202,6 +204,7 @@ export function CourseReader({
   navigationHost?: HTMLElement | null
   initialLessonId?: number
   onLessonChange?: (id: number) => void
+  reload?: () => void
   studyPath?: string
   rules?: CourseDetail
 }) {
@@ -216,6 +219,11 @@ export function CourseReader({
   const updated = refresh?.base === rules ? refresh?.data : undefined
   const chapters = updated?.lessons ?? initial
   const settings = updated ?? rules
+  const exam = settings?.finalExam
+  useLearningRefresh(
+    reload,
+    exam && exam.state !== "locked" ? "/exams/" + exam.id : undefined
+  )
   const solo = standalone || settings?.standalone
   const [ready, setReady] = useState<number>()
   const viewportRef = useRef<HTMLDivElement>(null)

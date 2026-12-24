@@ -11,14 +11,14 @@ export function notifyLearningChange(path: string) {
 }
 
 export function useLearningRefresh(
-  reload: () => void,
+  reload: (() => void) | undefined,
   path?: string,
   relatedPath?: string
 ) {
   useEffect(() => {
-    if (!path) return
+    if (!path || !reload) return
     let timer: number | undefined
-    function refresh() {
+    const refresh = () => {
       if (document.hidden) return
       // The browser can dispatch both visibilitychange and focus on return.
       window.clearTimeout(timer)

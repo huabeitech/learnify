@@ -5,8 +5,23 @@ import { Button } from "@/components/ui/button"
 import { get } from "@/features/exams/api"
 import { QuestionContent } from "@/features/exams/question-rows"
 import { Search, useAction, useDebouncedValue } from "@/features/exams/shared"
-import { useDashboardPagedList } from "@/hooks/use-dashboard-paged-list"
-import { examPath, type ExamPaperOption } from "./api"
+import {
+  useDashboardPagedList,
+  useResource,
+} from "@/hooks/use-dashboard-paged-list"
+import { examPath, type ExamRuleConfig, type ExamPaperOption } from "./api"
+
+export function useSelectedPaper(config?: ExamRuleConfig) {
+  const resource = useResource<ExamPaperOption>(
+    config?.paperId ? `${examPath}/papers/${config.paperId}` : ""
+  )
+  const outdated = Boolean(
+    resource.data &&
+    config?.paperVersionId &&
+    config.paperVersionId !== resource.data.versionId
+  )
+  return { resource, outdated, paper: outdated ? undefined : resource.data }
+}
 
 export function paperScore(paper: ExamPaperOption, aiGrading?: boolean) {
   return paper.items.reduce(

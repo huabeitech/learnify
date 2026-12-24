@@ -26,6 +26,7 @@ import (
 	"gorm.io/gen"
 	"gorm.io/gen/field"
 	"gorm.io/gorm"
+	"gorm.io/gorm/clause"
 )
 
 var (
@@ -41,7 +42,7 @@ var (
 	ErrCannotDisableSelf = httpx.NewError(httpx.CodeInvalidParam, "cannot disable current user")
 	ErrLastEnabledAdmin  = httpx.NewError(
 		httpx.CodeInvalidParam,
-		"不能停用单位最后一名可用管理员",
+		"单位至少需要保留一名已启用的超级管理员",
 	)
 )
 
@@ -392,9 +393,24 @@ func (s *userService) updateUser(
 		email = &input.Email
 	}
 	q := s.query()
-	user, err := q.User.Where(q.User.ID.Eq(userID)).First()
+	user, err := q.User.Clauses(clause.Locking{Strength: "UPDATE"}).
+		Where(q.User.ID.Eq(userID)).
+		First()
 	if err != nil {
 		return dto.UserResponse{}, err
+	}
+	// Login and password changes also update UpdatedAt. Only compare editable fields.
+	if input.Expected != nil {
+		current := dto.UserEditSnapshot{DisplayName: user.DisplayName, Phone: user.Phone}
+		if user.DepartmentID != nil {
+			current.DepartmentID = *user.DepartmentID
+		}
+		if user.Email != nil {
+			current.Email = *user.Email
+		}
+		if current != *input.Expected {
+			return dto.UserResponse{}, httpx.NewError(httpx.CodeConflict, "用户资料已更新，请重新打开编辑")
+		}
 	}
 	assignments := []field.AssignExpr{
 		q.User.DisplayName.Value(input.DisplayName),

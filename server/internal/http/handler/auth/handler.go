@@ -154,9 +154,6 @@ func SetRoleMember(c *gin.Context) error {
 	if errors.Is(err, gorm.ErrRecordNotFound) {
 		return httpx.NewError(httpx.CodeNotFound, "用户或角色不存在")
 	}
-	if errors.Is(err, services.ErrLastEnabledAdmin) {
-		return httpx.NewError(httpx.CodeInvalidParam, "至少需要保留一名启用的单位管理员")
-	}
 	if err != nil {
 		return err
 	}
@@ -325,7 +322,7 @@ func UpdateRolePermissions(c *gin.Context) error {
 		return err
 	}
 	if err := services.UserService.WithContext(c.Request.Context()).
-		UpdateRolePermissions(actorID(c), roleID, request.PermissionCodes); err != nil {
+		UpdateRolePermissions(actorID(c), roleID, request); err != nil {
 		if errors.Is(err, gorm.ErrRecordNotFound) {
 			return httpx.NewError(httpx.CodeNotFound, "角色不存在")
 		}
@@ -344,7 +341,7 @@ func AssignRoles(c *gin.Context) error {
 		return err
 	}
 	if err := services.UserService.WithContext(c.Request.Context()).
-		AssignRoles(actorID(c), userID, request.RoleIDs); err != nil {
+		AssignRoles(actorID(c), userID, request); err != nil {
 		return err
 	}
 	return httpx.WriteJSON(c, nil)

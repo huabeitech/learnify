@@ -340,7 +340,7 @@ export function PaperEditor({
     <ProjectDialog
       open
       defaultFullscreen
-      title={paper ? "试卷编辑" : "新建试卷"}
+      title={published ? "试卷详情" : paper ? "试卷编辑" : "新建试卷"}
       bodyScrollable={false}
       bodyClassName="min-h-0 overflow-hidden"
       contentClassName="workspace-editor"
@@ -380,9 +380,12 @@ export function PaperEditor({
                 {preview ? "返回编辑" : "预览试卷"}
               </Button>
             )}
-            <Button disabled={locked} onClick={confirmPublish}>
+            <Button
+              disabled={busy}
+              onClick={published ? closeEditor : confirmPublish}
+            >
               {published && <Check data-icon="inline-start" />}
-              {published ? "已发布" : "发布试卷"}
+              {published ? "完成" : "发布试卷"}
             </Button>
           </div>
         </>

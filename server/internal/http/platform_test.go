@@ -1456,6 +1456,7 @@ func TestPlatformAdminWithTenantUsesEntryPermissions(t *testing.T) {
 			400,
 		)
 		call("PUT", assignPath, tenantLogin.AccessToken, `{}`, 400)
+		call("PUT", assignPath, tenantLogin.AccessToken, `{"expectedRoleIds":[],"roleIds":[]}`, 409)
 		var assigned dto.UserResponse
 		if err := json.Unmarshal(call("GET", "/api/v1/org/auth/me", member.AccessToken, "", 200), &assigned); err != nil ||
 			assigned.IsOrgAdmin ||

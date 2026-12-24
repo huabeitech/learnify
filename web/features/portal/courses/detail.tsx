@@ -80,6 +80,7 @@ function Overview({
         dest = `/courses/learning/${enrollmentId}`
         if (!data.enrollmentId) {
           notifyLearningChange(path)
+          notifyLearningChange("/courses")
           reload()
         }
       }
@@ -150,6 +151,7 @@ function Loaded({ path, preview, reading }: Props) {
       lessons={res.data.lessons}
       pdfUrl={(id) => `${path}/chapters/${id}/pdf`}
       studyPath={path}
+      reload={reload}
       rules={res.data}
       headerAction={<PortalAccountMenu showName />}
     />

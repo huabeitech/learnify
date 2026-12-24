@@ -1,4 +1,5 @@
 "use client"
+import { ApiError } from "@/api/client"
 import { dialog } from "@/components/dialog"
 import { ValidatedForm, ValidatedField } from "@/components/validated-form"
 import { z } from "zod"
@@ -359,7 +360,7 @@ export function KnowledgePoints() {
           {...editor}
           points={rows}
           onClose={() => setEditor(undefined)}
-          onSave={reload}
+          reloadPoints={reload}
         />
       )}
     </DashboardPage>
@@ -371,13 +372,13 @@ function EditPoint({
   parentId,
   points,
   onClose,
-  onSave,
+  reloadPoints,
 }: {
   point?: KnowledgePoint
   parentId: number | null
   points: KnowledgePoint[]
   onClose: () => void
-  onSave: () => void
+  reloadPoints: () => void
 }) {
   const [fields, setFields] = useState<Fields>({
     name: point?.name ?? "",
@@ -391,12 +392,15 @@ function EditPoint({
     try {
       await write(
         point ? `${endpoint}/${point.id}` : endpoint,
-        { ...fields, name },
+        { ...fields, name, updatedAt: point?.updatedAt },
         point ? "put" : "post"
       )
       toast.add({ type: "success", title: "知识点已保存" })
-      onSave()
+      reloadPoints()
       onClose()
+    } catch (error) {
+      if (error instanceof ApiError && error.status === 409) reloadPoints()
+      throw error
     } finally {
       setBusy(false)
     }

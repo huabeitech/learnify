@@ -2,7 +2,9 @@ package training
 
 import (
 	"encoding/json"
+	"reflect"
 	"slices"
+	"strings"
 	"time"
 
 	"learnify/server/internal/config"
@@ -168,7 +170,23 @@ func (s *Service) SaveScorm(id, ch uint64, in dto.ScormSave) (dto.StudyResult, e
 			return invalid("学习记录不存在")
 		}
 		row := rows[idx]
+		chapter, e := p.Where(p.EnrollmentID.Eq(id), p.ChapterID.Eq(ch)).First()
+		if e != nil {
+			return e
+		}
+		out.CourseCompleted = enrollment.CompletedAt != nil
 		if row.Revision != in.Revision {
+			// A lost response can replay the immediately preceding snapshot.
+			if row.Revision > 0 && row.Revision-1 == in.Revision {
+				saved, e := sp.Select(sp.RuntimeData).Where(sp.ID.Eq(row.ID)).First()
+				if e != nil {
+					return e
+				}
+				if sameScormSnapshot(saved.RuntimeData, string(in.Data)) {
+					out.ChapterProgress = chapterProgress(chapter)
+					return nil
+				}
+			}
 			return conflict("学习记录已在其他窗口更新，请重新打开课件")
 		}
 		now := time.Now()
@@ -186,17 +204,12 @@ func (s *Service) SaveScorm(id, ch uint64, in dto.ScormSave) (dto.StudyResult, e
 		if _, e = sp.Where(sp.ID.Eq(row.ID)).Select(sp.ALL).Omit(sp.ID, sp.OrganizationID).Updates(row); e != nil {
 			return e
 		}
-		chapter, e := p.Where(p.EnrollmentID.Eq(id), p.ChapterID.Eq(ch)).First()
-		if e != nil {
-			return e
-		}
 		done, passed, failed := sess.ItemCount == len(rows), false, false
 		for _, r := range rows {
 			done = done && r.CompletionStatus == "completed"
 			passed = passed || r.SuccessStatus == "passed"
 			failed = failed || r.SuccessStatus == "failed"
 		}
-		out.CourseCompleted = enrollment.CompletedAt != nil
 		if done && (lesson.ScormRule == "completed" || passed && !failed) {
 			if e = tx.completeChapter(course, enrollment, chapter, now, &out); e != nil {
 				return e
@@ -206,4 +219,24 @@ func (s *Service) SaveScorm(id, ch uint64, in dto.ScormSave) (dto.StudyResult, e
 		return nil
 	})
 	return out, err
+}
+
+// PostgreSQL JSONB rewrites key order and whitespace.
+func sameScormSnapshot(saved, incoming string) bool {
+	if saved == incoming {
+		return true
+	}
+	decode := func(raw string) (any, error) {
+		var value any
+		decoder := json.NewDecoder(strings.NewReader(raw))
+		decoder.UseNumber()
+		err := decoder.Decode(&value)
+		return value, err
+	}
+	stored, err := decode(saved)
+	if err != nil {
+		return false
+	}
+	retry, err := decode(incoming)
+	return err == nil && reflect.DeepEqual(stored, retry)
 }

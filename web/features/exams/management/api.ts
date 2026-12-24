@@ -155,6 +155,13 @@ export function examWrite<T>(
   })
 }
 
+export function examGroupScore(groups: ExamGroup[]) {
+  return groups.reduce(
+    (sum, group) => sum + group.questionCount * group.pointsPerQuestion,
+    0
+  )
+}
+
 export function examDate(value: string | null) {
   return value
     ? new Date(value).toLocaleString("sv-SE", {

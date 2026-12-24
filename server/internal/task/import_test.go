@@ -1,7 +1,11 @@
 package task
 
 import (
+	"archive/zip"
+	"bytes"
 	"context"
+	"encoding/xml"
+	"strings"
 	"testing"
 	"time"
 
@@ -177,4 +181,32 @@ func TestQuestionImportWorkflow(t *testing.T) {
 			t.Fatal("legacy columns shifted")
 		}
 	})
+}
+
+func TestQuestionWorkbookValidationXML(t *testing.T) {
+	for _, report := range []bool{false, true} {
+		data, err := Workbook(Questions, nil, report)
+		if err != nil {
+			t.Fatal(err)
+		}
+		book, err := zip.NewReader(bytes.NewReader(data), int64(len(data)))
+		if err != nil {
+			t.Fatal(err)
+		}
+		sheet, err := book.Open("xl/worksheets/sheet1.xml")
+		if err != nil {
+			t.Fatal(err)
+		}
+		var content struct {
+			Formulas []string `xml:"dataValidations>dataValidation>formula1"`
+		}
+		err = xml.NewDecoder(sheet).Decode(&content)
+		sheet.Close()
+		if err != nil {
+			t.Fatal(err)
+		}
+		if len(content.Formulas) != 2 || !strings.Contains(content.Formulas[1], "<=26") {
+			t.Fatalf("invalid validation formulas: %v", content.Formulas)
+		}
+	}
 }

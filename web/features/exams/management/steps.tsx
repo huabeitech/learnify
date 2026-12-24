@@ -31,14 +31,19 @@ import {
 } from "@/src/generated/enums"
 import {
   examPath,
+  examGroupScore,
   type ExamAudience,
   type ExamGroup,
-  type ExamPaperOption,
   type ExamRule,
   type ExamRuleCheck,
 } from "./api"
 import { ExamSelect } from "./controls"
-import { PaperPicker, PaperPreview, paperScore } from "./paper-picker"
+import {
+  PaperPicker,
+  PaperPreview,
+  paperScore,
+  useSelectedPaper,
+} from "./paper-picker"
 
 export function ExamChoice({
   title,
@@ -213,12 +218,8 @@ function FixedRule({
   const [picker, setPicker] = useState(false)
   const [preview, setPreview] = useState(false)
   const config = rule.config
-  const resource = useResource<ExamPaperOption>(
-    config.paperId ? `${examPath}/papers/${config.paperId}` : ""
-  )
-  const isCurrentVersion =
-    !config.paperVersionId || config.paperVersionId === resource.data?.versionId
-  const paper = isCurrentVersion ? resource.data : undefined
+  const { resource, outdated, paper } = useSelectedPaper(config)
+  const score = paper && paperScore(paper, rule.aiGrading)
   return (
     <>
       <Card>
@@ -251,7 +252,7 @@ function FixedRule({
           {resource.error && (
             <ReadError error={resource.error} retry={resource.reload} />
           )}
-          {resource.data && !isCurrentVersion && (
+          {outdated && (
             <Alert variant="destructive">
               <AlertDescription>试卷版本已更新，请重新选择。</AlertDescription>
             </Alert>
@@ -269,11 +270,7 @@ function FixedRule({
                 </div>
                 <div>
                   <dt className="text-muted-foreground">满分</dt>
-                  <dd>
-                    {paperScore(paper, rule.aiGrading)
-                      ? `${paperScore(paper, rule.aiGrading)} 分`
-                      : "只判对错"}
-                  </dd>
+                  <dd>{score ? `${score} 分` : "只判对错"}</dd>
                 </div>
               </dl>
               <Button
@@ -352,10 +349,7 @@ function RuleGroups({
     (sum, group) => sum + group.questionCount,
     0
   )
-  const totalScore = groups.reduce(
-    (sum, group) => sum + group.questionCount * group.pointsPerQuestion,
-    0
-  )
+  const totalScore = examGroupScore(groups)
   return (
     <Card>
       <CardHeader className="flex flex-wrap items-center justify-between gap-2">

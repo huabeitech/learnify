@@ -440,7 +440,7 @@ export function EditQuestion({
     referenceAnswer: question?.answerKey?.reference ?? emptyContent(),
     gradingNotes: question?.gradingNotes ?? emptyContent(),
     explanation: question?.explanation ?? emptyContent(),
-    ids: question?.knowledgePointIds.map(String) ?? [],
+    ids: question?.knowledgePointIds?.map(String) ?? [],
     editor: questionEditor(question ?? undefined),
   }))
   const {

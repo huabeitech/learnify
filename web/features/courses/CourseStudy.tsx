@@ -37,7 +37,7 @@ export function StudyBar({
   const [seconds, setSeconds] = useState(lesson.studySeconds ?? 0)
   const [busy, setBusy] = useState(true)
   const [error, setError] = useState("")
-  const [retry, setRetry] = useState(0)
+  const retry = useRef<() => void>(null)
   const finish = useRef<() => void>(null)
   const url = path + "/chapters/" + lesson.id
   const done = !!lesson.completedAt
@@ -46,6 +46,7 @@ export function StudyBar({
     let disposed = false,
       opened = false,
       sending = false,
+      completed = false,
       active = !document.hidden
     let last = Date.now(),
       activity = last,
@@ -64,31 +65,49 @@ export function StudyBar({
     async function send(complete = false) {
       collect()
       const delta = Math.min(30, Math.floor(pending / 1000))
-      if (!opened || sending || (!delta && !complete)) return
+      if (!opened || sending || (!delta && !complete && !completed)) return
       sending = true
-      pending -= delta * 1000
       if (!disposed) setBusy(true)
       try {
-        const result = await request<Study>(url + "/study", {
-          method: "POST",
-          keepalive: true,
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ seconds: delta, complete }),
-        })
-        if (result.completedAt && !done) notifyLearningChange(path)
-        if (disposed) return
-        credited = result.studySeconds ?? 0
-        setSeconds(credited)
-        if (result.completedAt && !done) {
+        if (!completed) {
+          const result = await request<Study>(url + "/study", {
+            method: "POST",
+            keepalive: true,
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({
+              baseSeconds: credited,
+              seconds: delta,
+              complete,
+            }),
+          })
+          pending -= delta * 1000
+          credited = result.studySeconds ?? 0
+          completed = !!result.completedAt && !done
+          if (completed) {
+            notifyLearningChange(path)
+            notifyLearningChange("/courses")
+          }
+          if (disposed) return
+          setSeconds(credited + Math.floor(pending / 1000))
+        }
+        if (completed) {
           const data = await request<CourseDetail>(path, {})
           if (disposed) return
           onRefresh(data)
           const target = data.lessons.find((l) => !l.completedAt && !l.locked)
           if (complete && target) onGo(target.id)
         }
-        if (!disposed) setError("")
+        if (!disposed) {
+          retry.current = null
+          setError("")
+        }
       } catch (e) {
-        if (!disposed) setError(errorMessage(e, "学习进度保存失败"))
+        if (!disposed) {
+          retry.current = () => void send(complete)
+          setError(
+            errorMessage(e, completed ? "刷新课程失败" : "学习进度保存失败")
+          )
+        }
       } finally {
         sending = false
         if (!disposed) setBusy(false)
@@ -97,37 +116,46 @@ export function StudyBar({
     function hide() {
       collect()
       active = false
-      void send()
+      if (!retry.current) void send()
+    }
+    function reconnect() {
+      if (opened && active) retry.current?.()
     }
     function visibility() {
       if (document.hidden) hide()
       else {
         active = true
         last = activity = Date.now()
+        if (navigator.onLine) reconnect()
       }
     }
-    void (
-      lesson.kind === "scorm"
-        ? Promise.resolve()
-        : request(url + "/open", { method: "POST" })
-    )
-      .then(() => {
+    async function open() {
+      setBusy(true)
+      try {
+        if (lesson.kind !== "scorm")
+          await request(url + "/open", { method: "POST" })
         if (disposed) return
+        retry.current = null
         opened = true
         last = activity = Date.now()
         setBusy(false)
         finish.current = () => void send(true)
         setError("")
         if (required && credited >= required && !done) void send(true)
-      })
-      .catch((e) => {
-        if (!disposed) setError(errorMessage(e, "无法记录学习进度"))
-      })
+      } catch (e) {
+        if (disposed) return
+        retry.current = open
+        setBusy(false)
+        setError(errorMessage(e, "无法记录学习进度"))
+      }
+    }
+    void open()
     const timer = setInterval(() => {
       if (!opened || !active) return
       collect()
       const elapsed = credited + Math.floor(pending / 1000)
       if (!sending) setSeconds(elapsed)
+      if (retry.current) return
       if (pending >= 30000 || (required && !done && elapsed >= required))
         void send()
     }, 1000)
@@ -143,14 +171,17 @@ export function StudyBar({
     for (const event of events) window.addEventListener(event, interact, true)
     document.addEventListener("visibilitychange", visibility)
     window.addEventListener("pagehide", hide)
+    window.addEventListener("online", reconnect)
     return () => {
       disposed = true
+      retry.current = null
       finish.current = null
       clearInterval(timer)
       for (const event of events)
         window.removeEventListener(event, interact, true)
       document.removeEventListener("visibilitychange", visibility)
       window.removeEventListener("pagehide", hide)
+      window.removeEventListener("online", reconnect)
       hide()
     }
   }, [
@@ -163,7 +194,6 @@ export function StudyBar({
     required,
     onRefresh,
     onGo,
-    retry,
   ])
   return (
     <div
@@ -212,13 +242,11 @@ export function StudyBar({
       </div>
       {error ? (
         <button
-          className="text-destructive"
-          onClick={() => {
-            setBusy(true)
-            setRetry((n) => n + 1)
-          }}
+          className="min-h-11 text-destructive md:min-h-9"
+          disabled={busy}
+          onClick={() => retry.current?.()}
         >
-          {error} · 重试
+          {error} · {busy ? "重试中…" : "重试"}
         </button>
       ) : done ? (
         next ? (
@@ -230,7 +258,7 @@ export function StudyBar({
           <FinalExamAction exam={finalExam} />
         ) : (
           <Link
-            className="inline-flex min-h-11 items-center font-medium text-primary hover:underline md:min-h-9"
+            className="inline-flex min-h-11 items-center font-medium text-(--learner-accent) hover:underline md:min-h-9"
             href="/learn/courses?tab=mine"
           >
             返回我的课程

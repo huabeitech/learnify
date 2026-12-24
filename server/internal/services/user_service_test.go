@@ -124,7 +124,12 @@ func TestUpdateUserUpdatesProfileWithoutUsername(t *testing.T) {
 	sqls.SetDB(db)
 	user := createAuthTestUser(t, db, "admin", constant.UserStatusEnabled)
 
+	original := &dto.UserEditSnapshot{DisplayName: user.DisplayName, Phone: user.Phone}
+	if user.Email != nil {
+		original.Email = *user.Email
+	}
 	updated, err := UserService.UpdateUser(user.ID, user.ID, dto.UpdateUserRequest{
+		Expected:    original,
 		DisplayName: "系统管理员",
 		Email:       "admin@example.com",
 		Phone:       "13800000000",
@@ -138,6 +143,11 @@ func TestUpdateUserUpdatesProfileWithoutUsername(t *testing.T) {
 		t.Fatalf("updated user = %+v", updated)
 	}
 
+	if _, err := UserService.UpdateUser(user.ID, user.ID, dto.UpdateUserRequest{
+		Expected: original, DisplayName: "旧页面保存",
+	}); err == nil {
+		t.Fatal("stale profile edit cleared the new phone number")
+	}
 	var stored model.User
 	if err := db.First(&stored, "id = ?", user.ID).Error; err != nil {
 		t.Fatal(err)
@@ -243,12 +253,16 @@ func TestCreateRoleListPermissionsAndUpdateRolePermissions(t *testing.T) {
 		t.Fatalf("permissions = %+v", listed)
 	}
 
-	err = UserService.UpdateRolePermissions(actor.ID, role.ID, []string{
-		"role:view",
-		"role:view",
+	err = UserService.UpdateRolePermissions(actor.ID, role.ID, dto.UpdateRolePermissionsRequest{
+		PermissionCodes: []string{"role:view", "role:view"}, ExpectedPermissionCodes: []string{},
 	})
 	if err != nil {
 		t.Fatalf("UpdateRolePermissions() error = %v", err)
+	}
+	if err := UserService.UpdateRolePermissions(actor.ID, role.ID, dto.UpdateRolePermissionsRequest{
+		PermissionCodes: []string{}, ExpectedPermissionCodes: []string{},
+	}); err == nil {
+		t.Fatal("accepted stale role permissions")
 	}
 	codes, err := UserService.RolePermissionCodes(role.ID)
 	if err != nil {
@@ -284,14 +298,16 @@ func TestRolePermissionValidation(t *testing.T) {
 	if err != nil || custom.RoleType != enums.RoleTypeCustom {
 		t.Fatalf("custom role with administrator name: %+v, %v", custom, err)
 	}
-	if err := UserService.UpdateRolePermissions(actor.ID, admin.ID, []string{
-		"role:view",
-	}); !errors.Is(err, ErrAdminPermission) {
+	if err := UserService.UpdateRolePermissions(actor.ID, admin.ID, dto.UpdateRolePermissionsRequest{PermissionCodes: []string{"role:view"}}); !errors.Is(
+		err,
+		ErrAdminPermission,
+	) {
 		t.Fatalf("UpdateRolePermissions() error = %v, want ErrAdminPermission", err)
 	}
-	if err := UserService.UpdateRolePermissions(actor.ID, admin.ID, []string{
-		"unknown:permission",
-	}); !errors.Is(err, ErrInvalidPermission) {
+	if err := UserService.UpdateRolePermissions(actor.ID, admin.ID, dto.UpdateRolePermissionsRequest{PermissionCodes: []string{"unknown:permission"}}); !errors.Is(
+		err,
+		ErrInvalidPermission,
+	) {
 		t.Fatalf("UpdateRolePermissions() error = %v, want ErrInvalidPermission", err)
 	}
 }

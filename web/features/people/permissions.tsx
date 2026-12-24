@@ -11,7 +11,7 @@ import { EmptyState } from "@/components/empty-state"
 import { toast } from "@/components/ui/toast"
 import { useState } from "react"
 import { PencilIcon, PlusIcon, SaveIcon } from "lucide-react"
-import { errorMessage } from "@/api/client"
+import { ApiError, errorMessage } from "@/api/client"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { Checkbox } from "@/components/ui/checkbox"
@@ -335,6 +335,7 @@ function RoleAccess({
       permissions={permissions}
       user={user}
       initial={resource.data?.permissionCodes ?? []}
+      reload={resource.reload}
       onDirty={onDirty}
       onSaving={onSaving}
     />
@@ -346,6 +347,7 @@ function RoleAccessForm({
   permissions,
   user,
   initial,
+  reload,
   onDirty,
   onSaving,
 }: {
@@ -353,9 +355,11 @@ function RoleAccessForm({
   permissions: Permission[]
   user: CurrentUser
   initial: string[]
+  reload: () => void
   onDirty: (dirty: boolean) => void
   onSaving: (saving: boolean) => void
 }) {
+  const [conflict, setConflict] = useState("")
   const [baseline, setBaseline] = useState(initial)
   const [draft, setDraft] = useState(initial)
   const [saving, setSaving] = useState(false)
@@ -423,13 +427,17 @@ function RoleAccessForm({
     try {
       await write(`/roles/${role.id}/permissions`, "PUT", {
         permissionCodes: draft,
+        expectedPermissionCodes: baseline,
       })
       setBaseline(draft)
       onDirty(false)
       toast.add({ type: "success", title: "权限配置已保存" })
       window.dispatchEvent(new Event(profileUpdatedEvent))
     } catch (error) {
-      toast.add({ type: "error", title: errorMessage(error, "权限保存失败") })
+      if (error instanceof ApiError && error.status === 409)
+        setConflict(error.message)
+      else
+        toast.add({ type: "error", title: errorMessage(error, "权限保存失败") })
     } finally {
       setSaving(false)
       onSaving(false)
@@ -490,12 +498,28 @@ function RoleAccessForm({
         </div>
         <div className="flex flex-wrap items-center gap-2">
           <Button
-            disabled={readOnly || !dirty || saving}
+            disabled={readOnly || !dirty || saving || Boolean(conflict)}
             onClick={() => void save()}
           >
             <SaveIcon data-icon="inline-start" />
             {saving ? "正在保存…" : "保存"}
           </Button>
+          {conflict && (
+            <>
+              <span role="alert" className="text-sm text-destructive">
+                {conflict}
+              </span>
+              <Button
+                variant="outline"
+                onClick={() => {
+                  onDirty(false)
+                  reload()
+                }}
+              >
+                放弃修改并重新加载
+              </Button>
+            </>
+          )}
         </div>
       </TabsContent>
       {allows(user, "user:view") && (

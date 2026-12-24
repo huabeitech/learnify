@@ -4,6 +4,7 @@ import (
 	"context"
 	"slices"
 	"testing"
+	"time"
 
 	"github.com/glebarez/sqlite"
 	"gorm.io/gorm"
@@ -51,6 +52,13 @@ func TestQuestionKnowledgePoints(t *testing.T) {
 		check(err)
 		return row.ID
 	}
+	version := func(id uint64) time.Time {
+		t.Helper()
+		q := author.Q.KnowledgePoint
+		row, err := q.Where(q.ID.Eq(id)).First()
+		check(err)
+		return row.UpdatedAt
+	}
 	root := add(author, "账号安全", nil)
 	child := add(author, "多因素认证", &root)
 	other := add(foreign, "其他单位", nil)
@@ -58,7 +66,7 @@ func TestQuestionKnowledgePoints(t *testing.T) {
 	if err := author.SaveKnowledgePoint(0, dto.KnowledgePointInput{Name: " 账号安全 "}); err == nil {
 		t.Fatal("accepted duplicate root name")
 	}
-	if err := author.SaveKnowledgePoint(root, dto.KnowledgePointInput{Name: "账号安全", ParentID: &child}); err == nil {
+	if err := author.SaveKnowledgePoint(root, dto.KnowledgePointInput{UpdatedAt: version(root), Name: "账号安全", ParentID: &child}); err == nil {
 		t.Fatal("accepted a cycle")
 	}
 	if err := author.DeleteKnowledgePoint(root); err == nil {
@@ -107,16 +115,24 @@ func TestQuestionKnowledgePoints(t *testing.T) {
 		t.Fatalf("parent filter did not include descendant: %+v", rows)
 	}
 
+	before := version(child)
 	check(
 		editor.SaveKnowledgePoint(
 			child,
-			dto.KnowledgePointInput{Name: "登录验证", SortOrder: ptr(int32(2))},
+			dto.KnowledgePointInput{UpdatedAt: before, Name: "登录验证", SortOrder: ptr(int32(2))},
 		),
 	)
+	if err := author.SaveKnowledgePoint(child, dto.KnowledgePointInput{
+		UpdatedAt: before, Name: "多因素认证", ParentID: &root, Description: ptr("旧页面修改"),
+	}); err == nil {
+		t.Fatal("stale edit overwrote a renamed and moved knowledge point")
+	}
 	points, err := author.KnowledgePoints()
 	check(err)
-	if len(points) != 2 || points[1].ID != child || points[1].ParentID != nil ||
-		points[1].CreatedBy != "author" || points[1].UpdatedBy != "editor" {
+	if len(points) != 2 || points[1].ID != child || points[1].Name != "登录验证" ||
+		points[1].ParentID != nil ||
+		points[1].CreatedBy != "author" ||
+		points[1].UpdatedBy != "editor" {
 		t.Fatalf("unexpected knowledge point after move: %+v", points)
 	}
 	question = rows[0]
@@ -135,7 +151,7 @@ func TestQuestionKnowledgePoints(t *testing.T) {
 	third := add(author, "台账", nil)
 	fourth := add(author, "回访", nil)
 	check(editor.SaveKnowledgePoint(third, dto.KnowledgePointInput{
-		Name: "台账", Description: ptr("  登记与留档  "),
+		UpdatedAt: version(third), Name: "台账", Description: ptr("  登记与留档  "),
 	}))
 	check(editor.MoveKnowledgePoint(fourth, dto.TreeMove{TargetID: root, Placement: "before"}))
 	check(editor.MoveKnowledgePoint(third, dto.TreeMove{TargetID: root, Placement: "inside"}))
@@ -169,7 +185,7 @@ func TestQuestionKnowledgePoints(t *testing.T) {
 		t.Fatal("dragging into a duplicate sibling name succeeded")
 	}
 	check(editor.SaveKnowledgePoint(third, dto.KnowledgePointInput{
-		Name: "台账明细", ParentID: &root,
+		UpdatedAt: moved.UpdatedAt, Name: "台账明细", ParentID: &root,
 	}))
 	check(editor.MoveKnowledgePoint(third, dto.TreeMove{TargetID: root, Placement: "after"}))
 	points, err = author.KnowledgePoints()

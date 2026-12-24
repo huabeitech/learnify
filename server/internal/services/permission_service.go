@@ -161,7 +161,7 @@ func (s *userService) CreateUser(
 			return createErr
 		},
 	)
-	return
+	return result, s.userWriteError(err, "", input.Username, httpx.CodeConflict)
 }
 
 func (s *userService) UpdateUser(
@@ -181,7 +181,7 @@ func (s *userService) UpdateUser(
 			return updateErr
 		},
 	)
-	return
+	return result, s.userWriteError(err, userID, "", httpx.CodeConflict)
 }
 
 func (s *userService) SetUserStatus(actorID, userID string, status constant.UserStatus) error {
@@ -264,7 +264,18 @@ func (s *userService) UpdateRole(
 	return
 }
 
-func (s *userService) UpdateRolePermissions(actorID string, roleID uint64, codes []string) error {
+// Older clients omit the snapshot. An empty array is an explicit empty selection.
+func selectionChanged[T ~string | ~uint64](current, expected []T) bool {
+	return expected != nil &&
+		!slices.Equal(slices.Sorted(slices.Values(current)), slices.Sorted(slices.Values(expected)))
+}
+
+func (s *userService) UpdateRolePermissions(
+	actorID string,
+	roleID uint64,
+	in dto.UpdateRolePermissionsRequest,
+) error {
+	codes := in.PermissionCodes
 	if codes == nil {
 		return fmt.Errorf("%w: permissionCodes array is required", ErrInvalidPermission)
 	}
@@ -306,6 +317,9 @@ func (s *userService) UpdateRolePermissions(actorID string, roleID uint64, codes
 			if err != nil {
 				return err
 			}
+			if selectionChanged(before, in.ExpectedPermissionCodes) {
+				return httpx.NewError(httpx.CodeConflict, "角色权限已更新，请重新加载后再修改")
+			}
 			if err := scoped.updateRolePermissions(roleID, codes); err != nil {
 				return err
 			}
@@ -325,7 +339,8 @@ func (s *userService) UpdateRolePermissions(actorID string, roleID uint64, codes
 	)
 }
 
-func (s *userService) AssignRoles(actorID, userID string, ids []uint64) error {
+func (s *userService) AssignRoles(actorID, userID string, in dto.AssignRolesRequest) error {
+	ids := in.RoleIDs
 	if ids == nil {
 		return fmt.Errorf("%w: roleIds array is required", ErrInvalidRole)
 	}
@@ -367,6 +382,9 @@ func (s *userService) AssignRoles(actorID, userID string, ids []uint64) error {
 			before, err := scoped.userDetail(*beforeUser, false)
 			if err != nil {
 				return err
+			}
+			if selectionChanged(before.RoleIDs, in.ExpectedRoleIDs) {
+				return httpx.NewError(httpx.CodeConflict, "用户角色已更新，请重新打开分配窗口")
 			}
 			if err := scoped.assignRoles(userID, roles); err != nil {
 				return err

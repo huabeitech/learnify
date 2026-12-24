@@ -1,4 +1,5 @@
 "use client"
+import { useLearningRefresh } from "../use-learning-refresh"
 import { useState } from "react"
 import {
   LearningStateSelect,
@@ -63,6 +64,7 @@ function Group({
   const paging = useDashboardPagedList<Item>(
     `/courses?group=${group}&state=${state}&kind=${kind}&keyword=${encodeURIComponent(keyword)}${categoryId ? "&categoryId=" + encodeURIComponent(categoryId) : ""}`
   )
+  useLearningRefresh(paging.reload, "/courses")
   const library = group === "library"
   const title = library ? "开放课程" : "我的课程"
   return (
