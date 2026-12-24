@@ -33,7 +33,7 @@ export function ReviewDialog({
   const { data, error, reload } = useResource<ReviewDetail>(
     path + "/" + item.itemId
   )
-  const latest = data?.history?.[0]
+  const latest = data?.latest
   const question = data && { id: item.itemId, question: data }
   return (
     <ProjectDialog
@@ -140,30 +140,32 @@ export function ReviewDialog({
                   !data.answerKey?.reference &&
                   "本题仅供自评"}
               </div>
-              <h3 className="font-medium">最近作答</h3>
-              {data.history?.map((h, i) => (
-                <div className="flex flex-wrap gap-2 text-sm" key={i}>
+              <h3 className="font-medium">最近一次作答</h3>
+              {latest && (
+                <div className="flex flex-wrap gap-2 text-sm">
                   <span className="text-muted-foreground">
-                    {new Date(h.submittedAt).toLocaleString("zh-CN")} ·{" "}
-                    {h.review ? "个人复习" : "原练习"}
+                    {new Date(latest.submittedAt).toLocaleString("zh-CN")} ·{" "}
+                    {latest.review ? "个人复习" : "原练习"}
                   </span>
-                  {h.answer.text ??
-                    (h.answer.blanks
+                  {latest.answer.text ??
+                    (latest.answer.blanks
                       ? data.blankIds
-                          ?.map((id) => h.answer.blanks?.[id] || "未填")
+                          ?.map((id) => latest.answer.blanks?.[id] || "未填")
                           .join("、")
-                      : answerLetters(question, h.answer.optionIds ?? []))}
-                  {h.correct !== undefined && (
+                      : answerLetters(question, latest.answer.optionIds ?? []))}
+                  {latest.correct !== undefined && (
                     <span
                       className={
-                        h.correct ? "text-success" : "text-answer-incorrect"
+                        latest.correct
+                          ? "text-success"
+                          : "text-answer-incorrect"
                       }
                     >
-                      {h.correct ? "正确" : "错误"}
+                      {latest.correct ? "正确" : "错误"}
                     </span>
                   )}
                 </div>
-              ))}
+              )}
             </>
           ) : (
             <p>请先回原练习提交本题，再查看答案与解析。</p>
@@ -175,7 +177,7 @@ export function ReviewDialog({
       {remove && (
         <MessageDialog
           title="移出错题本？"
-          content="保留收藏和历史作答。再次答错时会重新收录并从 1 次开始计数。"
+          content="将删除错题次数和最近一次作答，不影响收藏和原练习记录。再次答错从 1 次开始计数。"
           confirmText="确认移出"
           type="danger"
           onCancel={() => setRemove(false)}

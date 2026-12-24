@@ -73,11 +73,11 @@ var (
 	PracticeAudience          *practiceAudience
 	PracticeItem              *practiceItem
 	PracticeProgress          *practiceProgress
-	PracticeReview            *practiceReview
-	PracticeReviewAnswer      *practiceReviewAnswer
 	Question                  *question
 	QuestionAsset             *questionAsset
+	QuestionFavorite          *questionFavorite
 	QuestionKnowledgePoint    *questionKnowledgePoint
+	QuestionMistake           *questionMistake
 	QuestionOption            *questionOption
 	Role                      *role
 	RolePermission            *rolePermission
@@ -144,11 +144,11 @@ func SetDefault(db *gorm.DB, opts ...gen.DOOption) {
 	PracticeAudience = &Q.PracticeAudience
 	PracticeItem = &Q.PracticeItem
 	PracticeProgress = &Q.PracticeProgress
-	PracticeReview = &Q.PracticeReview
-	PracticeReviewAnswer = &Q.PracticeReviewAnswer
 	Question = &Q.Question
 	QuestionAsset = &Q.QuestionAsset
+	QuestionFavorite = &Q.QuestionFavorite
 	QuestionKnowledgePoint = &Q.QuestionKnowledgePoint
+	QuestionMistake = &Q.QuestionMistake
 	QuestionOption = &Q.QuestionOption
 	Role = &Q.Role
 	RolePermission = &Q.RolePermission
@@ -216,11 +216,11 @@ func Use(db *gorm.DB, opts ...gen.DOOption) *Query {
 		PracticeAudience:          newPracticeAudience(db, opts...),
 		PracticeItem:              newPracticeItem(db, opts...),
 		PracticeProgress:          newPracticeProgress(db, opts...),
-		PracticeReview:            newPracticeReview(db, opts...),
-		PracticeReviewAnswer:      newPracticeReviewAnswer(db, opts...),
 		Question:                  newQuestion(db, opts...),
 		QuestionAsset:             newQuestionAsset(db, opts...),
+		QuestionFavorite:          newQuestionFavorite(db, opts...),
 		QuestionKnowledgePoint:    newQuestionKnowledgePoint(db, opts...),
+		QuestionMistake:           newQuestionMistake(db, opts...),
 		QuestionOption:            newQuestionOption(db, opts...),
 		Role:                      newRole(db, opts...),
 		RolePermission:            newRolePermission(db, opts...),
@@ -289,11 +289,11 @@ type Query struct {
 	PracticeAudience          practiceAudience
 	PracticeItem              practiceItem
 	PracticeProgress          practiceProgress
-	PracticeReview            practiceReview
-	PracticeReviewAnswer      practiceReviewAnswer
 	Question                  question
 	QuestionAsset             questionAsset
+	QuestionFavorite          questionFavorite
 	QuestionKnowledgePoint    questionKnowledgePoint
+	QuestionMistake           questionMistake
 	QuestionOption            questionOption
 	Role                      role
 	RolePermission            rolePermission
@@ -365,11 +365,11 @@ func (q *Query) clone(db *gorm.DB) *Query {
 		PracticeAudience:          q.PracticeAudience.clone(db),
 		PracticeItem:              q.PracticeItem.clone(db),
 		PracticeProgress:          q.PracticeProgress.clone(db),
-		PracticeReview:            q.PracticeReview.clone(db),
-		PracticeReviewAnswer:      q.PracticeReviewAnswer.clone(db),
 		Question:                  q.Question.clone(db),
 		QuestionAsset:             q.QuestionAsset.clone(db),
+		QuestionFavorite:          q.QuestionFavorite.clone(db),
 		QuestionKnowledgePoint:    q.QuestionKnowledgePoint.clone(db),
+		QuestionMistake:           q.QuestionMistake.clone(db),
 		QuestionOption:            q.QuestionOption.clone(db),
 		Role:                      q.Role.clone(db),
 		RolePermission:            q.RolePermission.clone(db),
@@ -446,11 +446,11 @@ func (q *Query) ReplaceDB(db *gorm.DB) *Query {
 		PracticeAudience:          q.PracticeAudience.replaceDB(db),
 		PracticeItem:              q.PracticeItem.replaceDB(db),
 		PracticeProgress:          q.PracticeProgress.replaceDB(db),
-		PracticeReview:            q.PracticeReview.replaceDB(db),
-		PracticeReviewAnswer:      q.PracticeReviewAnswer.replaceDB(db),
 		Question:                  q.Question.replaceDB(db),
 		QuestionAsset:             q.QuestionAsset.replaceDB(db),
+		QuestionFavorite:          q.QuestionFavorite.replaceDB(db),
 		QuestionKnowledgePoint:    q.QuestionKnowledgePoint.replaceDB(db),
+		QuestionMistake:           q.QuestionMistake.replaceDB(db),
 		QuestionOption:            q.QuestionOption.replaceDB(db),
 		Role:                      q.Role.replaceDB(db),
 		RolePermission:            q.RolePermission.replaceDB(db),
@@ -517,11 +517,11 @@ type queryCtx struct {
 	PracticeAudience          IPracticeAudienceDo
 	PracticeItem              IPracticeItemDo
 	PracticeProgress          IPracticeProgressDo
-	PracticeReview            IPracticeReviewDo
-	PracticeReviewAnswer      IPracticeReviewAnswerDo
 	Question                  IQuestionDo
 	QuestionAsset             IQuestionAssetDo
+	QuestionFavorite          IQuestionFavoriteDo
 	QuestionKnowledgePoint    IQuestionKnowledgePointDo
+	QuestionMistake           IQuestionMistakeDo
 	QuestionOption            IQuestionOptionDo
 	Role                      IRoleDo
 	RolePermission            IRolePermissionDo
@@ -588,11 +588,11 @@ func (q *Query) WithContext(ctx context.Context) *queryCtx {
 		PracticeAudience:          q.PracticeAudience.WithContext(ctx),
 		PracticeItem:              q.PracticeItem.WithContext(ctx),
 		PracticeProgress:          q.PracticeProgress.WithContext(ctx),
-		PracticeReview:            q.PracticeReview.WithContext(ctx),
-		PracticeReviewAnswer:      q.PracticeReviewAnswer.WithContext(ctx),
 		Question:                  q.Question.WithContext(ctx),
 		QuestionAsset:             q.QuestionAsset.WithContext(ctx),
+		QuestionFavorite:          q.QuestionFavorite.WithContext(ctx),
 		QuestionKnowledgePoint:    q.QuestionKnowledgePoint.WithContext(ctx),
+		QuestionMistake:           q.QuestionMistake.WithContext(ctx),
 		QuestionOption:            q.QuestionOption.WithContext(ctx),
 		Role:                      q.Role.WithContext(ctx),
 		RolePermission:            q.RolePermission.WithContext(ctx),

@@ -7,124 +7,87 @@ import (
 	"strings"
 	"time"
 
+	"gorm.io/gen"
 	"gorm.io/gorm"
 	"gorm.io/gorm/clause"
 
 	"learnify/server/internal/model"
 	"learnify/server/internal/pkg/dto"
-	"learnify/server/internal/tenant"
 	content "learnify/shared/question/content"
 )
 
 type reviewEntry struct {
 	dto.ReviewItem
-	favoriteAt *time.Time
+	favoriteAt, submittedAt *time.Time
 }
 
 func (v reviewEntry) eligible(f dto.ReviewFilter) bool {
 	return v.CanReview && (f.ItemID != 0 || f.Collection != "all" || !v.Mastered)
 }
 
-// 当前轮与重开归档在同一快照内合并。直接纳入升级前的作答，避免重复回填。
-// 窗口按来源归并，保留当前轮是否提交及最近一次错误，移出仅重置计数。
+// 收藏和错题按题库题目去重。练习记录只用于核对题目和解析的可见范围。
 func (s *Service) reviewIndex(
 	f dto.ReviewFilter,
 	out *dto.ReviewList,
 ) (map[string]*reviewEntry, error) {
-	u, a := s.Q.User, s.Q.PracticeAudience
+	u, p, it, g, a := s.Q.User, s.Q.Practice, s.Q.PracticeItem, s.Q.PracticeProgress, s.Q.PracticeAnswer
+	fav, m := s.Q.QuestionFavorite, s.Q.QuestionMistake
 	user, err := s.practiceUsers().Where(u.ID.Eq(s.User)).First()
 	if err != nil {
 		return nil, err
 	}
-	var allowed []uint64
-	if err = s.audienceFor(user).Pluck(a.PracticeID, &allowed); err != nil {
-		return nil, err
+	audience := s.Q.PracticeAudience
+	invited := gen.Exists(s.audienceFor(user).Where(audience.PracticeID.EqCol(p.ID)))
+	source := m.PracticeID
+	if f.Collection == "favorites" {
+		source = fav.PracticeID
 	}
-	org := tenant.ID(s.DB)
+	// 已截止或移出范围后，只能查看本人本轮已提交的题目。
+	visible := it.Where(a.ID.IsNotNull()).Or(
+		it.Where(source.EqCol(p.ID), invited).
+			Where(it.Where(p.DeadlineAt.IsNull()).Or(p.DeadlineAt.Gt(time.Now()))).
+			Where(it.Where(g.ID.IsNotNull()).Or(p.AllowStudy.Is(true))))
 	var rows []struct {
-		AllowStudy                                                   bool
-		ProgressID                                                   *uint64
-		ItemID, PracticeID                                           uint64
-		QuestionID, Title                                            string
-		DeadlineAt, FavoritedAt, MasteredAt, SubmittedAt, ArchivedAt *time.Time
-		Submitted, Wrong                                             int
+		ItemID, PracticeID                               uint64
+		Title, QuestionID                                string
+		SubmittedAt, FavoriteAt, LastWrongAt, MasteredAt *time.Time
+		WrongCount                                       int
 	}
-	err = s.DB.Raw(`
-WITH attempts AS (
-    SELECT a.practice_item_id AS item_id, a.submitted_at, a.is_correct, 1 AS current_round, a.id AS answer_id
-    FROM practice_progress g
-    JOIN practice_answer a ON a.progress_id = g.id AND a.organization_id = g.organization_id
-    WHERE g.organization_id = @org AND g.user_id = @learner
-    UNION ALL
-    SELECT practice_item_id, submitted_at, is_correct, 0, id
-    FROM practice_review_answer WHERE organization_id = @org AND user_id = @learner
-    UNION ALL
-    SELECT favorite_item_id, NULL, NULL, 0, NULL
-    FROM practice_review
-    WHERE organization_id = @org AND user_id = @learner AND favorite_item_id IS NOT NULL
-), ranked AS (
-    SELECT i.id AS item_id, i.question_id, i.practice_id, p.title, p.allow_study,
-           g.id AS progress_id, p.deadline_at, r.favorited_at, r.mastered_at, t.answer_id, t.current_round,
-           MAX(t.current_round) OVER (PARTITION BY i.id) AS submitted,
-           MAX(t.submitted_at) OVER (PARTITION BY i.id) AS last_activity,
-           COUNT(*) FILTER (WHERE t.is_correct = false AND
-               (r.removed_at IS NULL OR t.submitted_at > r.removed_at)) OVER (PARTITION BY i.id) AS wrong,
-           ROW_NUMBER() OVER (PARTITION BY i.id ORDER BY t.is_correct ASC NULLS LAST,
-               t.submitted_at DESC NULLS LAST) AS pos
-    FROM attempts t
-    JOIN practice_item i ON i.id = t.item_id AND i.organization_id = @org
-    JOIN practice p ON p.id = i.practice_id AND p.organization_id = @org AND p.published_at IS NOT NULL
-    LEFT JOIN practice_progress g ON g.practice_id = i.practice_id AND g.user_id = @learner AND g.organization_id = @org
-    LEFT JOIN practice_review r ON r.question_id = i.question_id AND r.user_id = @learner AND r.organization_id = @org
-)
-SELECT ranked.*, a.submitted_at, h.submitted_at AS archived_at FROM ranked
-LEFT JOIN practice_answer a ON current_round = 1 AND a.id = answer_id AND a.organization_id = @org
-LEFT JOIN practice_review_answer h ON current_round = 0 AND h.id = answer_id AND h.organization_id = @org
-WHERE pos = 1
-ORDER BY submitted DESC, last_activity DESC NULLS LAST, item_id`,
-		sql.Named("org", org), sql.Named("learner", s.User)).Scan(&rows).Error
+	err = it.Join(p, p.ID.EqCol(it.PracticeID), p.OrganizationID.EqCol(it.OrganizationID)).
+		LeftJoin(fav, fav.UserID.Eq(s.User), fav.OrganizationID.EqCol(it.OrganizationID), fav.QuestionID.EqCol(it.QuestionID)).
+		LeftJoin(m, m.UserID.Eq(s.User), m.OrganizationID.EqCol(it.OrganizationID), m.QuestionID.EqCol(it.QuestionID)).
+		LeftJoin(g, g.PracticeID.EqCol(it.PracticeID), g.UserID.Eq(s.User), g.OrganizationID.EqCol(it.OrganizationID)).
+		LeftJoin(a, a.ProgressID.EqCol(g.ID), a.PracticeItemID.EqCol(it.ID), a.AttemptNo.Eq(1), a.OrganizationID.EqCol(it.OrganizationID)).
+		Where(p.PublishedAt.IsNotNull(), source.IsNotNull(), visible).
+		Select(it.ID.As("item_id"), it.PracticeID, p.Title, it.QuestionID, a.SubmittedAt, fav.CreatedAt.As("favorite_at"), m.LastWrongAt, m.WrongCount, m.MasteredAt).
+		Order(it.ID).Scan(&rows)
 	if err != nil {
 		return nil, err
 	}
 	index := map[string]*reviewEntry{}
 	sources := map[uint64]dto.ReviewSource{}
-	now := time.Now()
 	for _, row := range rows {
-		if row.SubmittedAt == nil {
-			row.SubmittedAt = row.ArchivedAt
-		}
-		submitted := row.Submitted != 0
-		open := row.DeadlineAt == nil || now.Before(*row.DeadlineAt)
-		if !submitted &&
-			(!open || row.ProgressID == nil && !row.AllowStudy || !slices.Contains(allowed, row.PracticeID)) {
-			continue
-		}
-		entry := index[row.QuestionID]
-		if entry == nil {
-			entry = &reviewEntry{favoriteAt: row.FavoritedAt}
-			entry.ID = row.QuestionID
-			entry.Favorite = row.FavoritedAt != nil
-			index[row.QuestionID] = entry
-		}
 		src := dto.ReviewSource{PracticeID: row.PracticeID, Title: row.Title}
-		if f.Collection == "favorites" && entry.Favorite ||
-			f.Collection != "favorites" && row.Wrong > 0 {
-			sources[row.PracticeID] = src
-		}
-		entry.Mistakes += row.Wrong
-		if row.Wrong > 0 && (entry.LastWrong == nil || row.SubmittedAt.After(*entry.LastWrong)) {
-			entry.LastWrong = row.SubmittedAt
-			entry.Mastered = row.MasteredAt != nil && row.MasteredAt.After(*entry.LastWrong)
-		}
+		sources[row.PracticeID] = src
 		if f.PracticeID != 0 && f.PracticeID != row.PracticeID ||
 			f.ItemID != 0 && f.ItemID != row.ItemID {
 			continue
 		}
-		// 优先选择当前轮已提交且最近作答的来源。
-		if entry.ItemID == 0 {
-			entry.ItemID = row.ItemID
-			entry.ReviewSource = src
-			entry.Submitted = submitted
+		if prev := index[row.QuestionID]; prev != nil &&
+			(row.SubmittedAt == nil || prev.submittedAt != nil && !row.SubmittedAt.After(*prev.submittedAt)) {
+			continue
+		}
+		index[row.QuestionID] = &reviewEntry{
+			favoriteAt: row.FavoriteAt, submittedAt: row.SubmittedAt,
+			ReviewItem: dto.ReviewItem{
+				ReviewSource: src,
+				ItemID:       row.ItemID,
+				Favorite:     row.FavoriteAt != nil,
+				Mastered:     row.MasteredAt != nil,
+				Mistakes:     row.WrongCount,
+				LastWrong:    row.LastWrongAt,
+				Submitted:    row.SubmittedAt != nil,
+			},
 		}
 	}
 	for _, src := range sources {
@@ -145,17 +108,13 @@ func (s *Service) reviewEntries(f dto.ReviewFilter, out *dto.ReviewList) ([]revi
 	ids := make([]string, 0, len(index))
 	q := s.Q.Question
 	entries := []reviewEntry{}
-	for id, v := range index {
-		if v.ItemID == 0 || f.Collection == "favorites" && !v.Favorite ||
-			f.Collection != "favorites" && v.Mistakes == 0 {
-			continue
-		}
+	for id := range index {
 		ids = append(ids, id)
 	}
-	// 不再可见的收藏只返回清理所需的来源编号，不返回题干、练习或答案。
+	// 不再可见的收藏只返回清理所需的收藏编号，不返回题干、练习或答案。
 	if f.Collection == "favorites" && f.PracticeID == 0 && f.ItemID == 0 && f.Keyword == "" {
-		r := s.Q.PracticeReview
-		saved, err := r.Where(r.UserID.Eq(s.User), r.FavoriteItemID.IsNotNull(), r.FavoritedAt.IsNotNull()).
+		r := s.Q.QuestionFavorite
+		saved, err := r.Where(r.UserID.Eq(s.User)).
 			Find()
 		if err != nil {
 			return nil, err
@@ -165,9 +124,9 @@ func (s *Service) reviewEntries(f dto.ReviewFilter, out *dto.ReviewList) ([]revi
 				entries = append(
 					entries,
 					reviewEntry{
-						favoriteAt: v.FavoritedAt,
+						favoriteAt: &v.CreatedAt,
 						ReviewItem: dto.ReviewItem{
-							ItemID:      *v.FavoriteItemID,
+							ItemID:      v.ID,
 							Favorite:    true,
 							Unavailable: true,
 						},
@@ -190,6 +149,7 @@ func (s *Service) reviewEntries(f dto.ReviewFilter, out *dto.ReviewList) ([]revi
 			if keyword != "" && !strings.Contains(strings.ToLower(stem.Text()), keyword) {
 				continue
 			}
+			v.ID = question.ID
 			v.Stem = stem
 			v.Kind = question.Kind
 			v.CanReview = v.Submitted && hasObjectiveKey(question.Kind, question.AnswerKey)
@@ -332,51 +292,46 @@ func (s *Service) ReviewDetail(itemID uint64) (dto.ReviewDetail, error) {
 			return err
 		}
 		detail.ReviewItem = v
+		fav := tx.Q.QuestionFavorite
+		count, err := fav.Where(fav.UserID.Eq(tx.User), fav.QuestionID.Eq(v.ID)).Count()
+		if err != nil {
+			return err
+		}
+		detail.Favorite = count > 0
 		if !v.Submitted {
 			return nil
 		}
-		a, g, it, h := tx.Q.PracticeAnswer, tx.Q.PracticeProgress, tx.Q.PracticeItem, tx.Q.PracticeReviewAnswer
-		// 仅从当前仍有解析权限的来源汇总最近作答。
-		visible := a.Join(g, g.ID.EqCol(a.ProgressID)).Join(it, it.ID.EqCol(a.PracticeItemID)).
-			Join(tx.Q.Practice, tx.Q.Practice.ID.EqCol(it.PracticeID)).
-			Where(g.UserID.Eq(tx.User), it.QuestionID.Eq(v.ID), tx.Q.Practice.PublishedAt.IsNotNull())
-		current, err := visible.Order(a.SubmittedAt.Desc(), a.ID.Desc()).Limit(3).Find()
+		m := tx.Q.QuestionMistake
+		mistake, err := m.Where(m.UserID.Eq(tx.User), m.QuestionID.Eq(v.ID)).First()
+		if err == nil {
+			detail.Mistakes = mistake.WrongCount
+			detail.LastWrong = &mistake.LastWrongAt
+			detail.Mastered = mistake.MasteredAt != nil
+			detail.Latest = &dto.ReviewAttempt{
+				Answer:      mistake.LastAnswer,
+				Correct:     &mistake.LastCorrect,
+				SubmittedAt: mistake.LastAnsweredAt,
+				Review:      mistake.LastSubmissionID != nil,
+			}
+			return nil
+		}
+		if !missing(err) {
+			return err
+		}
+		// 从未答错或已移出的收藏题，回看原练习最近一次提交。
+		a, g := tx.Q.PracticeAnswer, tx.Q.PracticeProgress
+		latest, err := a.Join(g, g.ID.EqCol(a.ProgressID), g.OrganizationID.EqCol(a.OrganizationID)).
+			Where(g.UserID.Eq(tx.User), a.PracticeItemID.Eq(itemID)).
+			Order(a.AttemptNo.Desc()).
+			First()
 		if err != nil {
 			return err
 		}
-		past, err := h.Where(h.UserID.Eq(tx.User), h.Columns(h.PracticeItemID).In(visible.Select(a.PracticeItemID))).
-			Order(h.SubmittedAt.Desc(), h.ID.Desc()).
-			Limit(3).
-			Find()
-		if err != nil {
-			return err
+		detail.Latest = &dto.ReviewAttempt{
+			Answer:      latest.Answer,
+			Correct:     latest.IsCorrect,
+			SubmittedAt: latest.SubmittedAt,
 		}
-		for _, x := range current {
-			detail.History = append(
-				detail.History,
-				dto.ReviewAttempt{
-					Answer:      x.Answer,
-					Correct:     x.IsCorrect,
-					SubmittedAt: x.SubmittedAt,
-				},
-			)
-		}
-		for _, x := range past {
-			detail.History = append(
-				detail.History,
-				dto.ReviewAttempt{
-					Answer:      x.Answer,
-					Correct:     x.IsCorrect,
-					SubmittedAt: x.SubmittedAt,
-					Review:      x.SubmissionID != nil,
-				},
-			)
-		}
-		slices.SortFunc(
-			detail.History,
-			func(a, b dto.ReviewAttempt) int { return b.SubmittedAt.Compare(a.SubmittedAt) },
-		)
-		detail.History = detail.History[:min(3, len(detail.History))]
 		return nil
 	})
 	return detail, err
@@ -384,36 +339,32 @@ func (s *Service) ReviewDetail(itemID uint64) (dto.ReviewDetail, error) {
 
 func (s *Service) UpdateReview(itemID uint64, action string) error {
 	return s.Tx(func(tx *Service) error {
-		r := tx.Q.PracticeReview
-		if action == "unfavorite" {
-			result, err := r.Where(r.UserID.Eq(tx.User), r.FavoriteItemID.Eq(itemID)).
-				UpdateSimple(r.FavoriteItemID.Null(), r.FavoritedAt.Null())
-			if err != nil || result.RowsAffected > 0 {
-				return err
-			}
+		fav, m := tx.Q.QuestionFavorite, tx.Q.QuestionMistake
+		if action == "discard-favorite" {
+			_, err := fav.Where(fav.UserID.Eq(tx.User), fav.ID.Eq(itemID)).Delete()
+			return err
 		}
 		v, err := tx.reviewQuestion(itemID)
 		if err != nil {
 			return err
 		}
-		state := model.PracticeReview{UserID: tx.User, QuestionID: v.ID}
-		if err = r.Clauses(clause.OnConflict{DoNothing: true}).Create(&state); err != nil {
-			return err
-		}
-		row := r.Where(r.UserID.Eq(tx.User), r.QuestionID.Eq(v.ID))
-		now := time.Now()
+		row := m.Where(m.UserID.Eq(tx.User), m.QuestionID.Eq(v.ID))
 		switch action {
 		case "favorite":
-			_, err = row.Where(r.FavoritedAt.IsNull()).
-				UpdateSimple(r.FavoriteItemID.Value(itemID), r.FavoritedAt.Value(now))
+			favorite := model.QuestionFavorite{
+				UserID:     tx.User,
+				QuestionID: v.ID,
+				PracticeID: v.PracticeID,
+			}
+			return fav.Clauses(clause.OnConflict{DoNothing: true}).Create(&favorite)
 		case "unfavorite":
-			_, err = row.UpdateSimple(r.FavoriteItemID.Null(), r.FavoritedAt.Null())
+			_, err = fav.Where(fav.UserID.Eq(tx.User), fav.QuestionID.Eq(v.ID)).Delete()
 		case "master":
-			_, err = row.UpdateSimple(r.MasteredAt.Value(now))
+			_, err = row.UpdateSimple(m.MasteredAt.Value(time.Now()))
 		case "restore":
-			_, err = row.UpdateSimple(r.MasteredAt.Null())
+			_, err = row.UpdateSimple(m.MasteredAt.Null())
 		case "remove":
-			_, err = row.UpdateSimple(r.RemovedAt.Value(now), r.MasteredAt.Null())
+			_, err = row.Delete()
 		default:
 			return invalid("复习操作无效")
 		}
@@ -439,30 +390,14 @@ func (s *Service) SubmitReview(in dto.ReviewSubmission) (bool, error) {
 			return err
 		}
 		correct = objectivelyCorrect(v.Kind, v.AnswerKey, in.Answer)
-		h := tx.Q.PracticeReviewAnswer
-		row := model.PracticeReviewAnswer{
-			UserID:         tx.User,
-			PracticeItemID: in.ItemID,
-			SubmissionID:   &in.SubmissionID,
-			Answer:         in.Answer,
-			IsCorrect:      &correct,
-			SubmittedAt:    time.Now(),
-		}
-		if err = h.Clauses(clause.OnConflict{DoNothing: true}).Create(&row); err != nil {
-			return err
-		}
-		if row.ID != 0 {
-			return nil
-		}
-		existing, err := h.Where(h.UserID.Eq(tx.User), h.SubmissionID.Eq(in.SubmissionID)).First()
-		if err != nil {
-			return err
-		}
-		if existing.PracticeItemID != in.ItemID || !existing.Answer.Equal(in.Answer) {
-			return conflict("本题已提交，请刷新查看结果")
-		}
-		correct = *existing.IsCorrect
-		return nil
+		return tx.recordMistake(
+			v.PracticeID,
+			v.ID,
+			in.Answer,
+			correct,
+			time.Now(),
+			&in.SubmissionID,
+		)
 	})
 	return correct, err
 }

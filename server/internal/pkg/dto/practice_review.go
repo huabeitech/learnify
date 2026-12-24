@@ -49,7 +49,8 @@ type ReviewSubmission struct {
 	UpdatedAt    time.Time `json:"updatedAt"`
 	Answer       *Answer   `json:"answer"`
 }
+
 type ReviewDetail struct {
 	ReviewItem
-	History []ReviewAttempt `json:"history"`
+	Latest *ReviewAttempt `json:"latest,omitempty"`
 }

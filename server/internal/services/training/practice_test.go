@@ -240,15 +240,27 @@ func TestPracticeDynamicEligibilityAndAttempts(t *testing.T) {
 		if list := helper("pending", false); list.Total != 1 || list.Items[0].Mistakes != 2 {
 			t.Fatal(list)
 		}
-		history, err := learner.ReviewDetail(item.ItemID)
-		if err != nil || len(history.History) != 3 || !history.History[0].Review {
-			t.Fatal(history, err)
+		latest, err := learner.ReviewDetail(item.ItemID)
+		if err != nil || latest.Mistakes != 2 || latest.Mastered || !latest.Favorite ||
+			latest.Latest == nil ||
+			!latest.Latest.Review ||
+			!latest.Latest.Answer.Equal(in.Answer) {
+			t.Fatal(latest, err)
+		}
+		in.Answer = submission.Answer
+		if _, err := learner.SubmitReview(in); err == nil {
+			t.Fatal("重复请求不能覆盖上次答案")
 		}
 		if err := learner.UpdateReview(item.ItemID, "remove"); err != nil {
 			t.Fatal(err)
 		}
 		if helper("all", false).Total != 0 || helper("favorites", false).Total != 1 {
 			t.Fatal("移出影响收藏")
+		}
+		in.SubmissionID = "00112233-4455-6677-8899-aabbccddeefb"
+		if ok, err := learner.SubmitReview(in); err != nil || !ok ||
+			helper("all", false).Total != 0 {
+			t.Fatal("仅收藏的题答对时不应创建错题", err)
 		}
 		original, err := learner.PracticeDetail(id, true)
 		if err != nil || original.Items[0].Latest.AttemptNo != 2 ||
@@ -471,11 +483,11 @@ func TestPracticeDynamicEligibilityAndAttempts(t *testing.T) {
 			t.Fatal(second)
 		}
 		filter := dto.ReviewFilter{PageQuery: page, Collection: "pending", PracticeID: id}
-		archived, err := learner.Reviews(filter, false)
+		retained, err := learner.Reviews(filter, false)
 		must(err)
-		if len(archived.Items) != 1 || archived.Items[0].Submitted || archived.Available != 0 ||
-			archived.Items[0].Mistakes != 2 {
-			t.Fatal("重开练习应保留历史错误并隐藏未提交题目解析", archived)
+		if len(retained.Items) != 1 || retained.Items[0].Submitted || retained.Available != 0 ||
+			retained.Items[0].Mistakes != 2 {
+			t.Fatal("重开练习应保留历史错误并隐藏未提交题目解析", retained)
 		}
 		wrong.Round = 2
 		must(learner.SubmitPractice(id, wrong))

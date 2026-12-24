@@ -20,18 +20,22 @@ export type ReviewItem = Question & {
   canReview: boolean
 }
 export type ReviewDetail = ReviewItem & {
-  history:
-    | {
-        answer: LearnerAnswer
-        correct?: boolean
-        submittedAt: string
-        review: boolean
-      }[]
-    | null
+  latest?: {
+    answer: LearnerAnswer
+    correct?: boolean
+    submittedAt: string
+    review: boolean
+  } | null
 }
 export async function changeReview(
   id: number,
-  action: "favorite" | "unfavorite" | "master" | "restore" | "remove"
+  action:
+    | "favorite"
+    | "unfavorite"
+    | "discard-favorite"
+    | "master"
+    | "restore"
+    | "remove"
 ) {
   await request(path + "/" + id + "/" + action, { method: "PUT" })
   notifyLearningChange(path)
@@ -47,7 +51,14 @@ export function FavoriteButton({
   async function save(value: boolean, undo = false) {
     setBusy(true)
     try {
-      await changeReview(item.itemId, value ? "favorite" : "unfavorite")
+      await changeReview(
+        item.itemId,
+        item.unavailable
+          ? "discard-favorite"
+          : value
+            ? "favorite"
+            : "unfavorite"
+      )
       onChange(value)
       toast.add({
         title: value ? "已加入试题收藏" : "已取消收藏",
