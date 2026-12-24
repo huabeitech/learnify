@@ -186,8 +186,9 @@ type LearningProgress struct {
 	Progress              float64 `json:"progress"`
 }
 type StudyInput struct {
-	Seconds  int  `json:"seconds"`
-	Complete bool `json:"complete"`
+	BaseSeconds *int64 `json:"baseSeconds,omitempty"` // 本次计时前服务端已确认的章节学习秒数
+	Seconds     int    `json:"seconds"`
+	Complete    bool   `json:"complete"`
 }
 type StudyResult struct {
 	ChapterProgress

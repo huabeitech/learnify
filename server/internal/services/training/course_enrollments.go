@@ -1,6 +1,8 @@
 package training
 
 import (
+	"strings"
+
 	"learnify/server/internal/pkg/dto"
 	"learnify/server/internal/repositories"
 )
@@ -47,6 +49,10 @@ func (s *Service) CourseEnrollments(
 	if err != nil || int64(page.Offset()) >= total {
 		return result, err
 	}
+	var rows []struct {
+		dto.CourseEnrollmentRecord
+		Username string
+	}
 	chapter := s.Q.CourseChapter
 	err = query.LeftJoin(chapter,
 		chapter.ID.EqCol(e.LastOpenedChapterID),
@@ -54,17 +60,21 @@ func (s *Service) CourseEnrollments(
 		chapter.OrganizationID.EqCol(e.OrganizationID),
 		chapter.IsDraft.Is(false),
 	).Select(
-		e.ID, u.AvatarURL.As("avatar"), u.DisplayName.As("name"),
+		e.ID, u.AvatarURL.As("avatar"), u.Username, u.DisplayName.As("name"),
 		d.Name.As("department_name"), c.Title, e.CreatedAt.As("enrolled_at"),
 		chapter.Title.As("last_opened_chapter_title"), e.LastOpenedAt,
 	).
 		Order(e.CreatedAt.Desc(), e.ID.Desc()).
-		Offset(page.Offset()).Limit(page.PageSize).Scan(&result.Items)
+		Offset(page.Offset()).Limit(page.PageSize).Scan(&rows)
 	if err != nil {
 		return result, err
 	}
 	var ids []uint64
-	for _, r := range result.Items {
+	for _, r := range rows {
+		if strings.TrimSpace(r.Name) == "" {
+			r.Name = r.Username
+		}
+		result.Items = append(result.Items, r.CourseEnrollmentRecord)
 		ids = append(ids, r.ID)
 	}
 	totals, err := s.progressTotals(ids)

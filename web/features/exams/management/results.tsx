@@ -25,6 +25,7 @@ import {
 } from "@/src/generated/enums"
 import {
   examDate,
+  examGroupScore,
   examPath,
   phaseLabels,
   type ExamAttemptDetail,
@@ -32,6 +33,7 @@ import {
   type ExamMember,
   type ExamRoster,
 } from "./api"
+import { paperScore, useSelectedPaper } from "./paper-picker"
 import { ExamSelect } from "./controls"
 
 import { integritySummary } from "../integrity"
@@ -44,12 +46,36 @@ export function ExamOverview({
 }) {
   const detail = useResource<ExamDetail>(`${examPath}/${id}`)
   const value = detail.data
+  const draft = value?.phase === "draft" ? value.rule : undefined
+  const { resource, outdated, paper } = useSelectedPaper(draft?.config)
+  const config = value?.rule.config
+  function paperDescription() {
+    if (outdated) return "试卷版本已更新，请重新选择"
+    if (paper) return `${paper.name} · 第 ${paper.versionNo} 版`
+    if (config?.paperTitle)
+      return `${config.paperTitle} · 第 ${config.paperVersionNo} 版`
+    return resource.loading ? "加载中…" : "无法读取试卷"
+  }
+  const groups = draft?.config.groups
+  let total = value?.totalScore
+  if (paper) total = paperScore(paper, draft?.aiGrading)
+  if (
+    groups?.length &&
+    groups.every(
+      (g) => g.questionCount && (g.pointsPerQuestion || draft?.aiGrading)
+    )
+  ) {
+    total = examGroupScore(groups)
+  }
   return (
     <div className="grid gap-4">
       {detail.error ? (
         <ReadError error={detail.error} retry={detail.reload} />
       ) : value ? (
         <>
+          {resource.error && (
+            <ReadError error={resource.error} retry={resource.reload} />
+          )}
           <DashboardFields
             rows={[
               ["考试阶段", phaseLabels[value.phase]],
@@ -86,13 +112,8 @@ export function ExamOverview({
                 "出题方式",
                 value.ruleType ? ExamRuleTypeLabels[value.ruleType] : "—",
               ],
-              ...(value.rule.config.paperTitle
-                ? [
-                    [
-                      "指定试卷",
-                      `${value.rule.config.paperTitle} · 第 ${value.rule.config.paperVersionNo} 版`,
-                    ] as [string, string],
-                  ]
+              ...(config?.paperId
+                ? [["指定试卷", paperDescription()] as [string, string]]
                 : []),
               ...(value.rule.config.groups ?? []).map(
                 (group, index): [string, string] => [
@@ -110,9 +131,14 @@ export function ExamOverview({
               ),
               [
                 "满分和及格线",
-                value.totalScore === 0
+                total === 0
                   ? "只判对错"
-                  : `满分 ${value.totalScore ?? "—"} 分 · 及格 ${value.passScore ?? "—"} 分`,
+                  : [
+                      total == null ? "满分待确定" : `满分 ${total} 分`,
+                      value.passScore
+                        ? `及格 ${value.passScore} 分`
+                        : "未设置及格线",
+                    ].join(" · "),
               ],
             ]}
           />

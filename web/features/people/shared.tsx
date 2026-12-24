@@ -6,8 +6,8 @@ import {
   type TextFormSchema,
 } from "@/components/validated-form"
 
-import { toast } from "@/components/ui/toast"
-import { useState, type FormEvent, type ReactNode } from "react"
+import { ApiError } from "@/api/client"
+import { useState, useId, type ReactNode } from "react"
 import { Button } from "@/components/ui/button"
 import {
   Dialog,
@@ -122,6 +122,7 @@ export function ActionDialog({
   children,
   submit,
   action,
+  onConflict,
   schema,
 }: {
   title: string
@@ -129,43 +130,24 @@ export function ActionDialog({
   close: () => void
   children?: ReactNode
   submit?: string
-  schema?: TextFormSchema
+  onConflict?: () => void
+  schema: TextFormSchema
   action: (form: FormData) => Promise<void>
 }) {
   const [busy, setBusy] = useState(false)
+  const formId = useId()
   async function save(form: FormData) {
-    if (busy) return
     setBusy(true)
     try {
       await action(form)
       close()
     } catch (error) {
-      if (schema) throw error
-      toast.add({
-        type: "error",
-        title: error instanceof Error ? error.message : "操作失败，请重试",
-      })
+      if (error instanceof ApiError && error.status === 409) onConflict?.()
+      throw error
     } finally {
       setBusy(false)
     }
   }
-  const content = (
-    <>
-      <div data-slot="dialog-body" className="min-h-0 overflow-auto">
-        <fieldset className="min-w-0" disabled={busy}>
-          <FieldGroup>{children}</FieldGroup>
-        </fieldset>
-      </div>
-      <DialogFooter>
-        <Button type="button" variant="outline" disabled={busy} onClick={close}>
-          取消
-        </Button>
-        <Button type="submit" disabled={busy}>
-          {busy ? "正在提交…" : (submit ?? "保存")}
-        </Button>
-      </DialogFooter>
-    </>
-  )
   return (
     <Dialog
       open
@@ -182,27 +164,31 @@ export function ActionDialog({
           <DialogTitle>{title}</DialogTitle>
           {description && <DialogDescription>{description}</DialogDescription>}
         </DialogHeader>
-        {schema ? (
-          <ValidatedForm
-            schema={schema}
-            save={save}
-            method="post"
-            className="flex min-h-0 flex-col"
+        <ValidatedForm
+          id={formId}
+          schema={schema}
+          save={save}
+          method="post"
+          data-slot="dialog-body"
+          className="flex min-h-0 flex-col gap-3 overflow-auto"
+        >
+          <fieldset className="min-w-0" disabled={busy}>
+            <FieldGroup>{children}</FieldGroup>
+          </fieldset>
+        </ValidatedForm>
+        <DialogFooter>
+          <Button
+            type="button"
+            variant="outline"
+            disabled={busy}
+            onClick={close}
           >
-            {content}
-          </ValidatedForm>
-        ) : (
-          <form
-            method="post"
-            onSubmit={(event: FormEvent<HTMLFormElement>) => {
-              event.preventDefault()
-              void save(new FormData(event.currentTarget))
-            }}
-            className="flex min-h-0 flex-col"
-          >
-            {content}
-          </form>
-        )}
+            取消
+          </Button>
+          <Button type="submit" form={formId} disabled={busy}>
+            {busy ? "正在提交…" : (submit ?? "保存")}
+          </Button>
+        </DialogFooter>
       </DialogContent>
     </Dialog>
   )

@@ -146,6 +146,7 @@ function PracticeSession({
 
         if (mode === "answer" && detail.canAnswer && !detail.started) {
           await request(`${path}/start`, { ...options, method: "POST" })
+          notifyLearningChange("/practice-records")
           detail = await request<Detail>(path, options)
         }
         if (controller.signal.aborted) return
@@ -214,6 +215,7 @@ function PracticeSession({
           answer: value,
         }),
       })
+      notifyLearningChange("/practice-records")
       const next = await request<Detail>(path, { cache: "no-store" })
       if (next.round !== view.detail.round) {
         openMode("answer")
@@ -448,11 +450,11 @@ function PracticeSession({
                 <p className="text-[13px]">
                   {objectiveCount ? (
                     <>
-                      首次答对 <strong>{detail.correct}</strong> /{" "}
+                      本轮首次答对 <strong>{detail.correct}</strong> /{" "}
                       {objectiveCount} 道可判分题
                     </>
                   ) : (
-                    "首次正确率 —"
+                    "本轮首次正确率 —"
                   )}
                 </p>
               )

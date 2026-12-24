@@ -25,10 +25,11 @@ type DepartmentOverview struct {
 }
 
 type KnowledgePointInput struct {
-	ParentID    *uint64 `json:"parentId"`
-	Name        string  `json:"name"`
-	Description *string `json:"description"`
-	SortOrder   *int32  `json:"sortOrder"`
+	UpdatedAt   time.Time `json:"updatedAt"`
+	ParentID    *uint64   `json:"parentId"`
+	Name        string    `json:"name"`
+	Description *string   `json:"description"`
+	SortOrder   *int32    `json:"sortOrder"`
 }
 
 type TreeMove struct {

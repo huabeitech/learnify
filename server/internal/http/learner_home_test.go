@@ -3,6 +3,7 @@ package http
 import (
 	"fmt"
 	"testing"
+	"time"
 
 	"learnify/server/internal/pkg/dto"
 	"learnify/server/internal/pkg/enums"
@@ -105,6 +106,27 @@ func TestChapterCompletion(t *testing.T) {
 	f.call("POST", path+"/study", f.token, `{"seconds":31}`, httpx.CodeInvalidParam, nil)
 	f.call("POST", path+"/study", f.token, body, httpx.CodeConflict, nil)
 	f.call("POST", path+"/open", f.token, "", httpx.CodeOK, nil)
+	f.call("POST", path+"/study", f.token, `{"baseSeconds":-1}`, httpx.CodeInvalidParam, nil)
+	progress := f.svc.Q.CourseChapterProgress
+	for _, pulse := range []struct {
+		body string
+		want int64
+	}{
+		{`{"baseSeconds":0,"seconds":30}`, 30},
+		{`{"baseSeconds":0,"seconds":30}`, 30},
+		{`{"baseSeconds":30,"seconds":5}`, 35},
+		{`{"seconds":1}`, 36},
+	} {
+		// Let enough time pass for the server's wall-clock cap to allow a duplicate.
+		if _, err := progress.Where(progress.EnrollmentID.Eq(id)).UpdateSimple(progress.LastStudiedAt.Value(time.Now().Add(-time.Minute))); err != nil {
+			t.Fatal(err)
+		}
+		var saved dto.StudyResult
+		f.call("POST", path+"/study", f.token, pulse.body, httpx.CodeOK, &saved)
+		if saved.StudySeconds != pulse.want {
+			t.Fatalf("%s: got %d seconds, want %d", pulse.body, saved.StudySeconds, pulse.want)
+		}
+	}
 	var result dto.StudyResult
 	f.call("POST", path+"/study", f.token, body, httpx.CodeOK, &result)
 	if result.CompletedAt == nil || !result.CourseCompleted {
@@ -151,6 +173,9 @@ func TestLearnerChapterOpen(t *testing.T) {
 	var before dto.PageResult[dto.CourseEnrollmentRecord]
 	f.call("GET", records, f.token, "", httpx.CodeOK, &before)
 	for _, row := range before.Items {
+		if row.Name != "exam-learner" {
+			t.Fatalf("expected account as fallback, got %q", row.Name)
+		}
 		if row.LastOpenedAt != nil || row.LastOpenedChapterTitle != "" {
 			t.Fatal("enrollment or rejected request recorded a chapter open")
 		}

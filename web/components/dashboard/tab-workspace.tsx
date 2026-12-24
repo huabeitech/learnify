@@ -132,11 +132,14 @@ export function WorkspaceTabs({
     function visit() {
       const href = location.pathname + location.search + location.hash
       setTabs((previous) => {
-        // Single-page mode keeps drafts reachable without caching every visited page.
-        if (!tabsEnabled)
+        // Keep the parent list while viewing a detail or editor, plus unsaved drafts.
+        if (!tabsEnabled) {
+          const parent = pathname.replace(/\/\d+(?:\/edit)?$/, "")
           return previous.filter(
-            (t) => t.path === pathname || hasUnsavedChanges(t)
+            (t) =>
+              t.path === pathname || t.path === parent || hasUnsavedChanges(t)
           )
+        }
         return previous.map((t) =>
           t.path === pathname ? { ...t, href, visited: Date.now() } : t
         )

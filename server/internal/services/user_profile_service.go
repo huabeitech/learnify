@@ -23,7 +23,11 @@ func (s *userService) UsernameAvailable(userID, username string) (bool, error) {
 	}
 	// Account names are globally unique, so this availability-only query intentionally crosses tenants.
 	q := repositories.Use(s.db().WithContext(tenant.WithOrganization(s.db().Statement.Context, 0)))
-	count, err := q.User.Where(q.User.Username.Eq(username), q.User.ID.Neq(userID)).Count()
+	query := q.User.Where(q.User.Username.Eq(username))
+	if userID != "" {
+		query = query.Where(q.User.ID.Neq(userID))
+	}
+	count, err := query.Count()
 	return count == 0, err
 }
 
@@ -60,17 +64,27 @@ func (s *userService) UpdateProfile(userID string, input dto.UpdateProfileReques
 			q.User.Where(q.User.ID.Eq(userID)).UpdateSimple(q.User.Username.Value(input.Username)),
 		)
 	})
-	if err != nil {
-		// The global unique index remains the final authority for concurrent updates.
-		if errors.Is(err, gorm.ErrDuplicatedKey) || strings.Contains(err.Error(), "23505") ||
-			strings.Contains(strings.ToLower(err.Error()), "unique constraint") ||
-			strings.Contains(err.Error(), "duplicate key") {
-			available, checkErr := s.UsernameAvailable(userID, input.Username)
-			if checkErr == nil && !available {
-				return httpx.NewError(httpx.CodeInvalidParam, "该登录账号已被使用")
+	return s.userWriteError(err, userID, input.Username, httpx.CodeInvalidParam)
+}
+
+func (s *userService) userWriteError(err error, userID, username string, code int) error {
+	if err == nil {
+		return nil
+	}
+	// Check availability after rollback, when the transaction is usable again.
+	if errors.Is(err, gorm.ErrDuplicatedKey) || strings.Contains(err.Error(), "23505") ||
+		strings.Contains(strings.ToLower(err.Error()), "unique constraint") ||
+		strings.Contains(err.Error(), "duplicate key") {
+		if username != "" {
+			available, checkErr := s.UsernameAvailable(userID, username)
+			if checkErr != nil {
+				return httpx.NewError(code, "用户名或邮箱已被使用")
 			}
-			return httpx.NewError(httpx.CodeInvalidParam, "该邮箱已被使用")
+			if !available {
+				return httpx.NewError(code, "该登录账号已被使用")
+			}
 		}
+		return httpx.NewError(code, "该邮箱已被使用")
 	}
 	return err
 }

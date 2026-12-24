@@ -132,7 +132,9 @@ export function PracticeRecordRow({ record: r }: { record: PracticeRecord }) {
           已答 {r.answered} / {r.count} 题
         </span>
         {r.completed && (
-          <span className="text-xs text-success">首次答对 {r.correct} 题</span>
+          <span className="text-xs text-success">
+            本轮首次答对 {r.correct} 题
+          </span>
         )}
       </div>
       <progress

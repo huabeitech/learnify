@@ -85,8 +85,8 @@ export function AnsweringWorkspace(props: AnsweringWorkspaceProps) {
   const currentSaveFailed = !!item && failedDrafts.has(item.id)
   const savingText =
     !!exam &&
-    (draft?.text !== undefined ||
-      (draft?.blanks !== undefined && !currentSaveFailed))
+    !currentSaveFailed &&
+    (draft?.text !== undefined || draft?.blanks !== undefined)
   const navigationDisabled = busy || savingText
   const studying = mode === "study"
   const cardTitle = studying ? "题号" : "答题卡"
@@ -175,7 +175,7 @@ export function AnsweringWorkspace(props: AnsweringWorkspaceProps) {
       {firstFailedIndex >= 0 && firstFailedIndex !== index && (
         <Button
           variant="link"
-          className="h-11 gap-0 px-0 text-xs lg:text-sm"
+          className="h-11 gap-0 px-0 text-xs text-(--learner-accent) lg:text-sm"
           disabled={navigationDisabled}
           onClick={() => select(items[firstFailedIndex].id)}
         >

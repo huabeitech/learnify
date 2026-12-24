@@ -55,6 +55,7 @@ export function ScormPlayer({
   const refresh = useEffectEvent(async () => {
     if (path && !lesson.completedAt) {
       notifyLearningChange(path)
+      notifyLearningChange("/courses")
       onRefresh(await request<CourseDetail>(path, {}))
     }
   })
@@ -68,6 +69,7 @@ export function ScormPlayer({
       channel: MessagePort | undefined,
       active: Launch | undefined,
       queued: unknown,
+      sending: unknown,
       saving: Promise<boolean> | undefined,
       ack: (() => void) | undefined
     let retry: ReturnType<typeof setTimeout> | undefined
@@ -83,9 +85,11 @@ export function ScormPlayer({
     }
     async function drain() {
       const session = active!
-      while (queued) {
-        const data = queued
-        queued = undefined
+      while (sending || queued) {
+        if (!sending) {
+          sending = queued
+          queued = undefined
+        }
         setStatus("正在保存…")
         try {
           const result = await request<Study>(base + "/scorm/progress", {
@@ -94,10 +98,11 @@ export function ScormPlayer({
             body: JSON.stringify({
               session: session.session,
               revision: session.revision,
-              data,
+              data: sending,
             }),
           })
           session.revision++
+          sending = undefined
           if (!disposed) {
             setStatus("已保存")
             setPending(false)
@@ -107,7 +112,6 @@ export function ScormPlayer({
               )
           }
         } catch (e) {
-          queued ??= data
           if (disposed) return false
           if (e instanceof ApiError && e.status === 409) {
             fail(e.message)
@@ -123,7 +127,7 @@ export function ScormPlayer({
       return true
     }
     function save(): Promise<boolean> {
-      if (!saving && queued)
+      if (!saving && (sending || queued))
         saving = drain().finally(() => {
           saving = undefined
         })

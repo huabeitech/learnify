@@ -180,7 +180,7 @@ func (s *Service) OpenChapter(id, chapter uint64) error {
 }
 
 func (s *Service) StudyChapter(id, chapter uint64, in dto.StudyInput) (dto.StudyResult, error) {
-	if in.Seconds < 0 || in.Seconds > 30 {
+	if in.Seconds < 0 || in.Seconds > 30 || (in.BaseSeconds != nil && *in.BaseSeconds < 0) {
 		return dto.StudyResult{}, invalid("学习时间无效")
 	}
 	return s.recordStudy(id, chapter, &in)
@@ -240,7 +240,13 @@ func (s *Service) recordStudy(id, chapter uint64, in *dto.StudyInput) (dto.Study
 			if err != nil {
 				return err
 			}
-			row.StudySeconds += max(0, min(int64(in.Seconds), int64(now.Sub(latest.LastStudiedAt)/time.Second)))
+			// A response can be lost after commit. Deduct any seconds already
+			// credited since the client last received a confirmed total.
+			delta := int64(in.Seconds)
+			if in.BaseSeconds != nil {
+				delta -= max(0, row.StudySeconds-*in.BaseSeconds)
+			}
+			row.StudySeconds += max(0, min(delta, int64(now.Sub(latest.LastStudiedAt)/time.Second)))
 		}
 		required := course.DefaultRequiredSeconds
 		if lesson.RequiredSeconds != nil {

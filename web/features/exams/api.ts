@@ -3,7 +3,7 @@ import type { PageResult } from "@/hooks/use-dashboard-paged-list"
 import type { QuestionKind } from "@/src/generated/enums"
 export type Named = { id: number; name: string }
 export type Folder = Named & { parentId: number | null }
-export type KnowledgePoint = Folder & { description: string }
+export type KnowledgePoint = Folder & { description: string; updatedAt: string }
 import type { Option } from "@/api/questions"
 export type { Option, Question } from "@/api/questions"
 export type Material = Named & {

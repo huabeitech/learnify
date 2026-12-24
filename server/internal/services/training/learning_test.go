@@ -217,7 +217,25 @@ func TestLearningAccessAndPublication(t *testing.T) {
 	if err := otherOrg.DeleteCourse(draft.CourseID); !missing(err) {
 		t.Fatalf("another organization could target this course: %v", err)
 	}
+	historical, err := s.progressTotals([]uint64{id})
+	check(err)
 	check(s.DeleteCourse(draft.CourseID))
+	archivedTotals, err := s.progressTotals([]uint64{id})
+	check(err)
+	beforeDeletion, archived := historical[id], archivedTotals[id]
+	if beforeDeletion.ChapterCount == 0 || archived.ChapterCount != beforeDeletion.ChapterCount ||
+		archived.CompletedChapterCount != beforeDeletion.CompletedChapterCount || archived.StudySeconds != beforeDeletion.StudySeconds {
+		t.Fatalf(
+			"course deletion changed chapter history: before=%+v after=%+v",
+			beforeDeletion,
+			archived,
+		)
+	}
+	lessons, err := s.EnrollmentDetail(id)
+	check(err)
+	if len(lessons) != beforeDeletion.ChapterCount {
+		t.Fatalf("course deletion changed enrollment detail: %+v", lessons)
+	}
 	for _, group := range []string{"library", "mine"} {
 		hidden, err := s.LearningList(group, "", 0, page, "", "")
 		check(err)

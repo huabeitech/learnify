@@ -272,6 +272,7 @@ export function MemberList({
           departmentId={departmentId}
           departments={departments}
           close={close}
+          reload={list.reload}
           saved={(editing) => {
             feedbackSuccess(editing ? "用户信息已保存" : "用户已新增")
             onMembersChange()
@@ -300,11 +301,7 @@ export function MemberList({
         <AssignRoles
           member={dialog.member}
           close={close}
-          saved={() => {
-            feedbackSuccess("角色已分配")
-            list.reload()
-            window.dispatchEvent(new Event(profileUpdatedEvent))
-          }}
+          reload={list.reload}
         />
       )}
       {dialog?.kind === "settings" && (
@@ -326,7 +323,9 @@ function MemberEditor({
   departments,
   close,
   saved,
+  reload,
 }: {
+  reload: () => void
   member?: Member
   departmentId: number
   departments: DepartmentNode[]
@@ -342,6 +341,7 @@ function MemberEditor({
   ]
   return (
     <ActionDialog
+      onConflict={reload}
       schema={member ? memberSchema : createMemberSchema}
       title={member ? "编辑用户" : "新增用户"}
       close={close}
@@ -353,8 +353,13 @@ function MemberEditor({
           departmentId: department,
         }
 
-        if (member) await write(`/users/${member.id}`, "PATCH", data)
-        else {
+        if (member) {
+          const { departmentId, displayName, email, phone } = member
+          await write(`/users/${member.id}`, "PATCH", {
+            ...data,
+            expected: { departmentId, displayName, email, phone },
+          })
+        } else {
           const username = formText(form, "username").trim()
 
           await write("/users", "POST", {
@@ -414,11 +419,11 @@ function MemberEditor({
 function AssignRoles({
   member,
   close,
-  saved,
+  reload,
 }: {
   member: Member
   close: () => void
-  saved: () => void
+  reload: () => void
 }) {
   const options = useResource<Role[]>("/roles/options")
   const [roleIds, setRoleIds] = useState(member.roleIds ?? [])
@@ -436,9 +441,16 @@ function AssignRoles({
     <ActionDialog
       title="分配角色"
       close={close}
+      schema={z.object({})}
+      onConflict={reload}
       action={async () => {
-        await write(`/users/${member.id}/roles`, "PUT", { roleIds })
-        saved()
+        await write(`/users/${member.id}/roles`, "PUT", {
+          roleIds,
+          expectedRoleIds: member.roleIds,
+        })
+        toast.add({ type: "success", title: "角色已分配" })
+        reload()
+        window.dispatchEvent(new Event(profileUpdatedEvent))
       }}
     >
       {(options.data ?? []).map((role) => (

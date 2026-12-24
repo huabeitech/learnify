@@ -62,11 +62,21 @@ func (s *Service) DeleteCourse(courseID uint64) error {
 			return err
 		}
 		l := tx.Q.CourseChapter
-		sp := tx.Q.CourseScormProgress
-		if _, err = sp.Where(sp.Columns(sp.ChapterID).In(l.Select(l.ID).Where(l.CourseID.Eq(courseID)))).Delete(); err != nil {
+		chapters := l.Where(l.CourseID.Eq(courseID))
+		enrollment := tx.Q.CourseEnrollment
+		hasHistory, err := enrollment.Where(enrollment.CourseID.Eq(courseID)).Count()
+		if err != nil {
 			return err
 		}
-		if _, err = l.Where(l.CourseID.Eq(courseID)).Delete(); err != nil {
+		if hasHistory > 0 {
+			// Published chapters back the learning records for this archived course.
+			chapters = chapters.Where(l.IsDraft.Is(true))
+		}
+		sp := tx.Q.CourseScormProgress
+		if _, err = sp.Where(sp.Columns(sp.ChapterID).In(chapters.Select(l.ID))).Delete(); err != nil {
+			return err
+		}
+		if _, err = chapters.Delete(); err != nil {
 			return err
 		}
 		_, err = c.Where(c.ID.Eq(courseID)).Delete()

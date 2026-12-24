@@ -75,7 +75,7 @@ func formatQuestionWorkbook(f *excelize.File, h Handler, headers []string) error
 	answer.Type = "custom"
 	letters := `SUBSTITUTE(SUBSTITUTE(SUBSTITUTE(C2,",",""),"，","")," ","")`
 	answer.Formula1 = fmt.Sprintf(
-		`IF(OR(C2="",$A2="问答"),TRUE,IF($A2="多选",AND(LEN(%s)>=2,LEN(%s)<=26),AND(LEN(C2)=1,ISNUMBER(FIND(UPPER(C2),"ABCDEFGHIJKLMNOPQRSTUVWXYZ")))))`,
+		`IF(OR(C2="",$A2="问答"),TRUE,IF($A2="多选",AND(LEN(%s)>=2,LEN(%s)&lt;=26),AND(LEN(C2)=1,ISNUMBER(FIND(UPPER(C2),"ABCDEFGHIJKLMNOPQRSTUVWXYZ")))))`,
 		letters,
 		letters,
 	)

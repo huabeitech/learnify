@@ -43,8 +43,14 @@ func (s *Service) SaveKnowledgePoint(id uint64, in dto.KnowledgePointInput) erro
 		if id != 0 {
 			var err error
 			existing, err = q.Where(q.ID.Eq(id)).First()
+			if missing(err) {
+				return conflict("知识点已删除，请关闭编辑窗口")
+			}
 			if err != nil {
 				return err
+			}
+			if !existing.UpdatedAt.Equal(in.UpdatedAt) {
+				return conflict("知识点已更新，请重新打开编辑")
 			}
 		}
 		if err := s.validateKnowledgePointDestination(id, name, in.ParentID); err != nil {

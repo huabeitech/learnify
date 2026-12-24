@@ -241,6 +241,15 @@ func TestScormLifecycle(t *testing.T) {
 	if res.CompletedAt != nil {
 		t.Fatal("first item alone completed chapter")
 	}
+	_, e = f.svc.SaveScorm(id, ch, dto.ScormSave{
+		Session: a.Session, Revision: a.Revision,
+		Data: json.RawMessage(
+			`{"cmi": {"score": {"raw": "84"}, "success_status": "unknown", "suspend_data": "abc", "location": "3", "completion_status": "completed"}}`,
+		),
+	})
+	if e != nil {
+		t.Fatalf("retry of committed progress failed: %v", e)
+	}
 	if _, e = save(a, "passed"); e == nil {
 		t.Fatal("stale revision accepted")
 	}
@@ -258,6 +267,11 @@ func TestScormLifecycle(t *testing.T) {
 	check(e)
 	if res.CompletedAt == nil || !launch("b").Review {
 		t.Fatal("not completed")
+	}
+	replay, e := save(final, "passed")
+	check(e)
+	if replay.CompletedAt == nil || !replay.CompletedAt.Equal(*res.CompletedAt) {
+		t.Fatalf("completion retry lost its result: %+v", replay)
 	}
 	check(f.svc.OpenChapter(id, next))
 	if _, e = save(launch("a"), "failed"); e == nil {

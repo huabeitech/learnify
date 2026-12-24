@@ -123,7 +123,9 @@ function ExamReceipt({
   // The receipt covers manual, timed and forced submissions.
   useEffect(() => {
     notifyLearningChange("/exams/" + exam.id)
-  }, [exam.id, attempt.id])
+    notifyLearningChange("/exam-records")
+    if (exam.courseId) notifyLearningChange("/courses")
+  }, [exam.id, exam.courseId, attempt.id])
   const released = attempt.score !== null || attempt.gradingState === "done"
   const fromDetail = useSearchParams().get("from") === "detail"
   const back = exam.courseId
