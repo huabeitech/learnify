@@ -5,7 +5,7 @@ import { CourseAssignments } from "@/features/courses/assignments"
 export default function Page() {
   return (
     <WorkspacePage path="/dashboard/courses/assignments">
-      <DashboardContent layout="panel" className="h-full">
+      <DashboardContent className="h-full">
         <CourseAssignments />
       </DashboardContent>
     </WorkspacePage>
