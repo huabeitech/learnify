@@ -1,7 +1,7 @@
 "use client"
 import { createContext, useContext, useState, type ReactNode } from "react"
 import { usePathname, useRouter } from "next/navigation"
-import { Building2, Users, BookOpen, ClipboardList, Plus } from "lucide-react"
+import { Building2, Users, BookOpen, ClipboardList } from "lucide-react"
 import { DashboardFields } from "@/components/dashboard-content"
 import { AppSidebar } from "@/components/app-sidebar"
 import { WorkspaceShell, WorkspaceHeader } from "@/components/nav-main"
@@ -160,7 +160,7 @@ function Content({ path }: { path: string }) {
   return (
     <div className="h-full text-sm">
       {path === "/admin" ? (
-        <Overview {...props} />
+        <Overview edit={props.edit} revision={props.revision} />
       ) : path === "/admin/profile" ? (
         <Profile user={user} edit={props.edit} />
       ) : path === "/admin/logs" ? (
@@ -180,7 +180,7 @@ export type Actions = {
   edit: (e: Edit) => void
   revision: number
 }
-function Overview({ open, edit, revision }: Actions) {
+function Overview({ edit, revision }: Pick<Actions, "edit" | "revision">) {
   const { data, error, reload } = useResource<Record<string, number>>(
     "overview?v=" + revision,
     admin
@@ -189,12 +189,6 @@ function Overview({ open, edit, revision }: Actions) {
     return error ? <ReadError error={error} retry={reload} /> : "加载中…"
   return (
     <div className="grid grid-cols-1 gap-3 text-[13px] md:gap-4 max-md:[&>div>button]:min-h-11">
-      <div className="flex items-center justify-end">
-        <Button onClick={() => edit({ kind: "create" })}>
-          <Plus />
-          开通单位
-        </Button>
-      </div>
       <div className="workspace-panel grid grid-cols-2 gap-y-4 md:grid-cols-4">
         {(
           [
@@ -218,7 +212,7 @@ function Overview({ open, edit, revision }: Actions) {
           </div>
         ))}
       </div>
-      {data.organizations === 0 ? (
+      {data.organizations === 0 && (
         <div className="workspace-panel grid min-h-60 content-center justify-items-center gap-3 text-center">
           <Building2 size={32} className="text-muted-foreground" />
           <h2 className="text-lg font-medium">开通第一个单位</h2>
@@ -227,20 +221,6 @@ function Overview({ open, edit, revision }: Actions) {
           </p>
           <Button variant="outline" onClick={() => edit({ kind: "create" })}>
             开始开通
-          </Button>
-        </div>
-      ) : (
-        <div className="workspace-panel flex flex-wrap items-center gap-x-5 gap-y-3">
-          <h2 className="text-[15px] font-semibold">单位运行情况</h2>
-          <p className="mr-auto text-muted-foreground">
-            已启用 {data.enabled} 家 · 已停用{" "}
-            {data.organizations - data.enabled} 家
-          </p>
-          <Button
-            variant="outline"
-            onClick={() => open("/admin/organizations")}
-          >
-            查看单位列表
           </Button>
         </div>
       )}
