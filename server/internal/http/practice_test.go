@@ -76,6 +76,47 @@ func TestPracticeLearnerAPI(t *testing.T) {
 	check(err)
 
 	router := NewRouter()
+	t.Run("个人复习", func(t *testing.T) {
+		call := func(method, path, payload string, auth bool, code int) string {
+			t.Helper()
+			req := httptest.NewRequest(
+				method,
+				"/api/v1/org/practice-reviews"+path,
+				strings.NewReader(payload),
+			)
+			req.Header.Set("Content-Type", "application/json")
+			if auth {
+				req.Header.Set("Authorization", "Bearer "+login.AccessToken)
+			}
+			rec := httptest.NewRecorder()
+			router.ServeHTTP(rec, req)
+			var body struct {
+				Code int
+				Data json.RawMessage
+			}
+			if json.Unmarshal(rec.Body.Bytes(), &body) != nil || body.Code != code ||
+				rec.Code != httpx.HTTPStatus(code) {
+				t.Fatalf("HTTP %d: %s", rec.Code, rec.Body)
+			}
+			return string(body.Data)
+		}
+		call("GET", "", "", false, httpx.CodeUnauthorized)
+		call("GET", "?collection=bad", "", true, httpx.CodeInvalidParam)
+		call("GET", "/9999", "", true, httpx.CodeNotFound)
+		call("POST", "/answers", "{}", true, httpx.CodeInvalidParam)
+		study, err := svc.StudyPractice(enabled)
+		check(err)
+		item := "/" + strconv.FormatUint(study.Items[0].ItemID, 10)
+		call("PUT", item+"/favorite", "", true, httpx.CodeOK)
+		for _, path := range []string{"?collection=favorites", item} {
+			data := call("GET", path, "", true, httpx.CodeOK)
+			if !strings.Contains(data, "测试题干") || strings.Contains(data, "测试解析") ||
+				strings.Contains(data, "answerKey") {
+				t.Fatal(data)
+			}
+		}
+		call("PUT", item+"/unfavorite", "", true, httpx.CodeOK)
+	})
 	for _, test := range []struct {
 		name          string
 		id            uint64

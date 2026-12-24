@@ -182,6 +182,92 @@ func TestPracticeDynamicEligibilityAndAttempts(t *testing.T) {
 	if detail.CanAnswer || detail.Correct != 0 || !*detail.Items[0].Latest.Correct {
 		t.Fatal(detail)
 	}
+	t.Run("独立复习和原练习互不改写", func(t *testing.T) {
+		helper := func(collection string, session bool) dto.ReviewList {
+			t.Helper()
+			list, err := learner.Reviews(
+				dto.ReviewFilter{PageQuery: page, Collection: collection},
+				session,
+			)
+			if err != nil {
+				t.Fatal(err)
+			}
+			return list
+		}
+		outsider := model.User{Username: "review-outsider", PasswordHash: "unused"}
+		if err := s.Q.User.Create(&outsider); err != nil {
+			t.Fatal(err)
+		}
+		other := New(s.DB, outsider.ID)
+		if _, err := other.ReviewDetail(item.ItemID); err == nil {
+			t.Fatal("其他学员获取了无权访问的题目")
+		}
+		if err := other.UpdateReview(item.ItemID, "favorite"); err == nil {
+			t.Fatal("允许收藏无权访问的题目")
+		}
+		foreign := New(tenant.DB(db, tenant.WithOrganization(context.Background(), org+1)), u.ID)
+		if _, err := foreign.ReviewDetail(item.ItemID); err == nil {
+			t.Fatal("跨组织读取试题")
+		}
+		if list := helper("pending", true); len(list.Items) != 1 || list.Items[0].Mistakes != 1 ||
+			list.Available != 1 {
+			t.Fatal(list)
+		}
+		for _, action := range []string{"favorite", "master"} {
+			if err := learner.UpdateReview(item.ItemID, action); err != nil {
+				t.Fatal(err)
+			}
+		}
+		in := dto.ReviewSubmission{
+			SubmissionID: "00112233-4455-6677-8899-aabbccddeeff",
+			ItemID:       item.ItemID,
+			UpdatedAt:    item.UpdatedAt,
+			Answer:       submission.Answer,
+		}
+		if ok, err := learner.SubmitReview(in); err != nil || !ok {
+			t.Fatal(ok, err)
+		}
+		if helper("mastered", false).Total != 1 {
+			t.Fatal("丢失掌握标记")
+		}
+		in.SubmissionID = "00112233-4455-6677-8899-aabbccddeefa"
+		in.Answer = &dto.Answer{OptionIDs: []uint64{q.Options[1].ID}}
+		for range 2 {
+			if ok, err := learner.SubmitReview(in); err != nil || ok {
+				t.Fatal(ok, err)
+			}
+		}
+		if list := helper("pending", false); list.Total != 1 || list.Items[0].Mistakes != 2 {
+			t.Fatal(list)
+		}
+		latest, err := learner.ReviewDetail(item.ItemID)
+		if err != nil || latest.Mistakes != 2 || latest.Mastered || !latest.Favorite ||
+			latest.Latest == nil ||
+			!latest.Latest.Review ||
+			!latest.Latest.Answer.Equal(in.Answer) {
+			t.Fatal(latest, err)
+		}
+		in.Answer = submission.Answer
+		if _, err := learner.SubmitReview(in); err == nil {
+			t.Fatal("重复请求不能覆盖上次答案")
+		}
+		if err := learner.UpdateReview(item.ItemID, "remove"); err != nil {
+			t.Fatal(err)
+		}
+		if helper("all", false).Total != 0 || helper("favorites", false).Total != 1 {
+			t.Fatal("移出影响收藏")
+		}
+		in.SubmissionID = "00112233-4455-6677-8899-aabbccddeefb"
+		if ok, err := learner.SubmitReview(in); err != nil || !ok ||
+			helper("all", false).Total != 0 {
+			t.Fatal("仅收藏的题答对时不应创建错题", err)
+		}
+		original, err := learner.PracticeDetail(id, true)
+		if err != nil || original.Items[0].Latest.AttemptNo != 2 ||
+			!*original.Items[0].Latest.Correct {
+			t.Fatal(original, err)
+		}
+	})
 	submission.AttemptNo++
 	if learner.SubmitPractice(id, submission) == nil {
 		t.Fatal("transfer still permits writing")
@@ -299,6 +385,26 @@ func TestPracticeDynamicEligibilityAndAttempts(t *testing.T) {
 	if learner.SubmitPractice(id, submission) == nil {
 		t.Fatal("submitted after deadline")
 	}
+	review, err := learner.Reviews(dto.ReviewFilter{PageQuery: page, Collection: "pending"}, true)
+	must(err)
+	if len(review.Items) != 1 || review.Items[0].Mistakes != 1 {
+		t.Fatal("未收录移出后再次答错的题目", review)
+	}
+	afterDeadline := dto.ReviewSubmission{
+		ItemID:       submission.ItemID,
+		Answer:       submission.Answer,
+		UpdatedAt:    detail.Items[0].UpdatedAt,
+		SubmissionID: "10000000-0000-4000-8000-000000000001",
+	}
+	ok, err := learner.SubmitReview(afterDeadline)
+	must(err)
+	if !ok {
+		t.Fatal("截止后应可按当前标准答案独立复习")
+	}
+	afterDeadline.UpdatedAt = item.UpdatedAt
+	if _, err = learner.SubmitReview(afterDeadline); err == nil {
+		t.Fatal("接受了旧版本题目")
+	}
 	if _, err := learner.StudyPractice(id); err == nil {
 		t.Fatal("answer key visible after deadline")
 	}
@@ -375,6 +481,13 @@ func TestPracticeDynamicEligibilityAndAttempts(t *testing.T) {
 			second.Items[0].Latest != nil ||
 			len(second.Items[0].AnswerKey.OptionIDs) > 0 {
 			t.Fatal(second)
+		}
+		filter := dto.ReviewFilter{PageQuery: page, Collection: "pending", PracticeID: id}
+		retained, err := learner.Reviews(filter, false)
+		must(err)
+		if len(retained.Items) != 1 || retained.Items[0].Submitted || retained.Available != 0 ||
+			retained.Items[0].Mistakes != 2 {
+			t.Fatal("重开练习应保留历史错误并隐藏未提交题目解析", retained)
 		}
 		wrong.Round = 2
 		must(learner.SubmitPractice(id, wrong))
@@ -476,6 +589,16 @@ func TestEssayPracticeSelfAssessment(t *testing.T) {
 		result.AnswerKey.Reference == "" ||
 		result.GradingNotes != "" {
 		t.Fatal("incorrect self-assessment result")
+	}
+	must(learner.UpdateReview(item.ItemID, "favorite"))
+	filter := dto.ReviewFilter{
+		PageQuery:  dto.PageQuery{Page: 1, PageSize: 10},
+		Collection: "favorites",
+	}
+	favorites, err := learner.Reviews(filter, false)
+	must(err)
+	if favorites.Total != 1 || favorites.Available != 0 || favorites.Items[0].Mistakes != 0 {
+		t.Fatal("自评题应仅可收藏回看", favorites)
 	}
 	answer.Answer.Text = ptr("不同的答案")
 	if learner.SubmitPractice(id, answer) == nil {
