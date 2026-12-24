@@ -1,0 +1,398 @@
+package training
+
+import (
+	"encoding/json"
+	"fmt"
+	"slices"
+	"strings"
+	"time"
+
+	"learnify/server/internal/model"
+	"learnify/server/internal/pkg/dto"
+	"learnify/server/internal/pkg/httpx"
+	"learnify/server/internal/services"
+	"learnify/server/internal/services/aitask"
+	"learnify/shared/question/answers"
+	content "learnify/shared/question/content"
+	kind "learnify/shared/question/enums"
+	gen "learnify/shared/questiongen"
+)
+
+type StudioTurn struct {
+	Prompt   string `json:"prompt"`
+	Reply    string `json:"reply"`
+	Files    string `json:"files"`
+	Focus    string `json:"focus"`
+	Revision *int   `json:"revision"`
+}
+type StudioDraft struct {
+	Title string     `json:"title"`
+	Items []gen.Item `json:"items"`
+}
+type StudioView struct {
+	ID uint64 `json:"id"`
+	StudioDraft
+	Revision  int          `json:"revision"`
+	Status    string       `json:"status"`
+	Turns     []StudioTurn `json:"turns,omitempty"`
+	Sources   []string     `json:"sources,omitempty"`
+	PaperID   *uint64      `json:"paperId,omitempty"`
+	UpdatedAt time.Time    `json:"updatedAt"`
+	ExpiresAt time.Time    `json:"expiresAt"`
+}
+type StudioAction struct {
+	Revision   int       `json:"revision"`
+	Restore    int       `json:"restore"`
+	Title      string    `json:"title"`
+	Item       *gen.Item `json:"item"`
+	Paper      bool      `json:"paper"`
+	CategoryID *uint64   `json:"categoryId"`
+}
+
+func studioSummary(row *model.QuestionGeneration) StudioView {
+	return StudioView{
+		ID:          row.ID,
+		StudioDraft: StudioDraft{Title: row.Title},
+		Status:      row.Status,
+		Revision:    row.Revision,
+		PaperID:     row.PaperID,
+		UpdatedAt:   row.UpdatedAt,
+		ExpiresAt:   row.ExpiresAt,
+	}
+}
+
+func (s *Service) Studios(page dto.PageQuery) (dto.PageResult[StudioView], error) {
+	q := s.Q.QuestionGeneration
+	rows, n, e := q.Where(q.CreatedBy.Eq(s.User), q.CleanedAt.IsNull(), q.ExpiresAt.Gt(time.Now())).
+		Omit(q.Sources).
+		Order(q.ID.Desc()).
+		FindByPage(page.Offset(), page.PageSize)
+	var views []StudioView
+	for _, row := range rows {
+		views = append(views, studioSummary(row))
+	}
+	return dto.NewPageResult(views, n), e
+}
+
+func (s *Service) studioRow(id uint64, write bool) (*model.QuestionGeneration, error) {
+	q := s.Q.QuestionGeneration
+	query := q.Where(
+		q.ID.Eq(id),
+		q.CreatedBy.Eq(s.User),
+		q.ExpiresAt.Gt(time.Now()),
+		q.CleanedAt.IsNull(),
+	)
+	if write {
+		query = query.Clauses(lock)
+	}
+	row, e := query.First()
+	if missing(e) {
+		return nil, httpx.NewError(httpx.CodeNotFound, "出题记录不存在或已过期")
+	}
+	if e == nil && row.CourseBased {
+		e = services.CheckImportPermission(s.DB, s.User, "course:manage")
+	}
+	return row, e
+}
+
+func (s *Service) studioDraft(row *model.QuestionGeneration, rev int) (StudioDraft, error) {
+	var draft StudioDraft
+	if rev == 0 {
+		return StudioDraft{Title: row.Title, Items: []gen.Item{}}, nil
+	}
+	t := s.Q.QuestionGenerationTurn
+	turn, e := t.Where(t.GenerationID.Eq(row.ID), t.Revision.Eq(rev)).First()
+	if missing(e) {
+		return draft, invalid("版本不存在")
+	}
+	if e != nil {
+		return draft, e
+	}
+	e = json.Unmarshal([]byte(turn.Snapshot), &draft)
+	return draft, e
+}
+
+func (s *Service) Studio(id uint64, rev int) (StudioView, error) {
+	row, e := s.studioRow(id, false)
+	if e != nil {
+		return StudioView{}, e
+	}
+	v := studioSummary(row)
+	if rev == 0 {
+		rev = row.Revision
+	}
+	v.StudioDraft, e = s.studioDraft(row, rev)
+	if e != nil {
+		return v, e
+	}
+	var refs []gen.Source
+	if e = json.Unmarshal([]byte(row.Sources), &refs); e != nil {
+		return v, e
+	}
+	for _, ref := range refs {
+		v.Sources = append(v.Sources, ref.Name)
+	}
+	t := s.Q.QuestionGenerationTurn
+	turns, e := t.Where(t.GenerationID.Eq(id)).Omit(t.Snapshot).Order(t.ID).Find()
+	for _, a := range turns {
+		v.Turns = append(
+			v.Turns,
+			StudioTurn{
+				Prompt:   a.Prompt,
+				Reply:    a.Reply,
+				Focus:    a.Focus,
+				Files:    a.Files,
+				Revision: a.Revision,
+			},
+		)
+	}
+	return v, e
+}
+
+func jsonText(v any) string { b, _ := json.Marshal(v); return string(b) }
+
+func (s *Service) saveStudio(
+	row *model.QuestionGeneration,
+	d StudioDraft,
+	turn *model.QuestionGenerationTurn,
+) error {
+	row.Revision++
+	row.Title = d.Title
+	turn.Revision = ptr(row.Revision)
+	turn.Snapshot = jsonText(d)
+	if len(turn.Snapshot) > 1<<20 {
+		return invalid("试卷内容过长，请减少题量")
+	}
+	q := s.Q.QuestionGenerationItem
+	if _, e := q.Where(q.GenerationID.Eq(row.ID)).Delete(); e != nil {
+		return e
+	}
+	items := make([]*model.QuestionGenerationItem, 0, len(d.Items))
+	for i, it := range d.Items {
+		items = append(
+			items,
+			&model.QuestionGenerationItem{
+				GenerationID: row.ID,
+				Position:     i + 1,
+				ItemKey:      it.Key,
+				Content:      jsonText(it),
+			},
+		)
+	}
+	if len(items) > 0 {
+		if e := q.Create(items...); e != nil {
+			return e
+		}
+	}
+	return nil
+}
+
+func checkStudio(row *model.QuestionGeneration, rev int) error {
+	if row.ActiveTaskID != nil || row.PublishedAt != nil || row.Revision != rev {
+		return conflict("试卷正在生成、已入库或已更新，请刷新后重试")
+	}
+	return nil
+}
+
+func (s *Service) StudioAction(id uint64, op string, in StudioAction) error {
+	if op == "cancel" {
+		row, e := s.studioRow(id, false)
+		if e != nil {
+			return e
+		}
+		if row.ActiveTaskID == nil {
+			return nil
+		}
+		return (aitask.Registry{gen.Key: QuestionTask()}).Cancel(s.DB, *row.ActiveTaskID, s.User)
+	}
+	return s.Tx(func(tx *Service) error {
+		row, e := tx.studioRow(id, true)
+		if e != nil {
+			return e
+		}
+		if op == "publish" && row.PublishedAt != nil {
+			return nil
+		}
+		if e = checkStudio(row, in.Revision); e != nil {
+			return e
+		}
+		if row.Revision == 0 {
+			return invalid("请先生成试题")
+		}
+		if op == "publish" {
+			return tx.publishStudio(row, in)
+		}
+		if in.Restore < 0 || in.Restore > row.Revision {
+			return invalid("版本无效")
+		}
+		revision := row.Revision
+		if in.Restore > 0 {
+			revision = in.Restore
+		}
+		d, e := tx.studioDraft(row, revision)
+		if e != nil {
+			return e
+		}
+		turn := model.QuestionGenerationTurn{GenerationID: id, Reply: "已保存修改。"}
+		switch {
+		case in.Restore > 0:
+			turn.Reply = fmt.Sprintf("已恢复版本 %d。", in.Restore)
+		case in.Item != nil:
+			it := in.Item
+			if e = it.Validate(); e != nil {
+				return invalid(e.Error())
+			}
+			for i, prev := range d.Items {
+				if prev.Key != it.Key {
+					continue
+				}
+				if it.Kind != prev.Kind {
+					return invalid("题型不可直接修改")
+				}
+				it.Source, it.Quote = prev.Source, prev.Quote
+				it.Manual = prev.Manual || it.Stem != prev.Stem || it.Reference != prev.Reference ||
+					it.Grading != prev.Grading ||
+					it.Explanation != prev.Explanation ||
+					!slices.Equal(it.Options, prev.Options) ||
+					!slices.Equal(it.Correct, prev.Correct) ||
+					!slices.EqualFunc(it.Blanks, prev.Blanks, func(a, b answers.BlankSetting) bool {
+						return a.Answer == b.Answer && slices.Equal(a.Alternatives, b.Alternatives)
+					})
+				if it.Excluded {
+					it.Issue = prev.Issue
+				} else {
+					it.Issue = ""
+				}
+				d.Items[i] = *it
+				turn.Focus = it.Key
+				break
+			}
+			if turn.Focus == "" {
+				return invalid("未找到原题")
+			}
+		case strings.TrimSpace(in.Title) != "" && len([]rune(in.Title)) <= 120:
+			d.Title = strings.TrimSpace(in.Title)
+		default:
+			return invalid("请检查修改内容")
+		}
+		if e = tx.saveStudio(row, d, &turn); e != nil {
+			return e
+		}
+		if e = tx.Q.QuestionGenerationTurn.Create(&turn); e != nil {
+			return e
+		}
+		q := tx.Q.QuestionGeneration
+		_, e = q.Where(q.ID.Eq(id)).
+			UpdateSimple(q.Title.Value(row.Title), q.Revision.Value(row.Revision), q.Status.Value("review"), q.ExpiresAt.Value(importExpiry()))
+		return e
+	})
+}
+
+func studioQuestion(it gen.Item) dto.Question {
+	q := dto.Question{
+		Kind:        it.Kind,
+		Stem:        content.FromText(it.Stem),
+		Explanation: content.FromText(it.Explanation),
+	}
+	switch it.Kind {
+	case kind.QuestionKindEssay:
+		q.AnswerKey.Reference = content.FromText(it.Reference)
+		q.GradingNotes = content.FromText(it.Grading)
+	case kind.QuestionKindFillBlank:
+		var nodes []any
+		q.AnswerKey.Blanks = dto.BlankSettings{}
+		for i, part := range strings.Split(it.Stem, "____") {
+			if i > 0 {
+				id := fmt.Sprintf("blank%d", i)
+				nodes = append(
+					nodes,
+					map[string]any{"type": "blank", "attrs": map[string]string{"id": id}},
+				)
+				q.AnswerKey.Blanks[id] = it.Blanks[i-1]
+			}
+			if part != "" {
+				nodes = append(nodes, map[string]string{"type": "text", "text": part})
+			}
+		}
+		q.Stem = content.Document(
+			jsonText(
+				map[string]any{
+					"schemaVersion": 1,
+					"doc": map[string]any{
+						"type":    "doc",
+						"content": []any{map[string]any{"type": "paragraph", "content": nodes}},
+					},
+				},
+			),
+		)
+	default:
+		for i, opt := range it.Options {
+			q.Options = append(
+				q.Options,
+				dto.Choice{ClientID: uint64(i + 1), Content: content.FromText(opt)},
+			)
+		}
+		for _, id := range it.Correct {
+			q.AnswerKey.OptionIDs = append(q.AnswerKey.OptionIDs, uint64(id))
+		}
+	}
+	return q
+}
+
+func (s *Service) publishStudio(row *model.QuestionGeneration, in StudioAction) error {
+	if e := s.lockOrganizationTreeWrites(); e != nil {
+		return e
+	}
+	q := s.Q.QuestionGenerationItem
+	items, e := q.Where(q.GenerationID.Eq(row.ID)).Order(q.Position).Find()
+	if e != nil {
+		return e
+	}
+	paper := dto.Material{NamedItem: dto.NamedItem{Name: row.Title}, CategoryID: in.CategoryID}
+	for _, item := range items {
+		var it gen.Item
+		if e = json.Unmarshal([]byte(item.Content), &it); e != nil {
+			return e
+		}
+		if it.Excluded {
+			continue
+		}
+		if it.Validate() != nil || it.Issue != "" {
+			return invalid("请先核对试题")
+		}
+		question := studioQuestion(it)
+		if it.Topic != "" {
+			k := s.Q.KnowledgePoint
+			points, err := k.Where(k.Name.Eq(it.Topic)).Limit(2).Find()
+			if err != nil {
+				return err
+			}
+			if len(points) == 1 {
+				question.KnowledgePointIDs = []uint64{points[0].ID}
+			}
+		}
+		var id string
+		if e = s.writeQuestion(question, &id); e != nil {
+			return e
+		}
+		if _, e = q.Where(q.ID.Eq(item.ID)).UpdateSimple(q.QuestionID.Value(id)); e != nil {
+			return e
+		}
+		paper.Items = append(paper.Items, dto.MaterialItem{QuestionID: id, Points: it.Points})
+	}
+	if len(paper.Items) == 0 {
+		return invalid("请至少采用一道试题")
+	}
+	if in.Paper {
+		var id uint64
+		if e = s.writePaper(paper, &id); e != nil {
+			return e
+		}
+		row.PaperID = &id
+	}
+	row.Status = "published"
+	row.PublishedAt = ptr(time.Now())
+	g := s.Q.QuestionGeneration
+	_, e = g.Where(g.ID.Eq(row.ID)).Updates(row)
+	return e
+}

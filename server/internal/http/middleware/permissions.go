@@ -63,6 +63,13 @@ var orgRoutePermissions = map[string][]string{
 	"GET /api/v1/org/training/practice-people":       {"practice:manage"},
 	"GET /api/v1/org/training/practice-departments":  {"practice:manage"},
 
+	"GET /api/v1/org/training/question-generations":              {"training:content"},
+	"POST /api/v1/org/training/question-generations":             {"training:content"},
+	"GET /api/v1/org/training/question-generations/:id":          {"training:content"},
+	"POST /api/v1/org/training/question-generations/:id/edit":    {"training:content"},
+	"POST /api/v1/org/training/question-generations/:id/publish": {"training:content"},
+	"POST /api/v1/org/training/question-generations/:id/cancel":  {"training:content"},
+
 	"GET /api/v1/org/departments":                          {"department:manage", "user:view"},
 	"GET /api/v1/org/departments/tree":                     {"department:manage", "user:view"},
 	"PUT /api/v1/org/departments/:id":                      {"department:manage"},

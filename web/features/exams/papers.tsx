@@ -1,4 +1,5 @@
 "use client"
+import { StudioButton } from "./studio/Studio"
 
 import { useWorkbenchAction } from "@/hooks/use-workbench-action"
 import { QuestionHTML } from "@/components/question-html"
@@ -176,9 +177,12 @@ export function Papers({ editId }: { editId?: number }) {
               />
             }
             actions={
-              <Button disabled={busy} onClick={() => setEditing(null)}>
-                新建试卷
-              </Button>
+              <>
+                <StudioButton paper reload={reload} />
+                <Button disabled={busy} onClick={() => setEditing(null)}>
+                  新建试卷
+                </Button>
+              </>
             }
           />
         </div>
