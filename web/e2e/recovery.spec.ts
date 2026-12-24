@@ -154,7 +154,9 @@ for (const tabs of [false, true])
       .getByRole("button", { name: /下一页/ })
       .first()
       .click()
-    await page.getByRole("button", { name: "详情 · 青禾", exact: true }).click()
+    await page
+      .getByRole("button", { name: "详情 · 青禾", exact: true })
+      .press("Enter")
     await expect(page.getByRole("heading", { name: "青禾" })).toBeVisible()
     const reload = page.waitForRequest((r) =>
       r.url().includes("/admin/api/organizations?")
