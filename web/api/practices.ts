@@ -23,6 +23,7 @@ type Answer = {
 }
 export type PracticeQuestion = Question & {
   itemId: number
+  favorite?: boolean
   first?: Answer
   latest?: Answer
 }

@@ -131,6 +131,19 @@ func (s *Service) practiceDetail(id uint64, learner, study bool) (dto.PracticeDe
 	if err != nil {
 		return detail, err
 	}
+	favorites := map[string]bool{}
+	if learner {
+		r := s.Q.PracticeReview
+		saved, err := r.Select(r.QuestionID).
+			Where(r.UserID.Eq(s.User), r.FavoritedAt.IsNotNull(), r.QuestionID.In(ids...)).
+			Find()
+		if err != nil {
+			return detail, err
+		}
+		for _, v := range saved {
+			favorites[v.QuestionID] = true
+		}
+	}
 	byID := make(map[string]dto.Question, len(rows))
 	for _, question := range questions {
 		byID[question.ID] = question
@@ -152,6 +165,7 @@ func (s *Service) practiceDetail(id uint64, learner, study bool) (dto.PracticeDe
 			detail.Items,
 			dto.PracticeQuestion{
 				ItemID:   item.ID,
+				Favorite: favorites[item.QuestionID],
 				Question: question,
 				First:    first[item.ID],
 				Latest:   latest[item.ID],

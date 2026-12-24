@@ -36,6 +36,8 @@ var Models = []any{
 	&PracticeAudience{},
 	&PracticeProgress{},
 	&PracticeAnswer{},
+	&PracticeReview{},
+	&PracticeReviewAnswer{},
 	&QuestionOption{},
 	&PaperCategory{},
 	&Paper{},

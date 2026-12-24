@@ -39,6 +39,8 @@ type AnsweringWorkspaceProps = {
   busy?: boolean
   status?: string
   summary?: ReactNode
+  questionAction?: (item: AnsweringItem) => ReactNode
+  feedbackAction?: (item: AnsweringItem) => ReactNode
 } & (
   | {
       mode: "exam"
@@ -223,15 +225,18 @@ export function AnsweringWorkspace(props: AnsweringWorkspaceProps) {
                   <span className="text-(--learner-accent)">
                     第 {index + 1} 题 / 共 {items.length} 题
                   </span>
-                  <Badge
-                    variant="secondary"
-                    className="min-h-6 px-2.5 text-(--learner-muted)"
-                  >
-                    {QuestionKindLabels[item.question.kind]}题
-                    {exam &&
-                      item.points !== undefined &&
-                      ` · ${item.points} 分`}
-                  </Badge>
+                  <span className="flex flex-wrap items-center gap-2">
+                    <Badge
+                      variant="secondary"
+                      className="min-h-6 px-2.5 text-(--learner-muted)"
+                    >
+                      {QuestionKindLabels[item.question.kind]}题
+                      {exam &&
+                        item.points !== undefined &&
+                        ` · ${item.points} 分`}
+                    </Badge>
+                    {props.questionAction?.(item)}
+                  </span>
                 </h2>
                 {!item.question.blankIds?.length && (
                   <div className="wrap-anywhere whitespace-pre-wrap">
@@ -374,6 +379,7 @@ export function AnsweringWorkspace(props: AnsweringWorkspaceProps) {
                       </p>
                     )
                   )}
+                  {props.feedbackAction?.(item)}
                 </div>
               ) : null}
               <Separator className="bg-(--learner-border)" />
@@ -550,7 +556,7 @@ function feedbackTitle(item: AnsweringItem, studying: boolean, keyed: boolean) {
   return item.question.explanation ? verdict + " · 解析" : verdict
 }
 
-function answerLetters(item: AnsweringItem, selected: number[]) {
+export function answerLetters(item: AnsweringItem, selected: number[]) {
   const letters = selected.map((id) => {
     const index = item.question.options.findIndex((option) => option.id === id)
     return index < 0 ? "已变更的选项" : String.fromCharCode(65 + index)

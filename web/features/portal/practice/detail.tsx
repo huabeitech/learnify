@@ -1,5 +1,6 @@
 "use client"
 
+import { FavoriteButton } from "../review/actions"
 import { notifyLearningChange } from "../use-learning-refresh"
 import { MessageDialog } from "@/components/dialog"
 import { useEffect, useRef, useState } from "react"
@@ -158,7 +159,11 @@ function PracticeSession({
             : sameRound
               ? preferences.answer
               : undefined
+        const target = Number(
+          new URLSearchParams(window.location.search).get("item")
+        )
         const activeId =
+          detail.items.find((item) => item.itemId === target)?.itemId ??
           detail.items.find((item) => item.itemId === savedItem)?.itemId ??
           (mode === "answer"
             ? detail.items.find((item) => !item.first)?.itemId
@@ -438,6 +443,30 @@ function PracticeSession({
           <AnsweringWorkspace
             key={`${interaction.mode}-${detail.round}`}
             items={answeringItems(detail)}
+            questionAction={({ id }) => {
+              const item = detail.items.find((q) => q.itemId === id)!
+              return (
+                <FavoriteButton
+                  key={id}
+                  item={item}
+                  onChange={(favorite) => {
+                    setView((current) =>
+                      current?.stage === "session"
+                        ? {
+                            ...current,
+                            detail: {
+                              ...current.detail,
+                              items: current.detail.items.map((q) =>
+                                q.itemId === id ? { ...q, favorite } : q
+                              ),
+                            },
+                          }
+                        : current
+                    )
+                  }}
+                />
+              )
+            }}
             activeId={view.activeId}
             onSelect={selectItem}
             answered={detail.answered}

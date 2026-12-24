@@ -20,6 +20,7 @@ import { currentPagePath, loginHref } from "@/lib/login-redirect"
 import { PortalProfileForm, PortalPasswordForm } from "../profile/forms"
 import { recordNavigation } from "./navigation"
 import { PortalUserHome } from "./home"
+import { ReviewList } from "../review/list"
 import { LearnerRecords } from "./records"
 
 const pages = [
@@ -67,7 +68,14 @@ function confirmLeave() {
 export function PortalUserCenterPage({
   section,
 }: {
-  section: "home" | "profile" | "account" | "practice-records" | "exam-records"
+  section:
+    | "home"
+    | "profile"
+    | "account"
+    | "practice-records"
+    | "exam-records"
+    | "mistakes"
+    | "favorites"
 }) {
   const { profile, avatar, loading, authenticated, error, retry } = useAccount()
   const router = useRouter()
@@ -117,12 +125,24 @@ export function PortalUserCenterPage({
   }, [dirty, busy, router])
 
   const isProfile = section === "profile" || section === "account"
+  const review = section === "mistakes" || section === "favorites"
   const isRecords = section === "practice-records" || section === "exam-records"
   const activeHref = isProfile
     ? "/learn/user/profile"
-    : isRecords
+    : isRecords || review
       ? `/learn/user/${section}`
       : "/learn/user"
+  useEffect(() => {
+    const current = document.querySelector<HTMLElement>(
+      'nav[aria-label="个人中心"] [aria-current="page"]'
+    )
+    const nav = current?.parentElement
+    if (current && nav && nav.scrollWidth > nav.clientWidth)
+      nav.scrollLeft =
+        current.offsetLeft -
+        nav.offsetLeft -
+        (nav.clientWidth - current.offsetWidth) / 2
+  }, [activeHref])
   const name = profile?.displayName.trim() || profile?.username || "用户"
 
   return (
@@ -168,14 +188,14 @@ export function PortalUserCenterPage({
         </Card>
         <nav
           aria-label="个人中心"
-          className="portal-user-nav flex justify-between gap-0 overflow-x-auto rounded-md bg-background px-1 py-1.5 min-[390px]:gap-1 min-[390px]:px-2 md:grid md:grid-cols-4 md:gap-1 md:p-2.5 xl:grid-cols-1"
+          className="portal-user-nav flex justify-between gap-0 overflow-x-auto rounded-md bg-background px-1 py-1.5 min-[390px]:gap-1 min-[390px]:px-2 md:grid md:grid-cols-6 md:gap-1 md:p-2.5 xl:grid-cols-1"
         >
           {pages.map(({ href, label, icon: Icon }) => (
             <Link
               key={href}
               href={href}
               aria-current={activeHref === href ? "page" : undefined}
-              className="flex min-h-11 min-w-11 flex-auto items-center justify-center rounded-md px-0.5 text-center text-[13px] whitespace-nowrap min-[390px]:text-sm md:min-w-0 md:justify-start md:gap-2 md:p-2.5 md:text-left"
+              className="flex min-h-11 min-w-11 flex-auto shrink-0 items-center justify-center rounded-md px-2 text-center text-[13px] whitespace-nowrap min-[390px]:text-sm md:min-w-0 md:justify-start md:gap-2 md:p-2.5 md:text-left"
             >
               <Icon
                 className="hidden size-4 shrink-0 md:block"
@@ -186,7 +206,12 @@ export function PortalUserCenterPage({
           ))}
         </nav>
       </aside>
-      {isRecords ? (
+      {review ? (
+        <ReviewList
+          key={section + profile?.id}
+          favorites={section === "favorites"}
+        />
+      ) : isRecords ? (
         <div className="learner-ui min-w-0">
           <LearnerRecords exam={section === "exam-records"} />
         </div>

@@ -45,6 +45,29 @@ func (s *Service) RestartPractice(id uint64, expectedRound int) error {
 			}
 		}
 		answer := tx.Q.PracticeAnswer
+		// 原练习只保留当前轮，清空前将旧轮次转存到个人复习记录。
+		previous, err := answer.Where(answer.ProgressID.Eq(progress.ID)).Find()
+		if err != nil {
+			return err
+		}
+		history := make([]*model.PracticeReviewAnswer, 0, len(previous))
+		for _, a := range previous {
+			history = append(
+				history,
+				&model.PracticeReviewAnswer{
+					UserID:         tx.User,
+					PracticeItemID: a.PracticeItemID,
+					Answer:         a.Answer,
+					IsCorrect:      a.IsCorrect,
+					SubmittedAt:    a.SubmittedAt,
+				},
+			)
+		}
+		if len(history) > 0 {
+			if err := tx.Q.PracticeReviewAnswer.CreateInBatches(history, 100); err != nil {
+				return err
+			}
+		}
 		if _, err := answer.Where(answer.ProgressID.Eq(progress.ID)).Delete(); err != nil {
 			return err
 		}
