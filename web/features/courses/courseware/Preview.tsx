@@ -1,6 +1,5 @@
 import { useEffect, useState, useRef } from "react"
 import {
-  Presentation,
   RotateCw,
   Maximize2,
   Minimize2,
@@ -24,11 +23,11 @@ import { busy, post, type RecordItem } from "./data"
 function Player({
   id,
   revision,
-  proposalId,
+  draftId,
 }: {
   id: number
   revision: number
-  proposalId?: number
+  draftId?: number
 }) {
   const [doc, setDoc] = useState("")
   const [error, setError] = useState("")
@@ -38,7 +37,7 @@ function Player({
     const controller = new AbortController()
     void post<string>(
       "/" + id + "/preview",
-      { revision, proposalId },
+      { revision, draftId },
       "POST",
       controller.signal
     )
@@ -62,7 +61,7 @@ function Player({
       controller.abort()
       window.removeEventListener("message", receive)
     }
-  }, [id, revision, proposalId, attempt])
+  }, [id, revision, draftId, attempt])
   if (error)
     return (
       <div className="m-auto p-4 text-center">
@@ -100,38 +99,35 @@ function Player({
 }
 
 type Props = {
-  record?: RecordItem
-  original: boolean
-  setOriginal: (v: boolean) => void
-  snapshot?: number
+  record: RecordItem
+  revision: number
   view: (v: number) => void
-  decide: (accept: boolean) => void
-  restore: () => void
   lock: boolean
   publish: (download: boolean) => void
+  publishing?: "download" | "create"
   choosing: boolean
 }
 export function Preview({
   record,
-  original,
-  setOriginal,
-  snapshot,
+  revision,
   view,
-  decide,
-  restore,
   lock,
   publish,
+  publishing,
   choosing,
 }: Props) {
   const [phone, setPhone] = useState(false)
   const [wide, expand] = useState(false)
   const [refresh, reload] = useState(0)
-  const ready = !!record?.revision && !record.legacy
-  const revision = snapshot ?? record?.revision ?? 0
-  const proposal = record?.proposal
-  const proposalId = original ? undefined : proposal?.id
-  const pending = record && busy(record)
-  const disabled = lock || pending
+  const draftId = revision === 0 ? record.draftId : undefined
+  const current = !!revision && revision === record.revision
+  const disabled = lock || busy(record)
+  const issue = draftId ? record.draftIssue : current ? record.issue : undefined
+  const title = draftId
+    ? record.draftTitle
+    : current
+      ? record.courseTitle
+      : "历史版本 V" + revision
   useEffect(() => {
     function escape(event: KeyboardEvent) {
       if (event.key === "Escape") expand(false)
@@ -148,148 +144,130 @@ export function Preview({
     >
       <div className="flex h-12 shrink-0 items-center gap-1 border-b px-3">
         <h2
-          className="mr-auto min-w-0 truncate font-medium"
-          title={record?.courseTitle}
+          className="mr-auto line-clamp-2 min-w-0 text-sm leading-tight font-medium wrap-anywhere"
+          title={title}
         >
-          {ready ? record.courseTitle : "课件预览"}
+          {title}
         </h2>
-        {ready && (
-          <>
-            {!proposal && (
-              <DropdownMenu>
-                <DropdownMenuTrigger
-                  render={
-                    <Button
-                      variant="ghost"
-                      size="sm"
-                      disabled={disabled}
-                      className="gap-1 px-1.5 text-xs text-muted-foreground max-md:h-11"
-                      aria-label="版本历史"
-                    />
-                  }
-                >
-                  V{revision}
-                  <ChevronDown className="size-3.5" />
-                </DropdownMenuTrigger>
-                <DropdownMenuContent align="end" className="max-w-72">
-                  {record.turns
-                    ?.filter((t) => t.revision > 0)
-                    .reverse()
-                    .map((t) => (
-                      <DropdownMenuItem
-                        key={t.revision}
-                        onClick={() => view(t.revision)}
-                      >
-                        <span className="shrink-0">
-                          V{t.revision}
-                          {t.revision === record.revision ? " · 当前" : ""}
-                        </span>
-                        <span className="truncate">{t.prompt || t.reply}</span>
-                      </DropdownMenuItem>
-                    ))}
-                </DropdownMenuContent>
-              </DropdownMenu>
+        <DropdownMenu>
+          <DropdownMenuTrigger
+            render={
+              <Button
+                variant="ghost"
+                size="sm"
+                disabled={disabled}
+                className="gap-1 px-1.5 text-xs text-muted-foreground max-md:h-11"
+                aria-label="版本历史"
+              />
+            }
+          >
+            {draftId ? "草稿" : "V" + revision}
+            <ChevronDown className="size-3.5" />
+          </DropdownMenuTrigger>
+          <DropdownMenuContent
+            align="end"
+            className="max-h-80 max-w-72 overflow-y-auto"
+          >
+            {record.draftId && (
+              <DropdownMenuItem onClick={() => view(0)}>
+                草稿 · {record.draftTitle}
+              </DropdownMenuItem>
             )}
-            <Button
-              size="icon"
-              variant="ghost"
-              className="hidden size-8 @min-[800px]:flex"
-              aria-label={phone ? "桌面预览" : "手机预览"}
-              title={phone ? "桌面预览" : "手机预览"}
-              onClick={() => setPhone(!phone)}
-            >
-              {phone ? <Monitor /> : <Smartphone />}
-            </Button>
+            {record.turns
+              ?.filter((t) => t.revision > 0)
+              .reverse()
+              .map((t) => (
+                <DropdownMenuItem
+                  key={t.revision}
+                  title={t.prompt || t.reply}
+                  onClick={() => view(t.revision)}
+                >
+                  <span className="shrink-0">
+                    V{t.revision}
+                    {t.revision === record.revision ? " · 当前" : ""}
+                  </span>
+                  <span className="truncate">{t.prompt || t.reply}</span>
+                </DropdownMenuItem>
+              ))}
+          </DropdownMenuContent>
+        </DropdownMenu>
+        <Button
+          size="icon"
+          variant="ghost"
+          className="hidden size-8 @min-[800px]:flex"
+          aria-label={phone ? "桌面预览" : "手机预览"}
+          title={phone ? "桌面预览" : "手机预览"}
+          onClick={() => setPhone(!phone)}
+        >
+          {phone ? <Monitor /> : <Smartphone />}
+        </Button>
+        <Button
+          size="icon"
+          variant="ghost"
+          className="size-8 max-md:size-11"
+          title="重置预览"
+          aria-label="重置预览"
+          onClick={() => reload((v) => v + 1)}
+        >
+          <RotateCw />
+        </Button>
+        <Button
+          size="icon"
+          variant="ghost"
+          className="hidden size-8 @min-[800px]:flex"
+          aria-label={wide ? "退出全屏" : "全屏预览"}
+          title={wide ? "退出全屏" : "全屏预览"}
+          onClick={() => expand(!wide)}
+        >
+          {wide ? <Minimize2 /> : <Maximize2 />}
+        </Button>
+        {current && (
+          <>
             <Button
               size="icon"
               variant="ghost"
               className="size-8 max-md:size-11"
-              title="重新试学"
-              aria-label="重新试学"
-              onClick={() => reload((v) => v + 1)}
+              disabled={disabled || !!issue}
+              aria-label="下载 SCORM"
+              title="下载 SCORM"
+              onClick={() => publish(true)}
             >
-              <RotateCw />
+              {publishing === "download" ? (
+                <LoaderCircle className="animate-spin" />
+              ) : (
+                <Download />
+              )}
             </Button>
             <Button
-              size="icon"
-              variant="ghost"
-              className="hidden size-8 @min-[800px]:flex"
-              aria-label={wide ? "退出全屏" : "全屏预览"}
-              title={wide ? "退出全屏" : "全屏预览"}
-              onClick={() => expand(!wide)}
+              size="sm"
+              className="ml-1 max-md:h-11"
+              disabled={disabled || !!issue}
+              onClick={() => {
+                expand(false)
+                publish(false)
+              }}
             >
-              {wide ? <Minimize2 /> : <Maximize2 />}
+              {publishing === "create" && (
+                <LoaderCircle className="animate-spin" />
+              )}
+              {choosing ? "选用课件" : "创建课程"}
             </Button>
-            {!snapshot && !proposal && (
-              <>
-                <Button
-                  size="icon"
-                  variant="ghost"
-                  className="size-8 max-md:size-11"
-                  disabled={disabled}
-                  aria-label="下载 SCORM"
-                  title="下载 SCORM"
-                  onClick={() => publish(true)}
-                >
-                  <Download />
-                </Button>
-                <Button
-                  size="sm"
-                  className="ml-1 max-md:h-11"
-                  disabled={disabled}
-                  onClick={() => {
-                    expand(false)
-                    publish(false)
-                  }}
-                >
-                  {lock && <LoaderCircle className="animate-spin" />}
-                  {choosing ? "选用课件" : "创建课程"}
-                </Button>
-              </>
-            )}
           </>
         )}
       </div>
-      {proposal && (
-        <div className="flex shrink-0 flex-wrap items-center gap-1 border-b bg-muted/35 px-3 py-2">
-          <div className="mr-auto flex gap-0.5 rounded-md bg-muted p-0.5">
-            {[true, false].map((v) => (
-              <Button
-                key={String(v)}
-                variant="ghost"
-                size="sm"
-                className={cn(
-                  "h-7 text-xs max-md:h-11",
-                  original === v && "bg-background shadow-xs"
-                )}
-                aria-pressed={original === v}
-                onClick={() => setOriginal(v)}
-              >
-                {v ? "原稿" : "修改后"}
-              </Button>
-            ))}
-          </div>
-          <Button
-            size="sm"
-            variant="ghost"
-            disabled={lock}
-            onClick={() => decide(false)}
-          >
-            放弃
-          </Button>
-          <Button
-            size="sm"
-            className="max-md:h-11"
-            disabled={lock}
-            onClick={() => decide(true)}
-          >
-            采用修改
-          </Button>
-        </div>
+      {issue && (
+        <p
+          role="status"
+          className="shrink-0 border-b bg-muted/40 px-3 py-2 text-sm wrap-anywhere"
+        >
+          {issue}。通过试学后可导出或创建课程。
+        </p>
       )}
-      {snapshot && record && (
-        <div className="flex shrink-0 flex-wrap items-center gap-1 border-b bg-muted/30 px-3 py-2">
-          <span className="mr-auto text-xs">历史版本 V{snapshot}</span>
+      {!current && !draftId && (
+        <div className="flex shrink-0 flex-wrap items-center gap-1 border-b bg-muted/30 px-3 py-1">
+          <span className="mr-auto text-xs">
+            正在查看 V{revision}，可在对话中要求恢复或修改。
+          </span>
           <Button
             size="sm"
             variant="ghost"
@@ -297,43 +275,23 @@ export function Preview({
           >
             返回当前
           </Button>
-          <Button size="sm" disabled={disabled} onClick={restore}>
-            恢复此版本
-          </Button>
         </div>
       )}
-      {ready ? (
-        <div className="flex min-h-0 flex-1 bg-muted/50">
-          <div
-            className={cn(
-              "mx-auto flex min-w-0 flex-1 bg-background",
-              phone && "max-w-[390px] border-x"
-            )}
-          >
-            <Player
-              key={[record.id, revision, proposalId, refresh].join("-")}
-              id={record.id}
-              revision={revision}
-              proposalId={proposalId}
-            />
-          </div>
-        </div>
-      ) : (
-        <div className="grid min-h-0 flex-1 place-content-center justify-items-center gap-3 bg-muted/25 px-4 text-center text-muted-foreground">
-          {pending ? (
-            <LoaderCircle className="size-7 animate-spin" />
-          ) : (
-            <Presentation className="size-9 stroke-[1.3] opacity-60" />
+      <div className="flex min-h-0 flex-1 bg-muted/50">
+        <div
+          className={cn(
+            "mx-auto flex min-w-0 flex-1 bg-background",
+            phone && "max-w-[390px] border-x"
           )}
-          <p>
-            {record?.legacy
-              ? "旧版源稿不支持预览"
-              : pending
-                ? record.activity
-                : "生成后，课件会显示在这里"}
-          </p>
+        >
+          <Player
+            key={[record.id, revision, draftId, refresh].join("-")}
+            id={record.id}
+            revision={revision}
+            draftId={draftId}
+          />
         </div>
-      )}
+      </div>
     </section>
   )
 }

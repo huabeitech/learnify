@@ -29,7 +29,6 @@ export type Apply = (
 export type Draft = {
   input: string
   files: File[]
-  ask?: boolean
   keep?: number[]
   key?: string
 }
@@ -198,7 +197,7 @@ export function Workbench({
               >
                 <button
                   className={cn(
-                    "flex h-10 min-w-0 flex-1 items-center gap-1 px-2 text-left",
+                    "flex h-10 min-w-0 flex-1 items-center gap-1 px-2 text-left max-md:h-11",
                     selected === v.id && "font-medium"
                   )}
                   onClick={() => open(v.id)}
@@ -304,7 +303,7 @@ function Desk({
   const [error, setError] = useState("")
   const [lock, lockUI] = useState(false)
   const [mobile, setMobile] = useState(false)
-  const [original, setOriginal] = useState(false)
+  const [publishing, setPublishing] = useState<"download" | "create">()
   const [snapshot, setSnapshot] = useState<number>()
   const [retry, fetchAgain] = useState(0)
   const active = useRef(false)
@@ -323,16 +322,17 @@ function Desk({
     }
   }
   const sync = useEffectEvent(refresh)
+  const hasPreview =
+    record && !record.legacy && !!(record.revision || record.draftId)
+  const revision = snapshot ?? (record?.draftId ? 0 : (record?.revision ?? 0))
   const initialPreview = useEffectEvent((row: RecordItem) => {
     if (
-      row.status === "review" ||
-      (!record?.revision &&
-        record &&
-        busy(record) &&
-        row.revision &&
-        !draft.input)
+      !record ||
+      (row.revision === record.revision && row.draftId === record.draftId)
     )
-      setMobile(true)
+      return
+    setSnapshot(undefined)
+    if (!draft.input && !draft.files.length && !row.draftIssue) setMobile(true)
   })
   useEffect(() => {
     if (!id) return
@@ -365,49 +365,31 @@ function Desk({
     refresh()
   }
   function view(revision: number) {
-    setSnapshot(revision === record?.revision ? undefined : revision)
+    setSnapshot(revision)
     setMobile(true)
   }
-  function control(action: string) {
+  function stop() {
     void run(async () => {
-      await post("/" + id + "/" + action, {})
-      reload()
-    })
-  }
-  function decide(accept: boolean) {
-    if (!record?.proposal) return
-    const { proposal, revision } = record
-    void run(async () => {
-      await post("/" + id + "/decision", {
-        proposalId: proposal.id,
-        revision,
-        decision: accept ? "accept" : "discard",
-      })
-      setOriginal(false)
-      reload()
-    })
-  }
-  function restore() {
-    void run(async () => {
-      await post(
-        "/" + id,
-        { revision: record?.revision, restore: snapshot },
-        "PUT"
-      )
-      setSnapshot(undefined)
+      await post("/" + id + "/cancel", {})
       reload()
     })
   }
   function publish(download: boolean) {
-    if (!record) return
+    if (!record || !revision || revision !== record.revision || record.issue)
+      return
     void run(async () => {
-      const pkg = await preparePackage(
-        id,
-        record.revision,
-        download,
-        record.courseTitle || record.title
-      )
-      if (!download) await apply(pkg, true, record.subtitle ?? "")
+      setPublishing(download ? "download" : "create")
+      try {
+        const pkg = await preparePackage(
+          id,
+          record.revision,
+          download,
+          record.courseTitle || record.title
+        )
+        if (!download) await apply(pkg, true, record.subtitle ?? "")
+      } finally {
+        setPublishing(undefined)
+      }
     })
   }
   return (
@@ -420,28 +402,37 @@ function Desk({
           {history}
         </SheetContent>
       </Sheet>
-      <div className="flex shrink-0 justify-center gap-2 border-b py-0.5 @min-[800px]:hidden">
-        {[false, true].map((v) => (
-          <Button
-            size="sm"
-            key={String(v)}
-            className="h-11 px-5"
-            variant={mobile === v ? "secondary" : "ghost"}
-            aria-pressed={mobile === v}
-            onClick={() => setMobile(v)}
-          >
-            {v ? "预览" : "对话"}
-          </Button>
-        ))}
-      </div>
+      {hasPreview && (
+        <div className="flex shrink-0 justify-center gap-2 border-b py-0.5 @min-[800px]:hidden">
+          {[false, true].map((v) => (
+            <Button
+              size="sm"
+              key={String(v)}
+              className="h-11 px-5"
+              variant={mobile === v ? "secondary" : "ghost"}
+              aria-pressed={mobile === v}
+              onClick={() => setMobile(v)}
+            >
+              {v ? "预览" : "对话"}
+            </Button>
+          ))}
+        </div>
+      )}
       <div className="flex min-h-0 flex-1">
         <section
           className={cn(
-            "min-h-0 w-full min-w-0 shrink-0 flex-col @min-[800px]:flex @min-[800px]:w-[clamp(340px,34cqw,460px)] @min-[800px]:border-r",
-            mobile ? "hidden" : "flex"
+            "min-h-0 w-full min-w-0 shrink-0 flex-col",
+            hasPreview &&
+              "@min-[800px]:flex @min-[800px]:w-[clamp(340px,34cqw,460px)] @min-[800px]:border-r",
+            hasPreview && mobile ? "hidden" : "flex"
           )}
         >
-          <div className="flex h-12 shrink-0 items-center justify-between border-b px-2">
+          <div
+            className={cn(
+              "flex h-12 shrink-0 items-center justify-end gap-1 px-2",
+              id && "justify-between border-b"
+            )}
+          >
             <Button
               variant="ghost"
               size="sm"
@@ -452,62 +443,64 @@ function Desk({
               <History />
               历史对话
             </Button>
-            <Button
-              variant="ghost"
-              size="sm"
-              className="max-md:h-11"
-              disabled={lock || !id}
-              onClick={() => open(0)}
-            >
-              <SquarePen />
-              新对话
-            </Button>
+            {!!id && (
+              <Button
+                variant="ghost"
+                size="sm"
+                className="max-md:h-11"
+                disabled={lock}
+                onClick={() => open(0)}
+              >
+                <SquarePen />
+                新对话
+              </Button>
+            )}
           </div>
           <Conversation
             {...{
               record,
               draft,
               patch,
-              lock: lock || !!snapshot,
+              lock,
+              revision,
               run,
               open,
               reload,
-              control,
+              stop,
               view,
               error,
               loading: !!id && !record,
             }}
           />
         </section>
-        <div
-          className={cn(
-            "min-h-0 min-w-0 flex-1 flex-col @min-[800px]:flex",
-            mobile ? "flex" : "hidden"
-          )}
-        >
-          {error && (
-            <div
-              role="alert"
-              className="p-2 text-destructive @min-[800px]:hidden"
-            >
-              {error}
-            </div>
-          )}
-          <Preview
-            {...{
-              record,
-              original,
-              setOriginal,
-              snapshot,
-              view,
-              decide,
-              lock,
-              restore,
-              publish,
-              choosing,
-            }}
-          />
-        </div>
+        {hasPreview && (
+          <div
+            className={cn(
+              "min-h-0 min-w-0 flex-1 flex-col @min-[800px]:flex",
+              mobile ? "flex" : "hidden"
+            )}
+          >
+            {error && (
+              <div
+                role="alert"
+                className="p-2 text-destructive @min-[800px]:hidden"
+              >
+                {error}
+              </div>
+            )}
+            <Preview
+              {...{
+                record,
+                revision,
+                view,
+                lock,
+                publish,
+                publishing,
+                choosing,
+              }}
+            />
+          </div>
+        )}
       </div>
     </div>
   )

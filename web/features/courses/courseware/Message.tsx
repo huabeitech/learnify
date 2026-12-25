@@ -27,7 +27,7 @@ export function Prompt({ text, files }: { text: string; files?: string[] }) {
 }
 export function Reply({ text }: { text: string }) {
   return (
-    <div className="min-w-0 space-y-2 wrap-anywhere [&_code]:bg-muted [&_code]:text-xs [&_li]:ml-5 [&_ol]:list-decimal [&_p]:whitespace-pre-wrap [&_pre]:overflow-auto [&_pre]:rounded-sm [&_pre]:bg-muted [&_pre]:p-2 [&_ul]:list-disc">
+    <div className="min-w-0 space-y-2 wrap-anywhere [&_:is(h1,h2,h3,h4)]:font-semibold [&_:is(h2,h3,h4)]:mt-4 [&_code]:bg-muted [&_code]:text-xs [&_h1]:text-lg [&_h2]:text-base [&_li]:ml-5 [&_ol]:list-decimal [&_p]:whitespace-pre-wrap [&_pre]:overflow-auto [&_pre]:rounded-sm [&_pre]:bg-muted [&_pre]:p-2 [&_ul]:list-disc">
       <Markdown
         skipHtml
         allowedElements={[
@@ -106,7 +106,7 @@ export function Process({
           {activities.map((v, i) => (
             <p key={i}>{v}</p>
           ))}
-          {partial && <p>{partial}</p>}
+          {partial && <Reply text={partial} />}
         </div>
       )}
     </details>

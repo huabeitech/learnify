@@ -2,6 +2,8 @@ import { request, requestDownload } from "@/api/client"
 import { packages, type ScormPackage } from "../api"
 export const base = "/training/courseware"
 export type Turn = {
+  id: number
+  intent?: "outline" | "answer" | "generate" | "verify" | "restore"
   prompt: string
   reply: string
   activities?: string[]
@@ -24,13 +26,12 @@ export type RecordItem = {
   updatedAt: string
   subtitle?: string
   courseTitle?: string
-  ask?: boolean
+  draftId?: number
+  draftTitle?: string
+  draftIssue?: string
+  issue?: string
   legacy?: boolean
-  retryable?: boolean
   sources?: { id: number; name: string }[]
-  proposal?: Pick<Turn, "files" | "prompt" | "reply" | "activities"> & {
-    id: number
-  }
 }
 export function post<T>(
   path: string,

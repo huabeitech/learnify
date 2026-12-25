@@ -14,7 +14,20 @@ import (
 	"learnify/shared/agentapi"
 )
 
-var Key = agentapi.Key{Kind: "courseware.generate", Version: Version}
+var Key = agentapi.Key{Kind: "courseware.generate", Version: 8}
+
+// Intent is inferred by the agent from the conversation, never selected by the client.
+type Intent string
+
+const (
+	Answer   Intent = "answer"
+	Outline  Intent = "outline"
+	Generate Intent = "generate"
+	Verify   Intent = "verify"
+	Restore  Intent = "restore"
+)
+
+func (v Intent) IsMessage() bool { return v == Answer || v == Outline }
 
 type Settings struct {
 	Title  string `json:"title"`
@@ -29,18 +42,26 @@ func (s Settings) Validate() error {
 }
 
 type Input struct {
-	Course      *Content `json:"course,omitempty"`
-	Ask         bool     `json:"ask,omitempty"`
-	History     []Turn   `json:"history,omitempty"`
-	Settings    Settings `json:"settings"`
-	Attachments []string `json:"attachments,omitempty"`
-	Files       []string `json:"files"`
-	Instruction string   `json:"instruction,omitempty"`
+	Course       *Content `json:"course,omitempty"`
+	Revision     int      `json:"revision"`     // Latest saved version.
+	BaseRevision int      `json:"baseRevision"` // Preview used for this turn. Zero denotes an unversioned draft.
+	History      []Turn   `json:"history,omitempty"`
+	Settings     Settings `json:"settings"`
+	Attachments  []string `json:"attachments,omitempty"`
+	Files        []string `json:"files"`
+	Instruction  string   `json:"instruction,omitempty"`
 }
+
+func (in Input) CanRestore(revision int) bool {
+	return in.Course != nil && revision > 0 && (revision < in.Revision ||
+		(revision == in.Revision && in.BaseRevision == 0))
+}
+
 type Update struct {
+	Restore    int      `json:"restore,omitempty"`
 	Activities []string `json:"activities,omitempty"`
 	Reply      string   `json:"reply,omitempty"`
-	AnswerOnly bool     `json:"answerOnly,omitempty"`
+	Intent     Intent   `json:"intent,omitempty"`
 	Stage      string   `json:"stage"`
 	Progress   int      `json:"progress"`
 	Content    *Content `json:"content,omitempty"`
@@ -55,6 +76,8 @@ func fits(
 func has(v string, n int) bool { return fits(v, n) && strings.TrimSpace(v) != "" }
 
 type Turn struct {
+	ID         uint64    `json:"id,omitempty"`
+	Intent     Intent    `json:"intent,omitempty"`
 	Activities []string  `json:"activities,omitempty"`
 	Files      []string  `json:"files,omitempty"`
 	CreatedAt  time.Time `json:"createdAt"`
@@ -68,7 +91,11 @@ const MaxImageBytes = 112 << 10
 const MaxAssetBytes = 640 << 10
 
 type Verification struct {
-	Steps int `json:"steps"`
+	Ambiguous bool   `json:"ambiguous,omitempty"`
+	Path      bool   `json:"path,omitempty"`
+	Issue     string `json:"issue,omitempty"`
+	Detail    string `json:"detail,omitempty"`
+	Steps     int    `json:"steps"`
 }
 
 // Content keeps editable sources. Only the isolated frame executes JS.
@@ -86,7 +113,7 @@ type Content struct {
 	Verification *Verification     `json:"verification,omitempty"`
 }
 
-var action = regexp.MustCompile(`^[A-Za-z0-9_-]{1,64}(=[^\r\n]{0,200})?$`)
+var action = regexp.MustCompile(`^([A-Za-z0-9_-]{1,64}|@[^=\r\n]{1,160})(=[^\r\n]{0,200})?$`)
 var asset = regexp.MustCompile(`asset:([a-zA-Z0-9_-]+)`)
 
 var unsupportedHTML = regexp.MustCompile(
@@ -94,6 +121,15 @@ var unsupportedHTML = regexp.MustCompile(
 )
 
 func (c Content) Validate() error {
+	if err := c.ValidateSource(); err != nil {
+		return err
+	}
+	return c.ValidatePath()
+}
+
+// ValidateSource checks what the preview actually runs. A missing or incorrect
+// trial path must not discard a usable draft.
+func (c Content) ValidateSource() error {
 	if c.Version != Version || !has(c.Title, 100) || !fits(c.Subtitle, 500) || c.Passing < 1 ||
 		c.Passing > 100 {
 		return errors.New("请检查课件版本、标题和及格分")
@@ -102,14 +138,6 @@ func (c Content) Validate() error {
 		len(c.HTML)+len(c.CSS)+len(c.JS) > 300<<10 ||
 		unsupportedHTML.MatchString(c.HTML) {
 		return errors.New("请提供正文 HTML 片段、独立的 CSS 和 JS 文件，合计不超过 300 KiB")
-	}
-	if len(c.Steps) < 1 || len(c.Steps) > 80 {
-		return errors.New("请提供 1 到 80 步完整的试学路径")
-	}
-	for _, id := range c.Steps {
-		if !action.MatchString(id) {
-			return errors.New("试学操作需使用 data-action 的标识或 标识=输入值")
-		}
 	}
 	size := 0
 	for _, img := range c.Assets {
@@ -128,6 +156,18 @@ func (c Content) Validate() error {
 	return nil
 }
 
+func (c Content) ValidatePath() error {
+	if len(c.Steps) < 1 || len(c.Steps) > 80 {
+		return errors.New("请提供 1 到 80 步完整的试学路径")
+	}
+	for _, id := range c.Steps {
+		if !action.MatchString(id) {
+			return errors.New("试学操作需使用 data-action 的标识或 @可见文本，填写时追加 =输入值")
+		}
+	}
+	return nil
+}
+
 func (c Content) AssetIDs() []string {
 	var ids []string
 	for _, match := range asset.FindAllStringSubmatch(c.HTML+"\n"+c.CSS+"\n"+c.JS, -1) {
@@ -136,6 +176,38 @@ func (c Content) AssetIDs() []string {
 	return ids
 }
 func (c Content) SameDraft(other Content) bool {
+	// Trial instructions and diagnostics are not part of the authored source.
 	c.Verification, other.Verification = nil, nil
+	c.Steps, other.Steps = nil, nil
 	return reflect.DeepEqual(c, other)
+}
+
+func (c Content) Verified() bool {
+	v := c.Verification
+	return v != nil && v.Issue == "" && v.Steps > 0 && v.Steps == len(c.Steps) &&
+		c.ValidatePath() == nil
+}
+
+func (u Update) Acceptable(in Input) bool {
+	if !has(u.Reply, 12000) {
+		return false
+	}
+	if u.Intent == Restore {
+		return u.Content == nil && in.CanRestore(u.Restore)
+	}
+	if u.Restore != 0 {
+		return false
+	}
+	if u.Intent.IsMessage() {
+		return u.Content == nil
+	}
+	c := u.Content
+	if (u.Intent != Generate && u.Intent != Verify) || c == nil || c.ValidateSource() != nil ||
+		c.Verification == nil {
+		return false
+	}
+	if u.Intent == Verify && (in.Course == nil || !in.Course.SameDraft(*c)) {
+		return false
+	}
+	return c.Verified() || has(c.Verification.Issue, 500) && fits(c.Verification.Detail, 2000)
 }

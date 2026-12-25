@@ -20,7 +20,8 @@ func TestWebArchive(t *testing.T) {
 		CSS:     "button{border-radius:8px}",
 		JS:      `document.querySelector('button').onclick=()=>lesson.finish(100)`,
 		Steps:   []string{"done"}, Passing: 80,
-		Subtitle: end,
+		Subtitle:     end,
+		Verification: &cw.Verification{Steps: 1},
 	}
 	preview, err := cw.Preview(c)
 	if err != nil || strings.Contains(preview, end) ||

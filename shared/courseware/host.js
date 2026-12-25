@@ -4,7 +4,8 @@
     document.getElementById("project").textContent,
   );
   const frame = document.querySelector("iframe"),
-    retry = document.querySelector("aside");
+    result = document.querySelector("aside"),
+    retry = result.querySelector("button");
   const start = Date.now();
   let api,
     state = {},
@@ -28,8 +29,9 @@
     if (source) parent.postMessage({ type: "error", value: message }, "*");
     else {
       frame.hidden = true;
-      retry.hidden = false;
-      retry.textContent = message;
+      result.hidden = false;
+      retry.hidden = true;
+      result.querySelector("span").textContent = message;
     }
   }
   if (api) {
@@ -46,8 +48,18 @@
   }
   function save() {
     const done = state.done === true;
-    retry.hidden = !done || state.score >= course.passing || review || !!source;
-    frame.style.height = retry.hidden ? "100%" : "calc(100% - 48px)";
+    result.hidden = !done;
+    frame.style.height = done ? "calc(100% - 48px)" : "100%";
+    if (done) {
+      const passed = state.score >= course.passing;
+      retry.hidden = passed || review || !!source;
+      result.querySelector("span").textContent =
+        (source ? "试学" : "学习") +
+        (passed ? "已通过" : "未通过") +
+        " · " +
+        state.score +
+        " 分";
+    }
     if (!api || review || ended) return;
     try {
       set("suspend_data", JSON.stringify(state));
@@ -110,7 +122,7 @@
       port.port2,
     ]);
   });
-  retry.querySelector("button").onclick = () => {
+  retry.onclick = () => {
     state = {};
     save();
     load();

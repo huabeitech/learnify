@@ -21,6 +21,7 @@ import (
 	"learnify/server/internal/pkg/dto"
 	"learnify/server/internal/pkg/enums"
 	"learnify/server/internal/pkg/scorm"
+	"learnify/server/internal/services/aitask"
 	"learnify/server/internal/services/training"
 	"learnify/server/internal/task"
 	cw "learnify/shared/courseware"
@@ -343,9 +344,10 @@ func TestScormReplica(t *testing.T) {
 	}
 }
 
-func TestCoursewareVersions(t *testing.T) {
+func TestCoursewareLegacyPendingEdit(t *testing.T) {
 	f := newExamTestSetup(t)
 	c := sampleCourseware()
+	c.Verification = &cw.Verification{Steps: 1}
 	data, _ := json.Marshal(c)
 	row := model.Courseware{
 		Title:     c.Title,
@@ -363,33 +365,28 @@ func TestCoursewareVersions(t *testing.T) {
 		t.Fatal(err)
 	}
 	c.Title = "新标题"
-	c.CSS = "button{border-radius:0}"
 	data, _ = json.Marshal(c)
-	proposal := model.CoursewareTurn{CoursewareID: row.ID, Content: string(data)}
-	if err := f.svc.Q.CoursewareTurn.Create(&proposal); err != nil {
+	draft := model.CoursewareTurn{CoursewareID: row.ID, Content: string(data), Prompt: "换个标题"}
+	if err := f.svc.Q.CoursewareTurn.Create(&draft); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := f.svc.PreviewCourseware(row.ID, 1, proposal.ID); err != nil {
+	got, err := f.svc.Courseware(row.ID)
+	if err != nil || got.Status != "ready" || got.DraftID != draft.ID || got.Revision != 1 ||
+		len(got.Turns) != 2 {
+		t.Fatal(err, got)
+	}
+	if _, err = f.svc.PreviewCourseware(row.ID, 0, draft.ID); err != nil {
 		t.Fatal(err)
 	}
-	if err := f.svc.DecideCourseware(row.ID, 1, proposal.ID+1, true); err == nil {
-		t.Fatal("stale proposal")
+	if _, err = f.svc.PreviewCourseware(row.ID, 0, first.ID); err == nil {
+		t.Fatal("stale draft")
 	}
-	if err := f.svc.DecideCourseware(row.ID, 1, proposal.ID, true); err != nil {
-		t.Fatal(err)
-	}
-	if err := f.svc.RestoreCourseware(row.ID, 1, 1); err == nil {
-		t.Fatal("stale restore")
-	}
-	if err := f.svc.RestoreCourseware(row.ID, 2, 1); err != nil {
-		t.Fatal(err)
-	}
-	result, err := f.svc.Courseware(row.ID)
-	if err != nil || result.Title != "培训" || result.Revision != 3 || len(result.Turns) != 3 {
-		t.Fatal(result, err)
-	}
-	if _, err = training.New(f.svc.DB, "11111111-1111-4111-8111-111111111111").Snapshot(row.ID, 2); err == nil {
+	other := training.New(f.svc.DB, "11111111-1111-4111-8111-111111111111")
+	if _, err = other.Snapshot(row.ID, 1); err == nil {
 		t.Fatal("another author accessed snapshot")
+	}
+	if _, err = other.PreviewCourseware(row.ID, 0, draft.ID); err == nil {
+		t.Fatal("another author accessed draft")
 	}
 }
 
@@ -491,44 +488,144 @@ func TestLegacyCoursewareKeptReadOnly(t *testing.T) {
 	if _, err = f.svc.PreviewCourseware(row.ID, 1, 0); err == nil {
 		t.Fatal("unexpected legacy preview")
 	}
-	if err = f.svc.ChatCourseware(row.ID, 1, "生成", "", false, nil); err == nil {
+	if err = f.svc.ChatCourseware(row.ID, 1, "生成", "", nil, 0, nil); err == nil {
 		t.Fatal("legacy draft accepted")
 	}
 }
 
-func TestDiscardCoursewareProposal(t *testing.T) {
-	f := newExamTestSetup(t)
-	raw, _ := json.Marshal(sampleCourseware())
+func TestCoursewareOutlineDraftAndTrial(t *testing.T) {
+	s := newExamTestSetup(t).svc
 	row := model.Courseware{
-		CreatedBy: f.svc.User,
+		CreatedBy: s.User,
 		Settings:  "{}",
-		Content:   string(raw),
-		Revision:  1,
-		Status:    "review",
+		Content:   "{}",
+		Status:    "running",
+		AITaskID:  1,
 	}
-	if err := f.svc.Q.Courseware.Create(&row); err != nil {
+	if err := s.Q.Courseware.Create(&row); err != nil {
 		t.Fatal(err)
 	}
-	turn := model.CoursewareTurn{
-		CoursewareID: row.ID,
-		Prompt:       "改为两栏",
-		Reply:        "已调整",
-		Content:      string(raw),
-		Activities:   `["已更新布局"]`,
+	finish := func(in cw.Input, u cw.Update) training.CoursewareView {
+		t.Helper()
+		data, _ := json.Marshal(in)
+		result, _ := json.Marshal(u)
+		task := model.AITask{
+			ID:        row.AITaskID,
+			CreatedBy: s.User,
+			Input:     string(data),
+			Result:    string(result),
+			Status:    "succeeded",
+		}
+		if _, err := training.CoursewareTask().Project(s.DB, &task, aitask.Outcome{}); err != nil {
+			t.Fatal(err)
+		}
+		got, err := s.Courseware(row.ID)
+		if err != nil || got.Status != "ready" {
+			t.Fatal(err, got)
+		}
+		return got
 	}
-	if err := f.svc.Q.CoursewareTurn.Create(&turn); err != nil {
-		t.Fatal(err)
+	v := finish(
+		cw.Input{Settings: cw.Settings{Prompt: "先讨论提纲"}},
+		cw.Update{Intent: cw.Outline, Reply: "第一版提纲"},
+	)
+	if v.Revision != 0 || len(v.Turns) != 1 || v.Turns[0].Intent != cw.Outline ||
+		v.Turns[0].ID == 0 {
+		t.Fatal(v)
 	}
-	if err := f.svc.DecideCourseware(row.ID, 1, turn.ID, false); err != nil {
-		t.Fatal(err)
+	if _, err := s.PackCourseware(row.ID, 0); err == nil {
+		t.Fatal("exported an outline")
 	}
-	view, err := f.svc.Courseware(row.ID)
-	if err != nil || view.Status != "ready" || view.Revision != 1 || view.Proposal != nil ||
-		len(view.Turns) != 1 ||
-		len(view.Turns[0].Activities) != 1 {
-		t.Fatal(view, err)
+	v2 := finish(cw.Input{Instruction: "修改提纲"}, cw.Update{Intent: cw.Outline, Reply: "修改后提纲"})
+	if v2.Revision != 0 || len(v2.Turns) != 2 {
+		t.Fatal(v2)
 	}
-	if err = f.svc.DecideCourseware(row.ID, 1, turn.ID, true); err == nil {
-		t.Fatal("accepted discarded proposal")
+	if err := s.ChatCourseware(row.ID, 0, "确认", "", nil, v.Turns[0].ID, nil); err == nil ||
+		!strings.Contains(err.Error(), "对话已更新") {
+		t.Fatal("stale outline", err)
 	}
+	answer := finish(
+		cw.Input{Instruction: "这部分有多长？"},
+		cw.Update{Intent: cw.Answer, Reply: "约五分钟"},
+	)
+	if answer.Turns[1].ID != v2.Turns[1].ID || answer.Revision != 0 {
+		t.Fatal(answer)
+	}
+	draft := sampleCourseware()
+	draft.Verification = &cw.Verification{Issue: "未提交完成状态", Detail: "private trial diagnostic"}
+	v = finish(
+		cw.Input{Instruction: "确认"},
+		cw.Update{Intent: cw.Generate, Content: &draft, Reply: "草稿已保存"},
+	)
+	if v.Revision != 0 || v.DraftID == 0 || v.DraftIssue != draft.Verification.Issue ||
+		len(v.Turns) != 4 {
+		t.Fatal(v)
+	}
+	if preview, err := s.PreviewCourseware(row.ID, 0, v.DraftID); err != nil ||
+		strings.Contains(preview, draft.Verification.Detail) {
+		t.Fatal("draft preview", err)
+	}
+	if _, err := s.PackCourseware(row.ID, 0); err == nil {
+		t.Fatal("exported an unchecked draft")
+	}
+	verified := draft
+	verified.Verification = &cw.Verification{Steps: 1}
+	v = finish(
+		cw.Input{Instruction: "试学", Course: &draft},
+		cw.Update{Intent: cw.Verify, Content: &verified, Reply: "试学通过"},
+	)
+	if v.Issue != "" || v.Revision != 1 || len(v.Turns) != 5 || v.Turns[4].Revision != 1 ||
+		v.DraftID != 0 {
+		t.Fatal(v)
+	}
+	snapshot, err := s.Snapshot(row.ID, 1)
+	if err != nil || !snapshot.Verified() || !snapshot.SameDraft(draft) {
+		t.Fatal(snapshot, err)
+	}
+	in := cw.Input{Instruction: "改颜色", Course: &verified, Revision: 1, BaseRevision: 1}
+	broken := draft
+	broken.CSS = "button{color:red}"
+	v = finish(in, cw.Update{Intent: cw.Generate, Content: &broken, Reply: "已保留草稿"})
+	id := v.DraftID
+	if v.Revision != 1 || id == 0 || v.Issue != "" {
+		t.Fatal(v)
+	}
+	v = finish(
+		cw.Input{Instruction: "怎么回事", Course: &broken, Revision: 1},
+		cw.Update{Intent: cw.Answer, Reply: "说明原因"},
+	)
+	if v.DraftID != id || v.Revision != 1 {
+		t.Fatal("discussion lost working draft")
+	}
+	b := broken
+	b.Verification = verified.Verification
+	v = finish(
+		cw.Input{Instruction: "处理下", Course: &broken, Revision: 1},
+		cw.Update{Intent: cw.Generate, Content: &b, Reply: "已完成"},
+	)
+	if v.DraftID != 0 || v.Revision != 2 {
+		t.Fatal(v)
+	}
+	if _, err = s.PreviewCourseware(row.ID, 0, id); err == nil {
+		t.Fatal("superseded draft")
+	}
+	in = cw.Input{Instruction: "帮我检查", Course: &b, Revision: 2, BaseRevision: 2}
+	v = finish(in, cw.Update{Intent: cw.Verify, Content: &b, Reply: "试学通过"})
+	if v.Revision != 2 || v.DraftID != 0 {
+		t.Fatal("check created a version")
+	}
+	in.Instruction = "还是之前好"
+	v = finish(in, cw.Update{Intent: cw.Restore, Restore: 1, Reply: "准备还原"})
+	if v.Revision != 3 || v.DraftID != 0 {
+		t.Fatal(v)
+	}
+	snapshot, err = s.Snapshot(row.ID, 3)
+	if err != nil || !snapshot.Verified() || !snapshot.SameDraft(verified) {
+		t.Fatal("inexact restore", err)
+	}
+	snapshot, err = s.Snapshot(row.ID, 2)
+	if err != nil || !snapshot.SameDraft(b) {
+		t.Fatal("history overwritten", err)
+	}
+
 }

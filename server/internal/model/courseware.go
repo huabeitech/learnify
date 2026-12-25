@@ -33,6 +33,7 @@ type CoursewareTurn struct {
 	ID             uint64 `gorm:"primaryKey"`
 	OrganizationID uint64 `gorm:"not null;index"`
 	CoursewareID   uint64 `gorm:"not null;index"`
+	Intent         string // 本轮回答、提纲或生成结果的类型
 	Prompt         string
 	Focus          string // 历史对话引用的内容
 	Activities     string // 本轮制作过程摘要，按执行顺序保存
