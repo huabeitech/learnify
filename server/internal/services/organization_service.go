@@ -106,27 +106,3 @@ func (s *organizationService) Create(
 	})
 	return org, err
 }
-
-func (s *organizationService) EachEnabled(
-	ctx context.Context,
-	fn func(context.Context) error,
-) error {
-	q := repositories.Use(sqls.DB())
-	orgs, err := q.Organization.WithContext(ctx).Where(q.Organization.Enabled.Is(true)).Find()
-	if err != nil {
-		return err
-	}
-	var errs []error
-	for _, org := range orgs {
-		if err := fn(tenant.WithOrganization(ctx, org.ID)); err != nil {
-			errs = append(errs, err)
-		}
-	}
-	return errors.Join(errs...)
-}
-func (s *organizationService) Enabled(id uint64) bool {
-	q := repositories.Use(sqls.DB())
-	_, err := q.Organization.Where(q.Organization.ID.Eq(id), q.Organization.Enabled.Is(true)).
-		First()
-	return id != 0 && err == nil
-}

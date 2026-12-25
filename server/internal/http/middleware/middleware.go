@@ -4,10 +4,8 @@ import (
 	"bytes"
 	"errors"
 	"io"
-	"log/slog"
 	"net/http"
 	"strings"
-	"time"
 
 	"learnify/server/internal/pkg/httpx"
 
@@ -37,29 +35,6 @@ func Gzip() gin.HandlerFunc {
 			return false
 		}),
 	)
-}
-
-func Logger(c *gin.Context) {
-	started := time.Now()
-	c.Next()
-
-	path := c.FullPath()
-	if path == "" {
-		path = c.Request.URL.Path
-	}
-	attrs := []any{
-		"request_id", c.Writer.Header().Get(requestIDHeader),
-		"method", c.Request.Method,
-		"path", path,
-		"status", c.Writer.Status(),
-		"latency_ms", time.Since(started).Milliseconds(),
-		"remote_ip", c.ClientIP(),
-	}
-	if c.Writer.Status() >= 500 {
-		slog.Warn("http request completed", attrs...)
-	} else {
-		slog.Info("http request completed", attrs...)
-	}
 }
 
 // RequestFields returns safe request attributes for error and recover logs.

@@ -95,9 +95,3 @@ func Render(ctx context.Context, source string, block bool) (string, error) {
 	}
 	return markup, nil
 }
-
-// ValidateMath checks imported notation with the same renderer used in previews.
-func ValidateMath(ctx context.Context, source string, block bool) error {
-	_, err := Render(ctx, source, block)
-	return err
-}

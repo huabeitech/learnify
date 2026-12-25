@@ -23,10 +23,6 @@ import (
 //go:embed fonts/NotoSansSC-Regular.ttf
 var paperFont []byte
 
-func RenderPaperPDF(paper dto.Material, includeAnswers bool) ([]byte, error) {
-	return RenderPaperPDFContext(context.Background(), paper, includeAnswers)
-}
-
 // Only resolve images on the authorized paper. The answer page is opt-in.
 func RenderPaperPDFContext(
 	ctx context.Context,

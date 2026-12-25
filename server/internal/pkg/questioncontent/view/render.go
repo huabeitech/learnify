@@ -16,8 +16,6 @@ var stylesheet string
 
 func Stylesheet() string { return mathStyles + "\n" + stylesheet }
 
-func StylesheetBytes() []byte { return []byte(Stylesheet()) }
-
 type Options struct {
 	ResolveAssetURL func(context.Context, string) (string, error)
 }
