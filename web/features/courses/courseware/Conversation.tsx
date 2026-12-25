@@ -1,163 +1,326 @@
-import { cn } from "@/lib/utils"
-import { Prompt, Reference, Reply, CopyMessage } from "./Message"
-import { Pencil, RefreshCw, BookOpen, ChevronRight, Quote } from "lucide-react"
-import { useEffect, useLayoutEffect, useRef, useState } from "react"
+import { useRef, useEffect, useLayoutEffect, useState } from "react"
 import {
   ArrowUp,
+  Square,
   Paperclip,
   X,
-  Sparkles,
-  Square,
+  FileText,
   LoaderCircle,
 } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { request } from "@/api/client"
-import { base, busy, post, type Content, type RecordItem } from "./data"
+import { cn } from "@/lib/utils"
+import { base, busy, type RecordItem } from "./data"
+import { Prompt, Reply, Process, CopyMessage } from "./Message"
 import type { Draft } from "./Workbench"
 
-export function Conversation({
-  id,
-  record,
-  draft,
-  patch,
-  focus,
-  choose,
-  send,
-  run,
-  reload,
-  open,
-  versions,
-  disabled,
-  showVersion,
-}: {
-  id: number
+type Props = {
   record?: RecordItem
   draft: Draft
   patch: (v: Partial<Draft>) => void
-  focus: string
-  choose: (v: string) => void
-  send: (v: string, reference?: string, files?: File[]) => Promise<void>
+  lock: boolean
   run: (fn: () => Promise<void>) => Promise<void>
+  open: (id: number, created?: boolean) => void
   reload: () => void
-  open: (id: number, created: boolean) => void
-  versions: boolean
-  disabled: boolean
-  showVersion: (rev: number, c: Content) => void
-}) {
-  const { input, files } = draft
-  const [key, renew] = useState(() => crypto.randomUUID())
-  const scroll = useRef<HTMLDivElement>(null)
-  const editor = useRef<HTMLTextAreaElement>(null)
-  const upload = useRef<HTMLInputElement>(null)
-  const pending = record && busy(record)
-  const prompt = input.trim()
-  const saved = useRef(draft.scroll)
+  stop: () => void
+  revision: number
+  view: (v: number) => void
+  error: string
+  loading: boolean
+}
+export function Conversation(props: Props) {
+  const { record, lock, view, error, loading, reload } = props
+  const list = useRef<HTMLDivElement>(null)
   const follow = useRef(true)
+  const latest = useRef<HTMLDivElement>(null)
+  const pending = record && busy(record)
+  const welcome = !record && !loading
+  const failed = record && ["failed", "cancelled"].includes(record.status)
+  useEffect(() => {
+    const el = list.current
+    if (!el) return
+    const observer = new ResizeObserver(() => {
+      if (follow.current && el.clientHeight) el.scrollTop = el.scrollHeight
+    })
+    observer.observe(el)
+    return () => observer.disconnect()
+  }, [])
   useLayoutEffect(() => {
-    const el = scroll.current
-    if (!el || versions) return
-    if (saved.current !== undefined) {
-      el.scrollTop = saved.current
-      saved.current = undefined
-    } else if (follow.current) el.scrollTop = el.scrollHeight
+    const el = list.current
+    if (!el || !follow.current || !el.clientHeight) return
+    // Keep the beginning of a long answer in view when streaming ends.
+    el.scrollTop = latest.current
+      ? latest.current.offsetTop - 20
+      : el.scrollHeight
+    follow.current = el.scrollHeight - el.scrollTop - el.clientHeight < 64
   }, [
     record?.turns?.length,
     record?.activity,
     record?.partial,
-    record?.revision,
-    versions,
-    pending,
+    record?.activities?.length,
+    record?.status,
+    error,
   ])
-  function change(values: Partial<Draft>) {
-    patch(values)
-    renew(crypto.randomUUID())
-  }
-  const [fileError, setFileError] = useState("")
-  function add(incoming: File[]) {
-    const next = [...files, ...incoming]
-    if (next.length > 5) return setFileError("每次最多添加 5 份资料")
-    if (incoming.some((f) => !f.size || f.size > 10 * 1024 * 1024))
-      return setFileError("文件不能为空，每份最大 10 MiB")
-    if (incoming.some((f) => !/\.(png|jpe?g|pdf|docx|txt)$/i.test(f.name)))
-      return setFileError("仅支持 PNG、JPEG、PDF、DOCX、TXT")
-    setFileError("")
-    change({ files: next })
-  }
-  const blocked = disabled || (!prompt && !files.length)
-  function submit() {
-    if (blocked) return
-    follow.current = true
-    void run(async () => {
-      if (id) {
-        await send(prompt || "请根据本轮附件修改课件", focus, files)
-        change({ input: "", files: [] })
-        setFileError("")
-        return
-      }
-      const body = new FormData()
-      body.set("key", key)
-      body.set("prompt", prompt)
-      files.forEach((f) => body.append("files", f))
-      const r = await request<{ id: number }>(
-        base,
-        { method: "POST", body },
-        120000
-      )
-      open(r.id, true)
-    })
-  }
-  const composer = (
-    <div className="rounded-md border bg-background p-3 focus-within:border-ring">
-      {focus && <Reference text={focus} remove={() => choose("")} />}
-      {fileError && (
-        <div role="alert" className="mb-2 text-xs text-destructive">
-          {fileError}
+  return (
+    <div
+      className={cn(
+        "flex min-h-0 flex-1 flex-col",
+        welcome && "justify-center overflow-y-auto pb-[8vh]"
+      )}
+    >
+      {welcome ? (
+        <h2 className="mb-5 px-4 text-center text-xl font-semibold @min-[600px]:mb-7 @min-[600px]:text-2xl">
+          今天想制作什么课件？
+        </h2>
+      ) : (
+        <div
+          ref={list}
+          className="relative min-h-0 flex-1 overflow-y-auto overscroll-contain"
+          onScroll={(e) => {
+            const el = e.currentTarget
+            if (el.clientHeight)
+              follow.current =
+                el.scrollHeight - el.scrollTop - el.clientHeight < 64
+          }}
+        >
+          <div className="mx-auto w-full max-w-3xl space-y-6 px-4 py-5 leading-relaxed">
+            {loading && !error && (
+              <p className="text-center text-muted-foreground">正在读取对话…</p>
+            )}
+            {record?.turns?.map((t, i, turns) => (
+              <div
+                className="space-y-3"
+                key={t.id}
+                ref={
+                  !pending && !failed && i === turns.length - 1
+                    ? latest
+                    : undefined
+                }
+              >
+                {t.prompt && <Prompt text={t.prompt} files={t.files} />}
+                <Process
+                  activities={t.activities?.filter((v) => v !== t.reply)}
+                />
+                <Reply text={t.reply} />
+                <div className="-mt-1.5 flex items-center gap-1 text-xs text-muted-foreground">
+                  <CopyMessage text={t.reply} />
+                  {!record.legacy &&
+                    (!!t.revision || record.draftId === t.id) && (
+                      <Button
+                        size="sm"
+                        variant="ghost"
+                        disabled={lock || pending}
+                        onClick={() => view(t.revision)}
+                      >
+                        {t.revision ? "版本 " + t.revision : "预览草稿"}
+                        {!!t.revision && t.revision === record.revision
+                          ? " · 当前"
+                          : ""}
+                      </Button>
+                    )}
+                </div>
+              </div>
+            ))}
+            {(pending || failed) && !record.legacy && (
+              <div className="space-y-4" aria-live="polite">
+                <Prompt text={record.prompt || ""} files={record.files} />
+                <Process
+                  activities={record.activities}
+                  stage={pending ? record.activity : undefined}
+                  partial={pending ? record.partial : undefined}
+                />
+                {failed && (
+                  <p className="text-muted-foreground">
+                    {record.status === "cancelled"
+                      ? "已停止生成"
+                      : record.activity}
+                  </p>
+                )}
+              </div>
+            )}
+            {record?.legacy && (
+              <p className="text-muted-foreground">
+                这是旧版课件，仅可查看历史对话。已发布的课件可以继续使用。
+              </p>
+            )}
+          </div>
         </div>
       )}
-      <div className="max-h-36 overflow-auto">
-        {files.map((f, i) => (
+      <div className="mx-auto w-full max-w-3xl shrink-0 px-3 pb-3">
+        {error && (
+          <div role="alert" className="mb-2 text-sm text-destructive">
+            {error}{" "}
+            <Button size="sm" variant="ghost" onClick={reload}>
+              刷新
+            </Button>
+          </div>
+        )}
+        {!record?.legacy && !loading && (
+          <Composer
+            {...props}
+            submitted={() => {
+              follow.current = true
+            }}
+          />
+        )}
+      </div>
+    </div>
+  )
+}
+
+function Composer({
+  record,
+  draft,
+  patch,
+  run,
+  lock,
+  open,
+  reload,
+  stop,
+  revision,
+  submitted,
+}: Props & { submitted: () => void }) {
+  const upload = useRef<HTMLInputElement>(null)
+  const textarea = useRef<HTMLTextAreaElement>(null)
+  useEffect(() => {
+    if (window.matchMedia("(pointer: fine)").matches)
+      textarea.current?.focus({ preventScroll: true })
+  }, [])
+  const [error, setError] = useState("")
+  const { input, files } = draft
+  const pending = record && busy(record)
+  const sources = record?.sources || []
+  const retained = draft.keep ?? sources.map((s) => s.id)
+  const message = input.trim()
+  const empty = !message && !files.length && !retained.length
+  const change = (v: Partial<Draft>) => patch({ ...v, key: undefined })
+  function add(incoming: File[]) {
+    if (incoming.length + files.length + retained.length > 5)
+      return setError("每次最多添加 5 份资料")
+    if (incoming.some((f) => !f.size || f.size > 10 * 1024 * 1024))
+      return setError("文件不能为空，每份最大 10 MiB")
+    if (incoming.some((f) => !/\.(png|jpe?g|pdf|docx|txt)$/i.test(f.name)))
+      return setError("仅支持 PNG、JPEG、PDF、DOCX、TXT")
+    setError("")
+    change({ files: [...files, ...incoming] })
+  }
+  function send() {
+    if (lock || empty || pending) return
+    submitted()
+    textarea.current?.focus({ preventScroll: true })
+    void run(async () => {
+      const key = draft.key ?? crypto.randomUUID()
+      patch({ key })
+      const body = new FormData()
+      files.forEach((f) => body.append("files", f))
+      if (record?.turns?.length) {
+        body.set(
+          "message",
+          JSON.stringify({
+            key,
+            revision: record.revision,
+            turnId: record.turns.at(-1)?.id,
+            baseRevision: revision,
+            instruction: message || "请结合本轮附件继续",
+          })
+        )
+        await request(
+          base + "/" + record.id + "/chat",
+          { method: "POST", body },
+          120000
+        )
+      } else {
+        body.set("key", key)
+        body.set("prompt", message)
+        if (record) {
+          body.set("restart", String(record.id))
+          retained.forEach((v) => body.append("keep", String(v)))
+        }
+        const row = await request<{ id: number }>(
+          base,
+          { method: "POST", body },
+          120000
+        )
+        if (!record) {
+          open(row.id, true)
+          return
+        }
+      }
+      setError("")
+      change({ input: "", files: [], keep: undefined })
+      reload()
+    })
+  }
+  const items = [
+    ...sources
+      .filter((s) => retained.includes(s.id))
+      .map((s) => ({
+        name: s.name,
+        remove: () => change({ keep: retained.filter((v) => v !== s.id) }),
+      })),
+    ...files.map((f, i) => ({
+      name: f.name,
+      remove: () => change({ files: files.filter((_, j) => i !== j) }),
+    })),
+  ]
+  return (
+    <div
+      className="rounded-[16px] border border-input bg-background p-2 shadow-sm focus-within:border-ring"
+      onDragOver={(e) => e.preventDefault()}
+      onDrop={(e) => {
+        e.preventDefault()
+        if (!lock) add(Array.from(e.dataTransfer.files))
+      }}
+    >
+      {error && (
+        <p role="alert" className="px-2 py-1 text-xs text-destructive">
+          {error}
+        </p>
+      )}
+      <div className="max-h-24 space-y-1 overflow-auto">
+        {items.map((item, i) => (
           <button
             key={i}
-            className="mb-1 flex w-full items-center gap-2 rounded-sm bg-muted p-2 text-left"
-            aria-label={"移除 " + f.name}
+            disabled={lock}
+            aria-label={"移除 " + item.name}
+            className="flex w-full items-center gap-2 rounded-md bg-muted px-2 py-1.5 text-left text-xs"
             onClick={() => {
-              setFileError("")
-              change({ files: files.filter((_, j) => j !== i) })
+              setError("")
+              item.remove()
             }}
           >
-            {/\.(png|jpe?g)$/i.test(f.name) ? (
-              <Thumbnail file={f} />
-            ) : (
-              <Paperclip className="size-4" />
-            )}
-            <span className="flex-1 truncate">{f.name}</span>
-            <X className="size-4" />
+            <FileText className="size-4" />
+            <span className="flex-1 truncate">{item.name}</span>
+            <X className="size-3.5" />
           </button>
         ))}
       </div>
       <textarea
-        onPaste={(e) => {
-          const incoming = Array.from(e.clipboardData.files)
-          if (!incoming.length) return
-          e.preventDefault()
-          add(incoming)
-        }}
-        ref={editor}
-        className={cn(
-          "field-sizing-content max-h-52 w-full resize-none bg-transparent p-1 text-base outline-none md:text-sm",
-          id ? "min-h-16" : "min-h-32"
-        )}
+        ref={textarea}
         aria-label="课件需求"
+        maxLength={3000}
+        readOnly={lock}
+        value={input}
+        className="field-sizing-content max-h-[22vh] min-h-16 w-full resize-none px-2 py-1.5 text-base outline-none placeholder:text-muted-foreground md:text-sm"
         placeholder={
           pending
-            ? "可以先写下一个要求，完成后发送…"
-            : id
-              ? "描述修改，或粘贴图片、文件…"
-              : "描述你想制作的课件，或直接上传参考资料…"
+            ? "可以先写下一个要求…"
+            : !record
+              ? "描述你的想法，或粘贴、上传参考资料…"
+              : revision && revision !== record.revision
+                ? "询问、修改或恢复正在查看的 V" + revision + "…"
+                : record.draftId && !revision
+                  ? "继续讨论或调整这份草稿…"
+                  : "继续对话，告诉我你的想法…"
         }
-        value={input}
         onChange={(e) => change({ input: e.target.value })}
-        maxLength={id ? 1000 : 3000}
+        onPaste={(e) => {
+          const f = Array.from(e.clipboardData.files)
+          if (f.length) {
+            e.preventDefault()
+            add(f)
+          }
+        }}
         onKeyDown={(e) => {
           if (
             e.key === "Enter" &&
@@ -166,334 +329,50 @@ export function Conversation({
             e.keyCode !== 229
           ) {
             e.preventDefault()
-            submit()
+            send()
           }
         }}
       />
-      <div className="flex items-center gap-2">
+      <div className="flex items-center gap-1">
         <input
           type="file"
-          accept=".png,.jpg,.jpeg,.docx,.pdf,.txt"
-          multiple
           hidden
+          multiple
           ref={upload}
+          accept=".txt,.pdf,.docx,.jpg,.jpeg,.png"
           onChange={(e) => {
             add(Array.from(e.target.files ?? []))
             e.target.value = ""
           }}
         />
         <Button
+          size="icon"
+          disabled={lock}
+          className="size-8 rounded-full max-md:size-11"
           variant="ghost"
-          size="sm"
-          className="max-md:min-h-11"
+          aria-label="添加资料"
+          title="添加 TXT、PDF、DOCX 或图片，每份最大 10 MiB"
           onClick={() => upload.current?.click()}
-          title="可粘贴或选择 PNG、JPEG、PDF、DOCX、TXT"
         >
           <Paperclip />
-          添加资料
         </Button>
-        {pending ? (
-          <Button
-            className="ml-auto rounded-sm max-md:min-h-11 max-md:min-w-11"
-            variant="secondary"
-            onClick={() =>
-              run(async () => {
-                await post("/" + id + "/cancel", {})
-                reload()
-              })
-            }
-          >
-            <Square />
-            停止
-          </Button>
-        ) : (
-          <Button
-            size={id ? "icon" : "default"}
-            className="ml-auto rounded-sm max-md:min-h-11 max-md:min-w-11"
-            disabled={blocked}
-            aria-label={id ? "发送" : "生成课件"}
-            onClick={submit}
-          >
-            {id ? <ArrowUp /> : "生成课件"}
-          </Button>
-        )}
+        <Button
+          size="icon"
+          className="ml-auto size-8 rounded-full max-md:size-11"
+          disabled={lock || (!pending && empty)}
+          aria-label={pending ? "停止生成" : "发送"}
+          title={pending ? "停止生成" : "发送（Enter），换行（Shift + Enter）"}
+          onClick={() => (pending ? stop() : send())}
+        >
+          {lock ? (
+            <LoaderCircle className="animate-spin" />
+          ) : pending ? (
+            <Square className="fill-current" />
+          ) : (
+            <ArrowUp />
+          )}
+        </Button>
       </div>
     </div>
-  )
-  if (!id)
-    return (
-      <div className="flex flex-1 overflow-auto p-5">
-        <div className="m-auto grid w-full max-w-xl min-w-0 gap-6">
-          <h2 className="text-center text-2xl font-semibold">创建 AI 课件</h2>
-          {composer}
-        </div>
-      </div>
-    )
-  if (!record)
-    return <div className="m-auto text-muted-foreground">正在读取对话…</div>
-  if (versions)
-    return (
-      <div className="overflow-auto p-3">
-        {record.turns
-          ?.filter((t) => t.revision > 0)
-          .reverse()
-          .map(({ revision: rev, createdAt, reply }) => (
-            <button
-              key={rev}
-              className="grid w-full gap-1 rounded-md p-3 text-left hover:bg-muted"
-              onClick={() => preview(rev)}
-            >
-              <strong>
-                版本 {rev} {rev === record.revision ? " · 当前" : ""}
-              </strong>
-              <time className="text-xs text-muted-foreground">
-                {new Date(createdAt).toLocaleString("zh-CN")}
-              </time>
-              <span className="line-clamp-2 text-muted-foreground">
-                {reply}
-              </span>
-            </button>
-          ))}
-      </div>
-    )
-  function preview(rev: number) {
-    void run(async () =>
-      showVersion(
-        rev,
-        await post<Content>("/" + id + "/snapshot", { revision: rev })
-      )
-    )
-  }
-  return (
-    <>
-      <div
-        className="min-h-0 flex-1 overflow-auto"
-        ref={scroll}
-        onScroll={(e) => {
-          const el = e.currentTarget
-          follow.current = el.scrollHeight - el.clientHeight - el.scrollTop < 45
-          patch({ scroll: follow.current ? undefined : el.scrollTop })
-        }}
-      >
-        <div className="mx-auto grid max-w-2xl grid-cols-1 gap-5 p-4 leading-6 wrap-anywhere">
-          {record.turns?.map((t, i) => (
-            <div key={i} className="grid min-w-0 grid-cols-1 gap-3">
-              {t.prompt && (
-                <div className="min-w-0">
-                  <Prompt text={t.prompt} focus={t.focus} files={t.files} />
-                  <div className="mt-1 flex justify-end text-muted-foreground">
-                    <CopyMessage text={t.prompt} />
-                    <Button
-                      variant="ghost"
-                      size="icon"
-                      className="size-7"
-                      aria-label="编辑后重新发送"
-                      title="编辑后重新发送"
-                      disabled={disabled}
-                      onClick={() => {
-                        change({ input: t.prompt })
-                        choose(t.focus ?? "")
-                        editor.current?.focus()
-                      }}
-                    >
-                      <Pencil />
-                    </Button>
-                  </div>
-                </div>
-              )}
-              <div className="flex min-w-0 gap-2.5">
-                <Sparkles className="mt-1 size-4 shrink-0 text-primary" />
-                <div className="min-w-0 flex-1">
-                  <Reply text={t.reply} />
-                  {t.revision > 0 &&
-                    t.revision === record.revision &&
-                    record.content?.verification && (
-                      <VerificationReport
-                        report={record.content.verification}
-                      />
-                    )}
-                  {!!t.revision && (
-                    <button
-                      className="mt-3 flex w-full items-center gap-2 rounded-md border px-3 py-2.5 text-left hover:bg-muted disabled:opacity-60"
-                      disabled={disabled}
-                      onClick={() => preview(t.revision)}
-                    >
-                      <BookOpen className="size-4 shrink-0 text-primary" />
-                      <span className="flex-1 text-sm font-medium">
-                        版本 {t.revision}
-                        {t.revision === record.revision ? " · 当前" : ""}
-                      </span>
-                      <span className="text-xs text-muted-foreground">
-                        {new Date(t.createdAt).toLocaleString("zh-CN", {
-                          month: "numeric",
-                          day: "numeric",
-                          hour: "2-digit",
-                          minute: "2-digit",
-                        })}
-                      </span>
-                      <ChevronRight className="size-4" />
-                    </button>
-                  )}
-                  <div className="mt-1 flex items-center text-muted-foreground">
-                    <CopyMessage text={t.reply} />
-                    {t.prompt && (
-                      <Button
-                        variant="ghost"
-                        size="icon"
-                        className="size-7"
-                        disabled={disabled}
-                        aria-label="重新生成"
-                        title="按这条要求重新生成"
-                        onClick={() => run(() => send(t.prompt, t.focus ?? ""))}
-                      >
-                        <RefreshCw />
-                      </Button>
-                    )}
-                    {!!t.revision && (
-                      <Button
-                        variant="ghost"
-                        size="icon"
-                        className="size-7"
-                        disabled={disabled}
-                        aria-label="引用这个版本"
-                        title="引用这个版本的说明"
-                        onClick={() => {
-                          choose(
-                            "版本 " + t.revision + " · " + t.reply.slice(0, 500)
-                          )
-                          editor.current?.focus()
-                        }}
-                      >
-                        <Quote />
-                      </Button>
-                    )}
-                  </div>
-                </div>
-              </div>
-            </div>
-          ))}
-          {record.prompt && (
-            <Prompt
-              text={record.prompt}
-              focus={record.focus}
-              files={record.files}
-            />
-          )}
-          {pending && record.partial && <Reply text={record.partial} />}
-          {pending && (
-            <details className="rounded-md border p-3 text-xs text-muted-foreground">
-              <summary className="cursor-pointer list-none">
-                <span
-                  role="status"
-                  className="flex items-center gap-2 text-foreground"
-                >
-                  <LoaderCircle className="size-4 shrink-0 animate-spin text-primary" />
-                  <span className="flex-1">
-                    {record.activity.split(" · ")[0] || "正在准备"}
-                  </span>
-                  {record.progress}%{" "}
-                  <ChevronRight className="size-3.5 in-[[open]]:rotate-90" />
-                </span>
-                <span className="mt-2 block h-1 overflow-hidden rounded-xs bg-muted">
-                  <span
-                    className="block h-full bg-primary transition-all"
-                    style={{ width: record.progress + "%" }}
-                  />
-                </span>
-              </summary>
-              <p className="mt-2 leading-5">
-                {record.activity.includes(" · ")
-                  ? record.activity.split(" · ").slice(1).join(" · ")
-                  : record.revision
-                    ? "处理当前指令时仍可操作上个版本，完成后自动刷新预览。"
-                    : "初稿生成后会自动显示预览，并在电脑和手机宽度下试学。"}
-              </p>
-            </details>
-          )}
-          {["failed", "cancelled"].includes(record.status) && (
-            <div className="grid justify-items-start gap-2">
-              <span>{record.activity}</span>
-              {record.status === "failed" ? (
-                <Button
-                  variant="outline"
-                  disabled={disabled}
-                  onClick={() =>
-                    run(async () => {
-                      await post("/" + id + "/retry", {})
-                      reload()
-                    })
-                  }
-                >
-                  重新尝试
-                </Button>
-              ) : (
-                !record.revision && (
-                  <Button onClick={() => open(0, false)}>新建课件</Button>
-                )
-              )}
-            </div>
-          )}
-        </div>
-      </div>
-      {(!!record.revision || pending) && (
-        <div className="mx-auto w-full max-w-2xl p-3">{composer}</div>
-      )}
-    </>
-  )
-}
-
-function Thumbnail({ file }: { file: File }) {
-  const ref = useRef<HTMLSpanElement>(null)
-  useEffect(() => {
-    const src = URL.createObjectURL(file)
-    if (ref.current) ref.current.style.backgroundImage = "url(" + src + ")"
-    return () => URL.revokeObjectURL(src)
-  }, [file])
-  return (
-    <span
-      aria-hidden
-      ref={ref}
-      className="size-10 shrink-0 rounded-sm bg-contain bg-center bg-no-repeat"
-    />
-  )
-}
-
-function VerificationReport({
-  report,
-}: {
-  report: NonNullable<Content["verification"]>
-}) {
-  const repairs = report.repairs ?? []
-  return (
-    <details
-      onToggle={(event) => {
-        const panel = event.currentTarget
-        if (panel.open) panel.scrollIntoView({ block: "nearest" })
-      }}
-      className="mt-3 scroll-m-3 rounded-md bg-muted/60 text-xs leading-5 text-muted-foreground"
-    >
-      <summary className="cursor-pointer rounded-md px-3 py-2 text-foreground focus-visible:ring-2 focus-visible:ring-ring">
-        验证报告 · 双端通过
-        {repairs.length > 0 && ` · 自动修复 ${repairs.length} 次`}
-      </summary>
-      <div className="grid gap-2 px-3 pb-3">
-        <p>{report.goal}</p>
-        <p>
-          手机和桌面各完成 {report.steps} 步。
-          {report.branches > 0
-            ? `另执行 ${report.branches} 次分支操作。`
-            : "未发现可供试操作的其他控件。"}
-          已在模拟学习环境核对 SCORM 成绩、完成状态和断点续学。
-        </p>
-        <p>{report.visual}</p>
-        {repairs.length > 0 && (
-          <ol className="list-inside list-decimal">
-            {repairs.map((v, i) => (
-              <li key={i}>{v}</li>
-            ))}
-          </ol>
-        )}
-      </div>
-    </details>
   )
 }

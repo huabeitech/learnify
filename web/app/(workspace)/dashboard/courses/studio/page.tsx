@@ -5,7 +5,7 @@ import CoursesPage from "@/features/courses/courseware/Page"
 export default function Page() {
   return (
     <WorkspacePage path="/dashboard/courses/studio">
-      <DashboardContent layout="split">
+      <DashboardContent layout="flush">
         <CoursesPage />
       </DashboardContent>
     </WorkspacePage>

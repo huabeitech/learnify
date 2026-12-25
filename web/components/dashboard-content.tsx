@@ -5,6 +5,7 @@ const layouts = {
   plain: "",
   panel: "workspace-surface p-3 md:p-4",
   split: "workspace-surface h-full min-h-0 overflow-hidden",
+  flush: "workspace-flush h-full min-h-0 overflow-hidden bg-background",
   table: "h-full min-h-[25rem]",
 }
 

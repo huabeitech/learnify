@@ -26,8 +26,10 @@ func newCoursewareTurn(db *gorm.DB, opts ...gen.DOOption) coursewareTurn {
 	_coursewareTurn.ID = field.NewUint64(tableName, "id")
 	_coursewareTurn.OrganizationID = field.NewUint64(tableName, "organization_id")
 	_coursewareTurn.CoursewareID = field.NewUint64(tableName, "courseware_id")
+	_coursewareTurn.Intent = field.NewString(tableName, "intent")
 	_coursewareTurn.Prompt = field.NewString(tableName, "prompt")
 	_coursewareTurn.Focus = field.NewString(tableName, "focus")
+	_coursewareTurn.Activities = field.NewString(tableName, "activities")
 	_coursewareTurn.Files = field.NewString(tableName, "files")
 	_coursewareTurn.Reply = field.NewString(tableName, "reply")
 	_coursewareTurn.Revision = field.NewInt(tableName, "revision")
@@ -46,8 +48,10 @@ type coursewareTurn struct {
 	ID             field.Uint64
 	OrganizationID field.Uint64
 	CoursewareID   field.Uint64
+	Intent         field.String
 	Prompt         field.String
 	Focus          field.String
+	Activities     field.String
 	Files          field.String
 	Reply          field.String
 	Revision       field.Int
@@ -72,8 +76,10 @@ func (c *coursewareTurn) updateTableName(table string) *coursewareTurn {
 	c.ID = field.NewUint64(table, "id")
 	c.OrganizationID = field.NewUint64(table, "organization_id")
 	c.CoursewareID = field.NewUint64(table, "courseware_id")
+	c.Intent = field.NewString(table, "intent")
 	c.Prompt = field.NewString(table, "prompt")
 	c.Focus = field.NewString(table, "focus")
+	c.Activities = field.NewString(table, "activities")
 	c.Files = field.NewString(table, "files")
 	c.Reply = field.NewString(table, "reply")
 	c.Revision = field.NewInt(table, "revision")
@@ -95,12 +101,14 @@ func (c *coursewareTurn) GetFieldByName(fieldName string) (field.OrderExpr, bool
 }
 
 func (c *coursewareTurn) fillFieldMap() {
-	c.fieldMap = make(map[string]field.Expr, 10)
+	c.fieldMap = make(map[string]field.Expr, 12)
 	c.fieldMap["id"] = c.ID
 	c.fieldMap["organization_id"] = c.OrganizationID
 	c.fieldMap["courseware_id"] = c.CoursewareID
+	c.fieldMap["intent"] = c.Intent
 	c.fieldMap["prompt"] = c.Prompt
 	c.fieldMap["focus"] = c.Focus
+	c.fieldMap["activities"] = c.Activities
 	c.fieldMap["files"] = c.Files
 	c.fieldMap["reply"] = c.Reply
 	c.fieldMap["revision"] = c.Revision

@@ -210,12 +210,12 @@ server {
 
 ### AI 生成课件
 
-启用 SCORM 后，同步升级 Server、Web 和支持 `courseware.generate` v5 与 `browser` 能力的 Agent。代理需保留播放器的 Content-Security-Policy 响应头。模型须支持 JSON 输出和 Chat Completions 流式回复。PDF 提取需要 Poppler，DOCX 还需要 LibreOffice。
+启用 SCORM 后，同步升级 Server、Web 和支持 `courseware.generate` v8 与 `browser` 能力的 Agent，并更新试学浏览器镜像。课件的 HTML、CSS 和 JavaScript 在沙箱 iframe 中运行，外层播放器负责 SCORM 通信。代理需保留播放器的 Content-Security-Policy 响应头。模型须支持 JSON 输出和 Chat Completions 流式回复。PDF 提取需要 Poppler，DOCX 还需要 LibreOffice。
 
-升级前等待旧任务完成。运行 `agent -check` 确认能力列表包含 `browser`。官方镜像自带 Chromium 和 Playwright，保留示例的非特权用户和资源隔离设置。禁止挂载 Docker 套接字或额外宿主目录。
+升级前等待旧任务完成。没有可用的隔离浏览器时，支持文字的 Agent 仍可回复和制作草稿。通过试学后才能导出或创建课程。运行 `agent -check` 确认能力列表包含 `browser`。官方镜像自带 Chromium 和 Playwright，保留示例的非特权用户和资源隔离设置。禁止挂载 Docker 套接字或额外宿主目录。
 
-升级前备份数据库和附件存储。制作台只接受第 4 版结构化源稿，不转换旧版源稿。需要保留的旧作品请提前导出 ZIP。升级不会自动删除历史数据，已使用的课件包、已发布课程和学习记录仍可使用。
+升级前备份数据库和附件存储。新版制作台仅编辑 v6 网页源稿。旧版结构化源稿保留历史对话，不再支持预览和编辑。需要保留的旧作品请提前导出 ZIP。升级不会自动删除历史数据，已使用的课件包、已发布课程和学习记录仍可使用。
 
-可选配置 Agent 的 `AI_IMAGE_ENDPOINT`（接口根地址，含版本路径）、`AI_IMAGE_MODEL` 和 `AI_IMAGE_API_KEY`。画图服务会收到画面描述和风格，需支持 `POST /images/generations`，在 `data[].b64_json` 返回 PNG 或 JPEG。无服务或缺图时按无图版式呈现，其余课件功能可正常使用。
+可选配置 Agent 的 `AI_IMAGE_ENDPOINT`（接口根地址，含版本路径）、`AI_IMAGE_MODEL` 和 `AI_IMAGE_API_KEY`。画图服务会收到画面描述，需支持 `POST /images/generations`，在 `data[].b64_json` 返回 PNG 或 JPEG。无服务或缺图时按无图版式呈现，其余课件功能可正常使用。
 
-模型可能收到课件、资料、图片、最近十轮对话和试学截图。图文资料需要支持视觉输入的模型，使用的图片会嵌入课件包。按组织的数据要求选择服务并限制存储访问。参见[课件制作说明](../GUIDE.md#ai-课件制作)。
+模型可能收到课件、资料、图片、最多十轮相关对话和试学错误摘要。图文资料需要支持视觉输入的模型，使用的图片会嵌入课件包。按组织的数据要求选择服务并限制存储访问。参见[课件制作说明](../GUIDE.md#ai-课件制作)。

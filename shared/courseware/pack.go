@@ -5,6 +5,7 @@ import (
 	"archive/zip"
 	"bytes"
 	"encoding/xml"
+	"errors"
 	"fmt"
 	"sort"
 )
@@ -18,7 +19,7 @@ const manifest = `<?xml version="1.0" encoding="UTF-8"?>
 <resources><resource identifier="R" type="webcontent" adlcp:scormType="sco" href="index.html">%s</resource></resources></manifest>`
 
 func Preview(c Content) (string, error) {
-	if err := c.Validate(); err != nil {
+	if err := c.ValidateSource(); err != nil {
 		return "", err
 	}
 	return renderCourse(c, true), nil
@@ -26,6 +27,9 @@ func Preview(c Content) (string, error) {
 func Pack(c Content) ([]byte, error) {
 	if err := c.Validate(); err != nil {
 		return nil, err
+	}
+	if !c.Verified() {
+		return nil, errors.New("课件尚未通过试学")
 	}
 	return archive(c.Title, PlaybackFiles(c))
 }
