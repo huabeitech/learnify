@@ -1,6 +1,6 @@
 module learnify/server
 
-go 1.27.1
+go 1.27.5
 
 require (
 	github.com/aliyun/alibabacloud-oss-go-sdk-v2 v1.6.2
