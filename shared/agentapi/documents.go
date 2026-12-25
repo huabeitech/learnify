@@ -2,6 +2,15 @@ package agentapi
 
 import "strings"
 
+const (
+	ImageAsset         = "image.png"
+	PreviewAsset       = "preview.pdf"
+	MaxDocumentTargets = 3
+	CapabilityText     = "text"
+	CapabilityPDF      = "pdf"
+	CapabilityDOCX     = "docx"
+)
+
 // Each installed document Skill advertises its own workspace-backed task.
 // The server still has to register the business consumer of its results.
 const documentPrefix = "skill.documents:"

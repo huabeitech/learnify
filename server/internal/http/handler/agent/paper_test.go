@@ -60,6 +60,7 @@ func TestPaperImportLifecycle(t *testing.T) {
 	if !bytes.Equal(input, file.Data) {
 		t.Fatal("wrong material")
 	}
+	api.call("PUT", "/assets/preview.pdf", "", []byte("%PDF-1.4\n%%EOF"), 400, nil)
 	api.call("PUT", "/assets/image.png", "", []byte("not a png"), 400, nil)
 	var data bytes.Buffer
 	if err = png.Encode(&data, image.NewRGBA(image.Rect(0, 0, 4, 4))); err != nil {

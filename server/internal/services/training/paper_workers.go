@@ -1,7 +1,7 @@
 package training
 
 import (
-	"strings"
+	"slices"
 	"time"
 
 	"gorm.io/gorm"
@@ -9,20 +9,23 @@ import (
 	"learnify/server/internal/model"
 	"learnify/server/internal/pkg/dto"
 	"learnify/server/internal/services/aitask"
+	"learnify/shared/agentapi"
 	"learnify/shared/paperimport"
 )
 
 var PaperAgentKey = paperimport.Key
 
 func checkPaperWorker(db *gorm.DB, t *model.AITask) error {
-	workers, err := aitask.Available(db, aitask.Key{Kind: t.Kind, Version: t.Version})
+	workers, err := aitask.Available(db, t.TaskKey())
 	if err != nil {
 		return err
 	}
-	if aitask.CanHandle(workers, t.RequiredCapabilities) {
+	needs, valid := t.CapabilityList()
+	if valid && workers.Supports(needs...) {
 		return nil
 	}
-	if aitask.CanHandle(workers, `["pdf"]`) && strings.Contains(t.RequiredCapabilities, `"docx"`) {
+	if valid && slices.Contains(needs, agentapi.CapabilityDOCX) &&
+		workers.Supports(agentapi.CapabilityPDF) {
 		return conflict("当前无法处理该 Word 文档，请稍后重试或转换为 PDF 后导入。")
 	}
 	return conflict("AI 识别服务暂不可用，请稍后重试。")
@@ -53,12 +56,12 @@ func (s *Service) paperWaiting(rows []*model.PaperImport, out []dto.PaperImportS
 	}
 	waiting := make(map[uint64]bool)
 	for _, t := range tasks {
-		if t.Status == "running" && !t.NextRunAt.After(time.Now()) {
+		if t.Status == model.AIRunning && !t.NextRunAt.After(time.Now()) {
 			waiting[t.ID] = true
 			continue
 		}
-		waiting[t.ID] = t.Version != PaperAgentKey.Version ||
-			!aitask.CanHandle(workers, t.RequiredCapabilities)
+		needs, valid := t.CapabilityList()
+		waiting[t.ID] = t.Version != PaperAgentKey.Version || !valid || !workers.Supports(needs...)
 	}
 	for i, r := range rows {
 		out[i].Progress.WaitingForWorker = waiting[r.AITaskID]

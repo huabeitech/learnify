@@ -16,6 +16,7 @@ const (
 	LeaseHeader       = "X-Task-Lease"
 	OperationHeader   = "Idempotency-Key"
 	OriginHeader      = "X-Asset-Origin"
+	MaxWorkerCapacity = 1024
 	MaxInput          = 10 << 20
 	MaxAsset          = 12 << 20
 	MaxCheckpoint     = 4 << 20
@@ -28,15 +29,15 @@ type Key struct {
 }
 
 type Worker struct {
-	ID           string    `json:"id"`
-	Name         string    `json:"name"`
-	Version      string    `json:"version"`
-	Status       string    `json:"status"`
-	Agents       []Key     `json:"agents"`
-	Capabilities []string  `json:"capabilities"`
-	Capacity     int       `json:"capacity"`
-	RunningCount int       `json:"runningCount"`
-	StartedAt    time.Time `json:"startedAt"`
+	ID           string       `json:"id"`
+	Name         string       `json:"name"`
+	Version      string       `json:"version"`
+	Status       WorkerStatus `json:"status"`
+	Agents       []Key        `json:"agents"`
+	Capabilities []string     `json:"capabilities"`
+	Capacity     int          `json:"capacity"`
+	RunningCount int          `json:"runningCount"`
+	StartedAt    time.Time    `json:"startedAt"`
 }
 
 type Limits struct {
@@ -65,8 +66,8 @@ type Commit struct {
 }
 
 type Finish struct {
-	Status  string `json:"status"`
-	Message string `json:"message,omitempty"`
+	Status  FinishStatus `json:"status"`
+	Message string       `json:"message,omitempty"`
 }
 
 type Reserve struct {

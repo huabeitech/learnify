@@ -7,13 +7,29 @@ import (
 	"gorm.io/gorm"
 
 	"learnify/server/internal/config"
+	"learnify/server/internal/model"
 	"learnify/server/internal/repositories"
 	"learnify/shared/agentapi"
 )
 
+const (
+	maxToolName       = 128
+	maxModelName      = 256
+	maxReportedTokens = 1 << 30
+)
+
+// The budget spans all lease attempts. A result must be backed by a reservation
+// in the current attempt, so only that check filters by attempt.
+func scriptReservations(tx *gorm.DB, id uint64) repositories.IAITaskEventDo {
+	e := repositories.Use(tx).AITaskEvent
+	return e.Where(e.TaskID.Eq(id), e.Kind.Eq(string(model.AIToolEvent)),
+		e.Name.In(agentapi.ToolRunScript, agentapi.ToolExecutePython))
+}
+
 // Reserve each call before the side effect, including retries. Limits span runs.
 func (r *Runtime) reserveCall(tx *gorm.DB, c agentapi.Reserve) error {
-	if (c.Tool == "") == (c.Model == "") || len(c.Tool) > 128 || len(c.Model) > 256 {
+	if (c.Tool == "") == (c.Model == "") || len(c.Tool) > maxToolName ||
+		len(c.Model) > maxModelName {
 		return ErrConflict
 	}
 	q := repositories.Use(tx).AITaskRun
@@ -37,15 +53,13 @@ func (r *Runtime) reserveCall(tx *gorm.DB, c agentapi.Reserve) error {
 		_, e = run.UpdateSimple(q.Model.Value(c.Model), q.ModelCalls.Add(1))
 		return e
 	}
-	// Task rows are locked by Apply, including across lease takeovers.
-	if c.Tool == "execute_python" || c.Tool == "run_script" {
-		key := Key{Kind: r.Task.Kind, Version: r.Task.Version}
-		if key != agentapi.SkillPython && (key != agentapi.SkillScript || c.Tool != "run_script") {
+	// Task rows are locked by apply, including across lease takeovers.
+	if c.Tool == agentapi.ToolExecutePython || c.Tool == agentapi.ToolRunScript {
+		key := r.Task.TaskKey()
+		if !key.ScriptAccess().Allows(c.Tool) {
 			return ErrConflict
 		}
-		events := repositories.Use(tx).AITaskEvent
-		count, err := events.Where(events.TaskID.Eq(r.Task.ID), events.Kind.Eq("tool"), events.Name.In("run_script", "execute_python")).
-			Count()
+		count, err := scriptReservations(tx, r.Task.ID).Count()
 		if err != nil {
 			return err
 		}
@@ -53,7 +67,7 @@ func (r *Runtime) reserveCall(tx *gorm.DB, c agentapi.Reserve) error {
 			return ErrLimit
 		}
 	}
-	if e = event(tx, &r.Task, "tool", c.Tool); e != nil {
+	if e = event(tx, &r.Task, model.AIToolEvent, c.Tool); e != nil {
 		return e
 	}
 	_, e = run.UpdateSimple(q.ToolCalls.Add(1))
@@ -63,13 +77,13 @@ func (r *Runtime) reserveCall(tx *gorm.DB, c agentapi.Reserve) error {
 // Only a model reservation in this run may receive a token report.
 func (r *Runtime) reportUsage(tx *gorm.DB, id string, c agentapi.Usage) error {
 	if uuid.Validate(c.Reservation) != nil || id != agentapi.ReportID(c.Reservation) ||
-		c.Input < 0 || c.Output < 0 || c.Input > 1<<30 || c.Output > 1<<30 {
+		c.Input < 0 || c.Output < 0 || c.Input > maxReportedTokens || c.Output > maxReportedTokens {
 		return ErrConflict
 	}
 	q := repositories.Use(tx)
 	op := q.AITaskOperation
 	_, e := op.Where(op.TaskID.Eq(r.Task.ID), op.Attempt.Eq(r.Task.Attempt),
-		op.OperationID.Eq(c.Reservation), op.Kind.Eq("reserve")).First()
+		op.OperationID.Eq(c.Reservation), op.Kind.Eq(string(model.AIReserveModel))).First()
 	if errors.Is(e, gorm.ErrRecordNotFound) {
 		return ErrConflict
 	}

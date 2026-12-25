@@ -18,13 +18,13 @@ type Batch = agentapi.DocumentBatch[PaperImportDraft]
 func Requirements(files []File) []string {
 	var needs []string
 	for _, f := range files {
-		capability := "text"
+		capability := agentapi.CapabilityText
 		switch strings.ToLower(filepath.Ext(f.Name)) {
 		case ".pdf":
-			capability = "pdf"
+			capability = agentapi.CapabilityPDF
 		case ".docx":
 			if _, plain, _ := document.InspectWord(f.Data); !plain {
-				capability = "docx"
+				capability = agentapi.CapabilityDOCX
 			}
 		}
 		if !slices.Contains(needs, capability) {

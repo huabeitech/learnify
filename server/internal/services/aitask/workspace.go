@@ -24,7 +24,15 @@ import (
 	"learnify/shared/agentapi"
 )
 
-const uploadTimeout = 2 * time.Minute
+const (
+	uploadTimeout    = 2 * time.Minute
+	discardTimeout   = 10 * time.Second
+	maxStateEntries  = 64
+	maxStateBytes    = 8 << 20
+	maxStateKeyBytes = 256
+	maxPathBytes     = 255
+	maxOriginBytes   = 4 << 10
+)
 
 func Space(tx *gorm.DB, task uint64) (*model.AIWorkspace, error) {
 	if tenant.ID(tx) == 0 {
@@ -35,7 +43,8 @@ func Space(tx *gorm.DB, task uint64) (*model.AIWorkspace, error) {
 	if err != nil {
 		return nil, err
 	}
-	if (row.Status != "active" && row.Status != "retained") || !row.CleanupAt.After(time.Now()) {
+	if (row.Status != model.WorkspaceActive && row.Status != model.WorkspaceRetained) ||
+		!row.CleanupAt.After(time.Now()) {
 		return nil, ErrClosed
 	}
 	return row, nil
@@ -62,7 +71,7 @@ func Release(tx *gorm.DB, task uint64) error {
 		return tenant.ErrScope
 	}
 	w := repositories.Use(tx).AIWorkspace
-	_, e := w.Where(w.TaskID.Eq(task), w.Status.Eq("retained"), w.CleanupAt.Gt(time.Now())).
+	_, e := w.Where(w.TaskID.Eq(task), w.Status.Eq(string(model.WorkspaceRetained)), w.CleanupAt.Gt(time.Now())).
 		UpdateSimple(w.CleanupAt.Value(time.Now()))
 	return e
 }
@@ -94,7 +103,8 @@ func (r *Runtime) Save(tx *gorm.DB, namespace, key string, revision int, value a
 	if e != nil {
 		return e
 	}
-	if len(data) > agentapi.MaxCheckpoint || len(namespace)+len(key) > 256 || namespace == "" ||
+	if len(data) > agentapi.MaxCheckpoint || len(namespace)+len(key) > maxStateKeyBytes ||
+		namespace == "" ||
 		key == "" {
 		return ErrLimit
 	}
@@ -106,7 +116,7 @@ func (r *Runtime) Save(tx *gorm.DB, namespace, key string, revision int, value a
 	// The workspace lock serializes aggregate accounting and compare-and-swap.
 	others, err := q.Select(q.Namespace, q.Key, q.Value).
 		Where(q.WorkspaceID.Eq(s.ID)).
-		Limit(65).
+		Limit(maxStateEntries + 1).
 		Find()
 	if err != nil {
 		return err
@@ -120,7 +130,7 @@ func (r *Runtime) Save(tx *gorm.DB, namespace, key string, revision int, value a
 		total += len(other.Value)
 		entries++
 	}
-	if total > 8<<20 || entries > 64 {
+	if total > maxStateBytes || entries > maxStateEntries {
 		return ErrLimit
 	}
 	row, e := q.Where(q.WorkspaceID.Eq(s.ID), q.Namespace.Eq(namespace), q.Key.Eq(key)).First()
@@ -172,8 +182,8 @@ func reserve(
 	return &model.AIWorkspaceFile{
 		Path:      uuid.NewString(),
 		Operation: uuid.NewString(),
-		Ownership: "owned",
-		Status:    "pending",
+		Ownership: model.FileOwned,
+		Status:    model.FilePending,
 		Provider:  loc.Provider,
 		ObjectKey: loc.ObjectKey,
 		Size:      int64(len(b)),
@@ -223,7 +233,7 @@ func StageInput(
 	if e != nil {
 		return nil, e
 	}
-	f.Purpose = "input"
+	f.Purpose = model.FileInput
 	if e = repositories.Use(db).AIWorkspaceFile.Create(f); e != nil {
 		return nil, e
 	}
@@ -237,7 +247,7 @@ func DiscardInputs(db *gorm.DB, files []*model.AIWorkspaceFile) {
 	if len(files) == 0 || tenant.ID(db) == 0 {
 		return
 	}
-	ctx, cancel := context.WithTimeout(context.WithoutCancel(db.Statement.Context), 10*time.Second)
+	ctx, cancel := context.WithTimeout(context.WithoutCancel(db.Statement.Context), discardTimeout)
 	defer cancel()
 	db = db.WithContext(ctx)
 	q := repositories.Use(db).AIWorkspaceFile
@@ -245,8 +255,8 @@ func DiscardInputs(db *gorm.DB, files []*model.AIWorkspaceFile) {
 		if ctx.Err() != nil {
 			return
 		}
-		info, e := q.Where(q.ID.Eq(f.ID), q.WorkspaceID.Eq(0), q.Status.Eq("pending"), q.Operation.Eq(f.Operation)).
-			UpdateSimple(q.Status.Value("deleting"))
+		info, e := q.Where(q.ID.Eq(f.ID), q.WorkspaceID.Eq(0), q.Status.Eq(string(model.FilePending)), q.Operation.Eq(f.Operation)).
+			UpdateSimple(q.Status.Value(string(model.FileDeleting)))
 		if e == nil && info.RowsAffected == 1 {
 			_ = dispose(ctx, db, f)
 		}
@@ -269,7 +279,9 @@ func attach(tx *gorm.DB, user, name string, f *model.AIWorkspaceFile, data []byt
 
 func AcceptInput(tx *gorm.DB, user, name string, data []byte, id uint64) (uint64, error) {
 	q := repositories.Use(tx).AIWorkspaceFile
-	f, e := q.Clauses(lock).Where(q.ID.Eq(id), q.WorkspaceID.Eq(0), q.Status.Eq("pending")).First()
+	f, e := q.Clauses(lock).
+		Where(q.ID.Eq(id), q.WorkspaceID.Eq(0), q.Status.Eq(string(model.FilePending))).
+		First()
 	if e != nil {
 		return 0, e
 	}
@@ -299,9 +311,9 @@ func Reference(tx *gorm.DB, space, attachment uint64, name string) error {
 			WorkspaceID:  space,
 			AttachmentID: attachment,
 			Path:         name,
-			Ownership:    "referenced",
-			Status:       "ready",
-			Purpose:      "input",
+			Ownership:    model.FileReferenced,
+			Status:       model.FileReady,
+			Purpose:      model.FileInput,
 			Origin:       "{}",
 			Size:         file.Size,
 			Provider:     file.StorageType,
@@ -311,7 +323,7 @@ func Reference(tx *gorm.DB, space, attachment uint64, name string) error {
 }
 
 func validPath(name string) bool {
-	return fs.ValidPath(name) && name != "." && len(name) <= 255 &&
+	return fs.ValidPath(name) && name != "." && len(name) <= maxPathBytes &&
 		!strings.ContainsAny(name, "\\:\x00")
 }
 
@@ -326,7 +338,8 @@ func (r *Runtime) Open(ctx context.Context, name string) (io.ReadCloser, int64, 
 			return e
 		}
 		q := repositories.Use(tx).AIWorkspaceFile
-		file, e = q.Where(q.WorkspaceID.Eq(s.ID), q.Path.Eq(name), q.Status.Eq("ready")).First()
+		file, e = q.Where(q.WorkspaceID.Eq(s.ID), q.Path.Eq(name), q.Status.Eq(string(model.FileReady))).
+			First()
 		return e
 	})
 	if e != nil {
@@ -340,11 +353,12 @@ func (r *Runtime) Open(ctx context.Context, name string) (io.ReadCloser, int64, 
 // reference, never a physical key, and survives a retry after an ambiguous PUT.
 func (r *Runtime) Put(
 	ctx context.Context,
-	name, purpose string,
+	name string, purpose model.AIFilePurpose,
 	b []byte,
 	origin any,
 ) (string, error) {
-	if !validPath(name) || (purpose != "asset" && purpose != "temporary" && purpose != "output") {
+	if !validPath(name) ||
+		(purpose != model.FileAsset && purpose != model.FileTemporary && purpose != model.FileOutput) {
 		return "", ErrConflict
 	}
 	f, e := reserve(r.db, storage.AgentWorkspace, name, b)
@@ -355,7 +369,7 @@ func (r *Runtime) Put(
 	if e != nil {
 		return "", e
 	}
-	if len(encoded) > 4096 {
+	if len(encoded) > maxOriginBytes {
 		return "", ErrLimit
 	}
 	f.Path = name
@@ -371,8 +385,9 @@ func (r *Runtime) Put(
 		a := q.AIWorkspaceFile
 		old, e := a.Where(a.WorkspaceID.Eq(s.ID), a.Path.Eq(name)).First()
 		if e == nil {
-			if old.Digest != f.Digest || old.Purpose != purpose || old.Ownership != "owned" ||
-				old.Status == "deleting" {
+			if old.Digest != f.Digest || old.Purpose != purpose ||
+				old.Ownership != model.FileOwned ||
+				old.Status == model.FileDeleting {
 				return ErrConflict
 			}
 			f = old
@@ -382,7 +397,7 @@ func (r *Runtime) Put(
 		if !errors.Is(e, gorm.ErrRecordNotFound) {
 			return e
 		}
-		if s.Status != "active" || s.Used+s.Reserved+f.Size > s.Quota {
+		if s.Status != model.WorkspaceActive || s.Used+s.Reserved+f.Size > s.Quota {
 			return ErrLimit
 		}
 		f.WorkspaceID = s.ID
@@ -393,7 +408,7 @@ func (r *Runtime) Put(
 		_, e = w.Where(w.ID.Eq(s.ID)).UpdateSimple(w.Reserved.Value(s.Reserved + f.Size))
 		return e
 	})
-	if e != nil || f.Status == "ready" {
+	if e != nil || f.Status == model.FileReady {
 		if e != nil {
 			return "", e
 		}
@@ -413,17 +428,17 @@ func (r *Runtime) Put(
 		if e != nil {
 			return e
 		}
-		if row.Status == "ready" {
+		if row.Status == model.FileReady {
 			return nil
 		}
-		if row.Status != "pending" || s.Status != "active" {
+		if row.Status != model.FilePending || s.Status != model.WorkspaceActive {
 			return ErrClosed
 		}
 		id, e := attach(tx, r.Task.CreatedBy, path.Base(name), f, b)
 		if e != nil {
 			return e
 		}
-		if _, e = a.Where(a.ID.Eq(f.ID)).UpdateSimple(a.AttachmentID.Value(id), a.Status.Value("ready")); e != nil {
+		if _, e = a.Where(a.ID.Eq(f.ID)).UpdateSimple(a.AttachmentID.Value(id), a.Status.Value(string(model.FileReady))); e != nil {
 			return e
 		}
 		w := q.AIWorkspace
@@ -435,6 +450,17 @@ func (r *Runtime) Put(
 	return f.Operation, e
 }
 
+func ownedAssets(tx *gorm.DB, workspaceID uint64, refs []string) repositories.IAIWorkspaceFileDo {
+	f := repositories.Use(tx).AIWorkspaceFile
+	return f.Where(
+		f.WorkspaceID.Eq(workspaceID),
+		f.Status.Eq(string(model.FileReady)),
+		f.Purpose.Eq(string(model.FileAsset)),
+		f.Ownership.Eq(string(model.FileOwned)),
+		f.Operation.In(refs...),
+	)
+}
+
 // ValidateAssets checks the distinct image references submitted with a draft.
 func ValidateAssets(tx *gorm.DB, task uint64, refs []string) error {
 	if len(refs) == 0 {
@@ -444,9 +470,7 @@ func ValidateAssets(tx *gorm.DB, task uint64, refs []string) error {
 	if e != nil {
 		return e
 	}
-	f := repositories.Use(tx).AIWorkspaceFile
-	n, e := f.Where(f.WorkspaceID.Eq(s.ID), f.Status.Eq("ready"), f.Purpose.Eq("asset"), f.Ownership.Eq("owned"), f.Operation.In(refs...)).
-		Count()
+	n, e := ownedAssets(tx, s.ID, refs).Count()
 	if e != nil {
 		return e
 	}
@@ -468,15 +492,12 @@ func Adopt(tx *gorm.DB, task uint64, refs []string) (map[string]uint64, error) {
 		return out, nil
 	}
 	q := repositories.Use(tx).AIWorkspaceFile
-	files, e := q.Clauses(lock).
-		Where(q.WorkspaceID.Eq(s.ID), q.Status.Eq("ready"), q.Purpose.Eq("asset"), q.Ownership.Eq("owned"), q.Operation.In(refs...)).
-		Order(q.ID).
-		Find()
+	files, e := ownedAssets(tx, s.ID, refs).Clauses(lock).Order(q.ID).Find()
 	if e != nil {
 		return nil, e
 	}
 	for _, f := range files {
-		if _, e = q.Where(q.ID.Eq(f.ID)).UpdateSimple(q.Ownership.Value("adopted")); e != nil {
+		if _, e = q.Where(q.ID.Eq(f.ID)).UpdateSimple(q.Ownership.Value(string(model.FileAdopted))); e != nil {
 			return nil, e
 		}
 		out[f.Operation] = f.AttachmentID

@@ -2,12 +2,8 @@
 package agent
 
 import (
-	"bytes"
-	"crypto/sha256"
 	"encoding/json"
 	"errors"
-	"fmt"
-	"image/png"
 	"io"
 	"io/fs"
 	"log/slog"
@@ -26,13 +22,25 @@ import (
 	"learnify/shared/agentapi"
 )
 
-var registry = aitask.Registry{
-	training.PaperAgentKey:   training.PaperTask(),
-	agentapi.SkillRun:        aitask.SkillTask(),
-	agentapi.SkillScript:     aitask.SkillTask(),
-	agentapi.SkillPython:     aitask.SkillTask(),
-	agentapi.DocumentConvert: training.CourseDocumentTask(),
+var registry = taskRegistry()
+
+func taskRegistry() aitask.Registry {
+	tasks := aitask.Registry{
+		training.PaperAgentKey:   training.PaperTask(),
+		agentapi.DocumentConvert: training.CourseDocumentTask(),
+	}
+	for key := range agentapi.SkillKeys() {
+		tasks[key] = aitask.SkillTask()
+	}
+	return tasks
 }
+
+const (
+	maxInputFiles   = 11
+	maxWorkerReport = 16 << 10
+	maxFinishBody   = 32 << 10
+	maxUsageBody    = 4 << 10
+)
 
 func Routes(router *gin.Engine) {
 	group := router.Group(agentapi.Prefix, middleware.AuthenticateAgent)
@@ -51,10 +59,10 @@ func Routes(router *gin.Engine) {
 		"/renew",
 		withTask(func(c *gin.Context, r *aitask.Runtime) (any, error) { return nil, r.Renew() }),
 	)
-	tasks.POST("/commit", command[agentapi.Commit](agentapi.MaxCommit))
-	tasks.POST("/finish", command[agentapi.Finish](32<<10))
-	tasks.POST("/usage/reserve", command[agentapi.Reserve](4096))
-	tasks.POST("/usage/report", command[agentapi.Usage](4096))
+	tasks.POST("/commit", command(agentapi.MaxCommit, (*aitask.Runtime).Commit))
+	tasks.POST("/finish", command(maxFinishBody, (*aitask.Runtime).Finish))
+	tasks.POST("/usage/reserve", command(maxUsageBody, (*aitask.Runtime).Reserve))
+	tasks.POST("/usage/report", command(maxUsageBody, (*aitask.Runtime).ReportUsage))
 	tasks.GET(
 		"/checkpoint",
 		withTask(func(c *gin.Context, r *aitask.Runtime) (any, error) { return r.Checkpoint() }),
@@ -75,7 +83,7 @@ func report(register bool) gin.HandlerFunc {
 			return
 		}
 		var w agentapi.Worker
-		if !decode(c, 16<<10, &w) {
+		if !decode(c, maxWorkerReport, &w) {
 			return
 		}
 		respond(c, nil, registry.Report(database(c), w, register))
@@ -102,13 +110,16 @@ func withTask(fn func(*gin.Context, *aitask.Runtime) (any, error)) gin.HandlerFu
 	}
 }
 
-func command[T any](limit int64) gin.HandlerFunc {
+func command[T any](
+	limit int64,
+	execute func(*aitask.Runtime, string, T) (agentapi.Receipt, error),
+) gin.HandlerFunc {
 	return withTask(func(c *gin.Context, r *aitask.Runtime) (any, error) {
 		var cmd T
 		if !decode(c, limit, &cmd) {
 			return nil, nil
 		}
-		return r.Apply(c.GetHeader(agentapi.OperationHeader), cmd)
+		return execute(r, c.GetHeader(agentapi.OperationHeader), cmd)
 	})
 }
 
@@ -124,7 +135,7 @@ func decode(c *gin.Context, limit int64, v any) bool {
 
 func input(c *gin.Context, r *aitask.Runtime) (any, error) {
 	key := c.Param("key")
-	if n, e := strconv.Atoi(key); e != nil || n < 1 || n > 11 {
+	if n, e := strconv.Atoi(key); e != nil || n < 1 || n > maxInputFiles {
 		return nil, aitask.ErrConflict
 	}
 	src, size, e := r.Open(c.Request.Context(), "inputs/"+key)
@@ -137,41 +148,6 @@ func input(c *gin.Context, r *aitask.Runtime) (any, error) {
 	c.Header("Cache-Control", "no-store")
 	_, e = io.Copy(c.Writer, src)
 	return nil, e
-}
-
-func asset(c *gin.Context, r *aitask.Runtime) (any, error) {
-	key := c.Param("key")
-	if (agentapi.Key{Kind: r.Task.Kind, Version: r.Task.Version}).IsDocumentSkill() &&
-		key == "image.png" {
-		data, err := io.ReadAll(http.MaxBytesReader(c.Writer, c.Request.Body, agentapi.MaxAsset))
-		if err != nil {
-			return nil, aitask.ErrLimit
-		}
-		cfg, err := png.DecodeConfig(bytes.NewReader(data))
-		if err != nil || cfg.Width > 2048 || cfg.Height > 2048 {
-			return nil, aitask.ErrConflict
-		}
-		if _, err = png.Decode(bytes.NewReader(data)); err != nil {
-			return nil, aitask.ErrConflict
-		}
-		path := fmt.Sprintf("assets/%x.png", sha256.Sum256(data))
-		ref, err := r.Put(c.Request.Context(), path, "asset", data, nil)
-		return agentapi.Receipt{Asset: ref}, err
-	}
-	if r.Task.Kind != agentapi.DocumentConvert.Kind || key != "preview.pdf" {
-		return nil, aitask.ErrConflict
-	}
-	data, err := io.ReadAll(http.MaxBytesReader(c.Writer, c.Request.Body, agentapi.MaxPreview))
-	if err != nil {
-		return nil, aitask.ErrLimit
-	}
-	if !bytes.HasPrefix(data, []byte("%PDF-")) || !bytes.Contains(data, []byte("%%EOF")) {
-		return nil, aitask.ErrConflict
-	}
-	ref, err := r.Put(
-		c.Request.Context(), training.CoursePreviewPath(r.Task.Attempt), "asset", data, nil,
-	)
-	return agentapi.Receipt{Asset: ref}, err
 }
 
 func respond(c *gin.Context, data any, err error) {

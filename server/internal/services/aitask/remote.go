@@ -3,7 +3,6 @@ package aitask
 import (
 	"encoding/json"
 	"errors"
-	"slices"
 	"time"
 
 	"github.com/google/uuid"
@@ -14,6 +13,11 @@ import (
 	"learnify/server/internal/repositories"
 	"learnify/server/internal/tenant"
 	"learnify/shared/agentapi"
+)
+
+const (
+	maxWorkerName    = 200
+	maxWorkerVersion = 128
 )
 
 func (reg Registry) worker(id string, keys []Key, caps []string) Worker {
@@ -27,15 +31,13 @@ func (reg Registry) worker(id string, keys []Key, caps []string) Worker {
 }
 
 func (reg Registry) Report(db *gorm.DB, info agentapi.Worker, register bool) error {
-	if uuid.Validate(info.ID) != nil || len(info.Name) > 200 || len(info.Version) > 128 ||
+	if uuid.Validate(info.ID) != nil || len(info.Name) > maxWorkerName ||
+		len(info.Version) > maxWorkerVersion ||
 		info.Capacity < 1 ||
-		info.Capacity > 1024 ||
+		info.Capacity > agentapi.MaxWorkerCapacity ||
 		info.RunningCount < 0 ||
 		info.RunningCount > info.Capacity ||
-		!slices.Contains(
-			[]string{"starting", "ready", "degraded", "draining", "stopped"},
-			info.Status,
-		) {
+		!info.Status.Valid() {
 		return ErrConflict
 	}
 	w := reg.worker(info.ID, info.Agents, info.Capabilities)
@@ -57,7 +59,7 @@ func (reg Registry) Report(db *gorm.DB, info agentapi.Worker, register bool) err
 	a := repositories.Use(db).AIWorker
 	result, e := a.Where(a.ID.Eq(info.ID)).
 		UpdateSimple(
-			a.Status.Value(info.Status),
+			a.Status.Value(string(info.Status)),
 			a.Capabilities.Value(JSONList(info.Capabilities)),
 			a.HeartbeatAt.Value(time.Now()),
 			a.RunningCount.Value(info.RunningCount),
@@ -81,8 +83,7 @@ func (reg Registry) Claim(db *gorm.DB, workerID, claimID string) (*agentapi.Task
 	err := db.Transaction(func(tx *gorm.DB) error {
 		q := repositories.Use(tx)
 		a := q.AIWorker
-		row, e := a.Clauses(lock).
-			Where(a.ID.Eq(workerID), a.Status.In("ready", "degraded"), a.HeartbeatAt.Gt(time.Now().Add(-4*HeartbeatInterval))).
+		row, e := availableWorkers(tx).Clauses(lock).Where(a.ID.Eq(workerID)).
 			First()
 		if errors.Is(e, gorm.ErrRecordNotFound) {
 			return ErrLease
@@ -90,35 +91,11 @@ func (reg Registry) Claim(db *gorm.DB, workerID, claimID string) (*agentapi.Task
 		if e != nil {
 			return e
 		}
-		runs := q.AITaskRun
-		run, e := runs.Where(runs.ClaimID.Eq(claimID)).First()
-		if errors.Is(e, gorm.ErrRecordNotFound) {
-			tasks := q.AITask
-			count, e := runs.Where(runs.WorkerID.Eq(workerID), runs.Status.Eq("running")).
-				Join(tasks, tasks.ID.EqCol(runs.TaskID)).
-				Where(tasks.NextRunAt.Gt(time.Now())).
-				Count()
-			if e != nil || count >= int64(row.Capacity) {
-				return e
-			}
-			var keys []Key
-			var caps []string
-			if json.Unmarshal([]byte(row.Agents), &keys) != nil ||
-				json.Unmarshal([]byte(row.Capabilities), &caps) != nil {
-				return ErrConflict
-			}
-			rt, e := reg.worker(workerID, keys, caps).claim(tx.Statement.Context, tx, claimID)
-			if e != nil || rt == nil {
-				return e
-			}
-			run, e = runs.Where(runs.ClaimID.Eq(claimID)).First()
-			if e != nil {
-				return e
-			}
-		} else if e != nil {
+		run, e := reg.claimRun(tx, row, claimID)
+		if e != nil || run == nil {
 			return e
 		}
-		if run.WorkerID != workerID || run.Status != "running" {
+		if run.WorkerID != workerID || run.Status != model.AIRunning {
 			return ErrLease
 		}
 		scoped := tenant.DB(tx, tenant.WithOrganization(tx.Statement.Context, run.OrganizationID))
@@ -130,12 +107,12 @@ func (reg Registry) Claim(db *gorm.DB, workerID, claimID string) (*agentapi.Task
 		if !active(t, run.Attempt) {
 			return ErrLease
 		}
-		key := Key{Kind: t.Kind, Version: t.Version}
+		key := t.TaskKey()
 		def, ok := reg[key]
 		if !ok {
 			return ErrConflict
 		}
-		if def.Authorize != nil && def.Authorize(scoped, t) != nil {
+		if def.authorize(scoped, t) != nil {
 			return ErrForbidden
 		}
 		input := json.RawMessage(t.Input)
@@ -163,6 +140,39 @@ func (reg Registry) Claim(db *gorm.DB, workerID, claimID string) (*agentapi.Task
 	return reply, err
 }
 
+// Replays return the original run before checking capacity, even when the last
+// free slot was consumed by the first request.
+func (reg Registry) claimRun(
+	tx *gorm.DB,
+	row *model.AIWorker,
+	claimID string,
+) (*model.AITaskRun, error) {
+	q := repositories.Use(tx)
+	runs, tasks := q.AITaskRun, q.AITask
+	find := func() (*model.AITaskRun, error) { return runs.Where(runs.ClaimID.Eq(claimID)).First() }
+	run, err := find()
+	if !errors.Is(err, gorm.ErrRecordNotFound) {
+		return run, err
+	}
+	count, err := runs.Where(runs.WorkerID.Eq(row.ID), runs.Status.Eq(string(model.AIRunning))).
+		Join(tasks, tasks.ID.EqCol(runs.TaskID)).
+		Where(tasks.NextRunAt.Gt(time.Now())).Count()
+	if err != nil || count >= int64(row.Capacity) {
+		return nil, err
+	}
+	var keys []Key
+	var caps []string
+	if json.Unmarshal([]byte(row.Agents), &keys) != nil ||
+		json.Unmarshal([]byte(row.Capabilities), &caps) != nil {
+		return nil, ErrConflict
+	}
+	rt, err := reg.worker(row.ID, keys, caps).claim(tx.Statement.Context, tx, claimID)
+	if err != nil || rt == nil {
+		return nil, err
+	}
+	return find()
+}
+
 func minDeadline(a, b time.Time) time.Time {
 	if a.Before(b) {
 		return a
@@ -172,7 +182,7 @@ func minDeadline(a, b time.Time) time.Time {
 
 func active(t *model.AITask, attempt int) bool {
 	now := time.Now()
-	return t.Status == "running" && t.Attempt == attempt && t.NextRunAt.After(now) &&
+	return t.Status == model.AIRunning && t.Attempt == attempt && t.NextRunAt.After(now) &&
 		t.Deadline.After(now)
 }
 
@@ -199,7 +209,7 @@ func (reg Registry) Resolve(db *gorm.DB, id uint64, worker, token string) (*Runt
 	if e != nil {
 		return nil, e
 	}
-	d, ok := reg[Key{Kind: t.Kind, Version: t.Version}]
+	d, ok := reg[t.TaskKey()]
 	if !ok {
 		return nil, ErrConflict
 	}
@@ -216,7 +226,7 @@ func (r *Runtime) Renew() error {
 
 func (r *Runtime) Checkpoint() (agentapi.Checkpoint, error) {
 	var cp agentapi.Checkpoint
-	rev, e := r.Load("agent", "checkpoint", &cp.State)
+	rev, e := r.Load(checkpointNamespace, checkpointKey, &cp.State)
 	cp.Revision = rev
 	return cp, e
 }

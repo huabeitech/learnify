@@ -136,7 +136,7 @@ func TestPaperWorkerRoundTrip(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		if aitask.CanHandle(workers, aitask.JSONList(paperimport.Requirements(files))) {
+		if workers.Supports(paperimport.Requirements(files)...) {
 			break
 		}
 		if ctx.Err() != nil {

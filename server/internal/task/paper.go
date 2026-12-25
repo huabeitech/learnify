@@ -22,8 +22,13 @@ func CleanupPapers(ctx context.Context, db *gorm.DB) error {
 	ctx = logging.PrivateSQL(ctx)
 	queries := repositories.Use(db.WithContext(ctx))
 	q, w := queries.PaperImport, queries.AIWorkspace
-	rows, err := q.Where(q.ExpiresAt.Lte(time.Now()), q.CleanedAt.IsNull(),
-		gen.Exists(w.Where(w.TaskID.EqCol(q.AITaskID), w.Status.Eq("deleted")))).
+	rows, err := q.Where(
+		q.ExpiresAt.Lte(time.Now()),
+		q.CleanedAt.IsNull(),
+		gen.Exists(
+			w.Where(w.TaskID.EqCol(q.AITaskID), w.Status.Eq(string(model.WorkspaceDeleted))),
+		),
+	).
 		Select(q.ID, q.OrganizationID).Order(q.ExpiresAt, q.ID).Limit(100).Find()
 	if err != nil {
 		return err

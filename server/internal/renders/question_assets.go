@@ -5,6 +5,7 @@ import (
 	"encoding/base64"
 	"errors"
 	"io"
+	"learnify/server/internal/model"
 	"net/http"
 	"time"
 
@@ -85,13 +86,18 @@ func ImportImages(db *gorm.DB, owner string, id uint64, refs []string) (map[stri
 		return nil, nil
 	}
 	w := q.AIWorkspace
-	space, e := w.Where(w.TaskID.Eq(row.AITaskID), w.Status.Eq("retained"), w.ExpiresAt.Gt(time.Now())).
+	space, e := w.Where(w.TaskID.Eq(row.AITaskID), w.Status.Eq(string(model.WorkspaceRetained)), w.ExpiresAt.Gt(time.Now())).
 		First()
 	if e != nil {
 		return nil, e
 	}
 	f := q.AIWorkspaceFile
-	files, e := f.Where(f.WorkspaceID.Eq(space.ID), f.Status.Eq("ready"), f.Purpose.Eq("asset"), f.Operation.In(refs...)).
+	files, e := f.Where(
+		f.WorkspaceID.Eq(space.ID),
+		f.Status.Eq(string(model.FileReady)),
+		f.Purpose.Eq(string(model.FileAsset)),
+		f.Operation.In(refs...),
+	).
 		Find()
 	if e != nil {
 		return nil, e

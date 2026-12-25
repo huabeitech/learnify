@@ -3,6 +3,8 @@ package agentapi
 import (
 	"encoding/json"
 	"errors"
+	"iter"
+	"maps"
 	"regexp"
 )
 
@@ -31,8 +33,45 @@ func (in SkillInput) Validate() error {
 	return ValidateSkillJSON(in.Payload)
 }
 
+// ScriptAccess defines the maximum authority of a versioned task, regardless of the
+// tools installed on a particular Worker. Unknown keys have no script authority.
+type ScriptAccess uint8
+
+const (
+	NoScripts ScriptAccess = iota
+	PackagedScripts
+	DynamicPython
+)
+
+const (
+	ToolRunScript     = "run_script"
+	ToolExecutePython = "execute_python"
+	ToolCropImage     = "crop_image"
+)
+
+var skillAccess = map[Key]ScriptAccess{
+	SkillRun:    NoScripts,
+	SkillScript: PackagedScripts,
+	SkillPython: DynamicPython,
+}
+
+func SkillKeys() iter.Seq[Key] { return maps.Keys(skillAccess) }
+
 func (k Key) IsSkill() bool {
-	return k == SkillRun || k == SkillScript || k == SkillPython
+	_, ok := skillAccess[k]
+	return ok
+}
+
+func (k Key) ScriptAccess() ScriptAccess { return skillAccess[k] }
+
+func (a ScriptAccess) Allows(tool string) bool {
+	switch tool {
+	case ToolRunScript:
+		return a == PackagedScripts || a == DynamicPython
+	case ToolExecutePython:
+		return a == DynamicPython
+	}
+	return false
 }
 
 // The same name may be installed with different privileges on another Worker.

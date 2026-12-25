@@ -13,6 +13,16 @@ import (
 	"learnify/server/internal/tenant"
 )
 
+const (
+	cleanupBatch       = 50
+	redactionBatch     = 100
+	workerRetention    = 7 * 24 * time.Hour
+	unclaimedUploadTTL = time.Hour
+	disposeTimeout     = 30 * time.Second
+	cleanupRetryBase   = 5 * time.Minute
+	maxBackoffShift    = 5
+)
+
 var released = make(chan struct{}, 1)
 
 // NotifyRelease wakes the local sweeper after the outer transaction commits.
@@ -26,6 +36,25 @@ func NotifyRelease() {
 
 func Releases() <-chan struct{} { return released }
 
+// Use the same eligibility predicates to find candidates and to recheck
+// them under the task lock before changing ownership.
+func dueWorkspaces(q *repositories.Query) repositories.IAIWorkspaceDo {
+	w := q.AIWorkspace
+	return w.Where(
+		w.Status.In(string(model.WorkspaceRetained), string(model.WorkspaceCleaning)),
+		w.CleanupAt.Lte(time.Now()),
+	)
+}
+
+func abandonedTasks(q *repositories.Query, now time.Time) repositories.IAITaskDo {
+	a := q.AITask
+	return a.Where(
+		a.Status.In(string(model.AIQueued), string(model.AIRunning)),
+		a.Deadline.Lte(now),
+		a.NextRunAt.Lte(now),
+	)
+}
+
 // Cleanup can run on multiple replicas. A short claim closes the workspace;
 // no database lock is held while contacting a storage provider.
 func Cleanup(ctx context.Context, db *gorm.DB) error {
@@ -37,16 +66,14 @@ func Cleanup(ctx context.Context, db *gorm.DB) error {
 	if err := expireAbandoned(db, now); err != nil {
 		return err
 	}
-	w := q.AIWorkspace
-	spaces, err := w.Where(w.Status.In("retained", "cleaning"), w.CleanupAt.Lte(time.Now())).
-		Order(w.CleanupAt).
-		Limit(50).
+	spaces, err := dueWorkspaces(q).Order(q.AIWorkspace.CleanupAt).
+		Limit(cleanupBatch).
 		Find()
 	if err != nil {
 		return err
 	}
 	workers := q.AIWorker
-	_, err = workers.Where(workers.HeartbeatAt.Lt(now.Add(-7 * 24 * time.Hour))).Delete()
+	_, err = workers.Where(workers.HeartbeatAt.Lt(now.Add(-workerRetention))).Delete()
 	if err != nil {
 		return err
 	}
@@ -59,9 +86,9 @@ func Cleanup(ctx context.Context, db *gorm.DB) error {
 	}
 	f := q.AIWorkspaceFile
 	// Unclaimed business uploads outlive the longest possible request/PUT.
-	stale, e := f.Where(f.WorkspaceID.Eq(0), f.UpdatedAt.Lt(now.Add(-time.Hour))).
+	stale, e := f.Where(f.WorkspaceID.Eq(0), f.UpdatedAt.Lt(now.Add(-unclaimedUploadTTL))).
 		Order(f.ID).
-		Limit(100).
+		Limit(redactionBatch).
 		Find()
 	if e != nil {
 		return e
@@ -69,8 +96,8 @@ func Cleanup(ctx context.Context, db *gorm.DB) error {
 	for _, item := range stale {
 		scoped := tenant.DB(db, tenant.WithOrganization(db.Statement.Context, item.OrganizationID))
 		a := repositories.Use(scoped).AIWorkspaceFile
-		info, e := a.Where(a.ID.Eq(item.ID), a.WorkspaceID.Eq(0), a.UpdatedAt.Lt(now.Add(-time.Hour))).
-			UpdateSimple(a.Status.Value("deleting"))
+		info, e := a.Where(a.ID.Eq(item.ID), a.WorkspaceID.Eq(0), a.UpdatedAt.Lt(now.Add(-unclaimedUploadTTL))).
+			UpdateSimple(a.Status.Value(string(model.FileDeleting)))
 		if e == nil && info.RowsAffected > 0 {
 			e = dispose(ctx, scoped, item)
 		}
@@ -80,8 +107,14 @@ func Cleanup(ctx context.Context, db *gorm.DB) error {
 	}
 	// Stateless tasks also have a finite event and input retention window.
 	a := q.AITask
-	rows, e := a.Where(a.Status.In("failed", "succeeded", "waiting", "cancelled"), a.Deadline.Lte(now), a.Input.Neq("null")).
-		Limit(100).
+	rows, e := a.Where(
+		a.Status.In(
+			string(model.AIFailed), string(model.AISucceeded),
+			string(model.AIWaiting), string(model.AICancelled),
+		),
+		a.Deadline.Lte(now), a.Input.Neq("null"),
+	).
+		Limit(redactionBatch).
 		Find()
 	if e != nil {
 		return e
@@ -121,8 +154,8 @@ func redact(tx *gorm.DB, task uint64) error {
 }
 
 func dispose(ctx context.Context, db *gorm.DB, f *model.AIWorkspaceFile) error {
-	if f.Ownership == "owned" {
-		timeout, cancel := context.WithTimeout(ctx, 30*time.Second)
+	if f.Ownership == model.FileOwned {
+		timeout, cancel := context.WithTimeout(ctx, disposeTimeout)
 		defer cancel()
 		if e := location(f).Delete(timeout); e != nil {
 			return e
@@ -131,7 +164,7 @@ func dispose(ctx context.Context, db *gorm.DB, f *model.AIWorkspaceFile) error {
 	return db.Transaction(func(tx *gorm.DB) error {
 		q := repositories.Use(tx)
 		a := q.Attachment
-		if f.Ownership == "owned" && f.AttachmentID != 0 {
+		if f.Ownership == model.FileOwned && f.AttachmentID != 0 {
 			if _, e := a.Where(a.ID.Eq(f.AttachmentID), a.ObjectKey.Eq(f.ObjectKey), a.StorageType.Eq(f.Provider)).Delete(); e != nil {
 				return e
 			}
@@ -154,12 +187,16 @@ func cleanSpace(ctx context.Context, db *gorm.DB, s *model.AIWorkspace) error {
 		if e != nil {
 			return e
 		}
-		if t.Status == "running" || t.Status == "queued" {
+		if t.Status.Active() {
 			return nil
 		}
 		w := q.AIWorkspace
-		info, e := w.Where(w.ID.Eq(s.ID), w.Status.In("retained", "cleaning"), w.CleanupAt.Lte(time.Now())).
-			UpdateSimple(w.Status.Value("cleaning"), w.CleanupAt.Value(time.Now().Add(5*time.Minute*time.Duration(1<<min(s.Failures, 5)))), w.Failures.Value(s.Failures+1))
+		delay := cleanupRetryBase << min(s.Failures, maxBackoffShift)
+		info, e := dueWorkspaces(q).Where(w.ID.Eq(s.ID)).UpdateSimple(
+			w.Status.Value(string(model.WorkspaceCleaning)),
+			w.CleanupAt.Value(time.Now().Add(delay)),
+			w.Failures.Value(s.Failures+1),
+		)
 		claimed = info.RowsAffected > 0
 		return e
 	})
@@ -175,20 +212,20 @@ func cleanSpace(ctx context.Context, db *gorm.DB, s *model.AIWorkspace) error {
 	pending := false
 	for _, item := range files {
 		// Keep the physical receipt through the upload fence and a second sweep.
-		if item.Status == "pending" {
+		if item.Status == model.FilePending {
 			if time.Since(item.UpdatedAt) > uploadTimeout {
 				if e = location(item).Delete(ctx); e != nil {
 					failures = append(failures, e)
 					continue
 				}
-				if _, e = f.Where(f.ID.Eq(item.ID)).UpdateSimple(f.Status.Value("deleting")); e != nil {
+				if _, e = f.Where(f.ID.Eq(item.ID)).UpdateSimple(f.Status.Value(string(model.FileDeleting))); e != nil {
 					return e
 				}
 			}
 			pending = true
 			continue
 		}
-		if item.Status == "deleting" && time.Since(item.UpdatedAt) < uploadTimeout {
+		if item.Status == model.FileDeleting && time.Since(item.UpdatedAt) < uploadTimeout {
 			pending = true
 			continue
 		}
@@ -209,35 +246,30 @@ func cleanSpace(ctx context.Context, db *gorm.DB, s *model.AIWorkspace) error {
 		if _, e := state.Where(state.WorkspaceID.Eq(s.ID)).Delete(); e != nil {
 			return e
 		}
-		_, e := w.Where(w.ID.Eq(s.ID), w.Status.Eq("cleaning")).
-			UpdateSimple(w.Status.Value("deleted"), w.Reserved.Value(0), w.Used.Value(0), w.Failures.Value(0))
+		_, e := w.Where(w.ID.Eq(s.ID), w.Status.Eq(string(model.WorkspaceCleaning))).
+			UpdateSimple(w.Status.Value(string(model.WorkspaceDeleted)), w.Reserved.Value(0), w.Used.Value(0), w.Failures.Value(0))
 		return e
 	})
 }
 
 func expireAbandoned(db *gorm.DB, now time.Time) error {
-	a := repositories.Use(db).AITask
-	tasks, err := a.Where(a.Status.In("queued", "running"), a.Deadline.Lte(now), a.NextRunAt.Lte(now)).
-		Limit(50).
-		Find()
+	tasks, err := abandonedTasks(repositories.Use(db), now).Limit(cleanupBatch).Find()
 	if err != nil {
 		return err
 	}
 	for _, row := range tasks {
 		scoped := tenant.DB(db, tenant.WithOrganization(db.Statement.Context, row.OrganizationID))
 		err = scoped.Transaction(func(tx *gorm.DB) error {
-			q := repositories.Use(tx).AITask
-			t, e := q.Clauses(skipLocked).
-				Where(q.ID.Eq(row.ID), q.Status.In("queued", "running"), q.Deadline.Lte(now), q.NextRunAt.Lte(now)).
-				First()
+			q := repositories.Use(tx)
+			t, e := abandonedTasks(q, now).Clauses(skipLocked).Where(q.AITask.ID.Eq(row.ID)).First()
 			if errors.Is(e, gorm.ErrRecordNotFound) {
 				return nil
 			}
 			if e != nil {
 				return e
 			}
-			t.Status = "cancelled"
-			t.ErrorCode = "expired"
+			t.Status = model.AICancelled
+			t.ErrorCode = model.AIExpired
 			return transition(tx, Definition{}, t, Outcome{})
 		})
 		if err != nil {

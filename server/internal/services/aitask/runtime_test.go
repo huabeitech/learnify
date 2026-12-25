@@ -110,10 +110,10 @@ func TestSummaryAgent(t *testing.T) {
 		}
 		op := uuid.NewString()
 		for range 2 {
-			_, e = r.Apply(op, agentapi.Reserve{Tool: "summarize"})
+			_, e = r.Reserve(op, agentapi.Reserve{Tool: "summarize"})
 			must(t, e)
 		}
-		_, e = r.Apply(uuid.NewString(), agentapi.Finish{Status: "succeeded"})
+		_, e = r.Finish(uuid.NewString(), agentapi.Finish{Status: "succeeded"})
 		must(t, e)
 		events, err := registry.Events(scope, a.ID, a.CreatedBy, 0)
 		must(t, err)
@@ -383,7 +383,7 @@ func TestRevokedPermissionStopsWrites(t *testing.T) {
 	if !errors.Is(e, ErrForbidden) {
 		t.Fatal("revoked writer", e)
 	}
-	_, e = r.Apply(uuid.NewString(), agentapi.Finish{Status: "succeeded"})
+	_, e = r.Finish(uuid.NewString(), agentapi.Finish{Status: "succeeded"})
 	if !errors.Is(e, ErrForbidden) {
 		t.Fatal("unauthorized completion", e)
 	}
@@ -411,7 +411,7 @@ func TestWorkerInterruptionAndExpiry(t *testing.T) {
 	if r == nil {
 		t.Fatal("missing lease")
 	}
-	_, e = r.Apply(uuid.NewString(), agentapi.Finish{Status: "release"})
+	_, e = r.Finish(uuid.NewString(), agentapi.Finish{Status: "release"})
 	must(t, e)
 	q := repositories.Use(scope)
 	attempt, e := q.AITaskRun.First()
@@ -437,5 +437,50 @@ func TestWorkerInterruptionAndExpiry(t *testing.T) {
 	must(t, e)
 	if space.Status != "deleted" {
 		t.Fatal("abandoned workspace", space.Status)
+	}
+}
+
+func TestClaimMatchesVersionPairsAndCapabilities(t *testing.T) {
+	db, scope := setup(t)
+	create := func(kind string, version int, capability string) uint64 {
+		task := model.AITask{
+			Kind: kind, Version: version, RequestKey: uuid.NewString(), CreatedBy: uuid.NewString(),
+			RequestHash: "test", RequiredCapabilities: JSONList([]string{capability}),
+		}
+		must(t, Create(scope, &task, 0))
+		return task.ID
+	}
+	create("summary", 2, "text")
+	create("extract", 1, "text")
+	create("summary", 1, "pdf")
+	create("extract", 2, "pdf")
+	want := create("extract", 2, "text")
+	w := Worker{ID: uuid.NewString(), Capabilities: []string{"text"},
+		Registry: Registry{{Kind: "summary", Version: 1}: {}, {Kind: "extract", Version: 2}: {}},
+	}
+	rt, err := w.claim(t.Context(), db, uuid.NewString())
+	must(t, err)
+	if rt == nil || rt.Task.ID != want {
+		t.Fatal("selected an unsupported task")
+	}
+	rt, err = w.claim(t.Context(), db, uuid.NewString())
+	must(t, err)
+	if rt != nil {
+		t.Fatalf("unexpected second task: %d", rt.Task.ID)
+	}
+}
+
+func TestWorkerCapabilitiesAreNotPooled(t *testing.T) {
+	workers := Workers{{agentapi.CapabilityPDF: true}, {agentapi.CapabilityDOCX: true}}
+	if !workers.Supports() || !workers.Supports(agentapi.CapabilityDOCX) ||
+		Workers(nil).Supports() {
+		t.Fatal("unexpected worker availability")
+	}
+	if workers.Supports(agentapi.CapabilityPDF, agentapi.CapabilityDOCX) {
+		t.Fatal("capabilities from separate workers combined")
+	}
+	workers[1][agentapi.CapabilityPDF] = true
+	if !workers.Supports(agentapi.CapabilityPDF, agentapi.CapabilityDOCX) {
+		t.Fatal("worker with all capabilities did not match")
 	}
 }

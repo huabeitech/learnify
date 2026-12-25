@@ -21,25 +21,28 @@ func SkillTask() Definition {
 			}
 			return json.Marshal(in)
 		},
-		SingleResult: func(tx *gorm.DB, task *model.AITask, payload json.RawMessage) error {
-			if agentapi.ValidateSkillJSON(payload) != nil {
-				return ErrConflict
-			}
-			if task.Kind != agentapi.SkillRun.Kind {
-				// An earlier attempt's reservation cannot authorize this run.
-				e := repositories.Use(tx).AITaskEvent
-				n, err := e.Where(e.TaskID.Eq(task.ID), e.Attempt.Eq(task.Attempt), e.Kind.Eq("tool"), e.Name.In("run_script", "execute_python")).
-					Count()
-				if err != nil {
-					return err
-				}
-				if n == 0 {
-					return ErrConflict
-				}
-			}
-			return nil
-		},
+		SingleResult: validateSkillResult,
 	}
+}
+
+func validateSkillResult(tx *gorm.DB, task *model.AITask, payload json.RawMessage) error {
+	key := task.TaskKey()
+	if !key.IsSkill() || agentapi.ValidateSkillJSON(payload) != nil {
+		return ErrConflict
+	}
+	if key.ScriptAccess() == agentapi.NoScripts {
+		return nil
+	}
+	// An earlier attempt's reservation cannot authorize this run.
+	e := repositories.Use(tx).AITaskEvent
+	n, err := scriptReservations(tx, task.ID).Where(e.Attempt.Eq(task.Attempt)).Count()
+	if err != nil {
+		return err
+	}
+	if n == 0 {
+		return ErrConflict
+	}
+	return nil
 }
 
 // CreateSkill queues a Server-authorized Skill invocation inside the caller's

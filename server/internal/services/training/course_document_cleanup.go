@@ -69,9 +69,9 @@ func CleanupCourseDocuments(ctx context.Context, db *gorm.DB) error {
 				stage := &model.AIWorkspaceFile{
 					Path:      uuid.NewString(),
 					Operation: uuid.NewString(),
-					Purpose:   "input",
-					Ownership: "owned",
-					Status:    "pending",
+					Purpose:   model.FileInput,
+					Ownership: model.FileOwned,
+					Status:    model.FilePending,
 					Provider:  object.StorageType,
 					ObjectKey: object.ObjectKey,
 					Size:      object.Size,

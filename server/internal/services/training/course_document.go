@@ -149,7 +149,7 @@ func (s *Service) queueDocument(id uint64) error {
 		BusinessType:         courseDocumentBusiness,
 		RequestKey:           uuid.NewString(),
 		RequestHash:          input,
-		RequiredCapabilities: `["docx"]`,
+		RequiredCapabilities: aitask.JSONList([]string{agentapi.CapabilityDOCX}),
 		Deadline:             time.Now().Add(30 * time.Minute),
 	}
 	if e := aitask.Create(s.DB, &task, 2*agentapi.MaxPreview); e != nil {
@@ -202,9 +202,9 @@ func (s *Service) documentState(source *model.Attachment) (dto.CourseDocument, u
 		return out, 0, e
 	}
 	switch {
-	case t.Status == "succeeded" && result.PreviewID != 0:
+	case t.Status == model.AISucceeded && result.PreviewID != 0:
 		return out, result.PreviewID, nil
-	case (t.Status == "queued" || t.Status == "running") && t.Deadline.After(time.Now()):
+	case t.Status.Active() && t.Deadline.After(time.Now()):
 		out.Status = "processing"
 	default:
 		out.Status = "failed"
@@ -230,7 +230,7 @@ func (s *Service) CourseDocument(id uint64, retry bool) (dto.CourseDocument, err
 		if !retry {
 			if out.Status == "processing" && time.Since(source.CreatedAt) > 5*time.Second {
 				workers, err := aitask.Available(tx.DB, agentapi.DocumentConvert)
-				if err == nil && !aitask.CanHandle(workers, `["docx"]`) {
+				if err == nil && !workers.Supports(agentapi.CapabilityDOCX) {
 					out.Hint = "正在等待文档转换服务上线，可先保存草稿。"
 				}
 			}
@@ -274,7 +274,7 @@ func CourseDocumentTask() aitask.Definition {
 }
 
 func projectDocument(tx *gorm.DB, t *model.AITask, o aitask.Outcome) (time.Time, error) {
-	if t.Status == "running" || t.Status == "queued" {
+	if t.Status.Active() {
 		return time.Time{}, nil
 	}
 	id, e := strconv.ParseUint(t.BusinessID, 10, 64)
@@ -294,7 +294,7 @@ func projectDocument(tx *gorm.DB, t *model.AITask, o aitask.Outcome) (time.Time,
 	}
 	result := conversionResult{Error: o.Message}
 	status := "failed"
-	if t.Status == "succeeded" {
+	if t.Status == model.AISucceeded {
 		space, e := aitask.Space(tx, t.ID)
 		if e != nil {
 			return time.Time{}, e

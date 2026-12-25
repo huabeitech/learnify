@@ -46,7 +46,17 @@ func (s *Service) discardCoursewareSources(id uint64) error {
 		if e != nil {
 			return e
 		}
-		if e = s.Q.AIWorkspaceFile.Create(&model.AIWorkspaceFile{Path: fmt.Sprintf("discard/courseware/%d", asset.ID), Ownership: "owned", Status: "deleting", Purpose: "input", Origin: "{}", AttachmentID: file.ID, Provider: file.StorageType, ObjectKey: file.ObjectKey}); e != nil {
+		discard := model.AIWorkspaceFile{
+			Path:         fmt.Sprintf("discard/courseware/%d", asset.ID),
+			Ownership:    model.FileOwned,
+			Status:       model.FileDeleting,
+			Purpose:      model.FileInput,
+			Origin:       "{}",
+			AttachmentID: file.ID,
+			Provider:     file.StorageType,
+			ObjectKey:    file.ObjectKey,
+		}
+		if e = s.Q.AIWorkspaceFile.Create(&discard); e != nil {
 			return e
 		}
 	}

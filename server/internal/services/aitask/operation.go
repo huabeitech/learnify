@@ -15,34 +15,76 @@ import (
 	"learnify/shared/agentapi"
 )
 
-// Apply commits the side effect and its small receipt together. Check the
-// receipt before the status so a finished run can acknowledge a lost reply.
-func (r *Runtime) Apply(id string, command any) (agentapi.Receipt, error) {
+const (
+	checkpointNamespace = "agent"
+	checkpointKey       = "checkpoint"
+	maxFinishMessage    = 4096
+)
+
+type operation func(*gorm.DB, *model.AITask, *agentapi.Receipt) error
+
+func (r *Runtime) Commit(id string, c agentapi.Commit) (agentapi.Receipt, error) {
+	return r.apply(
+		id,
+		model.AICommit,
+		c,
+		func(tx *gorm.DB, t *model.AITask, receipt *agentapi.Receipt) error {
+			revision, err := r.commit(tx, t, c)
+			receipt.Revision = revision
+			return err
+		},
+	)
+}
+
+func (r *Runtime) Finish(id string, c agentapi.Finish) (agentapi.Receipt, error) {
+	return r.apply(
+		id,
+		model.AIFinish,
+		c,
+		func(tx *gorm.DB, t *model.AITask, _ *agentapi.Receipt) error {
+			return r.finish(tx, t, c)
+		},
+	)
+}
+
+func (r *Runtime) Reserve(id string, c agentapi.Reserve) (agentapi.Receipt, error) {
+	kind := model.AIReserveModel
+	if c.Tool != "" {
+		kind = model.AIReserveTool
+	}
+	return r.apply(id, kind, c, func(tx *gorm.DB, _ *model.AITask, _ *agentapi.Receipt) error {
+		return r.reserveCall(tx, c)
+	})
+}
+
+func (r *Runtime) ReportUsage(id string, c agentapi.Usage) (agentapi.Receipt, error) {
+	return r.apply(
+		id,
+		model.AIReportUsage,
+		c,
+		func(tx *gorm.DB, _ *model.AITask, _ *agentapi.Receipt) error {
+			return r.reportUsage(tx, id, c)
+		},
+	)
+}
+
+// Store the side effect and receipt in the same transaction. A retry can
+// recover a lost receipt even after the operation has closed the lease.
+func (r *Runtime) apply(
+	id string,
+	kind model.AIOperationKind,
+	payload any,
+	execute operation,
+) (agentapi.Receipt, error) {
 	var receipt agentapi.Receipt
 	if uuid.Validate(id) != nil {
 		return receipt, ErrConflict
 	}
-	body, e := json.Marshal(command)
+	body, e := json.Marshal(payload)
 	if e != nil {
 		return receipt, ErrConflict
 	}
 	digest := fmt.Sprintf("%x", sha256.Sum256(body))
-	kind := ""
-	switch c := command.(type) {
-	case agentapi.Commit:
-		kind = "commit"
-	case agentapi.Finish:
-		kind = "finish"
-	case agentapi.Reserve:
-		kind = "reserve"
-		if c.Tool != "" {
-			kind = "tool"
-		}
-	case agentapi.Usage:
-		kind = "usage"
-	default:
-		return receipt, ErrConflict
-	}
 	denied := false
 	e = r.db.Transaction(func(tx *gorm.DB) error {
 		t, e := LockTask(tx, r.Task.ID, r.Task.CreatedBy)
@@ -67,24 +109,14 @@ func (r *Runtime) Apply(id string, command any) (agentapi.Receipt, error) {
 		if !active(t, r.Task.Attempt) {
 			return ErrLease
 		}
-		if auth := r.definition.Authorize; auth != nil && auth(tx, t) != nil {
+		if r.definition.authorize(tx, t) != nil {
 			denied = true
-			t.Status = "failed"
-			t.ErrorCode = "permission"
+			t.Status = model.AIFailed
+			t.ErrorCode = model.AIPermission
 			return transition(tx, r.definition, t, Outcome{Message: ErrForbidden.Error()})
 		}
-		switch c := command.(type) {
-		case agentapi.Commit:
-			receipt.Revision, e = r.commit(tx, t, c)
-		case agentapi.Finish:
-			e = r.finish(tx, t, c)
-		case agentapi.Reserve:
-			e = r.reserveCall(tx, c)
-		case agentapi.Usage:
-			e = r.reportUsage(tx, id, c)
-		}
-		if e != nil {
-			return e
+		if err := execute(tx, t, &receipt); err != nil {
+			return err
 		}
 		data, _ := json.Marshal(receipt)
 		return op.Create(
@@ -114,7 +146,7 @@ func (r *Runtime) commit(tx *gorm.DB, t *model.AITask, c agentapi.Commit) (int, 
 			return 0, err
 		}
 		t.Result = string(c.Payload)
-		t.Status = "succeeded"
+		t.Status = model.AISucceeded
 		return 1, transition(tx, r.definition, t, Outcome{})
 	}
 	if r.definition.Commit == nil || len(c.Payload) == 0 {
@@ -125,7 +157,7 @@ func (r *Runtime) commit(tx *gorm.DB, t *model.AITask, c agentapi.Commit) (int, 
 		if c.Checkpoint[0] != '{' {
 			return 0, ErrConflict
 		}
-		if err := r.Save(tx, "agent", "checkpoint", rev, c.Checkpoint); err != nil {
+		if err := r.Save(tx, checkpointNamespace, checkpointKey, rev, c.Checkpoint); err != nil {
 			return 0, err
 		}
 		rev++
@@ -135,14 +167,19 @@ func (r *Runtime) commit(tx *gorm.DB, t *model.AITask, c agentapi.Commit) (int, 
 		if err != nil {
 			return 0, err
 		}
-		state, err := q.Where(q.WorkspaceID.Eq(space.ID), q.Namespace.Eq("agent"), q.Key.Eq("checkpoint")).Select(q.Revision).First()
-		if errors.Is(err, gorm.ErrRecordNotFound) {
-			if rev != 0 {
-				return 0, ErrConflict
-			}
-		} else if err != nil {
+		state, err := q.Where(
+			q.WorkspaceID.Eq(space.ID),
+			q.Namespace.Eq(checkpointNamespace),
+			q.Key.Eq(checkpointKey),
+		).Select(q.Revision).First()
+		if err != nil && !errors.Is(err, gorm.ErrRecordNotFound) {
 			return 0, err
-		} else if state.Revision != rev {
+		}
+		current := 0
+		if err == nil {
+			current = state.Revision
+		}
+		if current != rev {
 			return 0, ErrConflict
 		}
 	}
@@ -150,24 +187,24 @@ func (r *Runtime) commit(tx *gorm.DB, t *model.AITask, c agentapi.Commit) (int, 
 }
 
 func (r *Runtime) finish(tx *gorm.DB, t *model.AITask, f agentapi.Finish) error {
-	if len(f.Message) > 4096 {
+	if len(f.Message) > maxFinishMessage {
 		return ErrConflict
 	}
 	switch f.Status {
-	case "release":
-		if err := endRun(tx, t, "interrupted"); err != nil {
+	case agentapi.FinishRelease:
+		if err := endRun(tx, t, model.AIInterrupted); err != nil {
 			return err
 		}
-		t.Status = "queued"
+		t.Status = model.AIQueued
 		t.NextRunAt = time.Now()
-	case "succeeded":
+	case agentapi.FinishSucceeded:
 		if r.definition.SingleResult != nil {
 			return ErrConflict
 		}
-		t.Status = f.Status
-	case "failed":
-		t.Status = f.Status
-		t.ErrorCode = "execution"
+		t.Status = model.AISucceeded
+	case agentapi.FinishFailed:
+		t.Status = model.AIFailed
+		t.ErrorCode = model.AIExecution
 		if f.Message == "" {
 			f.Message = "后台处理失败，请重试"
 		}

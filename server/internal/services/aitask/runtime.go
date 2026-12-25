@@ -2,26 +2,26 @@
 package aitask
 
 import (
-	"context"
 	"encoding/json"
 	"errors"
 	"time"
 
-	"github.com/google/uuid"
-	"gorm.io/gen"
-	"gorm.io/gen/field"
 	"gorm.io/gorm"
 	"gorm.io/gorm/clause"
 
-	"learnify/server/internal/config"
-	"learnify/server/internal/logging"
 	"learnify/server/internal/model"
 	"learnify/server/internal/repositories"
 	"learnify/server/internal/tenant"
 	"learnify/shared/agentapi"
 )
 
-const lease = agentapi.LeaseDuration
+const (
+	lease               = agentapi.LeaseDuration
+	maxAttempts         = 12
+	defaultTaskLifetime = 24 * time.Hour
+	claimTimeout        = 5 * time.Second
+	capacityRetryDelay  = 5 * time.Second
+)
 
 var (
 	lock         = clause.Locking{Strength: "UPDATE"}
@@ -44,6 +44,13 @@ type Definition struct {
 	Project      func(*gorm.DB, *model.AITask, Outcome) (time.Time, error)
 }
 
+func (d Definition) authorize(tx *gorm.DB, t *model.AITask) error {
+	if d.Authorize == nil {
+		return nil
+	}
+	return d.Authorize(tx, t)
+}
+
 type Registry map[Key]Definition
 type Outcome struct{ Message string }
 type Runtime struct {
@@ -52,7 +59,7 @@ type Runtime struct {
 	definition Definition
 }
 
-func event(tx *gorm.DB, t *model.AITask, kind, name string) error {
+func event(tx *gorm.DB, t *model.AITask, kind model.AIEventKind, name string) error {
 	return repositories.Use(
 		tx,
 	).AITaskEvent.Create(
@@ -89,10 +96,10 @@ func Create(tx *gorm.DB, t *model.AITask, quota int64) error {
 	if t.RequiredCapabilities == "" {
 		t.RequiredCapabilities = "[]"
 	}
-	t.Status = "queued"
+	t.Status = model.AIQueued
 	t.NextRunAt = time.Now()
 	if t.Deadline.IsZero() {
-		t.Deadline = t.NextRunAt.Add(24 * time.Hour)
+		t.Deadline = t.NextRunAt.Add(defaultTaskLifetime)
 	}
 	if t.Input == "" {
 		t.Input = "{}"
@@ -111,11 +118,15 @@ func Create(tx *gorm.DB, t *model.AITask, quota int64) error {
 		return nil
 	}
 	if quota > 0 {
-		if e := q.AIWorkspace.Create(&model.AIWorkspace{TaskID: t.ID, Quota: quota, Status: "active", ExpiresAt: t.Deadline, CleanupAt: t.Deadline}); e != nil {
+		space := model.AIWorkspace{
+			TaskID: t.ID, Quota: quota, Status: model.WorkspaceActive,
+			ExpiresAt: t.Deadline, CleanupAt: t.Deadline,
+		}
+		if e := q.AIWorkspace.Create(&space); e != nil {
 			return e
 		}
 	}
-	return event(tx, t, "status", "queued")
+	return event(tx, t, model.AIStatusEvent, string(model.AIQueued))
 }
 
 func LockTask(tx *gorm.DB, id uint64, user string) (*model.AITask, error) {
@@ -142,14 +153,12 @@ func (registry Registry) Events(
 	if e != nil {
 		return nil, e
 	}
-	d, ok := registry[Key{Kind: t.Kind, Version: t.Version}]
+	d, ok := registry[t.TaskKey()]
 	if !ok {
 		return nil, ErrConflict
 	}
-	if d.Authorize != nil {
-		if e = d.Authorize(db, t); e != nil {
-			return nil, e
-		}
+	if e := d.authorize(db, t); e != nil {
+		return nil, e
 	}
 	ev := q.AITaskEvent
 	return ev.Where(ev.TaskID.Eq(id), ev.ID.Gt(after)).Order(ev.ID).Limit(100).Find()
@@ -165,17 +174,17 @@ func (r *Runtime) Write(fn func(*gorm.DB) error) error {
 		if !active(t, r.Task.Attempt) {
 			return ErrLease
 		}
-		if auth := r.definition.Authorize; auth != nil && auth(tx, t) != nil {
+		if r.definition.authorize(tx, t) != nil {
 			return ErrForbidden
 		}
 		return fn(tx)
 	})
 }
 
-func endRun(tx *gorm.DB, t *model.AITask, status string) error {
+func endRun(tx *gorm.DB, t *model.AITask, status model.AITaskStatus) error {
 	a := repositories.Use(tx).AITaskRun
-	_, err := a.Where(a.TaskID.Eq(t.ID), a.Attempt.Eq(t.Attempt), a.Status.Eq("running")).
-		UpdateSimple(a.Status.Value(status), a.FinishedAt.Value(time.Now()))
+	_, err := a.Where(a.TaskID.Eq(t.ID), a.Attempt.Eq(t.Attempt), a.Status.Eq(string(model.AIRunning))).
+		UpdateSimple(a.Status.Value(string(status)), a.FinishedAt.Value(time.Now()))
 	return err
 }
 
@@ -193,152 +202,55 @@ func transition(tx *gorm.DB, d Definition, t *model.AITask, o Outcome) error {
 			when = until
 		}
 	}
-	if t.Status != "running" && t.Status != "queued" {
+	if !t.Status.Active() {
 		if e := endRun(tx, t, t.Status); e != nil {
 			return e
 		}
 		w := q.AIWorkspace
-		next := "retained"
 		clean := when
-		if t.Status == "cancelled" {
+		if t.Status == model.AICancelled {
 			clean = time.Now()
 		}
-		if _, e := w.Where(w.TaskID.Eq(t.ID), w.Status.In("active", "retained")).UpdateSimple(w.Status.Value(next), w.ExpiresAt.Value(when), w.CleanupAt.Value(clean)); e != nil {
+		_, e := w.Where(
+			w.TaskID.Eq(t.ID),
+			w.Status.In(string(model.WorkspaceActive), string(model.WorkspaceRetained)),
+		).UpdateSimple(
+			w.Status.Value(string(model.WorkspaceRetained)),
+			w.ExpiresAt.Value(when),
+			w.CleanupAt.Value(clean),
+		)
+		if e != nil {
 			return e
 		}
 	}
 	if _, e := a.Where(a.ID.Eq(t.ID)).UpdateSimple(
-		a.Status.Value(t.Status),
+		a.Status.Value(string(t.Status)),
 		a.Attempt.Value(t.Attempt),
 		a.NextRunAt.Value(t.NextRunAt),
 		a.Result.Value(t.Result),
 		a.Deadline.Value(when),
-		a.ErrorCode.Value(t.ErrorCode),
+		a.ErrorCode.Value(string(t.ErrorCode)),
 	); e != nil {
 		return e
 	}
-	return event(tx, t, "status", t.Status)
-}
-
-func (worker Worker) claim(ctx context.Context, db *gorm.DB, claimID string) (*Runtime, error) {
-	db = db.WithContext(logging.PrivateSQL(ctx))
-	registry := worker.Registry
-	var rt *Runtime
-	// Bound slot-lock and query waits independently of the execution deadline.
-	claimCtx, cancel := context.WithTimeout(db.Statement.Context, 5*time.Second)
-	defer cancel()
-	err := db.WithContext(claimCtx).Transaction(func(tx *gorm.DB) error {
-		q := repositories.Use(tx)
-		a := q.AITask
-		now := time.Now()
-		var supported repositories.IAITaskDo
-		for key := range registry {
-			match := a.Where(a.Kind.Eq(key.Kind), a.Version.Eq(key.Version))
-			if supported == nil {
-				supported = match
-			} else {
-				supported = supported.Or(match)
-			}
-		}
-		if supported == nil {
-			return nil
-		}
-		// JSON array containment isn't supported by the generated string field.
-		// SQLite is used by the in-memory service tests.
-		var caps gen.Condition = field.NewUnsafeFieldRaw("? <@ ?::jsonb", a.RequiredCapabilities.RawExpr(), JSONList(worker.Capabilities))
-		if tx.Name() == "sqlite" {
-			caps = field.NewUnsafeFieldRaw(
-				"? IS NOT NULL AND NOT EXISTS (SELECT 1 FROM json_each(?) WHERE value NOT IN (SELECT value FROM json_each(?)))",
-				a.RequiredCapabilities.RawExpr(),
-				a.RequiredCapabilities.RawExpr(),
-				JSONList(worker.Capabilities),
-			)
-		}
-		t, e := a.Clauses(skipLocked).Where(supported, caps).
-			Where(a.Status.In("queued", "running"), a.NextRunAt.Lte(now)).
-			Order(a.NextRunAt, a.ID).
-			First()
-		if errors.Is(e, gorm.ErrRecordNotFound) {
-			return nil
-		}
-		if e != nil {
-			return e
-		}
-		tx = tenant.DB(tx, tenant.WithOrganization(tx.Statement.Context, t.OrganizationID))
-		q = repositories.Use(tx)
-		a = q.AITask
-		d := registry[Key{Kind: t.Kind, Version: t.Version}]
-		// Close the old run before postponing or taking over the task.
-		if t.Status == "running" {
-			if e = endRun(tx, t, "interrupted"); e != nil {
-				return e
-			}
-			t.Status = "queued"
-		}
-		// Serialize slot checks per organization without blocking unrelated tenants.
-		if tx.Name() == "postgres" {
-			if e = tx.Exec("SELECT pg_advisory_xact_lock(?)", -int64(t.OrganizationID)).Error; e != nil {
-				return e
-			}
-		}
-		n, e := a.Where(a.Status.Eq("running"), a.NextRunAt.Gt(now)).Count()
-		if e != nil {
-			return e
-		}
-		if n >= int64(config.Current().Agent.Limits().MaxConcurrent) {
-			_, e = a.Where(a.ID.Eq(t.ID)).
-				UpdateSimple(a.Status.Value("queued"), a.NextRunAt.Value(now.Add(5*time.Second)))
-			return e
-		}
-		if !t.Deadline.After(now) || t.Attempt >= 12 {
-			t.Status = "failed"
-			t.ErrorCode = "limit"
-			return transition(tx, d, t, Outcome{Message: ErrLimit.Error()})
-		}
-		if d.Authorize != nil && d.Authorize(tx, t) != nil {
-			t.Status = "failed"
-			t.ErrorCode = "permission"
-			return transition(tx, d, t, Outcome{Message: "任务权限已失效"})
-		}
-		t.Attempt++
-		t.Status = "running"
-		t.NextRunAt = now.Add(lease)
-		run := model.AITaskRun{
-			WorkerID:   worker.ID,
-			TaskID:     t.ID,
-			Attempt:    t.Attempt,
-			ClaimID:    claimID,
-			LeaseToken: uuid.NewString(),
-			Status:     "running",
-			StartedAt:  now,
-		}
-		if e = q.AITaskRun.Create(&run); e != nil {
-			return e
-		}
-		if e = transition(tx, d, t, Outcome{}); e != nil {
-			return e
-		}
-		runCtx := tenant.WithOrganization(db.Statement.Context, t.OrganizationID)
-		rt = &Runtime{Task: *t, db: tenant.DB(db, runCtx), definition: d}
-		return nil
-	})
-	return rt, err
+	return event(tx, t, model.AIStatusEvent, string(t.Status))
 }
 
 // Resume requires a locked task and the owning business to validate the request.
 func Resume(tx *gorm.DB, t *model.AITask, input string) error {
-	if (t.Status != "failed" && t.Status != "waiting") || !t.Deadline.After(time.Now()) ||
-		t.Attempt >= 12 {
+	if (t.Status != model.AIFailed && t.Status != model.AIWaiting) ||
+		!t.Deadline.After(time.Now()) ||
+		t.Attempt >= maxAttempts {
 		return ErrClosed
 	}
 	q := repositories.Use(tx)
 	w := q.AIWorkspace
 	space, e := w.Clauses(lock).Where(w.TaskID.Eq(t.ID)).First()
 	if e == nil {
-		if space.Status != "retained" || !space.CleanupAt.After(time.Now()) {
+		if space.Status != model.WorkspaceRetained || !space.CleanupAt.After(time.Now()) {
 			return ErrClosed
 		}
-		if _, e = w.Where(w.ID.Eq(space.ID)).UpdateSimple(w.Status.Value("active")); e != nil {
+		if _, e = w.Where(w.ID.Eq(space.ID)).UpdateSimple(w.Status.Value(string(model.WorkspaceActive))); e != nil {
 			return e
 		}
 	} else if !errors.Is(e, gorm.ErrRecordNotFound) {
@@ -346,14 +258,14 @@ func Resume(tx *gorm.DB, t *model.AITask, input string) error {
 	}
 	a := q.AITask
 	if _, e = a.Where(a.ID.Eq(t.ID)).UpdateSimple(
-		a.Status.Value("queued"),
+		a.Status.Value(string(model.AIQueued)),
 		a.Input.Value(input),
 		a.ErrorCode.Value(""),
 		a.NextRunAt.Value(time.Now()),
 	); e != nil {
 		return e
 	}
-	return event(tx, t, "status", "queued")
+	return event(tx, t, model.AIStatusEvent, string(model.AIQueued))
 }
 
 func (registry Registry) Cancel(db *gorm.DB, id uint64, user string) error {
@@ -362,22 +274,20 @@ func (registry Registry) Cancel(db *gorm.DB, id uint64, user string) error {
 		if e != nil {
 			return e
 		}
-		if t.Status == "cancelled" {
+		if t.Status == model.AICancelled {
 			return nil
 		}
-		if t.Status == "succeeded" {
+		if t.Status == model.AISucceeded {
 			return ErrClosed
 		}
-		d, ok := registry[Key{Kind: t.Kind, Version: t.Version}]
+		d, ok := registry[t.TaskKey()]
 		if !ok {
 			return ErrConflict
 		}
-		if d.Authorize != nil {
-			if e = d.Authorize(tx, t); e != nil {
-				return e
-			}
+		if e := d.authorize(tx, t); e != nil {
+			return e
 		}
-		t.Status = "cancelled"
+		t.Status = model.AICancelled
 		return transition(tx, d, t, Outcome{Message: "任务已取消"})
 	})
 }

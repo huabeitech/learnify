@@ -58,13 +58,13 @@ func projectPaperTask(tx *gorm.DB, t *model.AITask, o aitask.Outcome) (time.Time
 	}
 	q := s.Q.PaperImport
 	switch t.Status {
-	case "queued":
+	case model.AIQueued:
 		_, e = q.Where(q.ID.Eq(row.ID)).
 			UpdateSimple(q.Status.Value("queued"), q.Activity.Value("等待恢复识别"), q.CanIgnoreUnreadable.Value(false))
-	case "running":
+	case model.AIRunning:
 		_, e = q.Where(q.ID.Eq(row.ID)).
 			UpdateSimple(q.Status.Value("running"), q.Activity.Value("整理资料"), q.CanIgnoreUnreadable.Value(false), q.ErrorMessage.Value(""))
-	case "succeeded":
+	case model.AISucceeded:
 		d, err := s.loadPaperDraft(row)
 		if err != nil {
 			return time.Time{}, err
