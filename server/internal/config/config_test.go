@@ -123,6 +123,7 @@ func TestAgentLimits(t *testing.T) {
 	t.Setenv("AGENT_TOKEN", "test-token")
 
 	t.Setenv("ENV_FILE", filepath.Join(t.TempDir(), "absent"))
+	t.Setenv("AI_AGENT_MAX_EXAM_CALLS", "123")
 	t.Setenv("AI_AGENT_MAX_TOKENS", "12500")
 	t.Setenv("AI_AGENT_MAX_MINUTES", "-1")
 	t.Setenv("AI_AGENT_WORKSPACE_MIB", "64")
@@ -133,7 +134,9 @@ func TestAgentLimits(t *testing.T) {
 	if cfg.Agent.Token != "test-token" {
 		t.Fatal("missing token")
 	}
-	if cfg.Agent.MaxTokens != 12500 || cfg.Agent.MaxMinutes != 45 || cfg.Agent.WorkspaceMiB != 64 {
+	if cfg.Agent.MaxExamCalls != 123 || cfg.Agent.MaxTokens != 12500 ||
+		cfg.Agent.MaxMinutes != 45 ||
+		cfg.Agent.WorkspaceMiB != 64 {
 		t.Fatal(cfg.Agent)
 	}
 }

@@ -29,8 +29,11 @@ func taskRegistry() aitask.Registry {
 		training.PaperAgentKey:   training.PaperTask(),
 		agentapi.DocumentConvert: training.CourseDocumentTask(),
 	}
+	skills := aitask.SkillTask(map[string]aitask.SkillPolicy{
+		training.ExamGradingBusiness: training.ExamGradingPolicy(),
+	})
 	for key := range agentapi.SkillKeys() {
-		tasks[key] = aitask.SkillTask()
+		tasks[key] = skills
 	}
 	return tasks
 }
