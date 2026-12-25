@@ -164,7 +164,7 @@ func (s *Service) examEvents(out *dto.Workbench, grade bool) error {
 		Join(e, e.ID.EqCol(a.ExamID), e.OrganizationID.EqCol(a.OrganizationID)).
 		Where(e.PublishedAt.IsNotNull(), a.Status.Eq(string(enums.ExamAttemptStatusSubmitted)))
 	if grade {
-		n, err := query.Where(a.Score.IsNull(), a.GradingState.NotIn(gradeRunning, gradeDone)).
+		n, err := query.Where(a.Score.IsNull(), a.GradingState.Neq(gradeDone)).
 			Count()
 		if err != nil {
 			return err

@@ -13,7 +13,7 @@ import (
 )
 
 func TestCourseFinal(t *testing.T) {
-	for _, mode := range []string{"objective", "manual", "ai", "timeout"} {
+	for _, mode := range []string{"objective", "manual", "ai", "ai-essay", "timeout"} {
 		t.Run(mode, func(t *testing.T) { testCourseFinal(t, mode) })
 	}
 }
@@ -29,7 +29,8 @@ func testCourseFinal(t *testing.T, mode string) {
 	}
 	q := s.Q.Question
 	questions := q.Where()
-	if mode == "manual" {
+	essay := mode == "manual" || mode == "ai-essay"
+	if essay {
 		check(
 			s.SaveQuestions(
 				[]dto.Question{
@@ -58,7 +59,7 @@ func testCourseFinal(t *testing.T, mode string) {
 	check(err)
 	paper := papers.Items[0]
 	cfg := &dto.FinalExamConfig{
-		AIGrading:       mode == "ai",
+		AIGrading:       mode == "ai" || mode == "ai-essay",
 		PaperID:         paper.ID,
 		PaperVersionID:  paper.VersionID,
 		PassScore:       80,
@@ -214,7 +215,7 @@ func testCourseFinal(t *testing.T, mode string) {
 	check(err)
 	item := second.Active.Items[0]
 	var answer dto.Answer
-	if mode == "manual" {
+	if essay {
 		text := "符合要求"
 		answer.Text = &text
 	} else {
@@ -228,7 +229,17 @@ func testCourseFinal(t *testing.T, mode string) {
 	)
 	check(err)
 	check(s.SubmitLearnerExam(exam, second.Active.ID))
-	if mode == "manual" {
+	if essay {
+		if cfg.AIGrading {
+			attempt, err := f.grader.ExamAttemptDetail(exam, second.Active.ID)
+			check(err)
+			if attempt.GradingState != "manual" || attempt.Items[0].ReviewReason == "" {
+				t.Fatal("expected immediate manual review", attempt)
+			}
+			if n, err := s.Q.AITask.Count(); err != nil || n != 0 {
+				t.Fatal("unexpected worker task", n, err)
+			}
+		}
 		checkHome("grading")
 		if d := detail(); d.CompletedAt != nil || d.FinalExam.State != "grading" ||
 			s.StartLearnerExam(exam, 3) == nil {

@@ -62,7 +62,6 @@ type Commit struct {
 	ExpectedRevision int             `json:"expectedRevision"`
 	Payload          json.RawMessage `json:"payload,omitempty"`
 	Checkpoint       json.RawMessage `json:"checkpoint,omitempty"`
-	Diagnostic       string          `json:"diagnostic,omitempty"`
 }
 
 type Finish struct {

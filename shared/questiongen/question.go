@@ -4,21 +4,11 @@ package questiongen
 
 import (
 	"errors"
-	"fmt"
 	"strings"
-	"unicode/utf8"
 
-	"learnify/shared/agentapi"
 	"learnify/shared/question/answers"
 	kind "learnify/shared/question/enums"
 )
-
-var Key = agentapi.Key{Kind: "question.generate", Version: 1}
-
-type Source struct {
-	Name string `json:"name"`
-	Text string `json:"text"`
-}
 
 type Item struct {
 	Key         string                 `json:"key,omitempty"`
@@ -37,25 +27,6 @@ type Item struct {
 	Issue       string                 `json:"issue,omitempty"`
 	Manual      bool                   `json:"manual,omitempty"`
 	Excluded    bool                   `json:"excluded,omitempty"`
-}
-
-type Input struct {
-	Prompt      string   `json:"prompt"`
-	Focus       string   `json:"focus,omitempty"`
-	Files       []string `json:"files,omitempty"`
-	Sources     []Source `json:"sources,omitempty"`
-	Items       []Item   `json:"items,omitempty"`
-	History     []string `json:"history,omitempty"`
-	Revision    int      `json:"revision"`
-	CourseBased bool     `json:"courseBased,omitempty"`
-}
-
-type Result struct {
-	Reply   string   `json:"reply"`
-	Title   string   `json:"title"`
-	Mode    string   `json:"mode"`
-	Items   []Item   `json:"items"`
-	Sources []Source `json:"sources,omitempty"`
 }
 
 func (q Item) Validate() error {
@@ -111,59 +82,4 @@ func (q Item) Validate() error {
 		}
 	}
 	return nil
-}
-
-func (r Result) Validate(in Input) error {
-	size := 0
-	for _, s := range r.Sources {
-		size += utf8.RuneCountInString(s.Text)
-	}
-	if len(r.Sources) != len(in.Sources)+len(in.Files) || size > 50000 || len(r.Sources) > 5 {
-		return errors.New("请检查参考资料数量和长度")
-	}
-	for i, s := range in.Sources {
-		if s != r.Sources[i] {
-			return errors.New("原始依据不可修改")
-		}
-	}
-	if r.Mode == "answer" && len(r.Items) == 0 && strings.TrimSpace(r.Reply) != "" {
-		return nil
-	}
-	if len(r.Items) == 0 || len(r.Items) > 100 {
-		return errors.New("请生成 1 到 100 道题")
-	}
-	if in.Focus != "" && (len(r.Items) != 1 || r.Mode != "edit" || r.Items[0].Key != in.Focus) {
-		return errors.New("只修改引用题目，保留其 key")
-	}
-	switch r.Mode {
-	case "append":
-		if len(in.Items)+len(r.Items) > 100 {
-			return errors.New("每卷最多 100 题")
-		}
-	case "replace":
-	case "edit":
-		keys := map[string]bool{}
-		for _, q := range in.Items {
-			keys[q.Key] = true
-		}
-		for _, q := range r.Items {
-			if !keys[q.Key] {
-				return errors.New("请返回未重复的原题 key")
-			}
-			delete(keys, q.Key)
-		}
-	default:
-		return errors.New("不支持的操作")
-	}
-	for i, q := range r.Items {
-		if e := q.Validate(); e != nil {
-			return fmt.Errorf("第%d题：%w", i+1, e)
-		}
-	}
-	return nil
-}
-
-func (q Item) HasEvidence(s []Source) bool {
-	return q.Source > 0 && q.Source <= len(s) && strings.TrimSpace(q.Quote) != "" &&
-		strings.Contains(s[q.Source-1].Text, q.Quote)
 }

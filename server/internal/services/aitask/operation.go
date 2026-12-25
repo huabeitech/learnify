@@ -105,12 +105,6 @@ func (r *Runtime) Apply(id string, command any) (agentapi.Receipt, error) {
 }
 
 func (r *Runtime) commit(tx *gorm.DB, t *model.AITask, c agentapi.Commit) (int, error) {
-	if c.Diagnostic != "" {
-		if len(c.Diagnostic) > 128 || len(c.Payload)+len(c.Checkpoint) != 0 {
-			return 0, ErrConflict
-		}
-		return 0, event(tx, t, "diagnostic", c.Diagnostic)
-	}
 	if validate := r.definition.SingleResult; validate != nil {
 		if c.ExpectedRevision != 0 || len(c.Checkpoint) != 0 || t.Result != "{}" ||
 			len(c.Payload) == 0 {
@@ -120,13 +114,8 @@ func (r *Runtime) commit(tx *gorm.DB, t *model.AITask, c agentapi.Commit) (int, 
 			return 0, err
 		}
 		t.Result = string(c.Payload)
-		if r.definition.FinalResult {
-			t.Status = "succeeded"
-			return 1, transition(tx, r.definition, t, Outcome{})
-		}
-		a := repositories.Use(tx).AITask
-		_, err := a.Where(a.ID.Eq(t.ID)).UpdateSimple(a.Result.Value(t.Result))
-		return 1, err
+		t.Status = "succeeded"
+		return 1, transition(tx, r.definition, t, Outcome{})
 	}
 	if r.definition.Commit == nil || len(c.Payload) == 0 {
 		return 0, ErrConflict
@@ -172,10 +161,7 @@ func (r *Runtime) finish(tx *gorm.DB, t *model.AITask, f agentapi.Finish) error 
 		t.Status = "queued"
 		t.NextRunAt = time.Now()
 	case "succeeded":
-		if r.definition.FinalResult {
-			return ErrConflict
-		}
-		if r.definition.SingleResult != nil && t.Result == "{}" {
+		if r.definition.SingleResult != nil {
 			return ErrConflict
 		}
 		t.Status = f.Status

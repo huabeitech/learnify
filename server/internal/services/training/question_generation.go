@@ -11,7 +11,6 @@ import (
 	"learnify/server/internal/pkg/dto"
 	"learnify/server/internal/pkg/httpx"
 	"learnify/server/internal/services"
-	"learnify/server/internal/services/aitask"
 	"learnify/shared/question/answers"
 	content "learnify/shared/question/content"
 	kind "learnify/shared/question/enums"
@@ -125,7 +124,9 @@ func (s *Service) Studio(id uint64, rev int) (StudioView, error) {
 	if e != nil {
 		return v, e
 	}
-	var refs []gen.Source
+	var refs []struct {
+		Name string `json:"name"`
+	}
 	if e = json.Unmarshal([]byte(row.Sources), &refs); e != nil {
 		return v, e
 	}
@@ -195,16 +196,6 @@ func checkStudio(row *model.QuestionGeneration, rev int) error {
 }
 
 func (s *Service) StudioAction(id uint64, op string, in StudioAction) error {
-	if op == "cancel" {
-		row, e := s.studioRow(id, false)
-		if e != nil {
-			return e
-		}
-		if row.ActiveTaskID == nil {
-			return nil
-		}
-		return (aitask.Registry{gen.Key: QuestionTask()}).Cancel(s.DB, *row.ActiveTaskID, s.User)
-	}
 	return s.Tx(func(tx *Service) error {
 		row, e := tx.studioRow(id, true)
 		if e != nil {

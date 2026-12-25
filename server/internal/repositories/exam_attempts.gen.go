@@ -41,7 +41,6 @@ func newExamAttempt(db *gorm.DB, opts ...gen.DOOption) examAttempt {
 	_examAttempt.ReviewedBy = field.NewString(tableName, "reviewed_by")
 	_examAttempt.ReviewedAt = field.NewTime(tableName, "reviewed_at")
 	_examAttempt.GradingState = field.NewString(tableName, "grading_state")
-	_examAttempt.GradingNextAt = field.NewTime(tableName, "grading_next_at")
 	_examAttempt.WindowKey = field.NewString(tableName, "window_key")
 	_examAttempt.WindowVersion = field.NewInt(tableName, "window_version")
 	_examAttempt.TraceCode = field.NewString(tableName, "trace_code")
@@ -79,7 +78,6 @@ type examAttempt struct {
 	ReviewedBy         field.String
 	ReviewedAt         field.Time
 	GradingState       field.String
-	GradingNextAt      field.Time
 	WindowKey          field.String
 	WindowVersion      field.Int
 	TraceCode          field.String
@@ -123,7 +121,6 @@ func (e *examAttempt) updateTableName(table string) *examAttempt {
 	e.ReviewedBy = field.NewString(table, "reviewed_by")
 	e.ReviewedAt = field.NewTime(table, "reviewed_at")
 	e.GradingState = field.NewString(table, "grading_state")
-	e.GradingNextAt = field.NewTime(table, "grading_next_at")
 	e.WindowKey = field.NewString(table, "window_key")
 	e.WindowVersion = field.NewInt(table, "window_version")
 	e.TraceCode = field.NewString(table, "trace_code")
@@ -149,7 +146,7 @@ func (e *examAttempt) GetFieldByName(fieldName string) (field.OrderExpr, bool) {
 }
 
 func (e *examAttempt) fillFieldMap() {
-	e.fieldMap = make(map[string]field.Expr, 28)
+	e.fieldMap = make(map[string]field.Expr, 27)
 	e.fieldMap["id"] = e.ID
 	e.fieldMap["organization_id"] = e.OrganizationID
 	e.fieldMap["exam_id"] = e.ExamID
@@ -168,7 +165,6 @@ func (e *examAttempt) fillFieldMap() {
 	e.fieldMap["reviewed_by"] = e.ReviewedBy
 	e.fieldMap["reviewed_at"] = e.ReviewedAt
 	e.fieldMap["grading_state"] = e.GradingState
-	e.fieldMap["grading_next_at"] = e.GradingNextAt
 	e.fieldMap["window_key"] = e.WindowKey
 	e.fieldMap["window_version"] = e.WindowVersion
 	e.fieldMap["trace_code"] = e.TraceCode

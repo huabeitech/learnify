@@ -1,7 +1,6 @@
 package training
 
 import (
-	"encoding/json"
 	"net/http"
 	"path"
 	"strconv"
@@ -14,31 +13,19 @@ import (
 )
 
 func QuestionStudios(c *gin.Context) error {
+	if c.Request.Method == http.MethodPost {
+		return httpx.NewError(httpx.CodeConflict, "AI 出题服务暂不可用")
+	}
 	s := newPaperImportService(c)
-	if c.Request.Method == "GET" {
-		page, e := params.NewQueryParams(c).Page()
-		if e != nil {
-			return e
-		}
-		data, e := s.Studios(page)
-		if e != nil {
-			return e
-		}
-		return httpx.WriteJSON(c, data)
-	}
-	files, e := readMaterials(c)
+	page, e := params.NewQueryParams(c).Page()
 	if e != nil {
 		return e
 	}
-	var req tr.StudioRequest
-	if json.Unmarshal([]byte(c.PostForm("message")), &req) != nil {
-		return httpx.NewError(httpx.CodeInvalidParam, "请检查出题要求")
-	}
-	id, e := s.GenerateQuestions(req, files)
+	data, e := s.Studios(page)
 	if e != nil {
 		return e
 	}
-	return httpx.WriteHTTPStatusJSON(c, http.StatusCreated, gin.H{"id": id})
+	return httpx.WriteJSON(c, data)
 }
 
 func QuestionStudio(c *gin.Context) error {
@@ -57,6 +44,9 @@ func QuestionStudio(c *gin.Context) error {
 			return e
 		}
 		return httpx.WriteJSON(c, v)
+	}
+	if path.Base(c.FullPath()) == "cancel" {
+		return httpx.NewError(httpx.CodeConflict, "没有正在执行的出题任务")
 	}
 	var action tr.StudioAction
 	c.Request.Body = http.MaxBytesReader(c.Writer, c.Request.Body, 2<<20)

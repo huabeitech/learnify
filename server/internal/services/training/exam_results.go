@@ -238,7 +238,7 @@ func (s *Service) ManagedExamRecords(
 		pending := a.Where(
 			a.Status.Eq(string(enums.ExamAttemptStatusSubmitted)),
 			a.Score.IsNull(),
-			a.GradingState.NotIn(gradeRunning, gradeDone),
+			a.GradingState.Neq(gradeDone),
 		)
 		if *f.PendingReview {
 			query = query.Where(pending)

@@ -3,16 +3,25 @@ package training
 import (
 	"bytes"
 	"encoding/json"
-	"fmt"
 	"strconv"
 	"strings"
 	"time"
 
 	"learnify/server/internal/model"
 	"learnify/server/internal/pkg/dto"
-	"learnify/server/internal/services/aitask"
 	cw "learnify/shared/courseware"
 )
+
+type CoursewareTurn struct {
+	ID         uint64    `json:"id,omitempty"`
+	Intent     string    `json:"intent,omitempty"`
+	Activities []string  `json:"activities,omitempty"`
+	Files      []string  `json:"files,omitempty"`
+	CreatedAt  time.Time `json:"createdAt"`
+	Prompt     string    `json:"prompt"`
+	Reply      string    `json:"reply"`
+	Revision   int       `json:"revision"`
+}
 
 type CoursewareView struct {
 	DraftID     uint64             `json:"draftId,omitempty"`
@@ -23,7 +32,7 @@ type CoursewareView struct {
 	Files       []string           `json:"files,omitempty"`
 	Partial     string             `json:"partial,omitempty"`
 	Prompt      string             `json:"prompt,omitempty"`
-	Turns       []cw.Turn          `json:"turns,omitempty"`
+	Turns       []CoursewareTurn   `json:"turns,omitempty"`
 	ID          uint64             `json:"id"`
 	Title       string             `json:"title"`
 	Status      string             `json:"status"`
@@ -117,7 +126,15 @@ func (s *Service) Courseware(id uint64) (CoursewareView, error) {
 		if err != nil {
 			return out, err
 		}
-		var in cw.Input
+		type courseSettings struct {
+			Prompt string `json:"prompt"`
+		}
+		var in struct {
+			Settings    courseSettings `json:"settings"`
+			Instruction string         `json:"instruction"`
+			Files       []string       `json:"files"`
+			Attachments []string       `json:"attachments"`
+		}
 		if json.Unmarshal([]byte(task.Input), &in) == nil {
 			out.Prompt = in.Instruction
 			out.Files = in.Attachments
@@ -130,7 +147,7 @@ func (s *Service) Courseware(id uint64) (CoursewareView, error) {
 		}
 		if row.Revision == 0 && len(out.Turns) == 0 &&
 			(row.Status == "failed" || row.Status == "cancelled") {
-			var settings cw.Settings
+			var settings courseSettings
 			if json.Unmarshal([]byte(row.Settings), &settings) == nil {
 				out.Prompt = settings.Prompt
 			}
@@ -139,7 +156,10 @@ func (s *Service) Courseware(id uint64) (CoursewareView, error) {
 				return out, e
 			}
 		}
-		var u cw.Update
+		var u struct {
+			Reply      string   `json:"reply"`
+			Activities []string `json:"activities"`
+		}
 		if json.Unmarshal([]byte(task.Result), &u) == nil {
 			out.Partial = u.Reply
 			out.Activities = u.Activities
@@ -147,13 +167,13 @@ func (s *Service) Courseware(id uint64) (CoursewareView, error) {
 	}
 	return out, e
 }
-func (s *Service) turns(id uint64) ([]cw.Turn, error) {
+func (s *Service) turns(id uint64) ([]CoursewareTurn, error) {
 	q := s.Q.CoursewareTurn
 	rows, e := q.Where(q.CoursewareID.Eq(id)).
 		Omit(q.Content).
 		Order(q.ID).
 		Find()
-	var out []cw.Turn
+	var out []CoursewareTurn
 	for _, r := range rows {
 		turn, err := coursewareTurn(r)
 		if err != nil {
@@ -165,22 +185,8 @@ func (s *Service) turns(id uint64) ([]cw.Turn, error) {
 }
 
 // Questions do not replace an outline awaiting confirmation.
-func pendingOutline(turns []cw.Turn) *cw.Turn {
-	for i := len(turns) - 1; i >= 0; i-- {
-		switch turns[i].Intent {
-		case cw.Answer:
-			continue
-		case cw.Outline:
-			return &turns[i]
-		default:
-			return nil
-		}
-	}
-	return nil
-}
-
-func coursewareTurn(row *model.CoursewareTurn) (cw.Turn, error) {
-	turn := cw.Turn{ID: row.ID, Intent: cw.Intent(row.Intent),
+func coursewareTurn(row *model.CoursewareTurn) (CoursewareTurn, error) {
+	turn := CoursewareTurn{ID: row.ID, Intent: row.Intent,
 		Prompt:    row.Prompt,
 		Reply:     row.Reply,
 		Revision:  row.Revision,
@@ -217,145 +223,12 @@ func (s *Service) Snapshot(id uint64, v int) (*cw.Content, error) {
 	}
 	return &c, nil
 }
-func (s *Service) remember(id uint64, t cw.Turn, data string) error {
-	files, _ := json.Marshal(t.Files)
-	activities, _ := json.Marshal(t.Activities)
-	return s.Q.CoursewareTurn.Create(
-		&model.CoursewareTurn{
-			CoursewareID: id,
-			Prompt:       t.Prompt, Intent: string(t.Intent),
-			Reply:      t.Reply,
-			Files:      string(files),
-			Activities: string(activities),
-			Revision:   t.Revision,
-			Content:    data,
-		},
-	)
-}
-func editable(row *model.Courseware, revision int) error {
+func checkCoursewareRevision(row *model.Courseware, revision int) error {
 	if row.Status == "running" || row.Status == "queued" ||
 		row.Revision != revision {
 		return conflict("课件正在生成或已更新，请重新打开")
 	}
 	return nil
-}
-
-func (s *Service) ChatCourseware(
-	id uint64,
-	revision int,
-	instruction, key string,
-	baseRevision *int, turnID uint64,
-	files []Material,
-) error {
-	row, e := s.ownedCourseware(id, false)
-	if e != nil {
-		return e
-	}
-	if len([]rune(instruction)) > 3000 || strings.TrimSpace(instruction) == "" {
-		return invalid("请填写对话内容")
-	}
-	in := cw.Input{Revision: revision, Instruction: instruction}
-	if json.Unmarshal([]byte(row.Settings), &in.Settings) != nil {
-		return invalid("对话信息无效")
-	}
-	if e = editable(row, revision); e != nil {
-		return e
-	}
-	in.Course, in.BaseRevision, e = s.chatSource(row, baseRevision)
-	if e != nil {
-		return e
-	}
-	turns, err := s.turns(id)
-	if err != nil {
-		return err
-	}
-	if len(turns) == 0 || turns[len(turns)-1].ID != turnID {
-		return conflict("对话已更新，请刷新后再发送")
-	}
-	plan := pendingOutline(turns)
-	in.History = turns[max(0, len(turns)-10):]
-	if plan != nil && plan.ID < in.History[0].ID {
-		in.History = append([]cw.Turn{*plan}, in.History[1:]...)
-	}
-	assets, e := s.coursewareSources(id)
-	if e != nil {
-		return e
-	}
-	for _, file := range assets {
-		in.Files = append(in.Files, file.Name)
-	}
-	if in.Course == nil && len(assets)+len(files) > 5 {
-		return invalid("制作前最多保留五份参考资料")
-	}
-	digest, e := materials(files, &in.Attachments)
-	if e != nil {
-		return e
-	}
-	task, e := s.generationTask(in, key, fmt.Sprintf("%d/%d/%s", id, revision, digest))
-	if e != nil {
-		return e
-	}
-	if task.ID != 0 {
-		return nil
-	}
-	staged, e := s.stageMaterials(files)
-	defer aitask.DiscardInputs(s.DB, staged)
-	if e != nil {
-		return e
-	}
-	return s.Tx(func(tx *Service) error {
-		current, e := tx.ownedCourseware(id, true)
-		if e != nil {
-			return e
-		}
-		if e = editable(current, revision); e != nil {
-			return e
-		}
-		if current.AITaskID != row.AITaskID {
-			return conflict("对话已更新，请刷新后再操作")
-		}
-		task.BusinessID = strconv.FormatUint(id, 10)
-		if e = aitask.Create(tx.DB, task, workspaceBytes()); e != nil {
-			return e
-		}
-		space, e := aitask.Space(tx.DB, task.ID)
-		if e != nil {
-			return e
-		}
-		for i, file := range staged {
-			if in.Course == nil {
-				if e = tx.attachSource(id, space.ID, len(assets)+i+1, files[i], file.ID); e != nil {
-					return e
-				}
-				continue
-			}
-			f := tx.Q.AIWorkspaceFile
-			res, err := f.Where(f.ID.Eq(file.ID), f.WorkspaceID.Eq(0), f.Status.Eq("pending")).
-				UpdateSimple(f.WorkspaceID.Value(space.ID), f.Status.Value("ready"), f.Path.Value("inputs/"+strconv.Itoa(len(assets)+i+1)))
-			if err != nil {
-				return err
-			}
-			if res.RowsAffected != 1 {
-				return aitask.ErrConflict
-			}
-		}
-		for i, ref := range assets {
-			if e = aitask.Reference(tx.DB, space.ID, ref.AttachmentID, "inputs/"+strconv.Itoa(i+1)); e != nil {
-				return e
-			}
-		}
-		q := tx.Q.Courseware
-		_, e = q.Where(q.ID.Eq(id)).
-			UpdateSimple(q.AITaskID.Value(task.ID), q.Status.Value("queued"), q.Activity.Value("正在排队"), q.Progress.Value(0))
-		return e
-	})
-}
-func (s *Service) CancelCourseware(id uint64) error {
-	row, e := s.ownedCourseware(id, false)
-	if e != nil {
-		return e
-	}
-	return (aitask.Registry{cw.Key: CoursewareTask()}).Cancel(s.DB, row.AITaskID, s.User)
 }
 
 func (s *Service) PackCourseware(id uint64, revision int) (dto.ScormPackage, error) {
@@ -364,7 +237,7 @@ func (s *Service) PackCourseware(id uint64, revision int) (dto.ScormPackage, err
 	if e != nil {
 		return out, e
 	}
-	if e = editable(row, revision); e != nil {
+	if e = checkCoursewareRevision(row, revision); e != nil {
 		return out, e
 	}
 	var content cw.Content
@@ -418,7 +291,7 @@ func (s *Service) DeleteCourseware(id uint64) error {
 		if _, e = p.Where(p.CoursewareID.Eq(id)).UpdateSimple(p.CoursewareID.Null(), p.CoursewareRevision.Value(0)); e != nil {
 			return e
 		}
-		if e = tx.discardCoursewareSources(id, nil); e != nil {
+		if e = tx.discardCoursewareSources(id); e != nil {
 			return e
 		}
 		t := tx.Q.CoursewareTurn

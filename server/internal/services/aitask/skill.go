@@ -14,7 +14,6 @@ import (
 // the operation, choose the Skill, and validate any result before applying it.
 func SkillTask() Definition {
 	return Definition{
-		FinalResult: true,
 		Input: func(_ *gorm.DB, task *model.AITask) (json.RawMessage, error) {
 			var in agentapi.SkillInput
 			if json.Unmarshal([]byte(task.Input), &in) != nil || in.Validate() != nil {

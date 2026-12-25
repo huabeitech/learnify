@@ -27,9 +27,6 @@ func RunExams(ctx context.Context, db *gorm.DB) {
 			if err := training.SettleExpiredExams(ctx, db); err != nil && ctx.Err() == nil {
 				slog.Error("settle expired exams", "error", err)
 			}
-			if err := training.ProcessExamGrading(ctx, db); err != nil && ctx.Err() == nil {
-				slog.Error("process exam grading", "error", err)
-			}
 		}
 	}
 }

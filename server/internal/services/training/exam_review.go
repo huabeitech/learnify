@@ -219,7 +219,7 @@ func (s *Service) regradeStandard(examID, attemptID string, in dto.ExamReviewInp
 		content.AnswerKey = question.AnswerKey
 		content.Standard = question.Standard
 		content.Rubric = ""
-		if _, err = i.Where(i.ID.Eq(row.ID)).UpdateSimple(i.QuestionContent.Value(examJSON(content)), i.GradeSource.Value(""), i.ReviewReason.Value(""), i.ReviewComment.Value(""), i.Correct.Null(), i.AwardedPoints.Null()); err != nil {
+		if _, err = i.Where(i.ID.Eq(row.ID)).UpdateSimple(i.QuestionContent.Value(examJSON(content)), i.GradeSource.Value(""), i.ReviewReason.Value(manualReviewReason), i.ReviewComment.Value(""), i.Correct.Null(), i.AwardedPoints.Null()); err != nil {
 			return err
 		}
 		ids = append(ids, id)
@@ -228,7 +228,7 @@ func (s *Service) regradeStandard(examID, attemptID string, in dto.ExamReviewInp
 		return invalid("没有可重新评阅的作答")
 	}
 	_, err = a.Where(a.ID.In(ids...)).
-		UpdateSimple(a.ReviewRevision.Add(1), a.GradingState.Value(gradeRunning), a.GradingNextAt.Value(now), a.Score.Null(), a.Passed.Null(), a.ReviewedAt.Null(), a.ReviewedBy.Null())
+		UpdateSimple(a.ReviewRevision.Add(1), a.GradingState.Value(gradeManual), a.Score.Null(), a.Passed.Null(), a.ReviewedAt.Null(), a.ReviewedBy.Null())
 	if err != nil {
 		return err
 	}

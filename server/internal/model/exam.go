@@ -24,7 +24,6 @@ type Exam struct {
 	PublishedAt     *time.Time `gorm:"index:idx_exam_org_published"`    // 发布时间
 	PublishedBy     *string    `gorm:"type:uuid"`                       // 发布人ID
 	AIGrading       bool       `gorm:"not null;default:false"`          // 是否启用AI阅卷
-	GradingCalls    int        `gorm:"not null;default:0"`              // 累计AI阅卷调用次数
 	Integrity       *string    `gorm:"type:jsonb"`                      // 防作弊配置
 	Enabled         *bool      `gorm:"not null;default:true"`           // 是否启用，留空时使用数据库默认值
 	CreatedBy       string     `gorm:"type:uuid;not null"`              // 创建人ID
@@ -126,17 +125,16 @@ type ExamAttempt struct {
 	ReviewRevision     int                     `gorm:"type:integer;not null;default:0"` // 阅卷版本号
 	ReviewedBy         *string                 `gorm:"type:uuid"`                       // 阅卷人ID
 	ReviewedAt         *time.Time              // 阅卷时间
-	GradingState       string                  `gorm:"not null;default:'';index:idx_exam_grading,priority:1"` // 自动阅卷状态
-	GradingNextAt      *time.Time              `gorm:"index:idx_exam_grading,priority:2"`                     // 下次阅卷调度时间
-	WindowKey          string                  `gorm:"not null;default:''"`                                   // 作答窗口标识
-	WindowVersion      int                     `gorm:"not null;default:0"`                                    // 作答窗口版本
-	TraceCode          *string                 `gorm:"uniqueIndex"`                                           // 追踪码
-	LeaveCount         int                     `gorm:"not null;default:0"`                                    // 离开窗口次数
-	LeaveMillis        int64                   `gorm:"not null;default:0"`                                    // 累计离开时长（毫秒）
-	LongestMillis      int64                   `gorm:"not null;default:0"`                                    // 最长单次离开时长（毫秒）
-	IntegrityStatus    string                  `gorm:"not null;default:''"`                                   // 防作弊处置状态
-	IntegrityRevision  int                     `gorm:"not null;default:0"`                                    // 防作弊记录版本号
-	EventsCleared      bool                    `gorm:"not null;default:false"`                                // 是否已清理防作弊事件
+	GradingState       string                  `gorm:"not null;default:''"`    // 自动阅卷状态
+	WindowKey          string                  `gorm:"not null;default:''"`    // 作答窗口标识
+	WindowVersion      int                     `gorm:"not null;default:0"`     // 作答窗口版本
+	TraceCode          *string                 `gorm:"uniqueIndex"`            // 追踪码
+	LeaveCount         int                     `gorm:"not null;default:0"`     // 离开窗口次数
+	LeaveMillis        int64                   `gorm:"not null;default:0"`     // 累计离开时长（毫秒）
+	LongestMillis      int64                   `gorm:"not null;default:0"`     // 最长单次离开时长（毫秒）
+	IntegrityStatus    string                  `gorm:"not null;default:''"`    // 防作弊处置状态
+	IntegrityRevision  int                     `gorm:"not null;default:0"`     // 防作弊记录版本号
+	EventsCleared      bool                    `gorm:"not null;default:false"` // 是否已清理防作弊事件
 }
 
 func (e *Exam) BeforeCreate(_ *gorm.DB) error {

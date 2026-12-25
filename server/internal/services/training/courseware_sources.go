@@ -2,15 +2,13 @@ package training
 
 import (
 	"fmt"
-	"slices"
 
 	"learnify/server/internal/model"
 )
 
 type CoursewareSource struct {
-	ID           uint64 `json:"id"`
-	Name         string `json:"name"`
-	AttachmentID uint64 `json:"-"`
+	ID   uint64 `json:"id"`
+	Name string `json:"name"`
 }
 
 func (s *Service) coursewareSources(id uint64) ([]CoursewareSource, error) {
@@ -28,19 +26,16 @@ func (s *Service) coursewareSources(id uint64) ([]CoursewareSource, error) {
 		}
 		sources = append(
 			sources,
-			CoursewareSource{ID: ref.ID, Name: file.Name, AttachmentID: file.ID},
+			CoursewareSource{ID: ref.ID, Name: file.Name},
 		)
 	}
 	return sources, nil
 }
 
 // Return removed private inputs to the staged-file cleaner after commit.
-func (s *Service) discardCoursewareSources(id uint64, keep []uint64) error {
+func (s *Service) discardCoursewareSources(id uint64) error {
 	a := s.Q.CoursewareAsset
 	query := a.Where(a.CoursewareID.Eq(id))
-	if len(keep) > 0 {
-		query = query.Where(a.ID.NotIn(keep...))
-	}
 	assets, e := query.Find()
 	if e != nil {
 		return e
@@ -57,40 +52,4 @@ func (s *Service) discardCoursewareSources(id uint64, keep []uint64) error {
 	}
 	_, e = query.Delete()
 	return e
-}
-
-func (s *Service) retainedSources(
-	id uint64,
-	keep []uint64,
-) ([]CoursewareSource, *model.Courseware, error) {
-	if id == 0 {
-		return nil, nil, nil
-	}
-	row, e := s.ownedCourseware(id, false)
-	if e != nil {
-		return nil, nil, e
-	}
-	if row.Revision != 0 || (row.Status != "failed" && row.Status != "cancelled") {
-		return nil, nil, conflict("生成状态已变化，请刷新后重试")
-	}
-	q := s.Q.CoursewareTurn
-	n, e := q.Where(q.CoursewareID.Eq(id)).Count()
-	if e != nil {
-		return nil, nil, e
-	}
-	if n > 0 {
-		return nil, nil, conflict("请在原对话中继续")
-	}
-	sources, e := s.coursewareSources(id)
-	if e != nil {
-		return nil, nil, e
-	}
-	sources = slices.DeleteFunc(
-		sources,
-		func(source CoursewareSource) bool { return !slices.Contains(keep, source.ID) },
-	)
-	if len(sources) != len(keep) {
-		return nil, nil, invalid("参考资料已变化，请刷新后再试")
-	}
-	return sources, row, nil
 }

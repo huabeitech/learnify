@@ -6,9 +6,10 @@ import (
 	"testing"
 	"time"
 
+	"github.com/google/uuid"
+
 	"learnify/server/internal/model"
 	"learnify/server/internal/pkg/httpx"
-	"learnify/server/internal/services/aitask"
 	"learnify/server/internal/services/training"
 	"learnify/shared/question/answers"
 	gen "learnify/shared/questiongen"
@@ -22,21 +23,34 @@ func TestQuestionGenerationReviewAndPublish(t *testing.T) {
 			t.Fatal(e)
 		}
 	}
-	task := model.AITask{ID: 42, CreatedBy: f.svc.User, Status: "succeeded", Input: "{}"}
+	f.call(
+		"POST",
+		"/api/v1/org/training/question-generations",
+		f.peerToken,
+		"{}",
+		httpx.CodeForbidden,
+		nil,
+	)
+	f.call(
+		"POST",
+		"/api/v1/org/training/question-generations",
+		f.token,
+		"{}",
+		httpx.CodeConflict,
+		nil,
+	)
+	if count, err := f.svc.Q.AITask.Count(); err != nil || count != 0 {
+		t.Fatal(count, err)
+	}
 	row := model.QuestionGeneration{
-		CreatedBy:    f.svc.User,
-		ActiveTaskID: &task.ID,
-		Status:       "generating",
-		Sources:      "[]",
-		ExpiresAt:    time.Now().Add(time.Hour),
+		CreatedBy: f.svc.User,
+		Title:     "测试卷", Revision: 1,
+		Status:    "ready",
+		Sources:   "[]",
+		ExpiresAt: time.Now().Add(time.Hour),
 	}
 	check(f.svc.Q.QuestionGeneration.Create(&row))
-	check(
-		f.svc.Q.QuestionGenerationTurn.Create(
-			&model.QuestionGenerationTurn{GenerationID: row.ID, TaskID: &task.ID, Snapshot: "null"},
-		),
-	)
-	result := gen.Result{Mode: "replace", Title: "测试卷", Items: []gen.Item{
+	draft := training.StudioDraft{Title: row.Title, Items: []gen.Item{
 		{
 			Kind:    "single_choice",
 			Stem:    "单选",
@@ -66,12 +80,17 @@ func TestQuestionGenerationReviewAndPublish(t *testing.T) {
 		},
 		{Kind: "essay", Stem: "简答", Reference: "示例", Grading: "按要点计分", Points: 10},
 	}}
-	result.Items = append(result.Items, result.Items[0])
-	data, e := json.Marshal(result)
-	check(e)
-	task.Result = string(data)
-	_, e = training.QuestionTask().Project(f.svc.DB, &task, aitask.Outcome{})
-	check(e)
+	duplicate := draft.Items[0]
+	duplicate.Excluded, duplicate.Issue = true, "题目重复"
+	draft.Items = append(draft.Items, duplicate)
+	for i := range draft.Items {
+		draft.Items[i].Key = uuid.NewString()
+	}
+	data, err := json.Marshal(draft)
+	check(err)
+	check(f.svc.Q.QuestionGenerationTurn.Create(&model.QuestionGenerationTurn{
+		GenerationID: row.ID, Revision: &row.Revision, Snapshot: string(data),
+	}))
 	path := fmt.Sprintf("/api/v1/org/training/question-generations/%d", row.ID)
 	f.call("GET", path, f.peerToken, "", httpx.CodeForbidden, nil)
 	for _, token := range []string{f.graderToken, f.otherToken} {
