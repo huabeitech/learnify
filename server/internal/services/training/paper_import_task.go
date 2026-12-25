@@ -3,9 +3,11 @@ package training
 import (
 	"encoding/json"
 	"errors"
+	"slices"
 	"strconv"
 	"time"
 
+	"github.com/google/uuid"
 	"gorm.io/gorm"
 
 	"learnify/server/internal/config"
@@ -13,6 +15,7 @@ import (
 	"learnify/server/internal/pkg/dto"
 	"learnify/server/internal/services"
 	"learnify/server/internal/services/aitask"
+	"learnify/shared/agentapi"
 	"learnify/shared/paperimport"
 	questioncontent "learnify/shared/question/content"
 )
@@ -229,7 +232,7 @@ func paperInput(tx *gorm.DB, t *model.AITask) (json.RawMessage, error) {
 	if e != nil {
 		return nil, e
 	}
-	var input paperimport.Input
+	var input agentapi.DocumentInput
 	if e = json.Unmarshal([]byte(t.Input), &input); e != nil {
 		return nil, e
 	}
@@ -254,7 +257,7 @@ func commitPaper(tx *gorm.DB, t *model.AITask, payload json.RawMessage) error {
 		return aitask.ErrConflict
 	}
 	p := batch.Progress
-	if p.PagesRead < 0 || p.TotalPages < p.PagesRead ||
+	if p.PagesRead < 0 || p.TotalPages < p.PagesRead || p.TotalPages != len(batch.Blocks) ||
 		p.TotalPages > config.Current().Agent.Limits().MaxPages ||
 		len(p.Activity) > 256 {
 		return aitask.ErrLimit
@@ -266,12 +269,50 @@ func commitPaper(tx *gorm.DB, t *model.AITask, payload json.RawMessage) error {
 		CanIgnoreUnreadable: p.CanIgnoreUnreadable,
 	}
 	svc := New(tx, t.CreatedBy)
-	var draft *dto.PaperImportDraft
-	if batch.Draft != nil {
-		draft = &dto.PaperImportDraft{Title: batch.Draft.Title}
-		seen := map[string]bool{}
-		for _, item := range batch.Draft.Items {
-			if item.Key == "" || seen[item.Key] || len(item.Sources) == 0 ||
+	draft, err := assemblePaperDraft(t.ID, batch)
+	if err != nil {
+		return err
+	}
+	if draft != nil {
+		if err := aitask.ValidateAssets(tx, t.ID, PaperAssetRefs(*draft, true)); err != nil {
+			return err
+		}
+	}
+	return svc.saveAgentBatch(t, progress, batch.Blocks, draft)
+}
+
+// The review rows are server-owned. Only apply separate answers to unique labels
+// after all materials have arrived, so later duplicates cannot change a match.
+func assemblePaperDraft(taskID uint64, batch paperimport.Batch) (*dto.PaperImportDraft, error) {
+	if len(batch.Results) == 0 {
+		return nil, nil
+	}
+	draft := &dto.PaperImportDraft{}
+	answers := map[string]*paperimport.Answer{}
+	counts := map[string]int{}
+	for _, part := range batch.Results {
+		if part.Data.Items == nil {
+			return nil, aitask.ErrConflict
+		}
+		if draft.Title == "" {
+			draft.Title = part.Data.Title
+		}
+		for i := range part.Data.Answers {
+			a := &part.Data.Answers[i]
+			if a.Label == "" || len(a.Sources) == 0 ||
+				!slices.Contains(part.Targets, a.Sources[0]) ||
+				!validSources(batch.Blocks, a.Sources, a.ExplanationSources) {
+				return nil, aitask.ErrConflict
+			}
+			if _, exists := answers[a.Label]; exists {
+				answers[a.Label] = nil
+			} else {
+				answers[a.Label] = a
+			}
+		}
+		for _, item := range part.Data.Items {
+			if item.Question.Stem == "" || len(item.Sources) == 0 ||
+				!slices.Contains(part.Targets, item.Sources[0]) ||
 				!validSources(
 					batch.Blocks,
 					item.Sources,
@@ -279,16 +320,19 @@ func commitPaper(tx *gorm.DB, t *model.AITask, payload json.RawMessage) error {
 					item.ExplanationSources,
 					item.GradingSources,
 				) {
-				return aitask.ErrConflict
+				return nil, aitask.ErrConflict
 			}
-			seen[item.Key] = true
+			counts[item.Label]++
+			// Create stable UUIDs for review rows independently of model numbering.
+			item.Key = uuid.NewSHA1(uuid.NameSpaceOID, []byte(strconv.FormatUint(taskID, 10)+"/"+strconv.Itoa(len(draft.Items)))).
+				String()
 			q := item.Question
 			question := dto.Question{
 				Kind:         q.Kind,
 				Stem:         q.Stem,
 				AnswerKey:    q.AnswerKey,
 				GradingNotes: q.GradingNotes,
-				BlankIDs:     q.BlankIDs,
+				BlankIDs:     q.Stem.BlankIDs(),
 				Explanation:  q.Explanation,
 			}
 			for _, opt := range q.Options {
@@ -312,9 +356,38 @@ func commitPaper(tx *gorm.DB, t *model.AITask, payload json.RawMessage) error {
 				},
 			)
 		}
-		if err := aitask.ValidateAssets(tx, t.ID, PaperAssetRefs(*draft, true)); err != nil {
-			return err
+	}
+	if draft.Title == "" {
+		draft.Title = "导入试卷"
+	}
+	if batch.Progress.PagesRead == batch.Progress.TotalPages {
+		if len(draft.Items) == 0 {
+			return nil, aitask.ErrConflict
+		}
+		for i := range draft.Items {
+			it := &draft.Items[i]
+			a := answers[it.Label]
+			if a == nil || counts[it.Label] != 1 {
+				continue
+			}
+			if len(it.AnswerSources) == 0 && len(it.Question.AnswerKey.OptionIDs) == 0 &&
+				len(it.Question.AnswerKey.Blanks) == 0 && it.Question.AnswerKey.Reference == "" &&
+				(len(a.AnswerKey.OptionIDs) > 0 || len(a.AnswerKey.Blanks) > 0 || a.AnswerKey.Reference != "") {
+				it.Question.AnswerKey = a.AnswerKey
+				it.AnswerSources = a.Sources
+			}
+			if a.Explanation != "" && it.Question.Explanation == "" {
+				it.Question.Explanation = a.Explanation
+				it.ExplanationSources = a.ExplanationSources
+				if len(it.ExplanationSources) == 0 {
+					it.ExplanationSources = a.Sources
+				}
+			}
+			if a.GradingNotes != "" && it.Question.GradingNotes == "" {
+				it.Question.GradingNotes = a.GradingNotes
+				it.GradingSources = a.Sources
+			}
 		}
 	}
-	return svc.saveAgentBatch(t, progress, batch.Blocks, draft)
+	return draft, nil
 }

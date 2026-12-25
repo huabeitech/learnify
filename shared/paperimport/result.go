@@ -1,6 +1,7 @@
 package paperimport
 
 import (
+	"learnify/shared/agentapi"
 	"learnify/shared/question/answers"
 	questioncontent "learnify/shared/question/content"
 	"learnify/shared/question/enums"
@@ -26,16 +27,9 @@ type Question struct {
 	Options []Choice `json:"options"`
 }
 
-type PaperSourceBlock struct {
-	Version     string `json:"version,omitempty"`
-	Region      []int  `json:"region,omitempty"`
-	ID          int    `json:"id"`
-	MaterialKey string `json:"materialKey"`
-	Location    string `json:"location"`
-	Page        int    `json:"page,omitempty"`
-	Text        string `json:"text"`
-	Unreadable  bool   `json:"unreadable,omitempty"`
-}
+type PaperSourceBlock = agentapi.SourceBlock
+type PaperMaterial = agentapi.Material
+type PaperImportProgress = agentapi.DocumentProgress
 
 type PaperImportItem struct {
 	Key                string   `json:"key"`
@@ -50,19 +44,16 @@ type PaperImportItem struct {
 }
 
 type PaperImportDraft struct {
-	Title string            `json:"title"`
-	Items []PaperImportItem `json:"items"`
+	Answers []Answer          `json:"answers,omitempty"`
+	Title   string            `json:"title"`
+	Items   []PaperImportItem `json:"items"`
 }
 
-type PaperImportProgress struct {
-	Activity            string `json:"activity"`
-	PagesRead           int    `json:"pagesRead"`
-	TotalPages          int    `json:"totalPages,omitempty"`
-	CanIgnoreUnreadable bool   `json:"canIgnoreUnreadable"`
-}
-
-type PaperMaterial struct {
-	Key    string `json:"key"`
-	Name   string `json:"name"`
-	Pasted bool   `json:"pasted"`
+type Answer struct {
+	ExplanationSources []int                    `json:"explanationSources,omitempty"`
+	Label              string                   `json:"label"`
+	Sources            []int                    `json:"sources"`
+	AnswerKey          AnswerKey                `json:"answerKey"`
+	Explanation        questioncontent.Document `json:"explanation,omitempty"`
+	GradingNotes       questioncontent.Document `json:"gradingNotes,omitempty"`
 }

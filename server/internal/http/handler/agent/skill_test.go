@@ -12,7 +12,6 @@ import (
 	"learnify/server/internal/config"
 	"learnify/server/internal/model"
 	"learnify/server/internal/services/aitask"
-	"learnify/server/internal/services/training"
 	"learnify/shared/agentapi"
 )
 
@@ -23,7 +22,7 @@ func TestSkillWorkerLifecycle(t *testing.T) {
 	api := remoteTest{t: t, router: gin.New(), worker: uuid.NewString(), token: token}
 	Routes(api.router)
 	w := agentapi.Worker{
-		ID: api.worker, Agents: []agentapi.Key{training.PaperAgentKey}, Status: "ready",
+		ID: api.worker, Agents: []agentapi.Key{{Kind: "unknown", Version: 1}}, Status: "ready",
 		Capacity: 1, StartedAt: time.Now(),
 	}
 	api.call("POST", "/workers/register", "", w, 400, nil)

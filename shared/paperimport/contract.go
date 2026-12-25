@@ -6,20 +6,14 @@ import (
 	"strings"
 
 	"learnify/shared/agentapi"
+	"learnify/shared/document"
 )
 
-var Key = agentapi.Key{Kind: "paper_import", Version: 1}
+const Skill = "paper-import"
 
-type Input struct {
-	Materials        []PaperMaterial `json:"materials"`
-	IgnoreUnreadable bool            `json:"ignoreUnreadable"`
-}
+var Key = agentapi.DocumentSkill(Skill)
 
-type Batch struct {
-	Progress PaperImportProgress `json:"progress"`
-	Blocks   []PaperSourceBlock  `json:"blocks,omitempty"`
-	Draft    *PaperImportDraft   `json:"draft,omitempty"`
-}
+type Batch = agentapi.DocumentBatch[PaperImportDraft]
 
 func Requirements(files []File) []string {
 	var needs []string
@@ -29,7 +23,7 @@ func Requirements(files []File) []string {
 		case ".pdf":
 			capability = "pdf"
 		case ".docx":
-			if _, plain, _ := InspectWord(f.Data); !plain {
+			if _, plain, _ := document.InspectWord(f.Data); !plain {
 				capability = "docx"
 			}
 		}
