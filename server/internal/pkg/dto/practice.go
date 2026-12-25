@@ -47,7 +47,8 @@ type PracticeDetail struct {
 }
 
 type PracticeQuestion struct {
-	ItemID uint64 `json:"itemId"`
+	Favorite bool   `json:"favorite,omitempty"`
+	ItemID   uint64 `json:"itemId"`
 	Question
 	First  *PracticeResult `json:"first,omitempty"`
 	Latest *PracticeResult `json:"latest,omitempty"`

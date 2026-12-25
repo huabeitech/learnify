@@ -214,6 +214,12 @@ func NewRouter() http.Handler {
 		learner.GET("", handle(training.Practices(true)))
 		org.GET("/exam-records", middleware.AuthenticateOrg, handle(training.ExamRecords))
 		org.GET("/practice-records", middleware.AuthenticateOrg, handle(training.PracticeRecords))
+		reviews := org.Group("/practice-reviews", middleware.AuthenticateOrg)
+		reviews.GET("", handle(training.Reviews(false)))
+		reviews.GET("/session", handle(training.Reviews(true)))
+		reviews.GET("/:item", handle(training.ReviewDetail))
+		reviews.PUT("/:item/:action", handle(training.UpdateReview))
+		reviews.POST("/answers", handle(training.SubmitReview))
 		learner.GET("/:id", handle(training.Practice(true)))
 		learner.GET("/:id/study", handle(training.StudyPractice))
 		learner.POST("/:id/start", handle(training.StartPractice))
@@ -224,6 +230,21 @@ func NewRouter() http.Handler {
 		orgProtected.PUT("/departments/:id", handle(training.RenameDepartment))
 		orgProtected.PUT("/departments/:id/move", handle(training.MoveDepartment))
 		orgProtected.POST("/departments", handle(training.NewDepartment))
+		orgProtected.GET("/training/question-generations", handle(training.QuestionStudios))
+		orgProtected.POST("/training/question-generations", handle(training.QuestionStudios))
+		orgProtected.GET("/training/question-generations/:id", handle(training.QuestionStudio))
+		orgProtected.POST(
+			"/training/question-generations/:id/edit",
+			handle(training.QuestionStudio),
+		)
+		orgProtected.POST(
+			"/training/question-generations/:id/publish",
+			handle(training.QuestionStudio),
+		)
+		orgProtected.POST(
+			"/training/question-generations/:id/cancel",
+			handle(training.QuestionStudio),
+		)
 		orgProtected.GET("/training/question-imports", handle(training.Imports))
 		orgProtected.POST("/training/question-imports", handle(training.SubmitImport))
 		orgProtected.GET("/training/question-imports/template", handle(training.ImportTemplate))

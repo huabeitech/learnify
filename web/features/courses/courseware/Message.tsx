@@ -4,14 +4,43 @@ import {
   Check,
   Copy,
   Paperclip,
+  Quote,
   ChevronRight,
   LoaderCircle,
 } from "lucide-react"
 import { Button } from "@/components/ui/button"
 
-export function Prompt({ text, files }: { text: string; files?: string[] }) {
+export function Prompt({
+  text,
+  focus,
+  files,
+}: {
+  text: string
+  focus?: string
+  files?: string[]
+}) {
   return (
     <div className="ml-auto w-fit max-w-[92%] min-w-0 rounded-[14px] rounded-br-md bg-muted px-3.5 py-2.5 wrap-anywhere whitespace-pre-wrap">
+      {focus && (
+        <details className="group mb-2 rounded-sm border-l-2 border-primary bg-background/75 px-2 py-1.5 text-xs">
+          <summary className="cursor-pointer list-none">
+            <span className="flex items-center gap-1.5 font-medium text-primary">
+              <Quote className="size-3.5" />
+              引用内容
+              <span className="ml-auto font-normal text-muted-foreground group-open:hidden">
+                展开
+              </span>
+              <span className="ml-auto hidden font-normal text-muted-foreground group-open:inline">
+                收起
+              </span>
+            </span>
+            <span className="mt-1 line-clamp-2 text-muted-foreground group-open:hidden">
+              {focus.replace(/<[^>]*>/g, " ").trim() || focus}
+            </span>
+          </summary>
+          <div className="mt-1 max-h-44 overflow-auto">{focus}</div>
+        </details>
+      )}
       {files?.map((file, i) => (
         <div
           key={i}

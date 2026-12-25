@@ -25,6 +25,9 @@ func RunAgentCleanup(ctx context.Context, db *gorm.DB) {
 		if err := training.CleanupCourseDocuments(ctx, db); err != nil && ctx.Err() == nil {
 			slog.Error("clean unused course documents", "error", err)
 		}
+		if err := training.CleanupQuestionStudios(ctx, db); err != nil && ctx.Err() == nil {
+			slog.Error("clean question studios", "error", err)
+		}
 		if err := task.CleanupPapers(ctx, db); err != nil && ctx.Err() == nil {
 			slog.Error("clean expired paper drafts", "error", err)
 		}

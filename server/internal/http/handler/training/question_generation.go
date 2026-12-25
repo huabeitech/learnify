@@ -1,0 +1,70 @@
+package training
+
+import (
+	"encoding/json"
+	"net/http"
+	"path"
+	"strconv"
+
+	"learnify/server/internal/pkg/httpx"
+	"learnify/server/internal/pkg/httpx/params"
+	tr "learnify/server/internal/services/training"
+
+	"github.com/gin-gonic/gin"
+)
+
+func QuestionStudios(c *gin.Context) error {
+	s := newPaperImportService(c)
+	if c.Request.Method == "GET" {
+		page, e := params.NewQueryParams(c).Page()
+		if e != nil {
+			return e
+		}
+		data, e := s.Studios(page)
+		if e != nil {
+			return e
+		}
+		return httpx.WriteJSON(c, data)
+	}
+	files, e := readMaterials(c)
+	if e != nil {
+		return e
+	}
+	var req tr.StudioRequest
+	if json.Unmarshal([]byte(c.PostForm("message")), &req) != nil {
+		return httpx.NewError(httpx.CodeInvalidParam, "请检查出题要求")
+	}
+	id, e := s.GenerateQuestions(req, files)
+	if e != nil {
+		return e
+	}
+	return httpx.WriteHTTPStatusJSON(c, http.StatusCreated, gin.H{"id": id})
+}
+
+func QuestionStudio(c *gin.Context) error {
+	id, e := httpx.GetPathUint64(c, "id")
+	if e != nil || id == 0 {
+		return httpx.NewError(httpx.CodeInvalidParam, "出题记录编号无效")
+	}
+	s := newPaperImportService(c)
+	if c.Request.Method == "GET" {
+		rev, e := strconv.Atoi(c.DefaultQuery("revision", "0"))
+		if e != nil || rev < 0 {
+			return httpx.NewError(httpx.CodeInvalidParam, "版本无效")
+		}
+		v, e := s.Studio(id, rev)
+		if e != nil {
+			return e
+		}
+		return httpx.WriteJSON(c, v)
+	}
+	var action tr.StudioAction
+	c.Request.Body = http.MaxBytesReader(c.Writer, c.Request.Body, 2<<20)
+	if c.ShouldBindJSON(&action) != nil {
+		return httpx.NewError(httpx.CodeInvalidParam, "请检查操作内容")
+	}
+	if e = s.StudioAction(id, path.Base(c.FullPath()), action); e != nil {
+		return e
+	}
+	return httpx.WriteJSON(c, nil)
+}

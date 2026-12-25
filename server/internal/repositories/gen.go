@@ -75,7 +75,12 @@ var (
 	PracticeProgress          *practiceProgress
 	Question                  *question
 	QuestionAsset             *questionAsset
+	QuestionFavorite          *questionFavorite
+	QuestionGeneration        *questionGeneration
+	QuestionGenerationItem    *questionGenerationItem
+	QuestionGenerationTurn    *questionGenerationTurn
 	QuestionKnowledgePoint    *questionKnowledgePoint
+	QuestionMistake           *questionMistake
 	QuestionOption            *questionOption
 	Role                      *role
 	RolePermission            *rolePermission
@@ -144,7 +149,12 @@ func SetDefault(db *gorm.DB, opts ...gen.DOOption) {
 	PracticeProgress = &Q.PracticeProgress
 	Question = &Q.Question
 	QuestionAsset = &Q.QuestionAsset
+	QuestionFavorite = &Q.QuestionFavorite
+	QuestionGeneration = &Q.QuestionGeneration
+	QuestionGenerationItem = &Q.QuestionGenerationItem
+	QuestionGenerationTurn = &Q.QuestionGenerationTurn
 	QuestionKnowledgePoint = &Q.QuestionKnowledgePoint
+	QuestionMistake = &Q.QuestionMistake
 	QuestionOption = &Q.QuestionOption
 	Role = &Q.Role
 	RolePermission = &Q.RolePermission
@@ -214,7 +224,12 @@ func Use(db *gorm.DB, opts ...gen.DOOption) *Query {
 		PracticeProgress:          newPracticeProgress(db, opts...),
 		Question:                  newQuestion(db, opts...),
 		QuestionAsset:             newQuestionAsset(db, opts...),
+		QuestionFavorite:          newQuestionFavorite(db, opts...),
+		QuestionGeneration:        newQuestionGeneration(db, opts...),
+		QuestionGenerationItem:    newQuestionGenerationItem(db, opts...),
+		QuestionGenerationTurn:    newQuestionGenerationTurn(db, opts...),
 		QuestionKnowledgePoint:    newQuestionKnowledgePoint(db, opts...),
+		QuestionMistake:           newQuestionMistake(db, opts...),
 		QuestionOption:            newQuestionOption(db, opts...),
 		Role:                      newRole(db, opts...),
 		RolePermission:            newRolePermission(db, opts...),
@@ -285,7 +300,12 @@ type Query struct {
 	PracticeProgress          practiceProgress
 	Question                  question
 	QuestionAsset             questionAsset
+	QuestionFavorite          questionFavorite
+	QuestionGeneration        questionGeneration
+	QuestionGenerationItem    questionGenerationItem
+	QuestionGenerationTurn    questionGenerationTurn
 	QuestionKnowledgePoint    questionKnowledgePoint
+	QuestionMistake           questionMistake
 	QuestionOption            questionOption
 	Role                      role
 	RolePermission            rolePermission
@@ -359,7 +379,12 @@ func (q *Query) clone(db *gorm.DB) *Query {
 		PracticeProgress:          q.PracticeProgress.clone(db),
 		Question:                  q.Question.clone(db),
 		QuestionAsset:             q.QuestionAsset.clone(db),
+		QuestionFavorite:          q.QuestionFavorite.clone(db),
+		QuestionGeneration:        q.QuestionGeneration.clone(db),
+		QuestionGenerationItem:    q.QuestionGenerationItem.clone(db),
+		QuestionGenerationTurn:    q.QuestionGenerationTurn.clone(db),
 		QuestionKnowledgePoint:    q.QuestionKnowledgePoint.clone(db),
+		QuestionMistake:           q.QuestionMistake.clone(db),
 		QuestionOption:            q.QuestionOption.clone(db),
 		Role:                      q.Role.clone(db),
 		RolePermission:            q.RolePermission.clone(db),
@@ -438,7 +463,12 @@ func (q *Query) ReplaceDB(db *gorm.DB) *Query {
 		PracticeProgress:          q.PracticeProgress.replaceDB(db),
 		Question:                  q.Question.replaceDB(db),
 		QuestionAsset:             q.QuestionAsset.replaceDB(db),
+		QuestionFavorite:          q.QuestionFavorite.replaceDB(db),
+		QuestionGeneration:        q.QuestionGeneration.replaceDB(db),
+		QuestionGenerationItem:    q.QuestionGenerationItem.replaceDB(db),
+		QuestionGenerationTurn:    q.QuestionGenerationTurn.replaceDB(db),
 		QuestionKnowledgePoint:    q.QuestionKnowledgePoint.replaceDB(db),
+		QuestionMistake:           q.QuestionMistake.replaceDB(db),
 		QuestionOption:            q.QuestionOption.replaceDB(db),
 		Role:                      q.Role.replaceDB(db),
 		RolePermission:            q.RolePermission.replaceDB(db),
@@ -507,7 +537,12 @@ type queryCtx struct {
 	PracticeProgress          IPracticeProgressDo
 	Question                  IQuestionDo
 	QuestionAsset             IQuestionAssetDo
+	QuestionFavorite          IQuestionFavoriteDo
+	QuestionGeneration        IQuestionGenerationDo
+	QuestionGenerationItem    IQuestionGenerationItemDo
+	QuestionGenerationTurn    IQuestionGenerationTurnDo
 	QuestionKnowledgePoint    IQuestionKnowledgePointDo
+	QuestionMistake           IQuestionMistakeDo
 	QuestionOption            IQuestionOptionDo
 	Role                      IRoleDo
 	RolePermission            IRolePermissionDo
@@ -576,7 +611,12 @@ func (q *Query) WithContext(ctx context.Context) *queryCtx {
 		PracticeProgress:          q.PracticeProgress.WithContext(ctx),
 		Question:                  q.Question.WithContext(ctx),
 		QuestionAsset:             q.QuestionAsset.WithContext(ctx),
+		QuestionFavorite:          q.QuestionFavorite.WithContext(ctx),
+		QuestionGeneration:        q.QuestionGeneration.WithContext(ctx),
+		QuestionGenerationItem:    q.QuestionGenerationItem.WithContext(ctx),
+		QuestionGenerationTurn:    q.QuestionGenerationTurn.WithContext(ctx),
 		QuestionKnowledgePoint:    q.QuestionKnowledgePoint.WithContext(ctx),
+		QuestionMistake:           q.QuestionMistake.WithContext(ctx),
 		QuestionOption:            q.QuestionOption.WithContext(ctx),
 		Role:                      q.Role.WithContext(ctx),
 		RolePermission:            q.RolePermission.WithContext(ctx),
