@@ -50,9 +50,10 @@ type PaperImportDraft struct {
 }
 
 type Answer struct {
-	Label        string                   `json:"label"`
-	Sources      []int                    `json:"sources"`
-	AnswerKey    AnswerKey                `json:"answerKey"`
-	Explanation  questioncontent.Document `json:"explanation,omitempty"`
-	GradingNotes questioncontent.Document `json:"gradingNotes,omitempty"`
+	ExplanationSources []int                    `json:"explanationSources,omitempty"`
+	Label              string                   `json:"label"`
+	Sources            []int                    `json:"sources"`
+	AnswerKey          AnswerKey                `json:"answerKey"`
+	Explanation        questioncontent.Document `json:"explanation,omitempty"`
+	GradingNotes       questioncontent.Document `json:"gradingNotes,omitempty"`
 }

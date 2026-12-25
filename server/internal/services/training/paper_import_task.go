@@ -301,7 +301,7 @@ func assemblePaperDraft(taskID uint64, batch paperimport.Batch) (*dto.PaperImpor
 			a := &part.Data.Answers[i]
 			if a.Label == "" || len(a.Sources) == 0 ||
 				!slices.Contains(part.Targets, a.Sources[0]) ||
-				!validSources(batch.Blocks, a.Sources) {
+				!validSources(batch.Blocks, a.Sources, a.ExplanationSources) {
 				return nil, aitask.ErrConflict
 			}
 			if _, exists := answers[a.Label]; exists {
@@ -367,17 +367,21 @@ func assemblePaperDraft(taskID uint64, batch paperimport.Batch) (*dto.PaperImpor
 		for i := range draft.Items {
 			it := &draft.Items[i]
 			a := answers[it.Label]
-			if a == nil || counts[it.Label] != 1 || len(it.AnswerSources) > 0 ||
-				len(it.Question.AnswerKey.OptionIDs) > 0 ||
-				len(it.Question.AnswerKey.Blanks) > 0 ||
-				it.Question.AnswerKey.Reference != "" {
+			if a == nil || counts[it.Label] != 1 {
 				continue
 			}
-			it.Question.AnswerKey = a.AnswerKey
-			it.AnswerSources = a.Sources
+			if len(it.AnswerSources) == 0 && len(it.Question.AnswerKey.OptionIDs) == 0 &&
+				len(it.Question.AnswerKey.Blanks) == 0 && it.Question.AnswerKey.Reference == "" &&
+				(len(a.AnswerKey.OptionIDs) > 0 || len(a.AnswerKey.Blanks) > 0 || a.AnswerKey.Reference != "") {
+				it.Question.AnswerKey = a.AnswerKey
+				it.AnswerSources = a.Sources
+			}
 			if a.Explanation != "" && it.Question.Explanation == "" {
 				it.Question.Explanation = a.Explanation
-				it.ExplanationSources = a.Sources
+				it.ExplanationSources = a.ExplanationSources
+				if len(it.ExplanationSources) == 0 {
+					it.ExplanationSources = a.Sources
+				}
 			}
 			if a.GradingNotes != "" && it.Question.GradingNotes == "" {
 				it.Question.GradingNotes = a.GradingNotes
