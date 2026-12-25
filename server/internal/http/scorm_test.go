@@ -90,7 +90,7 @@ func TestScormLifecycle(t *testing.T) {
 	uri := fmt.Sprintf("%s/%d", courseware, record.ID)
 	for _, path := range []string{courseware, uri + "/chat"} {
 		request(router, "POST", path, f.peerToken, nil, "", 403, nil)
-		request(router, "POST", path, f.token, nil, "", 409, nil)
+		request(router, "POST", path, f.token, nil, "", 400, nil)
 	}
 	if n, err := f.svc.Q.AITask.Count(); err != nil || n != 0 {
 		t.Fatal(n, err)
