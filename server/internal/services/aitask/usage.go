@@ -42,6 +42,22 @@ func (r *Runtime) reserveCall(tx *gorm.DB, c agentapi.Reserve) error {
 		_, e = run.UpdateSimple(q.Model.Value(c.Model), q.ModelCalls.Add(1))
 		return e
 	}
+	// Task rows are locked by Apply, including across lease takeovers.
+	if c.Tool == "execute_python" || c.Tool == "run_script" {
+		key := Key{Kind: r.Task.Kind, Version: r.Task.Version}
+		if key != agentapi.SkillPython && (key != agentapi.SkillScript || c.Tool != "run_script") {
+			return ErrConflict
+		}
+		events := repositories.Use(tx).AITaskEvent
+		count, err := events.Where(events.TaskID.Eq(r.Task.ID), events.Kind.Eq("tool"), events.Name.In("run_script", "execute_python")).
+			Count()
+		if err != nil {
+			return err
+		}
+		if count >= agentapi.MaxScriptCalls {
+			return ErrLimit
+		}
+	}
 	if e = event(tx, &r.Task, "tool", c.Tool); e != nil {
 		return e
 	}
