@@ -1,4 +1,4 @@
-FROM golang:1.27.1-bookworm AS build
+FROM golang:1.27.5-bookworm AS build
 WORKDIR /src/server
 COPY shared/go.mod shared/go.sum ../shared/
 COPY server/go.mod server/go.sum ./

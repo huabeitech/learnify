@@ -233,8 +233,8 @@ func testCourseFinal(t *testing.T, mode string) {
 		if cfg.AIGrading {
 			attempt, err := f.grader.ExamAttemptDetail(exam, second.Active.ID)
 			check(err)
-			if attempt.GradingState != "manual" || attempt.Items[0].ReviewReason == "" {
-				t.Fatal("expected immediate manual review", attempt)
+			if attempt.GradingState != "running" || attempt.Items[0].ReviewReason != "" {
+				t.Fatal("expected asynchronous review", attempt)
 			}
 			if n, err := s.Q.AITask.Count(); err != nil || n != 0 {
 				t.Fatal("unexpected worker task", n, err)
@@ -250,19 +250,27 @@ func testCourseFinal(t *testing.T, mode string) {
 			t.Fatal("replaced exam pending review")
 		}
 		check(s.DiscardCourseDraft(id, draft.UpdatedAt))
-		points := 100
-		check(
-			f.grader.SaveExamReview(
-				exam,
-				second.Active.ID,
-				dto.ExamReviewInput{
-					Complete: true,
-					Items: []dto.ExamReviewItem{
-						{ID: item.ID, AwardedPoints: &points, ReviewComment: "说明正确"},
+		if cfg.AIGrading {
+			worker := startGradingWorker(t, f)
+			const standard = `{"rubric":"说明正确"}`
+			worker.finish("exam-solve", standard)
+			worker.finish("exam-verify", standard)
+			worker.finish("exam-grade", `{"correct":true,"score":100,"comment":"说明正确"}`)
+		} else {
+			points := 100
+			check(
+				f.grader.SaveExamReview(
+					exam,
+					second.Active.ID,
+					dto.ExamReviewInput{
+						Complete: true,
+						Items: []dto.ExamReviewItem{
+							{ID: item.ID, AwardedPoints: &points, ReviewComment: "说明正确"},
+						},
 					},
-				},
-			),
-		)
+				),
+			)
+		}
 	}
 	checkHome("")
 	done := detail()

@@ -15,20 +15,34 @@ var (
 	SkillPython = Key{Kind: "skill.python", Version: 1}
 )
 
-const MaxSkillJSON = 64 << 10
+const (
+	MaxSkillJSON          = 64 << 10
+	MaxSkillImages        = 10
+	SkillImagesCapability = "skill.images.v1"
+)
 
 var skillName = regexp.MustCompile(`^[a-z][a-z0-9]*(-[a-z0-9]+)*$`)
 
 func ValidSkillName(name string) bool { return len(name) <= 64 && skillName.MatchString(name) }
 
 type SkillInput struct {
-	Skill   string          `json:"skill"`
-	Payload json.RawMessage `json:"payload"`
+	// ImageIDs correspond to task-scoped inputs 1..N. Labels never resolve to URLs.
+	ImageIDs []string        `json:"imageIds,omitempty"`
+	Skill    string          `json:"skill"`
+	Payload  json.RawMessage `json:"payload"`
 }
 
 func (in SkillInput) Validate() error {
 	if !ValidSkillName(in.Skill) {
 		return errors.New("invalid Skill name")
+	}
+	if len(in.ImageIDs) > MaxSkillImages {
+		return errors.New("too many Skill images")
+	}
+	for _, id := range in.ImageIDs {
+		if len(id) == 0 || len(id) > 128 {
+			return errors.New("invalid Skill image label")
+		}
 	}
 	return ValidateSkillJSON(in.Payload)
 }

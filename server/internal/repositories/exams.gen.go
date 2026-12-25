@@ -37,6 +37,7 @@ func newExam(db *gorm.DB, opts ...gen.DOOption) exam {
 	_exam.PublishedAt = field.NewTime(tableName, "published_at")
 	_exam.PublishedBy = field.NewString(tableName, "published_by")
 	_exam.AIGrading = field.NewBool(tableName, "ai_grading")
+	_exam.GradingCalls = field.NewInt(tableName, "grading_calls")
 	_exam.Integrity = field.NewString(tableName, "integrity")
 	_exam.Enabled = field.NewBool(tableName, "enabled")
 	_exam.CreatedBy = field.NewString(tableName, "created_by")
@@ -67,6 +68,7 @@ type exam struct {
 	PublishedAt     field.Time
 	PublishedBy     field.String
 	AIGrading       field.Bool
+	GradingCalls    field.Int
 	Integrity       field.String
 	Enabled         field.Bool
 	CreatedBy       field.String
@@ -103,6 +105,7 @@ func (e *exam) updateTableName(table string) *exam {
 	e.PublishedAt = field.NewTime(table, "published_at")
 	e.PublishedBy = field.NewString(table, "published_by")
 	e.AIGrading = field.NewBool(table, "ai_grading")
+	e.GradingCalls = field.NewInt(table, "grading_calls")
 	e.Integrity = field.NewString(table, "integrity")
 	e.Enabled = field.NewBool(table, "enabled")
 	e.CreatedBy = field.NewString(table, "created_by")
@@ -125,7 +128,7 @@ func (e *exam) GetFieldByName(fieldName string) (field.OrderExpr, bool) {
 }
 
 func (e *exam) fillFieldMap() {
-	e.fieldMap = make(map[string]field.Expr, 20)
+	e.fieldMap = make(map[string]field.Expr, 21)
 	e.fieldMap["id"] = e.ID
 	e.fieldMap["organization_id"] = e.OrganizationID
 	e.fieldMap["course_id"] = e.CourseID
@@ -140,6 +143,7 @@ func (e *exam) fillFieldMap() {
 	e.fieldMap["published_at"] = e.PublishedAt
 	e.fieldMap["published_by"] = e.PublishedBy
 	e.fieldMap["ai_grading"] = e.AIGrading
+	e.fieldMap["grading_calls"] = e.GradingCalls
 	e.fieldMap["integrity"] = e.Integrity
 	e.fieldMap["enabled"] = e.Enabled
 	e.fieldMap["created_by"] = e.CreatedBy

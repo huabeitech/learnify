@@ -150,6 +150,7 @@ Agent 从构建内的 `skills/` 读取受信任的技能。私有部署若提供
 | `AGENT_NAME` | 主机名 | 实例展示名。每次进程启动分配独立 UUID |
 | `AGENT_CONCURRENCY` | 1 | 单个 Agent 进程的执行槽位，增加时同步调整内存和临时盘 |
 | `AI_AGENT_MAX_CONCURRENT` | 1 | 同一组织跨实例可同时运行的任务数 |
+| `AI_AGENT_MAX_EXAM_CALLS` | 5000 | 单场考试模型调用上限，含解题、复核、评分与重试。达到上限后未能自动评阅的题转人工 |
 | `AI_AGENT_MAX_MINUTES` | 45 | 单次执行时限，单位为分钟 |
 | `AI_AGENT_MAX_MODEL_CALLS` | 240 | 每项任务累计模型请求次数，包含重试 |
 | `AI_AGENT_MAX_TOOL_CALLS` | 360 | 每项任务累计工具调用次数 |

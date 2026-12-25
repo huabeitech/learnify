@@ -4,6 +4,7 @@ package aitask
 import (
 	"encoding/json"
 	"errors"
+	"strconv"
 	"time"
 
 	"gorm.io/gorm"
@@ -36,7 +37,8 @@ var (
 type Key = agentapi.Key
 
 type Definition struct {
-	// SingleResult tasks have no workspace and publish one validated JSON result.
+	ReserveModel func(*gorm.DB, *model.AITask) error
+	// SingleResult tasks can read inputs and publish one validated JSON result.
 	SingleResult func(*gorm.DB, *model.AITask, json.RawMessage) error
 	Authorize    func(*gorm.DB, *model.AITask) error
 	Input        func(*gorm.DB, *model.AITask) (json.RawMessage, error)
@@ -87,6 +89,11 @@ func FindRequest(db *gorm.DB, t *model.AITask) (*model.AITask, error) {
 
 // Create is called inside the business transaction. A zero quota opts out of persistence.
 func Create(tx *gorm.DB, t *model.AITask, quota int64) error {
+	return create(tx, t, quota, nil)
+}
+
+// Attach references only on the winning insert, never on an idempotent replay.
+func create(tx *gorm.DB, t *model.AITask, quota int64, inputs []uint64) error {
 	if tenant.ID(tx) == 0 || t.Kind == "" || t.Version < 1 || t.RequestKey == "" ||
 		t.RequestHash == "" ||
 		t.CreatedBy == "" ||
@@ -124,6 +131,11 @@ func Create(tx *gorm.DB, t *model.AITask, quota int64) error {
 		}
 		if e := q.AIWorkspace.Create(&space); e != nil {
 			return e
+		}
+		for i, id := range inputs {
+			if err := Reference(tx, space.ID, id, "inputs/"+strconv.Itoa(i+1)); err != nil {
+				return err
+			}
 		}
 	}
 	return event(tx, t, model.AIStatusEvent, string(model.AIQueued))
