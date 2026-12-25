@@ -9,7 +9,7 @@ import (
 )
 
 const (
-	Prefix            = "/internal/v1"
+	Prefix            = "/internal/v2"
 	HeartbeatInterval = 15 * time.Second
 	LeaseDuration     = 180 * time.Second
 	WorkerHeader      = "X-Worker-ID"

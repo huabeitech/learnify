@@ -3,16 +3,13 @@ package agent
 
 import (
 	"bytes"
-	"encoding/base64"
 	"encoding/json"
 	"errors"
-	"image/png"
 	"io"
 	"io/fs"
 	"log/slog"
 	"net/http"
 	"strconv"
-	"strings"
 
 	"github.com/gin-gonic/gin"
 	"gorm.io/gorm"
@@ -24,15 +21,11 @@ import (
 	"learnify/server/internal/services/aitask"
 	"learnify/server/internal/services/training"
 	"learnify/shared/agentapi"
-	"learnify/shared/courseware"
-	"learnify/shared/questiongen"
 )
 
 var registry = aitask.Registry{
-	training.ExamGradeKey:    training.ExamGradeTask(),
-	training.PaperAgentKey:   training.PaperTask(),
-	questiongen.Key:          training.QuestionTask(),
-	courseware.Key:           training.CoursewareTask(),
+	agentapi.SkillRun:        aitask.SkillTask(),
+	agentapi.SkillPython:     aitask.SkillTask(),
 	agentapi.DocumentConvert: training.CourseDocumentTask(),
 }
 
@@ -143,42 +136,19 @@ func input(c *gin.Context, r *aitask.Runtime) (any, error) {
 
 func asset(c *gin.Context, r *aitask.Runtime) (any, error) {
 	key := c.Param("key")
-	if r.Task.Kind == agentapi.DocumentConvert.Kind {
-		if key != "preview.pdf" {
-			return nil, aitask.ErrConflict
-		}
-		data, err := io.ReadAll(http.MaxBytesReader(c.Writer, c.Request.Body, agentapi.MaxPreview))
-		if err != nil {
-			return nil, aitask.ErrLimit
-		}
-		if !bytes.HasPrefix(data, []byte("%PDF-")) || !bytes.Contains(data, []byte("%%EOF")) {
-			return nil, aitask.ErrConflict
-		}
-		ref, err := r.Put(
-			c.Request.Context(),
-			training.CoursePreviewPath(r.Task.Attempt),
-			"asset",
-			data,
-			nil,
-		)
-		return agentapi.Receipt{Asset: ref}, err
-	}
-	if len(key) > 128 || strings.ContainsAny(key, "/\\%") || !strings.HasSuffix(key, ".png") {
+	if r.Task.Kind != agentapi.DocumentConvert.Kind || key != "preview.pdf" {
 		return nil, aitask.ErrConflict
 	}
-	origin, err := base64.RawURLEncoding.DecodeString(c.GetHeader(agentapi.OriginHeader))
-	if err != nil || len(origin) > 4096 || !json.Valid(origin) {
-		return nil, aitask.ErrConflict
-	}
-	data, err := io.ReadAll(http.MaxBytesReader(c.Writer, c.Request.Body, agentapi.MaxAsset))
+	data, err := io.ReadAll(http.MaxBytesReader(c.Writer, c.Request.Body, agentapi.MaxPreview))
 	if err != nil {
 		return nil, aitask.ErrLimit
 	}
-	cfg, err := png.DecodeConfig(bytes.NewReader(data))
-	if err != nil || cfg.Width > 2600 || cfg.Height > 2600 {
+	if !bytes.HasPrefix(data, []byte("%PDF-")) || !bytes.Contains(data, []byte("%%EOF")) {
 		return nil, aitask.ErrConflict
 	}
-	ref, err := r.Put(c.Request.Context(), "assets/"+key, "asset", data, json.RawMessage(origin))
+	ref, err := r.Put(
+		c.Request.Context(), training.CoursePreviewPath(r.Task.Attempt), "asset", data, nil,
+	)
 	return agentapi.Receipt{Asset: ref}, err
 }
 

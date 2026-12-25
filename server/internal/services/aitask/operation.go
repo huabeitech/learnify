@@ -123,6 +123,11 @@ func (r *Runtime) commit(tx *gorm.DB, t *model.AITask, c agentapi.Commit) (int, 
 		// can then finish without paying for a second inference.
 		a := repositories.Use(tx).AITask
 		_, err := a.Where(a.ID.Eq(t.ID)).UpdateSimple(a.Result.Value(string(c.Payload)))
+		if err == nil && r.definition.FinalResult {
+			t.Result = string(c.Payload)
+			t.Status = "succeeded"
+			err = transition(tx, r.definition, t, Outcome{})
+		}
 		return 1, err
 	}
 	if r.definition.Commit == nil || len(c.Payload) == 0 {
@@ -169,6 +174,9 @@ func (r *Runtime) finish(tx *gorm.DB, t *model.AITask, f agentapi.Finish) error 
 		t.Status = "queued"
 		t.NextRunAt = time.Now()
 	case "succeeded":
+		if r.definition.FinalResult {
+			return ErrConflict
+		}
 		if r.definition.SingleResult != nil && t.Result == "{}" {
 			return ErrConflict
 		}
