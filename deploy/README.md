@@ -137,7 +137,7 @@ Server 与 Agent 需要同时升级到使用 `/internal/v2` 的构建。切换�
 
 Agent 从构建内的 `skills/` 读取受信任的技能。私有部署若提供自己的技能目录，可配置 Agent 的 `AGENT_SKILLS_DIR` 并只读挂载相应目录。该目录由运维维护。
 
-脚本默认关闭。仅在专用 OpenSandbox 服务已配置 gVisor、拒绝出站网络并完成自检后，配置 `AGENT_SANDBOX_URL`、`AGENT_SANDBOX_KEY` 和 `AGENT_SANDBOX_IMAGE`。使用已锁定且含固定 `/opt/runner.py` 入口的隔离镜像。Agent 通过该服务取回 JSON 结果。OpenSandbox 需要在独立的受控网络中部署，Agent 容器不需要 Docker 套接字。
+脚本默认关闭。仅在专用 OpenSandbox 服务已配置 gVisor、拒绝出站网络并完成自检后，配置 `AGENT_SANDBOX_URL`、`AGENT_SANDBOX_KEY` 和 `AGENT_SANDBOX_IMAGE`。使用已锁定且含固定 `/opt/runner.py` 入口的隔离镜像。默认只开放获授权的预置脚本。动态 Python 还要在 Worker 单独配置 `AGENT_DYNAMIC_PYTHON=true`，并由 Server 明确指定对应任务类型。Worker 自检通过后上报脚本能力，首个合格的 JSON 文件作为任务结果。OpenSandbox 需要在独立的受控网络中部署，Agent 容器不需要 Docker 套接字。
 
 ### 并发与用量
 

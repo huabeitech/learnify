@@ -25,6 +25,7 @@ import (
 
 var registry = aitask.Registry{
 	agentapi.SkillRun:        aitask.SkillTask(),
+	agentapi.SkillScript:     aitask.SkillTask(),
 	agentapi.SkillPython:     aitask.SkillTask(),
 	agentapi.DocumentConvert: training.CourseDocumentTask(),
 }

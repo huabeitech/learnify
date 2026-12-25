@@ -47,7 +47,7 @@ func (w Worker) Report(db *gorm.DB, row model.AIWorker) error {
 // Availability is advisory. A busy worker can still accept queued work.
 // Neither deadlines nor task ownership depend on worker heartbeats.
 func Available(db *gorm.DB, key Key) ([][]string, error) {
-	if key != agentapi.DocumentConvert && key != agentapi.SkillRun && key != agentapi.SkillPython {
+	if key != agentapi.DocumentConvert && !key.IsSkill() {
 		return nil, nil
 	}
 	q := repositories.Use(db).AIWorker

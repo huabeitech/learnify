@@ -119,15 +119,13 @@ func (r *Runtime) commit(tx *gorm.DB, t *model.AITask, c agentapi.Commit) (int, 
 		if err := validate(tx, t, c.Payload); err != nil {
 			return 0, err
 		}
-		// Persist the result before acknowledging the operation. A resumed worker
-		// can then finish without paying for a second inference.
-		a := repositories.Use(tx).AITask
-		_, err := a.Where(a.ID.Eq(t.ID)).UpdateSimple(a.Result.Value(string(c.Payload)))
-		if err == nil && r.definition.FinalResult {
-			t.Result = string(c.Payload)
+		t.Result = string(c.Payload)
+		if r.definition.FinalResult {
 			t.Status = "succeeded"
-			err = transition(tx, r.definition, t, Outcome{})
+			return 1, transition(tx, r.definition, t, Outcome{})
 		}
+		a := repositories.Use(tx).AITask
+		_, err := a.Where(a.ID.Eq(t.ID)).UpdateSimple(a.Result.Value(t.Result))
 		return 1, err
 	}
 	if r.definition.Commit == nil || len(c.Payload) == 0 {
