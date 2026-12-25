@@ -3,8 +3,11 @@ package agent
 
 import (
 	"bytes"
+	"crypto/sha256"
 	"encoding/json"
 	"errors"
+	"fmt"
+	"image/png"
 	"io"
 	"io/fs"
 	"log/slog"
@@ -24,6 +27,7 @@ import (
 )
 
 var registry = aitask.Registry{
+	training.PaperAgentKey:   training.PaperTask(),
 	agentapi.SkillRun:        aitask.SkillTask(),
 	agentapi.SkillScript:     aitask.SkillTask(),
 	agentapi.SkillPython:     aitask.SkillTask(),
@@ -137,6 +141,23 @@ func input(c *gin.Context, r *aitask.Runtime) (any, error) {
 
 func asset(c *gin.Context, r *aitask.Runtime) (any, error) {
 	key := c.Param("key")
+	if (agentapi.Key{Kind: r.Task.Kind, Version: r.Task.Version}).IsDocumentSkill() &&
+		key == "image.png" {
+		data, err := io.ReadAll(http.MaxBytesReader(c.Writer, c.Request.Body, agentapi.MaxAsset))
+		if err != nil {
+			return nil, aitask.ErrLimit
+		}
+		cfg, err := png.DecodeConfig(bytes.NewReader(data))
+		if err != nil || cfg.Width > 2048 || cfg.Height > 2048 {
+			return nil, aitask.ErrConflict
+		}
+		if _, err = png.Decode(bytes.NewReader(data)); err != nil {
+			return nil, aitask.ErrConflict
+		}
+		path := fmt.Sprintf("assets/%x.png", sha256.Sum256(data))
+		ref, err := r.Put(c.Request.Context(), path, "asset", data, nil)
+		return agentapi.Receipt{Asset: ref}, err
+	}
 	if r.Task.Kind != agentapi.DocumentConvert.Kind || key != "preview.pdf" {
 		return nil, aitask.ErrConflict
 	}

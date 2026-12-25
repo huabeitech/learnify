@@ -1,4 +1,4 @@
-package paperimport
+package document
 
 import (
 	"archive/zip"

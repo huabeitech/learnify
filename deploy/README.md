@@ -133,9 +133,11 @@ PDF 可直接阅读。DOCX 需要 Agent 使用 LibreOffice Writer 转换为 PDF�
 
 ### Agent 运行时
 
-Server 与 Agent 需要同时升级到使用 `/internal/v2` 的构建。切换前停止提交并排空旧 AI 任务。旧版试卷导入、AI 阅卷、AI 出题和课件制作已退出 Worker 调度，等新版业务 Skill 接入后再启用。阅卷继续由人工处理，现有试卷、成绩和已发布课件继续按原业务路径访问。
+Server 与 Agent 需要同时升级到使用 `/internal/v2` 的构建。切换前停止提交并排空旧 AI 任务。AI 阅卷、AI 出题和课件制作仍未接入新版 Worker。阅卷继续由人工处理，现有试卷、成绩和已发布课件继续按原业务路径访问。
 
 Agent 从构建内的 `skills/` 读取受信任的技能。私有部署若提供自己的技能目录，可配置 Agent 的 `AGENT_SKILLS_DIR` 并只读挂载相应目录。该目录由运维维护。
+
+试卷导入需要带有 `paper-import` 技能的 Worker 和支持工具调用的模型。自定义技能目录需保留该技能。粘贴文本和简单 DOCX 使用文本识别，PDF 和复杂 DOCX 会把页面图片一并提交给模型，请确认模型支持图片且允许处理相应资料。导入后在组织管理端校对题目、插图、答案及分值，再确认发布。试卷导入无需开启脚本执行。
 
 脚本默认关闭。仅在专用 OpenSandbox 服务已配置 gVisor、拒绝出站网络并完成自检后，配置 `AGENT_SANDBOX_URL`、`AGENT_SANDBOX_KEY` 和 `AGENT_SANDBOX_IMAGE`。使用已锁定且含固定 `/opt/runner.py` 入口的隔离镜像。默认只开放获授权的预置脚本。动态 Python 还要在 Worker 单独配置 `AGENT_DYNAMIC_PYTHON=true`，并由 Server 明确指定对应任务类型。Worker 自检通过后上报脚本能力，首个合格的 JSON 文件作为任务结果。OpenSandbox 需要在独立的受控网络中部署，Agent 容器不需要 Docker 套接字。
 
