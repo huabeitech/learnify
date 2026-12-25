@@ -27,7 +27,7 @@ func TestCourseConversionLifecycle(t *testing.T) {
 			t.Fatal(e)
 		}
 	}
-	db, svc := testImportService(t)
+	db, svc := testOrganization(t)
 	cfg := &config.Config{
 		AppEnv:  "test",
 		Storage: config.StorageConfig{Local: config.LocalStorageConfig{Dir: t.TempDir()}},

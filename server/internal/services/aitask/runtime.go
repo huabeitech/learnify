@@ -36,6 +36,8 @@ var (
 type Key = agentapi.Key
 
 type Definition struct {
+	// FinalResult completes a task in the same transaction as SingleResult.
+	FinalResult bool
 	// SingleResult tasks have no workspace and publish one validated JSON result.
 	SingleResult func(*gorm.DB, *model.AITask, json.RawMessage) error
 	ReserveModel func(*gorm.DB, *model.AITask) error

@@ -50,7 +50,7 @@ go install github.com/golangci/golangci-lint/v2/cmd/golangci-lint@v2.13.2
 2. 使用 `openssl rand -hex 32` 生成 `AGENT_TOKEN` 并写入环境文件。Compose 即使只启动 Server 和 Web 也需要此值。需要文档转换或 AI 功能时，另参见 [Agent 配置](#agent-配置)。
 3. 在仓库根目录执行下方命令，用实际环境文件路径替换 `/path/to/deploy.env`。
 
-生产环境的反向代理须保留原始 Host，将 `/admin` 和 `/admin/*`（含 `/admin/api/*`）交给 Web。禁止公网直接访问 `/api/v1/admin/` 和 `/internal/v1/`。参见 [Caddy 配置](docker/Caddyfile.example)。
+生产环境的反向代理须保留原始 Host，将 `/admin` 和 `/admin/*`（含 `/admin/api/*`）交给 Web。禁止公网直接访问 `/api/v1/admin/` 和 `/internal/v2/`。参见 [Caddy 配置](docker/Caddyfile.example)。
 
 如需运行 Agent 且 Docker 宿主机启用了 AppArmor（例如 Ubuntu 24.04），请先在宿主机执行 `sudo apparmor_parser -r deploy/docker/learnify-agent.apparmor`，为文档转换加载[专用规则](docker/learnify-agent.apparmor)。随后在下方涉及 Agent 的每条命令中，紧跟 `-f deploy/docker/compose.yaml` 加上 `-f deploy/docker/compose.apparmor.yaml`。宿主机重启后需重新加载该规则，或将其安装到系统的 AppArmor 配置目录以便随系统加载。
 
@@ -113,7 +113,7 @@ storage:
 
 ## Agent 配置
 
-Agent 仅需访问 Server 和模型服务，无需数据库凭据、附件卷或入站端口。将 `/internal/v1/` 限制在可信网络内，跨主机使用 HTTPS。Server 和 Agent 的 `AGENT_TOKEN` 必须一致，模型密钥仅注入 Agent。
+Agent 需要访问 Server 和已启用的模型服务。启用脚本时额外访问独立的 OpenSandbox 服务。Agent 无需数据库凭据、附件卷或入站端口。将 `/internal/v2/` 限制在可信网络内，跨主机使用 HTTPS。Server 和 Agent 的 `AGENT_TOKEN` 必须一致，模型密钥仅注入 Agent。
 
 | 环境变量 | 用途 |
 | --- | --- |
@@ -131,15 +131,13 @@ Agent 仅需访问 Server 和模型服务，无需数据库凭据、附件卷或
 
 PDF 可直接阅读。DOCX 需要 Agent 使用 LibreOffice Writer 转换为 PDF。仅做转换时可留空 `AI_ENDPOINT`、`AI_MODEL` 和 `AI_API_KEY`，不调用模型。发布前核对字体和分页。
 
-### 试卷 AI 导入
+### Agent 运行时
 
-模型须支持多轮工具调用、图片输入和 JSON 对象响应。原文、页图和裁图会发送给模型服务，使用前请确认资料允许发送。Excel 题库导入独立运行。
+Server 与 Agent 需要同时升级到使用 `/internal/v2` 的构建。切换前停止提交并排空旧 AI 任务。旧版试卷导入、AI 阅卷、AI 出题和课件制作已退出 Worker 调度，等新版业务 Skill 接入后再启用。阅卷继续由人工处理，现有试卷、成绩和已发布课件继续按原业务路径访问。
 
-### AI 阅卷
+Agent 从构建内的 `skills/` 读取受信任的技能。私有部署若提供自己的技能目录，可配置 Agent 的 `AGENT_SKILLS_DIR` 并只读挂载相应目录。该目录由运维维护。
 
-部署支持 `exam_grading` v1 的 Server 和 Agent。仅按规则判分时无需在线 Agent。交卷超过一分钟且调度时没有可用的阅卷实例，未完成的题转人工。操作步骤见[考试自动批卷](../GUIDE.md#考试自动批卷)。
-
-Server 的 `AI_AGENT_MAX_EXAM_CALLS` 默认每场 5000 次，求解、复核、语义评阅和重试均计入。调用上限不等于费用上限。使用示例 Compose 时，如需自定义该值，请在 Server 的 `environment` 中显式传入。
+脚本默认关闭。仅在专用 OpenSandbox 服务已配置 gVisor、拒绝出站网络并完成自检后，配置 `AGENT_SANDBOX_URL`、`AGENT_SANDBOX_KEY` 和 `AGENT_SANDBOX_IMAGE`。使用已锁定且含固定 `/opt/runner.py` 入口的隔离镜像。Agent 通过该服务取回 JSON 结果。OpenSandbox 需要在独立的受控网络中部署，Agent 容器不需要 Docker 套接字。
 
 ### 并发与用量
 
@@ -161,7 +159,7 @@ Server 的 `AI_AGENT_MAX_EXAM_CALLS` 默认每场 5000 次，求解、复核、�
 
 - `ai_worker` 每 15 秒上报，60 秒无心跳不再参与可用性判断。检查 `status`、`agents`、`capabilities`、`running_count`、`capacity` 和最近心跳。离线记录保留 7 天。正在执行的任务每 30 秒续租，有效期 180 秒。
 - `text` 支持粘贴和简单 Word，`pdf` 需要 Poppler，`docx` 还需要 Writer。所有资料必须由同一个匹配类型和版本的实例处理。能力不全的实例以 `degraded` 状态运行，每分钟复检。若工具运行时失效，任务交还并重新自检。忙碌时正常排队，没有合适实例时拒绝新提交和重试。原任务保留，服务恢复后在有效期内自动继续。
-- 用 `ai_task_run.worker_id` 关联执行实例。模型自检仅校验配置，凭据、限流及多模态能力需用专用样卷验证。
+- 用 `ai_task_run.worker_id` 关联执行实例。模型自检仅校验配置，凭据和模型调用可用合成 JSON 的 Skill 验证。
 
 试卷导入的校对稿和原件保留 30 天，保存草稿会续期。按 `paper_import.ai_task_id` 查看执行耗时与用量，按 `ai_workspace.status`、`cleanup_at` 和 `failures` 排查清理积压。
 
@@ -207,15 +205,3 @@ server {
 已签发的资源链接无法单独撤销，保存进度时仍校验登录身份和学习权限。更换密钥会使旧凭证失效，请同步更新所有实例并通知学员重新打开章节。
 
 仅导入可信的 SCORM 1.2 或 2004 包，ZIP 根目录须包含 `imsmanifest.xml`。各课件共享播放器源。发布前验证完成状态、成绩上报和断点续学。成绩由课件脚本上报，不宜作为高风险考试的唯一凭据。
-
-### AI 生成课件
-
-启用 SCORM 后，同步升级 Server、Web 和支持 `courseware.generate` v8 与 `browser` 能力的 Agent，并更新试学浏览器镜像。课件的 HTML、CSS 和 JavaScript 在沙箱 iframe 中运行，外层播放器负责 SCORM 通信。代理需保留播放器的 Content-Security-Policy 响应头。模型须支持 JSON 输出和 Chat Completions 流式回复。PDF 提取需要 Poppler，DOCX 还需要 LibreOffice。
-
-升级前等待旧任务完成。没有可用的隔离浏览器时，支持文字的 Agent 仍可回复和制作草稿。通过试学后才能导出或创建课程。运行 `agent -check` 确认能力列表包含 `browser`。官方镜像自带 Chromium 和 Playwright，保留示例的非特权用户和资源隔离设置。禁止挂载 Docker 套接字或额外宿主目录。
-
-升级前备份数据库和附件存储。新版制作台仅编辑 v6 网页源稿。旧版结构化源稿保留历史对话，不再支持预览和编辑。需要保留的旧作品请提前导出 ZIP。升级不会自动删除历史数据，已使用的课件包、已发布课程和学习记录仍可使用。
-
-可选配置 Agent 的 `AI_IMAGE_ENDPOINT`（接口根地址，含版本路径）、`AI_IMAGE_MODEL` 和 `AI_IMAGE_API_KEY`。画图服务会收到画面描述，需支持 `POST /images/generations`，在 `data[].b64_json` 返回 PNG 或 JPEG。无服务或缺图时按无图版式呈现，其余课件功能可正常使用。
-
-模型可能收到课件、资料、图片、最多十轮相关对话和试学错误摘要。图文资料需要支持视觉输入的模型，使用的图片会嵌入课件包。按组织的数据要求选择服务并限制存储访问。参见[课件制作说明](../GUIDE.md#ai-课件制作)。
