@@ -102,14 +102,6 @@ func Load(path string) (Config, error) {
 		}
 	}
 
-	// Existing deployments may still use the old top-level storage keys.
-	if !v.InConfig("storage.provider") && v.InConfig("storageProvider") {
-		v.SetDefault("storage.provider", v.GetString("storageProvider"))
-	}
-	if !v.InConfig("storage.local.dir") && v.InConfig("attachmentDir") {
-		v.SetDefault("storage.local.dir", v.GetString("attachmentDir"))
-	}
-
 	cfg := Config{}
 	if err := v.Unmarshal(&cfg, func(d *mapstructure.DecoderConfig) {
 		d.TagName = "yaml"

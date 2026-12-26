@@ -58,14 +58,8 @@ func TestStorageConfig(t *testing.T) {
 	if cfg := load("{}"); cfg.Provider != "local" || cfg.Local.Dir != "data/attachments" {
 		t.Fatal("default local storage settings were not loaded")
 	}
-	if cfg := load("storageProvider: oss\nattachmentDir: /legacy"); cfg.Provider != "oss" ||
-		cfg.Local.Dir != "/legacy" {
-		t.Fatal("legacy storage settings were not loaded")
-	}
 
-	const yaml = `attachmentDir: /legacy
-storageProvider: local
-storage:
+	const yaml = `storage:
   provider: oss
   local:
     dir: /local
