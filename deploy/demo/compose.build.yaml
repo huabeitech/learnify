@@ -4,9 +4,9 @@ services:
     image: learnify-demo-server:local
     build:
       context: ../..
-      dockerfile: deploy/docker/server.Dockerfile
+      dockerfile: server/Dockerfile
   web:
     image: learnify-demo-web:local
     build:
       context: ../../web
-      dockerfile: ../deploy/docker/web.Dockerfile
+      dockerfile: Dockerfile

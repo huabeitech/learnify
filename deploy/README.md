@@ -40,26 +40,85 @@ go install github.com/golangci/golangci-lint/v2/cmd/golangci-lint@v2.13.2
 
 三个镜像都支持 Linux AMD64 和 ARM64。使用 [Compose 示例](docker/compose.yaml)部署时，Server 和 Web 共用 `LEARNIFY_VERSION`，也可用 `SERVER_IMAGE` 和 `WEB_IMAGE` 指定完整地址或固定摘要。可选的 Agent 通过 `AGENT_IMAGE` 单独选版。线上部署应固定经验证的版本或摘要，升级前备份数据库和附件。
 
+从源码构建时，Server 使用 [server/Dockerfile](../server/Dockerfile) 和仓库根目录作为构建上下文，Web 使用 [web/Dockerfile](../web/Dockerfile) 和 `web/` 作为构建上下文。Agent 的 Dockerfile 位于独立 Agent 源码目录。
+
 | 镜像 | 用途 |
 | --- | --- |
 | `ghcr.io/huabeitech/learnify-server` | Go 业务服务，默认监听宿主机回环地址 8080 端口 |
 | `ghcr.io/huabeitech/learnify-web` | Next.js 服务，默认监听宿主机回环地址 3000 端口 |
 | `ghcr.io/huabeitech/learnify-agent` | 可选的文档转换和 AI 任务执行器，无需入站端口 |
 
-1. 准备外部 PostgreSQL、[附件存储](#文件存储)和 HTTPS 入口。将[本地启动](#本地启动)示例中的数据库和管理员变量写入部署环境文件。数据库地址必须能从 Server 容器访问。
-2. 使用 `openssl rand -hex 32` 生成 `AGENT_TOKEN` 并写入环境文件。Compose 即使只启动 Server 和 Web 也需要此值。需要文档转换或 AI 功能时，另参见 [Agent 配置](#agent-配置)。
-3. 在仓库根目录执行下方命令，用实际环境文件路径替换 `/path/to/deploy.env`。
+### 部署目录
 
-生产环境的反向代理须保留原始 Host，将 `/admin` 和 `/admin/*`（含 `/admin/api/*`）交给 Web。禁止公网直接访问 `/api/v1/admin/` 和 `/internal/v2/`。参见 [Caddy 配置](docker/Caddyfile.example)。
+将 [`deploy/docker/`](docker/) 中的部署文件放在同一个目录，例如 `/opt/learnify`。在该目录运行 Compose。数据库地址必须能从 Server 容器访问，反向代理和附件存储也需提前准备。
 
-如需运行 Agent 且 Docker 宿主机启用了 AppArmor（例如 Ubuntu 24.04），请先在宿主机执行 `sudo apparmor_parser -r deploy/docker/learnify-agent.apparmor`，为文档转换加载[专用规则](docker/learnify-agent.apparmor)。随后在下方涉及 Agent 的每条命令中，紧跟 `-f deploy/docker/compose.yaml` 加上 `-f deploy/docker/compose.apparmor.yaml`。宿主机重启后需重新加载该规则，或将其安装到系统的 AppArmor 配置目录以便随系统加载。
+```text
+/opt/learnify/
+├── compose.yaml
+├── .env                       # 镜像、宿主机端口和 Web 到 Server 的地址
+├── app.env                    # Server、Agent 共用的应用配置，按注释分区
+├── compose.override.yaml      # 可选，用于挂载自定义 YAML
+├── server.yaml                # 可选，Server 的结构化配置
+├── agent.yaml                 # 可选，Agent 的结构化配置
+├── compose.apparmor.yaml      # AppArmor 宿主机上的 Agent 覆盖配置
+├── learnify-agent.apparmor    # Agent 的 AppArmor 规则
+├── agent-seccomp.json         # Agent 的 seccomp 规则
+└── Caddyfile.example          # 反向代理示例
+```
+
+首次部署时，从 [.env.example](docker/.env.example) 和 [app.env.example](docker/app.env.example) 创建 `.env` 和 `app.env`，填写数据库连接、初始化管理员和实际镜像版本。启用 Agent 时，用 `openssl rand -hex 32` 生成令牌，在 `app.env` 中填写一次 `AGENT_TOKEN`。实际配置和密钥只保存在部署环境。
+
+Compose 将整个 `app.env` 注入 Server 和启用的 Agent。文件里的注释用于分组，两个容器都能看到其中的变量。应用环境变量优先于 YAML。Server 容器固定监听 8080，附件目录为 `/app/data/attachments`，Agent 通过 `http://server:8080` 访问 Server。宿主机端口由 `.env` 中的 `SERVER_PUBLISHED_PORT` 控制。
+
+### 从旧部署环境文件迁移
+
+1. 备份原 Compose 文件、`deploy.env`、数据库及附件。记录现有容器的 `com.docker.compose.project` 标签，把该值写入新 `.env` 的 `COMPOSE_PROJECT_NAME`，或在每条命令中沿用原来的 `-p`，以便复用已存在的容器和命名卷。
+2. 按下表迁移旧环境文件及启动时由 Shell 覆盖的实际值。复制赋值时保留带空格、引号或 `$` 的值的原有写法。若值引用了旧文件中的其他变量，将其实际值写入目标文件。
+3. 若旧配置未设置 `APP_ENV` 或将它留空，在 `app.env` 中写入 `APP_ENV=production`，沿用原部署默认值。将已有的 Server 和 Agent 自定义变量一并迁入 `app.env`，保留原有的 `AGENT_TOKEN` 值。若之前已经拆成 `server.env` 和 `agent.env`，按模板合并到 `app.env`，相同键只保留一处。
+4. 在新目录执行 `docker compose config --quiet`。启用 Agent 时另执行 `docker compose --profile agent config --quiet`。确认项目名、端口和数据挂载后，再按下方命令启动。
+
+| 目标文件 | 从旧配置迁入的变量 |
+| --- | --- |
+| `.env` | `LEARNIFY_VERSION`、`SERVER_IMAGE`、`WEB_IMAGE`、`AGENT_IMAGE`、`WEB_PORT`、`LEARNIFY_API_ORIGIN`；旧 `SERVER_PORT` 改名为 `SERVER_PUBLISHED_PORT` |
+| `app.env` 共享区 | `AGENT_TOKEN` |
+| `app.env` Server 区 | `DB_DSN`、`APP_ENV`、`SCORM_*`、`STORAGE_*`、`AUTH_*`、`AI_AGENT_*`。容器固定的 `STORAGE_LOCAL_DIR` 由 Compose 提供 |
+| `app.env` Agent 区 | `AI_ENDPOINT`、`AI_API_KEY`、`AI_MODEL`、`AI_TIMEOUT_SECONDS`、`AI_IMAGE_*`、`AGENT_NAME`、`AGENT_CONCURRENCY`、`AGENT_SKILLS_DIR`、`AGENT_SANDBOX_*`、`AGENT_DYNAMIC_PYTHON` |
+
+### 启动服务
+
+生产反向代理须保留原始 Host，将 `/admin` 和 `/admin/*`（含 `/admin/api/*`）交给 Web。禁止公网直接访问 `/api/v1/admin/` 和 `/internal/v2/`。参见 [Caddy 配置](docker/Caddyfile.example)。
 
 ```sh
-docker compose --env-file /path/to/deploy.env -f deploy/docker/compose.yaml up -d server web
-# 仅在需要 Agent 时继续。先确认 /api/v1/system/health 正常。
-docker compose --env-file /path/to/deploy.env -f deploy/docker/compose.yaml pull agent
-docker compose --env-file /path/to/deploy.env -f deploy/docker/compose.yaml run --rm --no-deps agent -check
-docker compose --env-file /path/to/deploy.env -f deploy/docker/compose.yaml up -d agent
+cd /opt/learnify
+docker compose up -d server web
+# 确认 /api/v1/system/health 正常后，按需启动 Agent。
+docker compose pull agent
+docker compose run --rm --no-deps agent -check
+docker compose up -d agent
+```
+
+如果 Docker 宿主机已启用 AppArmor（例如 Ubuntu 24.04），先在部署目录执行 `sudo apparmor_parser -r ./learnify-agent.apparmor`。涉及 Agent 的命令使用 `docker compose -f compose.yaml -f compose.apparmor.yaml`。如有自定义覆盖文件，也加上 `-f compose.override.yaml`。宿主机重启后需重新加载规则，或将其安装到系统的 AppArmor 配置目录。
+
+如需自定义 YAML，在同一目录保存对应的 `server.yaml` 或 `agent.yaml`，并在 `compose.override.yaml` 中为相应服务配置只读挂载。只配置实际使用的文件。
+
+```yaml
+services:
+  server:
+    volumes:
+      - type: bind
+        source: ./server.yaml
+        target: /app/config/config.yaml
+        read_only: true
+        bind:
+          create_host_path: false
+  agent:
+    volumes:
+      - type: bind
+        source: ./agent.yaml
+        target: /app/config/config.yaml
+        read_only: true
+        bind:
+          create_host_path: false
 ```
 
 Agent 镜像随附转换工具、中文和数学字体。示例使用非 root 用户、只读根文件系统、独立 tmpfs 和专用 [seccomp 规则](docker/agent-seccomp.json)，允许 Bubblewrap 在非特权用户命名空间内创建隔离挂载。宿主机仍须支持非特权用户命名空间。更换宿主架构、内核或基础镜像后复跑自检和实际样卷。不要用特权容器或取消隔离解决自检失败。
@@ -113,7 +172,7 @@ storage:
 
 ## Agent 配置
 
-Agent 需要访问 Server 和已启用的模型服务。启用脚本时额外访问独立的 OpenSandbox 服务。Agent 无需数据库凭据、附件卷或入站端口。将 `/internal/v2/` 限制在可信网络内，跨主机使用 HTTPS。Server 和 Agent 的 `AGENT_TOKEN` 必须一致，模型密钥仅注入 Agent。
+Agent 需要访问 Server 和已启用的模型服务。启用脚本时额外访问独立的 OpenSandbox 服务。Agent 通过 Server 处理业务数据和附件，无需挂载附件卷或开放入站端口。将 `/internal/v2/` 限制在可信网络内，跨主机使用 HTTPS。Server 和 Agent 的 `AGENT_TOKEN` 必须一致。Docker 部署的模型配置填在 `app.env` 的 Agent 区。
 
 | 环境变量 | 用途 |
 | --- | --- |

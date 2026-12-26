@@ -2,6 +2,10 @@
 .env.*
 !.env.example
 /server/config/config.yaml
+/deploy/docker/app.env
+/deploy/docker/server.yaml
+/deploy/docker/agent.yaml
+/deploy/docker/compose.override.yaml
 node_modules/
 dist/
 .tmp/

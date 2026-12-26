@@ -19,9 +19,9 @@ build() {
     --build-arg "BUILD_VERSION=$version" "$context"
 }
 
-build server deploy/docker/server.Dockerfile .
+build server server/Dockerfile .
 case "$target" in
-  all|web) build web deploy/docker/web.Dockerfile web ;;
+  all|web) build web web/Dockerfile web ;;
   agent)
     build agent agent/Dockerfile .
     docker run --rm --entrypoint sh learnify-ci:agent -ec '
