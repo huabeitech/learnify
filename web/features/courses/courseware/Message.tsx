@@ -1,5 +1,6 @@
 import { useState } from "react"
 import Markdown from "react-markdown"
+import remarkGfm from "remark-gfm"
 import {
   Check,
   Copy,
@@ -9,6 +10,7 @@ import {
   LoaderCircle,
 } from "lucide-react"
 import { Button } from "@/components/ui/button"
+import { Table } from "@/components/ui/table"
 
 export function Prompt({
   text,
@@ -58,6 +60,14 @@ export function Reply({ text }: { text: string }) {
   return (
     <div className="min-w-0 space-y-2 wrap-anywhere [&_:is(h1,h2,h3,h4)]:font-semibold [&_:is(h2,h3,h4)]:mt-4 [&_code]:bg-muted [&_code]:text-xs [&_h1]:text-lg [&_h2]:text-base [&_li]:ml-5 [&_ol]:list-decimal [&_p]:whitespace-pre-wrap [&_pre]:overflow-auto [&_pre]:rounded-sm [&_pre]:bg-muted [&_pre]:p-2 [&_ul]:list-disc">
       <Markdown
+        remarkPlugins={[remarkGfm]}
+        components={{
+          table: ({ children }) => (
+            <Table className="text-left leading-relaxed [&_:is(th,td)]:min-w-32 [&_:is(th,td)]:border [&_:is(th,td)]:px-3 [&_:is(th,td)]:py-2 [&_:is(th,td)]:align-top [&_th]:bg-muted [&_th]:font-semibold">
+              {children}
+            </Table>
+          ),
+        }}
         skipHtml
         allowedElements={[
           "p",
@@ -74,6 +84,12 @@ export function Reply({ text }: { text: string }) {
           "h2",
           "h3",
           "h4",
+          "table",
+          "thead",
+          "tbody",
+          "tr",
+          "th",
+          "td",
         ]}
         unwrapDisallowed
       >
