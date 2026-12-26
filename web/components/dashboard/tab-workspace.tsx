@@ -319,7 +319,7 @@ export function WorkspaceTabs({
           >
             <div
               key={t.generation}
-              className="min-h-0 flex-1 overflow-auto overscroll-contain p-3 has-[>.workspace-flush]:p-0 md:p-4"
+              className="min-h-0 flex-1 overflow-auto overscroll-contain p-1 has-[>.workspace-flush]:p-0 md:p-1"
             >
               <WorkspaceGuards.Provider value={t.guards}>
                 {t.content}

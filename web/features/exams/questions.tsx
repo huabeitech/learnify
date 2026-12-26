@@ -175,7 +175,7 @@ export function Questions() {
         ) : (
           <>
             {list.rows.length ? (
-              <ul className="grid gap-3" aria-busy={list.loading}>
+              <ul className="grid gap-2" aria-busy={list.loading}>
                 {list.rows.map((row) => (
                   <QuestionRow
                     key={row.id}
