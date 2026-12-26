@@ -128,6 +128,14 @@ func (s *Service) DecideExamIntegrity(id, attemptID string, in dto.IntegrityDeci
 		a := tx.Q.ExamAttempt
 		_, err = a.Where(a.ID.Eq(row.ID)).
 			UpdateSimple(a.IntegrityRevision.Value(row.IntegrityRevision+1), a.IntegrityStatus.Value(in.Decision))
+		if err == nil && in.Decision == "completed" {
+			e := tx.Q.Exam
+			exam, err := e.Where(e.ID.Eq(id)).First()
+			if err != nil {
+				return err
+			}
+			return tx.gradedAward(exam, row)
+		}
 		return err
 	})
 }

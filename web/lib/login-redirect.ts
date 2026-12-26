@@ -32,6 +32,7 @@ export function resolveLoginRedirect(
       return "/learn" + url.pathname + suffix
     }
     if (
+      /^\/verify\/[a-f0-9-]{36}$/.test(url.pathname) ||
       isWithin(url.pathname, "/dashboard") ||
       (isWithin(url.pathname, "/learn") && !isWithin(path, "/learn/login"))
     ) {

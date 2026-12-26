@@ -131,6 +131,33 @@ func NewRouter() http.Handler {
 			middleware.AuthenticateOrg,
 			middleware.RequireOrgRoutePermission,
 		)
+		org.GET("/my-certificates", middleware.AuthenticateOrg, handle(training.MyCertificates))
+		org.GET(
+			"/certificate-check/:token",
+			middleware.AuthenticateOrg,
+			handle(training.VerifyCertificate),
+		)
+		org.GET("/public-certificates/:token", handle(training.VerifyCertificate))
+		orgProtected.GET("/certificates", handle(training.Certificates))
+		orgProtected.POST(
+			"/certificates",
+			middleware.BodyLimit(512<<10),
+			handle(training.SaveCertificate),
+		)
+		orgProtected.DELETE("/certificates/:id", handle(training.DeleteCertificate))
+		orgProtected.GET("/certificates/options", handle(training.CertificateOptions))
+		orgProtected.POST(
+			"/certificates/:id/award",
+			middleware.BodyLimit(512<<10),
+			handle(training.Award),
+		)
+		orgProtected.GET("/certificate-export", handle(training.ExportCertificates))
+		orgProtected.GET("/certificate-issues", handle(training.CertificateIssues))
+		orgProtected.POST(
+			"/certificate-issues/:id/revoke",
+			middleware.BodyLimit(512<<10),
+			handle(training.RevokeCertificate),
+		)
 		orgProtected.GET("/training/exams", handle(training.Exams))
 		orgProtected.POST("/training/exams", handle(training.SaveExam))
 		orgProtected.GET("/training/exams/:id", handle(training.Exam))

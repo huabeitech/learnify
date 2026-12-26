@@ -15,6 +15,7 @@ import { Button } from "@/components/ui/button"
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import { LessonKind } from "@/src/generated/enums"
 import { cn } from "@/lib/utils"
+import { CertificateLink } from "@/features/certificates/records"
 import type { CourseStats, Lesson, CourseDetail, Progress } from "./api"
 import { cleanIntroductionHtml } from "./course-introduction"
 import { CourseCover } from "./media"
@@ -24,6 +25,7 @@ import { ProgressSummary } from "./LearningProgress"
 
 export type CourseOverviewData = Progress & {
   standalone?: boolean
+  courseId?: number
   enrollmentId?: number
   requirements?: { title: string; deadlineAt?: string; description: string }[]
 } & Pick<CourseDetail, "title" | "summary" | "introduction" | "lessons"> & {
@@ -230,7 +232,12 @@ export function CourseOverview({
               </div>
             ))}
             {data.enrollmentId && (
-              <ProgressSummary data={data} inlineDuration />
+              <>
+                <ProgressSummary data={data} inlineDuration />
+                {data.completedAt && data.courseId && (
+                  <CertificateLink source={"course:" + data.courseId} />
+                )}
+              </>
             )}
           </div>
         </div>

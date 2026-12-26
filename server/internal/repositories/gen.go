@@ -26,6 +26,9 @@ var (
 	AIWorkspaceFile           *aIWorkspaceFile
 	AIWorkspaceState          *aIWorkspaceState
 	Attachment                *attachment
+	Certificate               *certificate
+	CertificateIssue          *certificateIssue
+	CertificateRule           *certificateRule
 	Course                    *course
 	CourseAssignment          *courseAssignment
 	CourseAssignmentMember    *courseAssignmentMember
@@ -100,6 +103,9 @@ func SetDefault(db *gorm.DB, opts ...gen.DOOption) {
 	AIWorkspaceFile = &Q.AIWorkspaceFile
 	AIWorkspaceState = &Q.AIWorkspaceState
 	Attachment = &Q.Attachment
+	Certificate = &Q.Certificate
+	CertificateIssue = &Q.CertificateIssue
+	CertificateRule = &Q.CertificateRule
 	Course = &Q.Course
 	CourseAssignment = &Q.CourseAssignment
 	CourseAssignmentMember = &Q.CourseAssignmentMember
@@ -175,6 +181,9 @@ func Use(db *gorm.DB, opts ...gen.DOOption) *Query {
 		AIWorkspaceFile:           newAIWorkspaceFile(db, opts...),
 		AIWorkspaceState:          newAIWorkspaceState(db, opts...),
 		Attachment:                newAttachment(db, opts...),
+		Certificate:               newCertificate(db, opts...),
+		CertificateIssue:          newCertificateIssue(db, opts...),
+		CertificateRule:           newCertificateRule(db, opts...),
 		Course:                    newCourse(db, opts...),
 		CourseAssignment:          newCourseAssignment(db, opts...),
 		CourseAssignmentMember:    newCourseAssignmentMember(db, opts...),
@@ -251,6 +260,9 @@ type Query struct {
 	AIWorkspaceFile           aIWorkspaceFile
 	AIWorkspaceState          aIWorkspaceState
 	Attachment                attachment
+	Certificate               certificate
+	CertificateIssue          certificateIssue
+	CertificateRule           certificateRule
 	Course                    course
 	CourseAssignment          courseAssignment
 	CourseAssignmentMember    courseAssignmentMember
@@ -330,6 +342,9 @@ func (q *Query) clone(db *gorm.DB) *Query {
 		AIWorkspaceFile:           q.AIWorkspaceFile.clone(db),
 		AIWorkspaceState:          q.AIWorkspaceState.clone(db),
 		Attachment:                q.Attachment.clone(db),
+		Certificate:               q.Certificate.clone(db),
+		CertificateIssue:          q.CertificateIssue.clone(db),
+		CertificateRule:           q.CertificateRule.clone(db),
 		Course:                    q.Course.clone(db),
 		CourseAssignment:          q.CourseAssignment.clone(db),
 		CourseAssignmentMember:    q.CourseAssignmentMember.clone(db),
@@ -414,6 +429,9 @@ func (q *Query) ReplaceDB(db *gorm.DB) *Query {
 		AIWorkspaceFile:           q.AIWorkspaceFile.replaceDB(db),
 		AIWorkspaceState:          q.AIWorkspaceState.replaceDB(db),
 		Attachment:                q.Attachment.replaceDB(db),
+		Certificate:               q.Certificate.replaceDB(db),
+		CertificateIssue:          q.CertificateIssue.replaceDB(db),
+		CertificateRule:           q.CertificateRule.replaceDB(db),
 		Course:                    q.Course.replaceDB(db),
 		CourseAssignment:          q.CourseAssignment.replaceDB(db),
 		CourseAssignmentMember:    q.CourseAssignmentMember.replaceDB(db),
@@ -488,6 +506,9 @@ type queryCtx struct {
 	AIWorkspaceFile           IAIWorkspaceFileDo
 	AIWorkspaceState          IAIWorkspaceStateDo
 	Attachment                IAttachmentDo
+	Certificate               ICertificateDo
+	CertificateIssue          ICertificateIssueDo
+	CertificateRule           ICertificateRuleDo
 	Course                    ICourseDo
 	CourseAssignment          ICourseAssignmentDo
 	CourseAssignmentMember    ICourseAssignmentMemberDo
@@ -562,6 +583,9 @@ func (q *Query) WithContext(ctx context.Context) *queryCtx {
 		AIWorkspaceFile:           q.AIWorkspaceFile.WithContext(ctx),
 		AIWorkspaceState:          q.AIWorkspaceState.WithContext(ctx),
 		Attachment:                q.Attachment.WithContext(ctx),
+		Certificate:               q.Certificate.WithContext(ctx),
+		CertificateIssue:          q.CertificateIssue.WithContext(ctx),
+		CertificateRule:           q.CertificateRule.WithContext(ctx),
 		Course:                    q.Course.WithContext(ctx),
 		CourseAssignment:          q.CourseAssignment.WithContext(ctx),
 		CourseAssignmentMember:    q.CourseAssignmentMember.WithContext(ctx),

@@ -279,6 +279,7 @@ func (s *Service) learningDetail(scope string, id uint64) (dto.LearningDetail, e
 		if err := s.annotateProgress(row.ID, &out); err != nil {
 			return out, err
 		}
+		out.CourseID = row.CourseID
 		out.EnrollmentID = row.ID
 	}
 	return out, nil

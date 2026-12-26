@@ -165,6 +165,7 @@ type LearningItem struct {
 	LessonCount  int    `json:"lessonCount"`
 }
 type LearningDetail struct {
+	CourseID     uint64              `json:"courseId,omitempty"`
 	Requirements []CourseRequirement `json:"requirements,omitempty"`
 	LearningProgress
 	LastChapterID uint64 `json:"lastChapterId,omitempty"`

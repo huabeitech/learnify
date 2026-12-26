@@ -121,6 +121,14 @@ var (
 
 var builtinPermissions = []PermissionDefinition{
 	{
+		Code:        "certificate:manage",
+		Name:        "证书管理",
+		Module:      "certificate",
+		ModuleName:  "证书管理",
+		Description: "设计、配置、颁发、查验、导出及撤销本组织证书，查看相关成员与达标依据",
+		Delegable:   true,
+	},
+	{
 		Code:        "exam:manage",
 		Name:        "管理考试",
 		Module:      "exam",

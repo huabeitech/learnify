@@ -1,5 +1,7 @@
 "use client"
 
+import { useRouter } from "next/navigation"
+import { useDashboardAccount } from "@/components/dashboard-account"
 import { dialog } from "@/components/dialog"
 import { useWorkbenchAction } from "@/hooks/use-workbench-action"
 import { Plus, RefreshCw } from "lucide-react"
@@ -41,6 +43,10 @@ export function ExamManagement({
   canManage: boolean
   canReadResults: boolean
 }) {
+  const { profile } = useDashboardAccount()
+  const router = useRouter()
+  const certificates =
+    profile?.isOrgAdmin || profile?.permissions?.includes("certificate:manage")
   const [keyword, setKeyword] = useState("")
   const [phase, setPhase] = useState<keyof typeof phaseOptions>("any")
   const [enabled, setEnabled] = useState<keyof typeof enabledOptions>("any")
@@ -270,6 +276,13 @@ export function ExamManagement({
                       },
                     ]
                   : [
+                      certificates && {
+                        label: "配置考试证书",
+                        onSelect: () =>
+                          router.push(
+                            "/dashboard/certificates?source=exam:" + row.id
+                          ),
+                      },
                       canReadResults && {
                         label: "成绩",
                         onSelect: () => inspect(row, "results"),
