@@ -54,8 +54,7 @@ import {
   FieldError,
   FieldGroup,
   FieldLabel,
-  FieldLegend,
-  FieldSet,
+  FieldTitle,
 } from "@/components/ui/field"
 import { Input } from "@/components/ui/input"
 import {
@@ -669,13 +668,19 @@ export function EditQuestion({
                 : "sm:grid-cols-[minmax(0,2fr)_minmax(0,3fr)]")
             }
           >
-            <FieldSet className="min-w-0 gap-2">
-              <FieldLegend variant="label">题型</FieldLegend>
+            <Field
+              className="min-w-0"
+              role="radiogroup"
+              aria-labelledby="exam-kind-label"
+            >
+              <FieldTitle id="exam-kind-label" className="leading-snug">
+                题型
+              </FieldTitle>
               <div className="grid w-full grid-cols-5">
                 {kindOptions.map(([kind, label]) => (
                   <label
                     key={kind}
-                    className="relative grid h-8 cursor-pointer place-items-center border border-input text-sm first:rounded-l-md last:rounded-r-md has-checked:z-1 has-checked:border-(--nav-selected-text) has-checked:text-(--nav-selected-text) has-focus-visible:ring-2 has-focus-visible:ring-ring max-[575px]:h-11 [&+label]:-ml-px"
+                    className="relative grid min-h-[var(--control-height,35px)] cursor-pointer place-items-center border border-input text-sm first:rounded-l-md last:rounded-r-md has-checked:z-1 has-checked:border-(--nav-selected-text) has-checked:text-(--nav-selected-text) has-focus-visible:ring-2 has-focus-visible:ring-ring [&+label]:-ml-px"
                   >
                     <input
                       type="radio"
@@ -690,7 +695,7 @@ export function EditQuestion({
                   </label>
                 ))}
               </div>
-            </FieldSet>
+            </Field>
             <Field className="min-w-0">
               <FieldLabel htmlFor="exam-points">知识点</FieldLabel>
               <div
