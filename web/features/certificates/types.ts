@@ -1,5 +1,7 @@
 import { request } from "@/api/client"
+import type { Sheet } from "./layout"
 export type Design = {
+  pages?: Sheet[]
   title: string
   issuer: string
   body: string
@@ -58,13 +60,10 @@ export type Issue = {
     confirmed: string
   }
 }
-export const styles = {
-  blue: "经典蓝",
-  gold: "典雅金",
-  red: "庄重红",
-  ink: "简约白",
-}
 export const variables = [
+  "证书名称",
+  "颁发单位",
+  "证书编号",
   "学员姓名",
   "所属部门",
   "组织名称",

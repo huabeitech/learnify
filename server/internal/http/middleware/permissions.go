@@ -14,6 +14,7 @@ var orgRoutePermissions = map[string][]string{
 	"POST /api/v1/org/certificate-rules":             {"certificate:manage"},
 	"PUT /api/v1/org/certificate-rules/:id":          {"certificate:manage"},
 	"DELETE /api/v1/org/certificate-rules/:id":       {"certificate:manage"},
+	"POST /api/v1/org/certificates/background":       {"certificate:manage"},
 	"GET /api/v1/org/certificates":                   {"certificate:manage"},
 	"POST /api/v1/org/certificates":                  {"certificate:manage"},
 	"DELETE /api/v1/org/certificates/:id":            {"certificate:manage"},

@@ -13,7 +13,7 @@ import { dialog } from "@/components/dialog"
 import { ReadError } from "@/components/dashboard/list/list-feedback"
 import { useDashboardPagedList } from "@/hooks/use-dashboard-paged-list"
 import { RuleDialog, saveRule, type Rule, useCertificates } from "./rule-dialog"
-import { control } from "./editor"
+import { control } from "./sample"
 import { Award } from "./award"
 import { sourceName } from "./types"
 

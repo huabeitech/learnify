@@ -27,15 +27,22 @@ type ScormConfig struct {
 	Workers      int    `yaml:"workers"      env:"SCORM_WORKERS"                 default:"2"`
 }
 
+type CertificateImageConfig struct {
+	Endpoint string `yaml:"endpoint" env:"AI_IMAGE_ENDPOINT"`
+	Model    string `yaml:"model"    env:"AI_IMAGE_MODEL"`
+	APIKey   string `yaml:"apiKey"   env:"AI_IMAGE_API_KEY"  json:"-"`
+}
+
 type Config struct {
-	Scorm   ScormConfig    `yaml:"scorm"`
-	Agent   AgentConfig    `yaml:"agent"`
-	Storage StorageConfig  `yaml:"storage"`
-	AppEnv  string         `yaml:"appEnv"  env:"APP_ENV" default:"development"`
-	Server  ServerConfig   `yaml:"server"`
-	DB      DBConfig       `yaml:"db"`
-	Logger  logging.Config `yaml:"logger"`
-	Auth    AuthConfig     `yaml:"auth"`
+	CertificateImage CertificateImageConfig `yaml:"certificateImage"`
+	Scorm            ScormConfig            `yaml:"scorm"`
+	Agent            AgentConfig            `yaml:"agent"`
+	Storage          StorageConfig          `yaml:"storage"`
+	AppEnv           string                 `yaml:"appEnv"           env:"APP_ENV" default:"development"`
+	Server           ServerConfig           `yaml:"server"`
+	DB               DBConfig               `yaml:"db"`
+	Logger           logging.Config         `yaml:"logger"`
+	Auth             AuthConfig             `yaml:"auth"`
 }
 
 type StorageConfig struct {

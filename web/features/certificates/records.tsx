@@ -317,6 +317,9 @@ export function Records({ mine = false }: { mine?: boolean }) {
                 </button>
                 <h2 className="font-semibold wrap-anywhere">{row.name}</h2>
                 <p className="text-sm text-muted-foreground">
+                  {row.proof.pages &&
+                    row.proof.pages.length > 1 &&
+                    row.proof.pages.length + " 页 · "}
                   {row.date} 颁发 · {row.status} ·{" "}
                   {row.until === "长期有效"
                     ? row.until

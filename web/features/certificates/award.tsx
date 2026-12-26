@@ -6,7 +6,7 @@ import { Input } from "@/components/ui/input"
 import { toast } from "@/components/ui/toast"
 import { useResource } from "@/hooks/use-dashboard-paged-list"
 import { ReadError } from "@/components/dashboard/list/list-feedback"
-import { control } from "./editor"
+import { control } from "./sample"
 import { post, type Certificate, type Options } from "./types"
 type Candidate = { id: string; name: string; date: string; skip: string }
 export function Award({

@@ -22,7 +22,7 @@ import { post, type Certificate, type Options } from "./types"
 import { Award } from "./award"
 import { RuleDialog } from "./rule-dialog"
 import { Art, Download } from "./art"
-import { sampleIssue } from "./editor"
+import { sampleIssue } from "./sample"
 export function Manage() {
   const router = useRouter()
   const [keyword, search] = useState("")
@@ -108,7 +108,36 @@ export function Manage() {
             id: "name",
             header: "证书名称",
             accessorFn: (r) => r.name,
-            size: 235,
+            size: 268,
+            cell: ({ row }) => (
+              <button
+                className="flex w-full items-center gap-2 text-left"
+                title={row.original.name}
+                onClick={() => setPreview(row.original)}
+              >
+                <span
+                  className={
+                    row.original.design.pages?.[0]?.portrait
+                      ? "mx-2 w-5 shrink-0"
+                      : "w-10 shrink-0"
+                  }
+                >
+                  <Art
+                    small
+                    row={sampleIssue(
+                      row.original,
+                      options.data?.organization ?? ""
+                    )}
+                  />
+                </span>
+                <span className="truncate">{row.original.name}</span>
+                {(row.original.design.pages?.length ?? 0) > 1 && (
+                  <small className="shrink-0 text-muted-foreground">
+                    {row.original.design.pages?.length} 页
+                  </small>
+                )}
+              </button>
+            ),
           },
           {
             id: "issuer",

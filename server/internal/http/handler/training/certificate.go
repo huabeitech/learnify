@@ -1,6 +1,7 @@
 package training
 
 import (
+	"learnify/server/internal/config"
 	"learnify/server/internal/http/middleware"
 	"learnify/server/internal/pkg/constant"
 	"learnify/server/internal/pkg/dto"
@@ -251,4 +252,20 @@ func DeleteCertificateRule(c *gin.Context) error {
 		return err
 	}
 	return httpx.WriteJSON(c, true)
+}
+
+func CertificateBackground(c *gin.Context) error {
+	var in tr.BackgroundInput
+	if err := params.ReadJSON(c, &in); err != nil {
+		return err
+	}
+	result, err := tr.CertificateBackground(
+		c.Request.Context(),
+		config.Current().CertificateImage,
+		in,
+	)
+	if err != nil {
+		return err
+	}
+	return httpx.WriteJSON(c, result)
 }

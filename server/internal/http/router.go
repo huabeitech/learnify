@@ -142,10 +142,15 @@ func NewRouter() http.Handler {
 		orgProtected.POST("/certificate-rules", handle(training.SaveCertificateRules))
 		orgProtected.PUT("/certificate-rules/:id", handle(training.SaveCertificateRules))
 		orgProtected.DELETE("/certificate-rules/:id", handle(training.DeleteCertificateRule))
+		orgProtected.POST(
+			"/certificates/background",
+			middleware.BodyLimit(8<<10),
+			handle(training.CertificateBackground),
+		)
 		orgProtected.GET("/certificates", handle(training.Certificates))
 		orgProtected.POST(
 			"/certificates",
-			middleware.BodyLimit(512<<10),
+			middleware.BodyLimit(3<<20),
 			handle(training.SaveCertificate),
 		)
 		orgProtected.DELETE("/certificates/:id", handle(training.DeleteCertificate))
