@@ -259,3 +259,91 @@ func TestIndependentCertificateRules(t *testing.T) {
 	f.call("DELETE", route, f.token, "", 0, nil)
 	check(s.DeleteCertificate(id))
 }
+
+func TestCertificatePageSnapshots(t *testing.T) {
+	f := newExamTestSetup(t)
+	const path = "/api/v1/org/certificates/background"
+	f.call("POST", path, "", "{}", httpx.CodeUnauthorized, nil)
+	f.call("POST", path, f.peerToken, "{}", httpx.CodeForbidden, nil)
+	f.call("POST", path, f.token, "{}", httpx.CodeInvalidParam, nil)
+	text := tr.CertificateElement{
+		Kind:    "text",
+		Value:   "【学员姓名】",
+		W:       500,
+		H:       120,
+		Size:    55,
+		Color:   "#123456",
+		Opacity: 1,
+		Leading: 1.5,
+	}
+	sheet := tr.CertificatePage{
+		Frame:    "gold",
+		Paper:    "#ffffff",
+		Elements: []tr.CertificateElement{text},
+	}
+	second := tr.CertificatePage{
+		Frame:    "plain",
+		Portrait: true,
+		Paper:    "#ffffff",
+		Elements: []tr.CertificateElement{text},
+	}
+	c := tr.Certificate{
+		Name:    "跨页验收",
+		Enabled: true,
+		Design: tr.Design{
+			Style:  "blue",
+			Issuer: "测试",
+			Prefix: "QA",
+			Unit:   "forever",
+			Pages:  []tr.CertificatePage{sheet, second},
+		},
+	}
+	e := &second.Elements[0]
+	for _, bad := range []tr.CertificateElement{
+		{Kind: "image", Value: "https://example.com/a.png", W: 100, H: 100, Opacity: 1},
+		{Kind: "qr", W: 101, H: 100, Opacity: 1},
+		{Kind: "qr", X: 1100, W: 100, H: 100, Opacity: 1},
+	} {
+		*e = bad
+		if _, err := f.svc.SaveCertificate(c); err == nil {
+			t.Fatal("invalid element accepted")
+		}
+	}
+	*e = text
+	e.Value = "【课程名称】"
+	id, err := f.svc.SaveCertificate(c)
+	if err != nil {
+		t.Fatal(err)
+	}
+	c.ID = id
+	in := tr.AwardInput{
+		Users:   []string{f.svc.User},
+		Date:    time.Now().Format(time.DateOnly),
+		Note:    "验收",
+		Confirm: true,
+	}
+	list, err := f.svc.Award(id, in)
+	if err == nil && (len(list) == 0 || list[0].Skip == "") {
+		t.Fatal("page 2 course requirement ignored")
+	}
+	e.Value = "签发时的附页"
+	if _, err = f.svc.SaveCertificate(c); err != nil {
+		t.Fatal(err)
+	}
+	if _, err = f.svc.Award(id, in); err != nil {
+		t.Fatal(err)
+	}
+	e.Value = "更新后的附页"
+	if _, err = f.svc.SaveCertificate(c); err != nil {
+		t.Fatal(err)
+	}
+	var page dto.PageResult[tr.Issue]
+	f.call("GET", "/api/v1/org/my-certificates", f.token, "", 0, &page)
+	if len(page.Items) != 1 {
+		t.Fatal("missing issue")
+	}
+	pages := page.Items[0].Proof.Pages
+	if len(pages) != 2 || !pages[1].Portrait || pages[1].Elements[0].Value != "签发时的附页" {
+		t.Fatal("snapshot did not survive edit")
+	}
+}

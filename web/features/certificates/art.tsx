@@ -3,40 +3,17 @@ import { useEffect, useRef, useState } from "react"
 import { Button } from "@/components/ui/button"
 import type { Issue } from "./types"
 
-async function imageFile(url: string) {
-  const image = new Image()
-  image.src = url
-  await image.decode()
-  return image
-}
-export async function artwork(file: File) {
-  if (
-    !["image/png", "image/jpeg"].includes(file.type) ||
-    file.size > 4 * 1024 * 1024
-  )
-    throw Error("请选择 4 MB 内的 PNG 或 JPG 图片")
-  const url = URL.createObjectURL(file)
-  try {
-    const image = await imageFile(url)
-    const canvas = document.createElement("canvas")
-    const ratio = Math.min(1, 300 / Math.max(image.width, image.height))
-    canvas.width = Math.max(1, image.width * ratio)
-    canvas.height = Math.max(1, image.height * ratio)
-    canvas.getContext("2d")!.drawImage(image, 0, 0, canvas.width, canvas.height)
-    const data = canvas.toDataURL()
-    if (data.length > 200000) throw Error("图片过于复杂，请缩小后重试")
-    return data
-  } finally {
-    URL.revokeObjectURL(url)
-  }
-}
+import { paint, imageFile } from "./paint"
+import { dimensions } from "./layout"
 const palettes: Record<string, string[]> = {
   blue: ["#183d68", "#bc9750", "#f8fbfe"],
   gold: ["#634521", "#bb8e40", "#fffaf0"],
   red: ["#862327", "#bc9141", "#fff9f4"],
   ink: ["#233446", "#6d8889", "#fff"],
 }
-async function render(row: Issue, scale: number) {
+async function render(row: Issue, scale: number, index = 0) {
+  const sheet = row.proof.pages?.[index]
+  if (sheet) return paint(row, sheet, scale)
   const p = row.proof
   const canvas = document.createElement("canvas")
   canvas.width = 1684 * scale
@@ -174,17 +151,46 @@ async function render(row: Issue, scale: number) {
   return canvas
 }
 export function Art({ row, small = false }: { row: Issue; small?: boolean }) {
+  const pages = row.proof.pages
+  if (!small && pages && pages.length > 1)
+    return (
+      <div className="grid gap-5">
+        {pages.map((_, i) => (
+          <div key={i}>
+            <PageArt row={row} index={i} />
+            <div className="mt-2 text-center text-xs text-muted-foreground">
+              第 {i + 1} / {pages.length} 页
+            </div>
+          </div>
+        ))}
+      </div>
+    )
+  return <PageArt row={row} small={small} />
+}
+export function PageArt({
+  row,
+  small = false,
+  index = 0,
+  report,
+}: {
+  row: Issue
+  small?: boolean
+  index?: number
+  report?: (overflow: boolean) => void
+}) {
+  const page = row.proof.pages?.[index]
   const ref = useRef<HTMLCanvasElement>(null)
   const [failed, setFailed] = useState(false)
   useEffect(() => {
     let active = true
-    render(row, small ? 0.45 : 1)
+    render(row, small ? 0.32 : 1, index)
       .then((img) => {
         const target = ref.current
         if (active && target) {
           target.width = img.width
           target.height = img.height
           target.getContext("2d")!.drawImage(img, 0, 0)
+          report?.(!!img.dataset.overflow)
           setFailed(false)
         }
       })
@@ -194,14 +200,15 @@ export function Art({ row, small = false }: { row: Issue; small?: boolean }) {
     return () => {
       active = false
     }
-  }, [row, small])
+  }, [row, small, index, report])
   return (
     <>
       <canvas
         ref={ref}
         role="img"
         aria-label={row.name + "证书预览"}
-        className="aspect-[1684/1190] w-full rounded-sm shadow-sm"
+        style={{ aspectRatio: page ? dimensions(page).join("/") : "1684/1190" }}
+        className="block w-full rounded-sm shadow-sm"
       />
       {failed && <p role="alert">预览失败，请重新打开</p>}
     </>
@@ -209,16 +216,22 @@ export function Art({ row, small = false }: { row: Issue; small?: boolean }) {
 }
 export async function pdf(row: Issue) {
   const { PDFDocument } = await import("pdf-lib")
-  const canvas = await render(row, 2)
+
   const doc = await PDFDocument.create()
-  const page = doc.addPage([841.89, 595.28])
-  const art = await doc.embedJpg(canvas.toDataURL("image/jpeg", 0.97))
-  page.drawImage(art, {
-    x: 0,
-    y: 0,
-    width: page.getWidth(),
-    height: page.getHeight(),
-  })
+  for (let i = 0; i < (row.proof.pages?.length || 1); i++) {
+    const canvas = await render(row, 2, i)
+    const page = doc.addPage(
+      canvas.width > canvas.height ? [841.89, 595.28] : [595.28, 841.89]
+    )
+    const art = await doc.embedJpg(canvas.toDataURL("image/jpeg", 0.97))
+    page.drawImage(art, {
+      x: 0,
+      y: 0,
+      width: page.getWidth(),
+      height: page.getHeight(),
+    })
+    canvas.width = 0
+  }
   return doc.save()
 }
 export function save(bytes: Uint8Array, name: string) {

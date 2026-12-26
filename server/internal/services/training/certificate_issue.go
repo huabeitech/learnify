@@ -140,9 +140,9 @@ func (s *Service) issue(
 			proof.Confirmed = *attempt.ReviewedAt
 		}
 	}
-	if proof.Course == "" && strings.Contains(proof.Body, "【课程名称】") ||
+	if proof.Course == "" && strings.Contains(proof.text(), "【课程名称】") ||
 		proof.Exam == "" &&
-			(strings.Contains(proof.Body, "【考试名称】") || strings.Contains(proof.Body, "【考试成绩】")) {
+			(strings.Contains(proof.text(), "【考试名称】") || strings.Contains(proof.text(), "【考试成绩】")) {
 		out.Skip = "正文变量与来源不匹配"
 		return out, nil
 	}

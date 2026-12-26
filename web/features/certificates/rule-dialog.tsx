@@ -13,7 +13,7 @@ import { ReadError } from "@/components/dashboard/list/list-feedback"
 import { useResource, type PageResult } from "@/hooks/use-dashboard-paged-list"
 import { type Options, type Certificate } from "./types"
 import { Art } from "./art"
-import { sampleIssue, control } from "./editor"
+import { sampleIssue, control } from "./sample"
 
 export type Rule = {
   id: number

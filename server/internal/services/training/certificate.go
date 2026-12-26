@@ -20,15 +20,16 @@ import (
 )
 
 type Design struct {
-	Title    string `json:"title"`
-	Issuer   string `json:"issuer"`
-	Body     string `json:"body"`
-	Style    string `json:"style"`
-	Prefix   string `json:"prefix"`
-	Duration int    `json:"duration"`
-	Unit     string `json:"unit"`
-	Logo     string `json:"logo"`
-	Seal     string `json:"seal"`
+	Pages    []CertificatePage `json:"pages,omitempty"`
+	Title    string            `json:"title"`
+	Issuer   string            `json:"issuer"`
+	Body     string            `json:"body"`
+	Style    string            `json:"style"`
+	Prefix   string            `json:"prefix"`
+	Duration int               `json:"duration"`
+	Unit     string            `json:"unit"`
+	Logo     string            `json:"logo"`
+	Seal     string            `json:"seal"`
 }
 type Certificate struct {
 	ID        uint64 `json:"id"`
@@ -231,7 +232,13 @@ func requiredText(v string, n int) bool {
 }
 func (in Certificate) validate() error {
 	d := in.Design
-	if !requiredText(in.Name, 60) || !requiredText(d.Title, 40) || !requiredText(d.Body, 180) ||
+	if len(d.Pages) > 0 {
+		if err := d.validatePages(); err != nil {
+			return err
+		}
+	}
+	if !requiredText(in.Name, 60) ||
+		(len(d.Pages) == 0 && (!requiredText(d.Title, 40) || !requiredText(d.Body, 180))) ||
 		!requiredText(d.Issuer, 60) ||
 		!prefixPattern.MatchString(d.Prefix) ||
 		!validArt(d.Logo) ||
@@ -288,13 +295,14 @@ func (s *Service) SaveCertificate(in Certificate) (uint64, error) {
 			}
 		}
 		// Editing content may invalidate variables used by an existing source.
-		if strings.Contains(in.Design.Body, "【课程名称】") || strings.Contains(in.Design.Body, "【考试") {
+		if strings.Contains(in.Design.text(), "【课程名称】") ||
+			strings.Contains(in.Design.text(), "【考试") {
 			rules, err := r.Where(r.CertificateID.Eq(in.ID)).Find()
 			if err != nil {
 				return err
 			}
 			for _, rule := range rules {
-				if err = tx.validateSource(rule.Source, in.Design.Body); err != nil {
+				if err = tx.validateSource(rule.Source, in.Design.text()); err != nil {
 					return err
 				}
 			}

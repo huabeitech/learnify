@@ -151,7 +151,7 @@ func (s *Service) SaveCertificateRules(id uint64, in CertificateRuleInput) ([]ui
 				if !def.Enabled {
 					return conflict("请先启用证书")
 				}
-				if err = tx.validateSource(source, design.Body); err != nil {
+				if err = tx.validateSource(source, design.text()); err != nil {
 					return err
 				}
 				n, err := r.Where(r.Source.Eq(source)).Count()
@@ -187,7 +187,7 @@ func (s *Service) SaveCertificateRules(id uint64, in CertificateRuleInput) ([]ui
 				if !def.Enabled {
 					return conflict("请先启用证书")
 				}
-				if err = tx.validateSource(source, design.Body); err != nil {
+				if err = tx.validateSource(source, design.text()); err != nil {
 					return err
 				}
 				start = now

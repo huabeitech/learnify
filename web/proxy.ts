@@ -13,5 +13,6 @@ export function proxy(request: NextRequest) {
 }
 
 export const config = {
-  matcher: "/api/v1/((?!org/training/course-scorm-packages$).*)",
+  matcher:
+    "/api/v1/((?!org/training/course-scorm-packages$|org/certificates/background$).*)",
 }

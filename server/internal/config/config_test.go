@@ -332,3 +332,18 @@ func TestInvalidConfig(t *testing.T) {
 		t.Error("accepted invalid SERVER_PORT")
 	}
 }
+
+func TestCertificateImageEnvironment(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "config.yaml")
+	if err := os.WriteFile(path, []byte("certificateImage:\n  model: fallback\n"), 0600); err != nil {
+		t.Fatal(err)
+	}
+	t.Setenv("AI_IMAGE_ENDPOINT", "https://example.test/v1")
+	t.Setenv("AI_IMAGE_MODEL", "test")
+	t.Setenv("AI_IMAGE_API_KEY", "dummy")
+	c, err := Load(path)
+	if err != nil || c.CertificateImage.Model != "test" || c.CertificateImage.APIKey != "dummy" ||
+		c.CertificateImage.Endpoint != "https://example.test/v1" {
+		t.Fatal("image config", err)
+	}
+}
