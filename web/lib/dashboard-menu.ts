@@ -92,7 +92,24 @@ export const personnelItems = [
 ]
 
 export const dashboardHome = { title: "首页", href: dashboardPath }
-export const dashboardPages = [...courseItems, ...examItems, ...personnelItems]
+export const certificateItems = [
+  {
+    title: "证书列表",
+    href: "/dashboard/certificates",
+    permissions: ["certificate:manage"],
+  },
+  {
+    title: "发放记录",
+    href: "/dashboard/certificate-issues",
+    permissions: ["certificate:manage"],
+  },
+]
+export const dashboardPages = [
+  ...certificateItems,
+  ...courseItems,
+  ...examItems,
+  ...personnelItems,
+]
 
 export type DashboardPage = (typeof dashboardPages)[number]
 export type DashboardUser = { isOrgAdmin?: boolean; permissions?: string[] }

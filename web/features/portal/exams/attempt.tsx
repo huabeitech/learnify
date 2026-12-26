@@ -1,5 +1,6 @@
 "use client"
 
+import { CertificateLink } from "@/features/certificates/records"
 import { ProgressLine, useGradingRefresh } from "@/components/grading-progress"
 import { useCallback, useEffect } from "react"
 import Link from "next/link"
@@ -196,6 +197,13 @@ function ExamReceipt({
             </span>
           )}
         </div>
+        {released && attempt.passed && (
+          <CertificateLink
+            source={
+              exam.courseId ? "course:" + exam.courseId : "exam:" + exam.id
+            }
+          />
+        )}
         {!released && !!attempt.gradingTotal && (
           <ProgressLine
             done={attempt.graded ?? 0}

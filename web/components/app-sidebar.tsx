@@ -50,6 +50,8 @@ const icons: Record<string, LucideIcon> = {
   操作日志: HistoryIcon,
   首页: LayoutDashboardIcon,
   学员端: GraduationCapIcon,
+  证书列表: ShieldCheckIcon,
+  发放记录: FileClockIcon,
   课程列表: BookOpenIcon,
   "AI 课件": PanelsTopLeftIcon,
   课程指派: UserRoundCheckIcon,

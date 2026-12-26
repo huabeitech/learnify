@@ -1,3 +1,5 @@
+import { useRouter } from "next/navigation"
+import { useDashboardAccount } from "@/components/dashboard-account"
 import { BookOpen, UserPlus, Ellipsis, Eye, Undo2, Trash2 } from "lucide-react"
 
 import { Badge } from "@/components/ui/badge"
@@ -54,6 +56,10 @@ export function CourseListRow({
   listingBusy: boolean
   onToggleListing: (course: Course) => void
 }) {
+  const { profile } = useDashboardAccount()
+  const router = useRouter()
+  const certificates =
+    profile?.isOrgAdmin || profile?.permissions?.includes("certificate:manage")
   const listed = course.status === "listed"
   const draft = course.status === "draft"
   const editing = draft || course.hasChanges
@@ -147,6 +153,17 @@ export function CourseListRow({
             </DropdownMenuTrigger>
             <DropdownMenuContent align="end">
               <DropdownMenuGroup>
+                {!draft && certificates && (
+                  <DropdownMenuItem
+                    onClick={() =>
+                      router.push(
+                        "/dashboard/certificates?source=course:" + course.id
+                      )
+                    }
+                  >
+                    配置结业证书
+                  </DropdownMenuItem>
+                )}
                 {listed && (
                   <DropdownMenuItem onClick={() => open("assign")}>
                     <UserPlus />

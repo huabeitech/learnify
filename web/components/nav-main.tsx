@@ -21,6 +21,7 @@ import {
 } from "@/components/ui/sidebar"
 import {
   canOpenDashboardPage,
+  certificateItems,
   courseItems,
   courseStudio,
   dashboardHome,
@@ -31,6 +32,7 @@ import {
 const sections = [
   { title: "课程管理", items: courseItems },
   { title: "考试管理", items: examItems },
+  { title: "证书管理", items: certificateItems },
   { title: "人员管理", items: personnelItems },
 ]
 

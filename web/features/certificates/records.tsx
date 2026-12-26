@@ -1,0 +1,404 @@
+"use client"
+import { useState } from "react"
+import Link from "next/link"
+import { DashboardContent } from "@/components/dashboard-content"
+import { DataGrid } from "@/components/data-grid/data-grid"
+import { dataGridActionsColumn } from "@/components/data-grid/row-actions"
+import { ProjectDialog } from "@/components/project-dialog"
+import { Button } from "@/components/ui/button"
+import { Input } from "@/components/ui/input"
+import { Pager, ReadError } from "@/components/dashboard/list/list-feedback"
+import { toast } from "@/components/ui/toast"
+import {
+  useResource,
+  useDashboardPagedList,
+  type PageResult,
+} from "@/hooks/use-dashboard-paged-list"
+import { requestDownload } from "@/api/client"
+import { post, states, sourceName, type Issue, type Options } from "./types"
+import { Art, Download, pdf, save } from "./art"
+const control = "min-w-0 max-w-full rounded-md border bg-background p-2 text-sm"
+
+function Details({
+  row,
+  admin,
+  close,
+}: {
+  row: Issue
+  admin: boolean
+  close: (refresh: boolean) => void
+}) {
+  const [reason, set] = useState("")
+  const [revoke, ask] = useState(false)
+  const [busy, loading] = useState(false)
+  const [error, fail] = useState("")
+  async function submit() {
+    loading(true)
+    try {
+      await post("/certificate-issues/" + row.id + "/revoke", { reason })
+      close(true)
+    } catch (e) {
+      fail((e as Error).message)
+    } finally {
+      loading(false)
+    }
+  }
+  return (
+    <ProjectDialog
+      open
+      title={row.name + " · " + row.status}
+      size="xl"
+      allowFullscreen
+      onOpenChange={(o) => {
+        if (!o && !busy) close(false)
+      }}
+      footer={
+        revoke ? (
+          <>
+            <Button variant="outline" onClick={() => ask(false)}>
+              取消
+            </Button>
+            <Button
+              disabled={!reason.trim() || busy}
+              variant="destructive"
+              onClick={submit}
+            >
+              确认撤销
+            </Button>
+          </>
+        ) : (
+          <>
+            {admin && row.status !== "已撤销" && (
+              <Button variant="destructive" onClick={() => ask(true)}>
+                撤销证书
+              </Button>
+            )}
+            <Button
+              variant="outline"
+              render={<Link href={"/verify/" + row.token} target="_blank" />}
+            >
+              查验证书
+            </Button>
+            <Download row={row} />
+          </>
+        )
+      }
+    >
+      {revoke ? (
+        <div className="grid gap-3">
+          <p>
+            将立即撤销 {row.holder} 的证书 {row.number}
+            ，原始学习和考试成绩保留。此操作不可撤回。
+          </p>
+          <Input
+            placeholder="填写撤销原因"
+            aria-label="撤销原因"
+            value={reason}
+            maxLength={500}
+            onChange={(e) => set(e.target.value)}
+          />
+          {error && <p role="alert">{error}</p>}
+        </div>
+      ) : (
+        <>
+          <Art row={row} />
+          <div className="mt-4 grid gap-2 text-sm wrap-anywhere sm:grid-cols-2">
+            <p>编号　{row.number}</p>
+            <p>
+              来源　{sourceName(row.source)} {row.proof.course} {row.proof.exam}
+            </p>
+            <p>达标日期　{row.achieved}</p>
+            <p>颁发日期　{row.date}</p>
+            {row.proof.score != null && (
+              <p>
+                成绩　{row.proof.score} 分（及格线 {row.proof.pass} 分）
+              </p>
+            )}
+            {admin && (
+              <>
+                <p>颁发人　{row.actor || "系统自动发放"}</p>
+                {row.note && <p>说明　{row.note}</p>}
+                {row.revokedAt && (
+                  <p>
+                    撤销　{row.revokedBy} ·{" "}
+                    {new Date(row.revokedAt).toLocaleString()} · {row.reason}
+                  </p>
+                )}
+              </>
+            )}
+          </div>
+        </>
+      )}
+    </ProjectDialog>
+  )
+}
+export function CertificateLink({ source }: { source: string }) {
+  const { data } = useResource<PageResult<Issue>>(
+    "/my-certificates?source=" + encodeURIComponent(source)
+  )
+  const row = data?.items[0]
+  return row ? (
+    <Link
+      className="block py-2 text-sm text-primary underline"
+      href="/learn/user/certificates"
+    >
+      查看证书 · {row.name}（{row.status}）
+    </Link>
+  ) : null
+}
+export function Records({ mine = false }: { mine?: boolean }) {
+  const [filters, set] = useState<Record<string, string>>(() => ({
+    keyword:
+      typeof window === "undefined"
+        ? ""
+        : (new URLSearchParams(location.search).get("keyword") ?? ""),
+  }))
+  const [selected, show] = useState<Issue>()
+  const [busy, loading] = useState(false)
+  const options = useResource<Options>(mine ? "" : "/certificates/options")
+  const path =
+    (mine ? "/my-certificates" : "/certificate-issues") +
+    "?" +
+    new URLSearchParams(filters)
+  const list = useDashboardPagedList<Issue>(path)
+  const update = (field: string, value: string) =>
+    set({ ...filters, [field]: value })
+  async function download(zip: boolean) {
+    loading(true)
+    try {
+      if (zip) {
+        const { zipSync } = await import("fflate")
+        const files: Record<string, Uint8Array> = {}
+        for (const row of list.rows)
+          if (!["已撤销", "待核查"].includes(row.status))
+            files[row.number + ".pdf"] = await pdf(row)
+        if (!Object.keys(files).length) throw Error("本页没有可下载证书")
+        save(zipSync(files, { level: 0 }), "证书.zip")
+      } else {
+        const data = await requestDownload(
+          path.replace("/certificate-issues?", "/certificate-export?"),
+          60000
+        )
+        save(new Uint8Array(await data.arrayBuffer()), "发放记录.xlsx")
+      }
+    } catch (e) {
+      toast.add({ title: (e as Error).message, type: "error" })
+    } finally {
+      loading(false)
+    }
+  }
+  const search = (
+    <div className="flex flex-wrap items-center gap-2">
+      <Input
+        className="w-52 max-w-full"
+        aria-label="搜索证书"
+        placeholder="证书名称、编号或姓名"
+        value={filters.keyword ?? ""}
+        onChange={(e) => update("keyword", e.target.value)}
+      />
+      <select
+        aria-label="证书状态"
+        className={control}
+        value={filters.status ?? ""}
+        onChange={(e) => update("status", e.target.value)}
+      >
+        <option value="">全部状态</option>
+        {states.map((v) => (
+          <option key={v}>{v}</option>
+        ))}
+      </select>
+      {!mine && (
+        <>
+          <select
+            aria-label="发放来源"
+            className={control}
+            value={filters.source ?? ""}
+            onChange={(e) => update("source", e.target.value)}
+          >
+            <option value="">全部来源</option>
+            <option value="manual">手动颁发</option>
+            {options.data?.sources?.map((o) => (
+              <option key={o.id} value={o.id}>
+                {o.name}
+              </option>
+            ))}
+          </select>
+          <details className="w-full">
+            <summary className="cursor-pointer text-sm">部门及日期筛选</summary>
+            <div className="mt-2 flex flex-wrap gap-2">
+              <Input
+                aria-label="部门"
+                className="w-36"
+                placeholder="部门全称"
+                value={filters.department ?? ""}
+                onChange={(e) => update("department", e.target.value)}
+              />
+              {Object.entries({
+                from: "颁发自",
+                to: "颁发至",
+                expiry: "到期不晚于",
+              }).map(([id, title]) => (
+                <label key={id}>
+                  {title}{" "}
+                  <input
+                    className={control}
+                    type="date"
+                    value={filters[id] ?? ""}
+                    onChange={(e) => update(id, e.target.value)}
+                  />
+                </label>
+              ))}
+            </div>
+          </details>
+        </>
+      )}
+      <Button variant="outline" onClick={() => set({})}>
+        重置
+      </Button>
+      <Button variant="outline" onClick={list.reload}>
+        刷新
+      </Button>
+    </div>
+  )
+  const detail = selected && (
+    <Details
+      row={selected}
+      admin={!mine}
+      close={(refresh) => {
+        show(undefined)
+        if (refresh) list.reload()
+      }}
+    />
+  )
+  if (mine)
+    return (
+      <section className="rounded-lg grid min-w-0 gap-4 bg-card p-4">
+        <h1 className="text-lg font-semibold">我的证书</h1>
+        {search}
+        {list.error ? (
+          <ReadError error={list.error} retry={list.reload} />
+        ) : list.loading ? (
+          <p>正在加载…</p>
+        ) : !list.total ? (
+          <p className="py-12 text-center text-muted-foreground">
+            暂无符合条件的证书
+          </p>
+        ) : (
+          <div className="grid items-start gap-4 md:grid-cols-2">
+            {list.rows.map((row) => (
+              <article
+                className="rounded-lg grid min-w-0 gap-3 border p-3"
+                key={row.id}
+              >
+                <button
+                  onClick={() => show(row)}
+                  aria-label={"放大查看" + row.name}
+                >
+                  <Art row={row} small />
+                </button>
+                <h2 className="font-semibold wrap-anywhere">{row.name}</h2>
+                <p className="text-sm text-muted-foreground">
+                  {row.date} 颁发 · {row.status} ·{" "}
+                  {row.until === "长期有效"
+                    ? row.until
+                    : "有效期至 " + row.until}
+                </p>
+                <div className="flex flex-wrap gap-2 [&_button]:min-h-11">
+                  <Button onClick={() => show(row)}>查看证书</Button>
+                  <Download row={row} />
+                </div>
+              </article>
+            ))}
+          </div>
+        )}
+        <Pager paging={list} compact />
+        {detail}
+      </section>
+    )
+  return (
+    <DashboardContent layout="table">
+      <DataGrid
+        label="发放记录"
+        list={list}
+        rowKey={(r) => String(r.id)}
+        emptyText="暂无符合条件的发放记录"
+        filters={search}
+        actions={
+          <>
+            <Button
+              variant="outline"
+              disabled={!list.total || busy}
+              onClick={() => download(true)}
+            >
+              下载本页 PDF
+            </Button>
+            <Button
+              disabled={!list.total || busy}
+              onClick={() => download(false)}
+            >
+              导出 Excel
+            </Button>
+          </>
+        }
+        columns={[
+          {
+            id: "name",
+            header: "证书名称",
+            accessorFn: (r) => r.name,
+            size: 215,
+          },
+          {
+            id: "user",
+            header: "学员",
+            accessorFn: (r) => r.holder,
+            size: 110,
+          },
+          {
+            id: "department",
+            header: "部门",
+            accessorFn: (r) => r.department || "—",
+            size: 110,
+          },
+          {
+            id: "source",
+            header: "来源",
+            accessorFn: (r) => sourceName(r.source),
+            size: 108,
+          },
+          {
+            id: "date",
+            header: "颁发日期",
+            accessorFn: (r) => r.date,
+            size: 128,
+          },
+          {
+            id: "until",
+            header: "有效期至",
+            accessorFn: (r) => r.until,
+            size: 128,
+          },
+          {
+            id: "status",
+            header: "状态",
+            accessorFn: (r) => r.status,
+            size: 98,
+          },
+          {
+            id: "number",
+            header: "证书编号",
+            accessorFn: (r) => r.number,
+            size: 315,
+          },
+          dataGridActionsColumn<Issue>(
+            (r) => ({
+              label: r.name,
+              items: [{ label: "查看", onSelect: () => show(r) }],
+            }),
+            { inline: true }
+          ),
+        ]}
+      />
+      {detail}
+    </DashboardContent>
+  )
+}

@@ -138,6 +138,12 @@ func (s *Service) admitFinal(exam *model.Exam) error {
 // Called in the same transaction as automatic, manual and AI scoring.
 // The learner gets credit for the submission time, not the grader's turnaround.
 func (s *Service) creditFinal(exam *model.Exam, attempt *model.ExamAttempt) error {
+	if err := s.recordCourseCredit(exam, attempt); err != nil {
+		return err
+	}
+	return s.gradedAward(exam, attempt)
+}
+func (s *Service) recordCourseCredit(exam *model.Exam, attempt *model.ExamAttempt) error {
 	if exam.CourseID == nil || attempt.Passed == nil || !*attempt.Passed ||
 		attempt.SubmittedAt == nil {
 		return nil

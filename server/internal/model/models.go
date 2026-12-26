@@ -18,6 +18,7 @@ var Models = []any{
 	&LoginCredentialLog{},
 	&Department{},
 	&Attachment{},
+	&Certificate{}, &CertificateRule{}, &CertificateIssue{},
 	&Course{},
 	&CourseCategory{},
 	&CourseAssignment{}, &CourseAssignmentMember{},

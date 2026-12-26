@@ -1,5 +1,6 @@
 "use client"
 
+import { Records } from "@/features/certificates/records"
 import { dialog } from "@/components/dialog"
 import { useEffect, useState, type ReactNode } from "react"
 import Link from "next/link"
@@ -72,6 +73,7 @@ export function PortalUserCenterPage({
     | "home"
     | "profile"
     | "account"
+    | "certificates"
     | "practice-records"
     | "exam-records"
     | "mistakes"
@@ -129,7 +131,7 @@ export function PortalUserCenterPage({
   const isRecords = section === "practice-records" || section === "exam-records"
   const activeHref = isProfile
     ? "/learn/user/profile"
-    : isRecords || review
+    : isRecords || review || section === "certificates"
       ? `/learn/user/${section}`
       : "/learn/user"
   useEffect(() => {
@@ -206,7 +208,9 @@ export function PortalUserCenterPage({
           ))}
         </nav>
       </aside>
-      {review ? (
+      {section === "certificates" ? (
+        <Records mine />
+      ) : review ? (
         <ReviewList
           key={section + profile?.id}
           favorites={section === "favorites"}

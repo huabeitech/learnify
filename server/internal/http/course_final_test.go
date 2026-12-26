@@ -8,6 +8,7 @@ import (
 	"learnify/server/internal/pkg/dto"
 	"learnify/server/internal/pkg/enums"
 	"learnify/server/internal/pkg/httpx"
+	tr "learnify/server/internal/services/training"
 	questioncontent "learnify/shared/question/content"
 	qkind "learnify/shared/question/enums"
 )
@@ -83,6 +84,31 @@ func testCourseFinal(t *testing.T, mode string) {
 		t.Fatal(draft.FinalExamConfig)
 	}
 	check(s.PublishCourse(id, draft.UpdatedAt))
+	_, err = s.SaveCertificate(
+		tr.Certificate{
+			Name:    "入职证明",
+			Enabled: true,
+			Sources: []string{fmt.Sprint("course:", id)},
+			Design: tr.Design{
+				Issuer: "学院",
+				Title:  "入职证明",
+				Body:   "通过考核",
+				Prefix: "LF",
+				Unit:   "forever",
+				Style:  "blue",
+			},
+		},
+	)
+	check(err)
+	assertIssues := func(expected int64) {
+		t.Helper()
+		n, err := s.Q.CertificateIssue.Count()
+		check(err)
+		if n != expected {
+			t.Fatalf("expected %d certificate(s), got %d", expected, n)
+		}
+	}
+	assertIssues(0)
 	detail := func() dto.LearningDetail { t.Helper(); d, err := s.LearningDetail("library", id); check(err); return d }
 	d := detail()
 	exam := d.FinalExam.ID
@@ -273,6 +299,7 @@ func testCourseFinal(t *testing.T, mode string) {
 		}
 	}
 	checkHome("")
+	assertIssues(1)
 	done := detail()
 	if done.CompletedAt == nil || done.FinalExam.State != "passed" || *done.FinalExam.Score != 100 {
 		t.Fatal(done)
@@ -311,6 +338,7 @@ func testCourseFinal(t *testing.T, mode string) {
 	check(s.OpenChapter(enrollment, extra))
 	result, err := s.StudyChapter(enrollment, extra, dto.StudyInput{Complete: true})
 	check(err)
+	assertIssues(1)
 	if !result.CourseCompleted || detail().FinalExam.State != "passed" {
 		t.Fatal("lost exam credit after studying additional chapter")
 	}

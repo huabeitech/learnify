@@ -368,6 +368,9 @@ func (tx *Service) completeChapter(
 			if _, err = e.Where(e.ID.Eq(id)).UpdateSimple(fields...); err != nil {
 				return err
 			}
+			if result.CourseCompleted {
+				return tx.courseAward(id)
+			}
 		}
 	}
 	return nil
