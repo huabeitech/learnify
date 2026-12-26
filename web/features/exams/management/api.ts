@@ -104,6 +104,7 @@ export type ExamMember = {
 }
 export type ExamRoster = PageResult<ExamMember> &
   ExamCounts & {
+    grading?: { done: number; running: number; manual: number }
     title: string
     phase: ExamPhase
     totalScore: number | null
@@ -121,6 +122,7 @@ export type ExamAttemptDetail = ExamAttempt & {
     awardedPoints: number | null
     answer: LearnerAnswer | null
     reviewComment?: string
+    gradingStage?: string
     gradeSource?: "ai_key" | "ai" | "rule" | "human"
     correct?: boolean
     reviewReason?: string

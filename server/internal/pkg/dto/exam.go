@@ -159,7 +159,13 @@ type ExamMember struct {
 	Attempts       []ExamAttemptSummary `json:"attempts"`
 }
 
+type GradingCounts struct {
+	Done    int64 `json:"done"`
+	Running int64 `json:"running"`
+	Manual  int64 `json:"manual"`
+}
 type ExamRoster struct {
+	Grading *GradingCounts `json:"grading,omitempty"`
 	PageResult[ExamMember]
 	ExamCounts
 	Title      string    `json:"title"`
@@ -168,6 +174,8 @@ type ExamRoster struct {
 }
 
 type ExamAttemptSummary struct {
+	Graded          int64                   `json:"graded,omitempty"`
+	GradingTotal    int64                   `json:"gradingTotal,omitempty"`
 	GradingState    string                  `json:"gradingState,omitempty"`
 	SavedCount      int64                   `json:"savedCount,omitempty"`
 	IntegrityStatus string                  `json:"integrityStatus,omitempty"`
@@ -185,6 +193,7 @@ type ExamAttemptSummary struct {
 }
 
 type ExamAttemptItem struct {
+	GradingStage  string  `json:"gradingStage,omitempty"`
 	Correct       *bool   `json:"correct,omitempty"`
 	GradeSource   string  `json:"gradeSource,omitempty"`
 	ReviewReason  string  `json:"reviewReason,omitempty"`

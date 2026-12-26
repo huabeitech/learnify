@@ -81,6 +81,9 @@ func Courseware(c *gin.Context) error {
 	if e != nil || id == 0 {
 		return httpx.NewError(httpx.CodeInvalidParam, "课件编号无效")
 	}
+	if c.Request.Method == "GET" && c.Query("activity") != "" {
+		return streamActivity(c, id, false)
+	}
 	s := newTrainingService(c)
 	var in struct {
 		BaseRevision *int   `json:"baseRevision"`

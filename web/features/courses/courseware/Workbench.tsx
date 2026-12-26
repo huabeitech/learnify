@@ -1,3 +1,4 @@
+import { useActivity, draftStep, LiveDraft } from "@/components/agent-activity"
 import { useCallback, useEffect, useEffectEvent, useRef, useState } from "react"
 import { History, SquarePen, PanelLeftOpen, LoaderCircle } from "lucide-react"
 import { Button } from "@/components/ui/button"
@@ -322,8 +323,17 @@ function Desk({
     }
   }
   const sync = useEffectEvent(refresh)
+  const pending = !!record && busy(record)
+  const feed = useActivity(
+    record && !record.legacy ? base + "/" + record.id : "",
+    pending,
+    () => fetchAgain((v) => v + 1)
+  )
+  const live = pending ? draftStep(feed) : undefined
   const hasPreview =
-    record && !record.legacy && !!(record.revision || record.draftId)
+    record &&
+    !record.legacy &&
+    !!(record.revision || record.draftId || live?.draft?.length)
   const revision = snapshot ?? (record?.draftId ? 0 : (record?.revision ?? 0))
   const initialPreview = useEffectEvent((row: RecordItem) => {
     if (
@@ -346,7 +356,7 @@ function Desk({
         if (controller.signal.aborted) return
         setRecord(row)
         initialPreview(row)
-        if (busy(row)) timer = setTimeout(load, row.partial ? 400 : 900)
+        if (busy(row)) timer = setTimeout(load, 6000)
         else sync()
       } catch (e) {
         if (!controller.signal.aborted)
@@ -457,6 +467,7 @@ function Desk({
             )}
           </div>
           <Conversation
+            feed={feed}
             {...{
               record,
               draft,
@@ -488,17 +499,21 @@ function Desk({
                 {error}
               </div>
             )}
-            <Preview
-              {...{
-                record,
-                revision,
-                view,
-                lock,
-                publish,
-                publishing,
-                choosing,
-              }}
-            />
+            {live?.draft?.length ? (
+              <LiveDraft step={live} />
+            ) : (
+              <Preview
+                {...{
+                  record,
+                  revision,
+                  view,
+                  lock,
+                  publish,
+                  publishing,
+                  choosing,
+                }}
+              />
+            )}
           </div>
         )}
       </div>

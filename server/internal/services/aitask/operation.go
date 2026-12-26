@@ -213,3 +213,30 @@ func (r *Runtime) finish(tx *gorm.DB, t *model.AITask, f agentapi.Finish) error 
 	}
 	return transition(tx, r.definition, t, Outcome{Message: f.Message})
 }
+
+// Activity uses the same attempt, authorization and idempotency fences as commits.
+func (r *Runtime) Activity(id string, a agentapi.Activity) (agentapi.Receipt, error) {
+	return r.apply(
+		id,
+		"activity",
+		a,
+		func(tx *gorm.DB, t *model.AITask, _ *agentapi.Receipt) error {
+			if !t.TaskKey().IsProjectSkill() || !a.Valid() {
+				return ErrConflict
+			}
+			ev := repositories.Use(tx).AITaskEvent
+			n, err := ev.Where(ev.TaskID.Eq(t.ID), ev.Kind.Eq("activity")).Count()
+			if err != nil {
+				return err
+			}
+			if n >= 512 {
+				return ErrLimit
+			}
+			b, err := json.Marshal(a)
+			if err != nil {
+				return err
+			}
+			return event(tx, t, "activity", string(b))
+		},
+	)
+}

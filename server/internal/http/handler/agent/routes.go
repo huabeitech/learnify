@@ -73,6 +73,7 @@ func Routes(router *gin.Engine) {
 	}))
 	tasks.POST("/commit", command(agentapi.MaxCommit, (*aitask.Runtime).Commit))
 	tasks.POST("/finish", command(maxFinishBody, (*aitask.Runtime).Finish))
+	tasks.POST("/activity", command(32<<10, (*aitask.Runtime).Activity))
 	tasks.POST("/usage/reserve", command(maxUsageBody, (*aitask.Runtime).Reserve))
 	tasks.POST("/usage/report", command(maxUsageBody, (*aitask.Runtime).ReportUsage))
 	tasks.GET(

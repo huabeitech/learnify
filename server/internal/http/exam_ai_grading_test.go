@@ -391,6 +391,25 @@ func TestGradingSkills(t *testing.T) {
 				return
 			}
 			rt, _ := w.claim("exam-solve")
+			if mode == "ok" {
+				detail, err := f.grader.ExamAttemptDetail(id, d.ID)
+				gradeCheck(t, err)
+				if detail.Items[0].GradingStage != "正在独立解题" {
+					t.Fatal(detail.Items[0].GradingStage)
+				}
+				view, err := f.svc.LearnerExam(id)
+				gradeCheck(t, err)
+				if len(view.Attempts) != 1 || view.Attempts[0].GradingTotal != 1 ||
+					view.Attempts[0].Score != nil ||
+					view.Attempts[0].GradingState != "" {
+					t.Fatal(view.Attempts)
+				}
+				roster, err := f.grader.ExamRoster(id, dto.PageQuery{Page: 1, PageSize: 10}, "", "")
+				gradeCheck(t, err)
+				if roster.Grading == nil || roster.Grading.Running != 1 {
+					t.Fatal(roster.Grading)
+				}
+			}
 			if mode == "takeover" {
 				takeOver()
 				if _, err = rt.Reserve(uuid.NewString(), agentapi.Reserve{Model: "test"}); !errors.Is(

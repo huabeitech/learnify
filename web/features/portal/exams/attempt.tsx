@@ -1,6 +1,7 @@
 "use client"
 
-import { useEffect } from "react"
+import { ProgressLine, useGradingRefresh } from "@/components/grading-progress"
+import { useCallback, useEffect } from "react"
 import Link from "next/link"
 import { useSearchParams } from "next/navigation"
 import { Check, TriangleAlert } from "lucide-react"
@@ -51,7 +52,7 @@ function ExamAttemptContent({
   attemptId?: string
 }) {
   const exam = useResource<LearnerExamDetail>(path)
-  const data = exam.error || exam.loading ? undefined : exam.data
+  const data = exam.error ? undefined : exam.data
   const active = data?.active
   const answering = active && (!attemptId || active.id === attemptId)
   const submitted = answering
@@ -61,6 +62,7 @@ function ExamAttemptContent({
           attempt.status === "submitted" &&
           (!attemptId || attempt.id === attemptId)
       )
+  useGradingRefresh(!!submitted?.gradingTotal, exam.reload)
   const stage = answering ? "答题" : submitted ? "交卷回执" : undefined
   useLearnerPageTitle(data?.title, stage)
 
@@ -120,6 +122,10 @@ function ExamReceipt({
   attempt: ExamAttempt
   fromRecords: boolean
 }) {
+  const focusTitle = useCallback(
+    (node: HTMLHeadingElement | null) => node?.focus(),
+    []
+  )
   // The receipt covers manual, timed and forced submissions.
   useEffect(() => {
     notifyLearningChange("/exams/" + exam.id)
@@ -152,7 +158,7 @@ function ExamReceipt({
       <div className="flex min-w-0 flex-col gap-2">
         <h1
           tabIndex={-1}
-          ref={(node) => node?.focus()}
+          ref={focusTitle}
           className="text-[35px] font-semibold"
         >
           {attempt.submitType === "forced"
@@ -190,6 +196,13 @@ function ExamReceipt({
             </span>
           )}
         </div>
+        {!released && !!attempt.gradingTotal && (
+          <ProgressLine
+            done={attempt.graded ?? 0}
+            total={attempt.gradingTotal}
+            unit="题"
+          />
+        )}
         {!released && (
           <p className="text-(--learner-muted)">
             {exam.courseId

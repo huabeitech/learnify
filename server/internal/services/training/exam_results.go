@@ -44,6 +44,30 @@ func (s *Service) ExamRoster(
 		TotalScore: exam.TotalScore,
 		PageResult: dto.NewPageResult[dto.ExamMember](nil, 0),
 	}
+	if exam.AIGrading {
+		var groups []struct {
+			GradingState string
+			Total        int64
+		}
+		err = a.Where(a.ExamID.Eq(id), a.Status.Eq(string(enums.ExamAttemptStatusSubmitted))).
+			Select(a.GradingState, a.ID.Count().As("total")).
+			Group(a.GradingState).
+			Scan(&groups)
+		if err != nil {
+			return out, err
+		}
+		out.Grading = &dto.GradingCounts{}
+		for _, g := range groups {
+			switch g.GradingState {
+			case gradeRunning:
+				out.Grading.Running = g.Total
+			case gradeDone:
+				out.Grading.Done = g.Total
+			case gradeManual:
+				out.Grading.Manual = g.Total
+			}
+		}
+	}
 	query := p.Where(p.ExamID.Eq(id))
 	if keyword = strings.TrimSpace(keyword); keyword != "" {
 		u := s.Q.User
@@ -174,6 +198,13 @@ func (s *Service) ExamAttemptDetail(id, attemptID string) (dto.ExamAttemptDetail
 	for _, source := range sources {
 		byID[source.ID] = source
 	}
+	var stages map[uint64]string
+	if attempt.GradingState == gradeRunning {
+		stages, err = s.gradingStages(id, items, byID)
+		if err != nil {
+			return out, err
+		}
+	}
 	for _, item := range items {
 		result := dto.ExamAttemptItem{ID: item.ID, Position: item.Position, Points: item.Points,
 			Answer: item.Answer, ReviewComment: item.ReviewComment, Correct: item.Correct, GradeSource: item.GradeSource, ReviewReason: item.ReviewReason,
@@ -183,6 +214,9 @@ func (s *Service) ExamAttemptDetail(id, attemptID string) (dto.ExamAttemptDetail
 		}
 		if err := json.Unmarshal([]byte(item.QuestionContent), &result.Content); err != nil {
 			return out, err
+		}
+		if result.GradeSource == "" && result.ReviewReason == "" {
+			result.GradingStage = stages[item.SourceQuestionID]
 		}
 		out.Items = append(out.Items, result)
 	}
@@ -283,4 +317,70 @@ func (s *Service) ManagedExamRecords(
 			row.GradingState != gradeDone
 	}
 	return out, err
+}
+
+// Match the exact request, including the standard, answer and points. Identical
+// responses can reuse a task, so the reference item ID alone is insufficient.
+func (s *Service) gradingStages(
+	id string,
+	items []*model.ExamPaperItem,
+	sources map[uint64]*model.ExamSourceQuestion,
+) (map[uint64]string, error) {
+	pending := map[uint64]*model.ExamPaperItem{}
+	versions := map[uint64]string{}
+	for _, item := range items {
+		src := sources[item.SourceQuestionID]
+		if src == nil || item.GradeSource != "" || item.ReviewReason != "" {
+			continue
+		}
+		var q struct{ Standard *dto.ExamStandard }
+		if err := json.Unmarshal([]byte(src.QuestionContent), &q); err != nil {
+			return nil, err
+		}
+		pending[src.ID] = item
+		versions[src.ID] = gradingDigest(q.Standard)
+	}
+	if len(pending) == 0 {
+		return nil, nil
+	}
+	a := s.Q.AITask
+	tasks, err := a.Select(a.Input, a.Status, a.RequestKey).
+		Where(a.BusinessType.Eq(ExamGradingBusiness), a.BusinessID.Eq(id), a.Status.In("queued", "running")).
+		Order(a.ID).
+		Find()
+	if err != nil {
+		return nil, err
+	}
+	stages := map[uint64]string{}
+	for _, task := range tasks {
+		var in struct {
+			Skill   gradeSkill
+			Payload gradeRequest
+		}
+		if json.Unmarshal([]byte(task.Input), &in) != nil {
+			continue
+		}
+		ref := in.Payload
+		item := pending[ref.Source]
+		if item == nil || ref.Version != versions[ref.Source] ||
+			ref.requestKey(in.Skill, id, item) != task.RequestKey {
+			continue
+		}
+		var stage string
+		switch in.Skill {
+		case solveSkill:
+			stage = "正在独立解题"
+		case verifySkill:
+			stage = "正在复核答案"
+		case scoreSkill:
+			stage = "正在评分"
+		default:
+			continue
+		}
+		if task.Status == model.AIQueued {
+			stage = "等待处理"
+		}
+		stages[ref.Source] = stage
+	}
+	return stages, nil
 }

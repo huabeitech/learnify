@@ -2,6 +2,11 @@ import { DashboardFields } from "@/components/dashboard-content"
 import { BlankAnswers } from "@/components/blank-answers"
 import { QuestionHTML } from "@/components/question-html"
 import { ArrowLeft } from "lucide-react"
+import {
+  ProgressLine,
+  useGradingRefresh,
+  PaperProgress,
+} from "@/components/grading-progress"
 import { useState } from "react"
 import { DashboardListPage } from "@/components/dashboard/list/dashboard-list-page"
 import { ReadError } from "@/components/dashboard/list/list-feedback"
@@ -174,6 +179,8 @@ export function ExamResults({ id }: { id: string }) {
     `${examPath}/${id}/roster?${filter}`
   )
 
+  const counts = list.data?.grading
+  useGradingRefresh(!!counts?.running && !attemptID, list.reload)
   if (attemptID)
     return (
       <AttemptDetail
@@ -211,6 +218,14 @@ export function ExamResults({ id }: { id: string }) {
             </div>
           ))}
         </dl>
+      )}
+      {counts && counts.running > 0 && (
+        <ProgressLine
+          unit="份"
+          done={counts.done}
+          total={counts.done + counts.running + counts.manual}
+          manual={counts.manual}
+        />
       )}
       <DashboardListPage
         list={list}
@@ -370,6 +385,7 @@ function AttemptDetail({
     `${examPath}/${id}/attempts/${attemptID}`
   )
   const row = detail.data
+  useGradingRefresh(row?.gradingState === "running", detail.reload)
   return (
     <div className="grid min-w-0 gap-4">
       <Button variant="link" className="w-fit px-0" onClick={close}>
@@ -410,6 +426,9 @@ function AttemptDetail({
               </p>
             </div>
           </header>
+          {row.gradingState === "running" && (
+            <PaperProgress items={row.items} />
+          )}
           <h2 className="text-base font-semibold">逐题作答</h2>
           {row.items.map((item) => (
             <AttemptQuestion key={item.id} item={item} rule={row.rule} />
@@ -460,6 +479,9 @@ export function AttemptQuestion({
           {item.position}. {QuestionKindLabels[item.content.kind]} ·{" "}
           {item.points ? `${item.points} 分` : "只判对错"}
         </CardTitle>
+        {item.gradingStage && (
+          <Badge variant="secondary">{item.gradingStage}</Badge>
+        )}
         {item.awardedPoints != null && (
           <Badge variant="secondary">得 {item.awardedPoints} 分</Badge>
         )}
