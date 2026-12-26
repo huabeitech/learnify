@@ -23,6 +23,7 @@ type Item struct {
 	Points      int                    `json:"points"`
 	Topic       string                 `json:"topic,omitempty"`
 	Source      int                    `json:"source,omitempty"`
+	Page        int                    `json:"page,omitempty"`
 	Quote       string                 `json:"quote,omitempty"`
 	Issue       string                 `json:"issue,omitempty"`
 	Manual      bool                   `json:"manual,omitempty"`

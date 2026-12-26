@@ -1,6 +1,6 @@
 .question-view { line-height: 1.65; overflow-wrap: anywhere; }
 .question-view p { margin: .5em 0; min-height: 1em; }
-.question-view pre { white-space: pre-wrap; }
+.question-view pre, .question-view code { white-space: pre-wrap; }
 .question-view img, .question-view video, .question-view audio { max-width: 100%; }
 .question-view figure { max-width: 100%; margin: .75em 0; break-inside: avoid; }
 .question-view figure img { width: 100%; display: block; height: auto; max-height: 28rem; object-fit: contain; }

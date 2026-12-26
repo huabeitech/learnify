@@ -12,7 +12,6 @@ import (
 	"learnify/server/internal/pkg/httpx"
 	"learnify/server/internal/services"
 	"learnify/shared/question/answers"
-	content "learnify/shared/question/content"
 	kind "learnify/shared/question/enums"
 	gen "learnify/shared/questiongen"
 )
@@ -240,7 +239,7 @@ func (s *Service) StudioAction(id uint64, op string, in StudioAction) error {
 				if it.Kind != prev.Kind {
 					return invalid("题型不可直接修改")
 				}
-				it.Source, it.Quote = prev.Source, prev.Quote
+				it.Source, it.Quote, it.Page = prev.Source, prev.Quote, prev.Page
 				it.Manual = prev.Manual || it.Stem != prev.Stem || it.Reference != prev.Reference ||
 					it.Grading != prev.Grading ||
 					it.Explanation != prev.Explanation ||
@@ -282,45 +281,24 @@ func (s *Service) StudioAction(id uint64, op string, in StudioAction) error {
 func studioQuestion(it gen.Item) dto.Question {
 	q := dto.Question{
 		Kind:        it.Kind,
-		Stem:        content.FromText(it.Stem),
-		Explanation: content.FromText(it.Explanation),
+		Stem:        formattedText(it.Stem),
+		Explanation: formattedText(it.Explanation),
 	}
 	switch it.Kind {
 	case kind.QuestionKindEssay:
-		q.AnswerKey.Reference = content.FromText(it.Reference)
-		q.GradingNotes = content.FromText(it.Grading)
+		q.AnswerKey.Reference = formattedText(it.Reference)
+		q.GradingNotes = formattedText(it.Grading)
 	case kind.QuestionKindFillBlank:
-		var nodes []any
+		q.Stem = formattedBlankStem(it.Stem)
 		q.AnswerKey.Blanks = dto.BlankSettings{}
-		for i, part := range strings.Split(it.Stem, "____") {
-			if i > 0 {
-				id := fmt.Sprintf("blank%d", i)
-				nodes = append(
-					nodes,
-					map[string]any{"type": "blank", "attrs": map[string]string{"id": id}},
-				)
-				q.AnswerKey.Blanks[id] = it.Blanks[i-1]
-			}
-			if part != "" {
-				nodes = append(nodes, map[string]string{"type": "text", "text": part})
-			}
+		for i, b := range it.Blanks {
+			q.AnswerKey.Blanks[blankID(i+1)] = b
 		}
-		q.Stem = content.Document(
-			jsonText(
-				map[string]any{
-					"schemaVersion": 1,
-					"doc": map[string]any{
-						"type":    "doc",
-						"content": []any{map[string]any{"type": "paragraph", "content": nodes}},
-					},
-				},
-			),
-		)
 	default:
 		for i, opt := range it.Options {
 			q.Options = append(
 				q.Options,
-				dto.Choice{ClientID: uint64(i + 1), Content: content.FromText(opt)},
+				dto.Choice{ClientID: uint64(i + 1), Content: formattedText(opt)},
 			)
 		}
 		for _, id := range it.Correct {

@@ -14,6 +14,7 @@ export type Item = {
   explanation: string
   points: number
   topic?: string
+  page?: number
   source?: number
   quote?: string
   issue?: string
@@ -34,7 +35,19 @@ export type RecordSummary = {
   updatedAt: string
   status: "generating" | "review" | "failed" | "published"
 }
+export type Targets = {
+  description: string
+  counts: Record<string, number>
+  total?: number
+}
 export type Studio = RecordSummary & {
+  preview?: {
+    stem: string
+    options?: { content: string }[]
+    explanation: string
+    gradingNotes?: string
+    answerKey?: { reference?: string }
+  }[]
   items: Item[]
   sources?: string[]
   turns: Turn[]

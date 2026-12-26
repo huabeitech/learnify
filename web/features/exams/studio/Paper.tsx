@@ -11,6 +11,7 @@ import {
   EyeOff,
   List,
 } from "lucide-react"
+import { QuestionHTML } from "@/components/question-html"
 import { Button } from "@/components/ui/button"
 import {
   ProjectDialog,
@@ -158,131 +159,168 @@ export function Paper({
                     {points(rows)} 分
                   </span>
                 </h3>
-                {rows.map((q, j) => (
-                  <article
-                    key={q.key}
-                    id={"studio-" + q.key}
-                    className={cn(
-                      "group relative -mx-3 my-1 rounded-md border border-transparent px-3 py-3 focus-within:bg-muted/60 hover:bg-muted/60",
-                      selection === q.key && "border-primary/40 bg-primary/5"
-                    )}
-                    onClick={() => select(q.key)}
-                  >
-                    <button
-                      type="button"
-                      className="flex w-full items-baseline gap-2 text-left"
+                {rows.map((q, j) => {
+                  const preview = draft?.preview?.[start + j]
+                  return (
+                    <article
+                      key={q.key}
+                      id={"studio-" + q.key}
+                      className={cn(
+                        "group relative -mx-3 my-1 rounded-md border border-transparent px-3 pt-5 pb-3 focus-within:bg-muted/60 hover:bg-muted/60",
+                        selection === q.key && "border-primary/40 bg-primary/5"
+                      )}
                       onClick={() => select(q.key)}
                     >
-                      <span className="shrink-0">{start + j + 1}.</span>
-                      <span
-                        className={cn(
-                          "whitespace-pre-wrap",
-                          q.excluded && "text-muted-foreground"
-                        )}
-                      >
-                        {q.stem}
-                        <span className="text-sm whitespace-nowrap text-muted-foreground">
-                          （{q.points} 分）
-                        </span>
-                      </span>
-                    </button>
-                    {q.options?.map((o, i) => (
-                      <div
-                        className={cn(
-                          "mt-1 flex gap-2 pl-6",
-                          answers &&
-                            q.correct?.includes(i + 1) &&
-                            "text-primary"
-                        )}
-                        key={i}
-                      >
-                        <span className="shrink-0 whitespace-nowrap">
-                          {letter(i)}.
-                        </span>
-                        {o}
-                      </div>
-                    ))}
-                    {answers && (
-                      <div className="mt-3 space-y-1 rounded-md bg-muted p-3 text-sm whitespace-pre-wrap">
-                        <b className="text-primary">
-                          {q.reference ? "参考答案" : "答案"}　{solution(q)}
-                        </b>
-                        <p>解析　{q.explanation}</p>
-                        {q.grading && <p>评分说明　{q.grading}</p>}
-                        {q.topic && <p>知识点　{q.topic}</p>}
-                        {q.manual ? (
-                          <p className="text-muted-foreground">
-                            已人工修改，请重新核对答案和依据
-                          </p>
-                        ) : (
-                          !draft?.sources?.length && (
-                            <p className="text-muted-foreground">
-                              按提示词生成
-                            </p>
-                          )
-                        )}
-                        {q.quote && q.source && (
-                          <details>
-                            <summary className="cursor-pointer text-primary">
-                              依据 · {draft?.sources?.[q.source - 1]}
-                            </summary>
-                            {q.quote}
-                          </details>
-                        )}
-                      </div>
-                    )}
-                    {q.excluded && (
-                      <div className="mt-2 text-sm text-[var(--warning-foreground)]">
-                        未采用 {q.issue && " · " + q.issue}
-                      </div>
-                    )}
-                    {!readonly && (
-                      <div
-                        className={cn(
-                          "mt-2 flex w-fit flex-wrap items-center rounded-md border bg-background p-0.5 min-[851px]:absolute min-[851px]:-top-6 min-[851px]:right-2",
-                          selection !== q.key &&
-                            "max-[850px]:hidden min-[851px]:pointer-events-none min-[851px]:opacity-0 min-[851px]:group-focus-within:pointer-events-auto min-[851px]:group-focus-within:opacity-100 min-[851px]:group-hover:pointer-events-auto min-[851px]:group-hover:opacity-100"
-                        )}
-                        onClick={(e) => e.stopPropagation()}
-                      >
-                        <Button
-                          variant="ghost"
-                          size="sm"
-                          className="text-primary"
-                          onClick={() => ask(q.key)}
+                      <div className="flex items-start gap-2 text-left">
+                        <button
+                          type="button"
+                          className="shrink-0"
+                          aria-label={"选择第 " + (start + j + 1) + " 题"}
+                          onClick={() => select(q.key)}
                         >
-                          <MessageSquare />
-                          对话修改
-                        </Button>
-                        <Button
-                          variant="ghost"
-                          size="sm"
-                          onClick={() => edit(q)}
-                        >
-                          <Pencil />
-                          编辑
-                        </Button>
-                        <Button
-                          variant="ghost"
-                          size="sm"
-                          onClick={() => toggle(q)}
-                        >
-                          {q.excluded ? (
-                            <>
-                              <Check />
-                              采用
-                            </>
-                          ) : (
-                            <>
-                              <EyeOff />
-                              排除
-                            </>
+                          {start + j + 1}.
+                        </button>
+                        <div
+                          className={cn(
+                            "min-w-0 flex-1",
+                            q.excluded && "text-muted-foreground"
                           )}
-                        </Button>
+                        >
+                          {preview ? (
+                            <QuestionHTML html={preview.stem} />
+                          ) : (
+                            q.stem
+                          )}
+                        </div>
+                        <span className="shrink-0 text-sm text-muted-foreground">
+                          {q.points} 分
+                        </span>
                       </div>
-                    )}
-                  </article>
-                ))}
+                      {q.options?.map((o, i) => (
+                        <div
+                          className={cn(
+                            "mt-1 flex gap-2 pl-6",
+                            answers &&
+                              q.correct?.includes(i + 1) &&
+                              "text-primary"
+                          )}
+                          key={i}
+                        >
+                          <span className="shrink-0 whitespace-nowrap">
+                            {letter(i)}.
+                          </span>
+                          <div className="min-w-0">
+                            {preview?.options?.[i] ? (
+                              <QuestionHTML html={preview.options[i].content} />
+                            ) : (
+                              o
+                            )}
+                          </div>
+                        </div>
+                      ))}
+                      {answers && (
+                        <div className="mt-3 space-y-1 rounded-md bg-muted p-3 text-sm whitespace-pre-wrap">
+                          <b className="text-primary">
+                            {q.reference ? "参考答案" : "答案"}　
+                            {!preview?.answerKey?.reference && solution(q)}
+                          </b>
+                          {preview?.answerKey?.reference && (
+                            <QuestionHTML html={preview.answerKey.reference} />
+                          )}
+                          <div>
+                            解析　
+                            {preview?.explanation ? (
+                              <QuestionHTML html={preview.explanation} />
+                            ) : (
+                              q.explanation
+                            )}
+                          </div>
+                          {q.grading && (
+                            <div>
+                              评分说明　
+                              {preview?.gradingNotes ? (
+                                <QuestionHTML html={preview.gradingNotes} />
+                              ) : (
+                                q.grading
+                              )}
+                            </div>
+                          )}
+                          {q.topic && <p>知识点　{q.topic}</p>}
+                          {q.manual ? (
+                            <p className="text-muted-foreground">
+                              已人工修改，请重新核对答案和依据
+                            </p>
+                          ) : (
+                            !draft?.sources?.length && (
+                              <p className="text-muted-foreground">
+                                按提示词生成
+                              </p>
+                            )
+                          )}
+                          {q.source && (
+                            <details>
+                              <summary className="cursor-pointer text-primary">
+                                依据 · {draft?.sources?.[q.source - 1]}
+                                {q.page ? " · 第 " + q.page + " 页" : ""}
+                              </summary>
+                              {q.quote || "请对照原始资料人工核对。"}
+                            </details>
+                          )}
+                        </div>
+                      )}
+                      {q.excluded && (
+                        <div className="mt-2 text-sm text-[var(--warning-foreground)]">
+                          未采用 {q.issue && " · " + q.issue}
+                        </div>
+                      )}
+                      {!readonly && (
+                        <div
+                          className={cn(
+                            "mt-2 flex w-fit flex-wrap items-center rounded-md border bg-background p-0.5 min-[851px]:absolute min-[851px]:-top-7 min-[851px]:right-2",
+                            selection !== q.key &&
+                              "max-[850px]:hidden min-[851px]:pointer-events-none min-[851px]:opacity-0 min-[851px]:group-focus-within:pointer-events-auto min-[851px]:group-focus-within:opacity-100 min-[851px]:group-hover:pointer-events-auto min-[851px]:group-hover:opacity-100"
+                          )}
+                          onClick={(e) => e.stopPropagation()}
+                        >
+                          <Button
+                            variant="ghost"
+                            size="sm"
+                            className="text-primary"
+                            onClick={() => ask(q.key)}
+                          >
+                            <MessageSquare />
+                            对话修改
+                          </Button>
+                          <Button
+                            variant="ghost"
+                            size="sm"
+                            onClick={() => edit(q)}
+                          >
+                            <Pencil />
+                            编辑
+                          </Button>
+                          <Button
+                            variant="ghost"
+                            size="sm"
+                            onClick={() => toggle(q)}
+                          >
+                            {q.excluded ? (
+                              <>
+                                <Check />
+                                采用
+                              </>
+                            ) : (
+                              <>
+                                <EyeOff />
+                                排除
+                              </>
+                            )}
+                          </Button>
+                        </div>
+                      )}
+                    </article>
+                  )
+                })}
               </section>
             ))}
           </div>

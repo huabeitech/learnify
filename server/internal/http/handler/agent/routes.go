@@ -26,6 +26,7 @@ var registry = taskRegistry()
 
 func taskRegistry() aitask.Registry {
 	tasks := aitask.Registry{
+		training.QuestionKey:     training.QuestionTask(),
 		training.CoursewareKey:   training.CoursewareTask(),
 		training.PaperAgentKey:   training.PaperTask(),
 		agentapi.DocumentConvert: training.CourseDocumentTask(),

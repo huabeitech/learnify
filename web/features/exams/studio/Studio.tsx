@@ -43,7 +43,7 @@ import {
   CopyMessage,
 } from "@/features/courses/courseware/Message"
 import { write } from "../api"
-import { base, Item, Studio, labels } from "./types"
+import { base, Item, Studio, labels, Targets } from "./types"
 import { Chapters, Edit, Publish, Records, Settings } from "./Forms"
 import { Paper } from "./Paper"
 
@@ -89,6 +89,7 @@ function Workbench({
     [selected, select] = useState(""),
     [busy, setBusy] = useState(false),
     [error, fail] = useState("")
+  const [targets, setTargets] = useState<Targets>()
   const [text, setText] = useState(""),
     [attachments, attach] = useState<Attachment[]>([]),
     [key, renew] = useState(() => crypto.randomUUID())
@@ -132,6 +133,7 @@ function Workbench({
     expand(false)
     dialog()
     setText("")
+    setTargets(undefined)
     attach([])
     renew(crypto.randomUUID())
   }
@@ -176,6 +178,8 @@ function Workbench({
         id,
         key,
         prompt: text.trim(),
+        counts: targets?.counts,
+        total: targets?.total,
         focus,
         revision: data?.revision ?? 0,
         chapters: attachments.flatMap((a) => (a.chapter ? [a.chapter] : [])),
@@ -189,6 +193,7 @@ function Workbench({
         90000
       )
       setText("")
+      setTargets(undefined)
       attach([])
       renew(crypto.randomUUID())
       setFocus("")
@@ -340,6 +345,7 @@ function Workbench({
             variant="outline"
             onClick={() => {
               setText(turns?.at(-1)?.prompt ?? "")
+              setTargets(undefined)
               renew(crypto.randomUUID())
               input.current?.focus()
             }}
@@ -393,6 +399,8 @@ function Workbench({
               disabled={locked}
               onChange={(e) => {
                 setText(e.target.value)
+                if (targets && !e.target.value.includes(targets.description))
+                  setTargets(undefined)
                 renew(crypto.randomUUID())
               }}
               onKeyDown={(e) => {
@@ -412,7 +420,7 @@ function Workbench({
                 type="file"
                 ref={upload}
                 hidden
-                accept=".pdf,.docx,.txt"
+                accept=".pdf,.docx,.txt,.png,.jpg,.jpeg"
                 multiple
                 onChange={(e) => {
                   add(
@@ -639,7 +647,11 @@ function Workbench({
           {modal === "出题设置" && (
             <Settings
               apply={(v) => {
-                setText(text + " " + v)
+                const prompt = targets
+                  ? text.replace(targets.description, "")
+                  : text
+                setText((prompt.trim() + " " + v.description).trim())
+                setTargets(v)
                 renew(crypto.randomUUID())
                 dialog()
               }}
