@@ -91,7 +91,7 @@ export function Paper({
             {t}
           </Button>
         ))}
-        <div className="ml-auto hidden items-center gap-1 min-[851px]:flex">
+        <div className="ml-auto hidden items-center gap-1 @min-[851px]/studio:flex">
           <Button
             size="icon-sm"
             aria-label="缩小"
@@ -276,9 +276,9 @@ export function Paper({
                       {!readonly && (
                         <div
                           className={cn(
-                            "mt-2 flex w-fit flex-wrap items-center rounded-md border bg-background p-0.5 min-[851px]:absolute min-[851px]:-top-7 min-[851px]:right-2",
+                            "mt-2 flex w-fit flex-wrap items-center rounded-md border bg-background p-0.5 @min-[851px]/studio:absolute @min-[851px]/studio:-top-7 @min-[851px]/studio:right-2",
                             selection !== q.key &&
-                              "max-[850px]:hidden min-[851px]:pointer-events-none min-[851px]:opacity-0 min-[851px]:group-focus-within:pointer-events-auto min-[851px]:group-focus-within:opacity-100 min-[851px]:group-hover:pointer-events-auto min-[851px]:group-hover:opacity-100"
+                              "@max-[851px]/studio:hidden @min-[851px]/studio:pointer-events-none @min-[851px]/studio:opacity-0 @min-[851px]/studio:group-focus-within:pointer-events-auto @min-[851px]/studio:group-focus-within:opacity-100 @min-[851px]/studio:group-hover:pointer-events-auto @min-[851px]/studio:group-hover:opacity-100"
                           )}
                           onClick={(e) => e.stopPropagation()}
                         >

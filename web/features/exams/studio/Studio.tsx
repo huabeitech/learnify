@@ -24,6 +24,7 @@ import {
   ProjectDialog,
   nestedDialogBackdrop,
 } from "@/components/project-dialog"
+import { DashboardContent } from "@/components/dashboard-content"
 import { SplitPanel } from "@/components/split-panel"
 import { Button } from "@/components/ui/button"
 import { Textarea } from "@/components/ui/textarea"
@@ -40,6 +41,7 @@ import { useResource } from "@/hooks/use-dashboard-paged-list"
 import {
   Prompt,
   Reply,
+  ReplySummary,
   CopyMessage,
 } from "@/features/courses/courseware/Message"
 import { write } from "../api"
@@ -47,13 +49,7 @@ import { base, Item, Studio, labels, Targets } from "./types"
 import { Chapters, Edit, Publish, Records, Settings } from "./Forms"
 import { Paper } from "./Paper"
 
-export function StudioButton({
-  paper = false,
-  reload,
-}: {
-  paper?: boolean
-  reload: () => void
-}) {
+export function PaperStudioButton({ reload }: { reload: () => void }) {
   const [open, set] = useState(false)
   return (
     <>
@@ -62,22 +58,19 @@ export function StudioButton({
         AI 出题
       </Button>
       {open && (
-        <Workbench paper={paper} reload={reload} close={() => set(false)} />
+        <QuestionStudio paperDialog={{ reload, close: () => set(false) }} />
       )}
     </>
   )
 }
 
 type Attachment = { name: string; file?: File; chapter?: number }
-function Workbench({
-  paper,
-  reload,
-  close,
+export function QuestionStudio({
+  paperDialog,
 }: {
-  paper: boolean
-  reload: () => void
-  close: () => void
+  paperDialog?: { reload: () => void; close: () => void }
 }) {
+  const paper = !!paperDialog
   const { profile } = useDashboardAccount()
   const [id, open] = useState(0),
     [reading, read] = useState(0),
@@ -156,7 +149,7 @@ function Workbench({
         ...values,
       })
       if (op === "publish") {
-        reload()
+        paperDialog?.reload()
         toast.add({ title: "试题已入库", type: "success" })
       }
       dialog()
@@ -235,7 +228,7 @@ function Workbench({
   }
   const selection = data?.items[idx]
   const left = (
-    <section className="flex h-full min-h-0 flex-col">
+    <section className="flex h-full min-h-0 min-w-0 flex-col">
       <div className="flex h-12 shrink-0 items-center gap-1 border-b px-3">
         <h2 className="mr-auto text-sm font-medium">对话</h2>
         <Button
@@ -474,7 +467,7 @@ function Workbench({
               </Button>
               <Button
                 size="icon"
-                className="ml-auto"
+                className="ml-auto max-md:size-11"
                 aria-label={running ? "停止" : "发送"}
                 disabled={running ? busy : locked}
                 onClick={() => (running ? change("cancel") : send())}
@@ -492,49 +485,38 @@ function Workbench({
       </div>
     </section>
   )
-  return (
-    <ProjectDialog
-      open
-      defaultFullscreen
-      bodyScrollable={false}
-      closeOnEsc={false}
-      title="AI 出题"
-      headerClassName="flex-row items-center justify-between gap-1 border-b px-3 py-2 pr-12"
-      bodyClassName="flex flex-col text-sm"
-      onOpenChange={(v) => {
-        if (!v && !busy) close()
-      }}
-      headerActions={
-        <div className="flex min-w-0 items-center gap-1">
-          {data && (
-            <Button
-              variant="ghost"
-              className="hidden min-w-0 sm:inline-flex"
-              disabled={locked}
-              onClick={() => dialog("试卷名称")}
-            >
-              <span className="max-w-[34vw] truncate">{data.title}</span>
-              <Pencil />
-            </Button>
-          )}
-          <Button
-            variant="ghost"
-            size="icon"
-            aria-label="版本记录"
-            disabled={!versions.length || busy}
-            onClick={() => dialog("版本记录")}
-          >
-            <History />
-          </Button>
-          <Button
-            disabled={locked || !data?.items.some((q) => !q.excluded)}
-            onClick={() => dialog("确认使用")}
-          >
-            {published ? "已入库" : paper ? "生成试卷" : "加入题库"}
-          </Button>
-        </div>
-      }
-    >
+  const actions = (
+    <div className="flex min-w-0 items-center gap-1">
+      {data && (
+        <Button
+          variant="ghost"
+          className="hidden min-w-0 sm:inline-flex"
+          disabled={locked}
+          onClick={() => dialog("试卷名称")}
+        >
+          <span className="max-w-[34vw] truncate">{data.title}</span>
+          <Pencil />
+        </Button>
+      )}
+      <Button
+        variant="ghost"
+        size="icon"
+        aria-label="版本记录"
+        disabled={!versions.length || busy}
+        onClick={() => dialog("版本记录")}
+      >
+        <History />
+      </Button>
+      <Button
+        disabled={locked || !data?.items.some((q) => !q.excluded)}
+        onClick={() => dialog("确认使用")}
+      >
+        {published ? "已入库" : paper ? "生成试卷" : "加入题库"}
+      </Button>
+    </div>
+  )
+  const content = (
+    <>
       {(loadError || (error && !modal)) && (
         <div
           role="alert"
@@ -568,7 +550,7 @@ function Workbench({
           )}
         </div>
       )}
-      <div className="flex justify-center gap-2 border-b py-1 min-[851px]:hidden">
+      <div className="flex justify-center gap-2 border-b py-1 @min-[851px]/studio:hidden">
         {["对话", "试卷"].map((s, i) => (
           <Button
             key={s}
@@ -585,11 +567,12 @@ function Workbench({
           minWidth={330}
           left={left}
           className={cn(
-            "max-[850px]:grid-rows-[minmax(0,1fr)]!",
+            "@max-[851px]/studio:grid-cols-1! @max-[851px]/studio:grid-rows-[minmax(0,1fr)]! @max-[851px]/studio:[&>div[role=separator]]:hidden",
             preview
-              ? "max-[850px]:[&>div:first-child]:hidden"
-              : "max-[850px]:[&>section]:hidden",
-            wide && "min-[851px]:grid-cols-1! min-[851px]:[&>div]:hidden"
+              ? "@max-[851px]/studio:[&>div:first-child]:hidden"
+              : "@max-[851px]/studio:[&>section]:hidden",
+            wide &&
+              "@min-[851px]/studio:grid-cols-1! @min-[851px]/studio:[&>div]:hidden"
           )}
         >
           <Paper
@@ -615,7 +598,7 @@ function Workbench({
         <ProjectDialog
           title={modal}
           open
-          backdropProps={nestedDialogBackdrop}
+          backdropProps={paper ? nestedDialogBackdrop : undefined}
           onOpenChange={(v) => {
             if (!v && !busy) dialog()
           }}
@@ -670,7 +653,7 @@ function Workbench({
                 }}
               >
                 版本 {t.revision}
-                <span className="truncate">{t.reply}</span>
+                <ReplySummary text={t.reply} />
               </Button>
             ))}
           {modal === "试卷名称" && (
@@ -724,6 +707,36 @@ function Workbench({
           )}
         </ProjectDialog>
       )}
-    </ProjectDialog>
+    </>
+  )
+  if (paperDialog) {
+    return (
+      <ProjectDialog
+        open
+        defaultFullscreen
+        bodyScrollable={false}
+        closeOnEsc={false}
+        title="AI 出题"
+        headerClassName="flex-row items-center justify-between gap-1 border-b px-3 py-2 pr-12"
+        bodyClassName="@container/studio flex flex-col text-sm"
+        onOpenChange={(v) => {
+          if (!v && !busy) paperDialog.close()
+        }}
+        headerActions={actions}
+      >
+        {content}
+      </ProjectDialog>
+    )
+  }
+  return (
+    <DashboardContent
+      layout="flush"
+      className="@container/studio flex flex-col text-sm"
+    >
+      <div className="flex shrink-0 justify-end border-b px-3 py-2">
+        {actions}
+      </div>
+      {content}
+    </DashboardContent>
   )
 }

@@ -8,10 +8,12 @@ import {
   canOpenDashboardPage,
   examItems,
   examManagement,
+  questionStudio,
 } from "@/lib/dashboard-menu"
 import { KnowledgePoints } from "./knowledge-points"
 import { PaperImport } from "./paper-import"
 import { Papers } from "./papers"
+import { QuestionStudio } from "./studio/Studio"
 import { Questions } from "./questions"
 import { ManagedExamRecords } from "./management/records"
 import { ExamManagement } from "./management/page"
@@ -56,6 +58,8 @@ export function ExamPage({ path, editId }: { path: string; editId?: number }) {
     />
   ) : path.endsWith("/questions") ? (
     <Questions />
+  ) : path === questionStudio.href ? (
+    <QuestionStudio />
   ) : path.endsWith("/knowledge-points") ? (
     <KnowledgePoints key={profile.id} />
   ) : path.endsWith("/paper-imports") ? (

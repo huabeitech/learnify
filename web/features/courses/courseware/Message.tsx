@@ -98,6 +98,20 @@ export function Reply({ text }: { text: string }) {
     </div>
   )
 }
+export function ReplySummary({ text }: { text: string }) {
+  return (
+    <span className="truncate">
+      <Markdown
+        remarkPlugins={[remarkGfm]}
+        skipHtml
+        allowedElements={[]}
+        unwrapDisallowed
+      >
+        {text}
+      </Markdown>
+    </span>
+  )
+}
 export function CopyMessage({ text }: { text: string }) {
   const [status, set] = useState("")
   return (

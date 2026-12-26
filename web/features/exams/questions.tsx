@@ -1,5 +1,6 @@
 "use client"
-import { StudioButton } from "./studio/Studio"
+import Link from "next/link"
+import { questionStudio } from "@/lib/dashboard-menu"
 
 import { MessageDialog } from "@/components/dialog"
 import { useWorkbenchAction } from "@/hooks/use-workbench-action"
@@ -23,6 +24,7 @@ import { errorMessage } from "@/api/client"
 import { toast } from "@/components/ui/toast"
 import { Fragment, useLayoutEffect, useRef, useState } from "react"
 import {
+  FilePenLine,
   ChevronLeft,
   ChevronRight,
   Pencil,
@@ -151,7 +153,14 @@ export function Questions() {
             </div>
           </div>
           <div className="ml-auto flex flex-wrap gap-2">
-            <StudioButton reload={list.reload} />
+            <Button
+              variant="outline"
+              nativeButton={false}
+              render={<Link href={questionStudio.href} />}
+            >
+              <FilePenLine />
+              {questionStudio.title}
+            </Button>
             <Button variant="outline" onClick={() => setImporting(true)}>
               批量导入
             </Button>

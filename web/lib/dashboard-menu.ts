@@ -37,6 +37,12 @@ export const examManagement = {
   permissions: ["exam:manage", "exam:results"],
 }
 
+export const questionStudio = {
+  title: "AI 出题",
+  href: `${dashboardPath}/exams/studio`,
+  permissions: ["training:content"],
+}
+
 export const examItems = [
   examManagement,
   {
@@ -49,6 +55,7 @@ export const examItems = [
     href: `${dashboardPath}/exams/questions`,
     permissions: ["training:content"],
   },
+  questionStudio,
   {
     title: "知识点",
     href: `${dashboardPath}/exams/knowledge-points`,
