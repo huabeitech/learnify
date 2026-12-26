@@ -20,7 +20,6 @@ const schema = z.object({
   name: z.string().trim().min(1).max(60),
   enabled: z.boolean(),
   public: z.boolean(),
-  sources: z.array(z.string()),
   design: z.object({
     title: z.string().trim().min(1).max(40),
     issuer: z.string().trim().min(1).max(60),
@@ -40,16 +39,13 @@ export function Editor({
   options,
   close,
   saved,
-  source,
 }: {
   initial?: Certificate
   options: Options
   close: () => void
   saved: () => void
-  source: string
 }) {
   const [error, setError] = useState("")
-  const [search, filter] = useState("")
   const {
     register,
     handleSubmit,
@@ -62,7 +58,6 @@ export function Editor({
       name: "",
       enabled: true,
       public: false,
-      sources: source ? [source] : [],
       design: {
         issuer: options.organization,
         title: "培训合格证书",
@@ -78,47 +73,7 @@ export function Editor({
   })
   const value = useWatch({ control: form }) as z.infer<typeof schema>
   const p = value.design
-  const duration = Number.isFinite(p.duration)
-    ? Math.min(3650, Math.max(1, p.duration))
-    : 1
-  const sample: Issue = {
-    id: 0,
-    holder: "陈雨桐",
-    token: "",
-    status: "样例",
-    name: value.name,
-    department: "产品研发部",
-    number: p.prefix + "-20270115-000128",
-    source: "manual",
-    date: "2027-01-15",
-    achieved: "2027-01-15",
-    until:
-      p.unit === "forever"
-        ? "长期有效"
-        : new Date(
-            Date.UTC(
-              2027 + (p.unit === "year" ? duration : 0),
-              p.unit === "month" ? duration : 0,
-              14 + (p.unit === "day" ? duration : 0)
-            )
-          )
-            .toISOString()
-            .slice(0, 10),
-    reason: "",
-    note: "",
-    actor: "",
-    revokedAt: null,
-    revokedBy: "",
-    proof: {
-      ...p,
-      organization: options.organization,
-      course: "信息安全培训",
-      exam: "信息安全考核",
-      score: 95,
-      pass: 80,
-      confirmed: "",
-    },
-  }
+  const sample = sampleIssue(value, options.organization)
   async function upload(key: "seal" | "logo", file?: File) {
     if (!file) return
     try {
@@ -258,37 +213,6 @@ export function Editor({
               )}
             </div>
           ))}
-          <fieldset className="grid gap-2 border-t pt-2">
-            <legend className="font-medium">
-              自动发放 · 已选 {value.sources.length} 项
-            </legend>
-            <p className="text-xs text-muted-foreground">
-              课程结业或独立考试通过并公布成绩后发放。历史成绩需另行补发。
-            </p>
-            <Input
-              placeholder="筛选已发布的课程、考试"
-              aria-label="筛选自动发放来源"
-              value={search}
-              onChange={(e) => filter(e.target.value)}
-            />
-            <div className="grid max-h-44 gap-1 overflow-auto">
-              {options.sources?.map((o) => (
-                <label
-                  key={o.id}
-                  hidden={!o.name.includes(search)}
-                  className="py-1"
-                >
-                  <input
-                    type="checkbox"
-                    value={o.id}
-                    {...register("sources")}
-                  />{" "}
-                  {o.name}
-                </label>
-              ))}
-              {!options.sources?.length && "暂无可关联的课程或考试"}
-            </div>
-          </fieldset>
           <label>
             <input type="checkbox" {...register("enabled")} /> 启用证书
           </label>
@@ -327,4 +251,53 @@ export function Editor({
       </form>
     </ProjectDialog>
   )
+}
+
+export function sampleIssue(
+  value: Pick<Certificate, "design" | "name">,
+  organization: string
+) {
+  const p = value.design
+  const duration = Number.isFinite(p.duration)
+    ? Math.min(3650, Math.max(1, p.duration))
+    : 1
+  const sample: Issue = {
+    id: 0,
+    holder: "陈雨桐",
+    token: "",
+    status: "样例",
+    name: value.name,
+    department: "产品研发部",
+    number: p.prefix + "-20270115-000128",
+    source: "manual",
+    date: "2027-01-15",
+    achieved: "2027-01-15",
+    until:
+      p.unit === "forever"
+        ? "长期有效"
+        : new Date(
+            Date.UTC(
+              2027 + (p.unit === "year" ? duration : 0),
+              p.unit === "month" ? duration : 0,
+              14 + (p.unit === "day" ? duration : 0)
+            )
+          )
+            .toISOString()
+            .slice(0, 10),
+    reason: "",
+    note: "",
+    actor: "",
+    revokedAt: null,
+    revokedBy: "",
+    proof: {
+      ...p,
+      organization: organization,
+      course: "信息安全培训",
+      exam: "信息安全考核",
+      score: 95,
+      pass: 80,
+      confirmed: "",
+    },
+  }
+  return sample
 }

@@ -99,6 +99,11 @@ export const certificateItems = [
     permissions: ["certificate:manage"],
   },
   {
+    title: "发放规则",
+    href: "/dashboard/certificate-rules",
+    permissions: ["certificate:manage"],
+  },
+  {
     title: "发放记录",
     href: "/dashboard/certificate-issues",
     permissions: ["certificate:manage"],

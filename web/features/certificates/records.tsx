@@ -1,6 +1,7 @@
 "use client"
 import { useState } from "react"
 import Link from "next/link"
+import { useSearchParams } from "next/navigation"
 import { DashboardContent } from "@/components/dashboard-content"
 import { DataGrid } from "@/components/data-grid/data-grid"
 import { dataGridActionsColumn } from "@/components/data-grid/row-actions"
@@ -147,12 +148,13 @@ export function CertificateLink({ source }: { source: string }) {
   ) : null
 }
 export function Records({ mine = false }: { mine?: boolean }) {
-  const [filters, set] = useState<Record<string, string>>(() => ({
-    certificate:
-      typeof window === "undefined"
-        ? ""
-        : (new URLSearchParams(location.search).get("certificate") ?? ""),
-  }))
+  const query = useSearchParams()
+  const [fields, set] = useState<Record<string, string>>({})
+  const filters: Record<string, string> = {
+    ...fields,
+    rule: query.get("rule") ?? "",
+    certificate: query.get("certificate") ?? "",
+  }
   const [selected, show] = useState<Issue>()
   const [busy, loading] = useState(false)
   const options = useResource<Options>(mine ? "" : "/certificates/options")
@@ -162,7 +164,7 @@ export function Records({ mine = false }: { mine?: boolean }) {
     new URLSearchParams(filters)
   const list = useDashboardPagedList<Issue>(path)
   const update = (field: string, value: string) =>
-    set({ ...filters, [field]: value })
+    set({ ...fields, [field]: value })
   async function download(zip: boolean) {
     loading(true)
     try {
@@ -193,7 +195,11 @@ export function Records({ mine = false }: { mine?: boolean }) {
         className="w-52 max-w-full"
         aria-label="搜索证书"
         placeholder={
-          filters.certificate ? "当前证书内搜索" : "证书名称、编号或姓名"
+          filters.rule
+            ? "当前规则内搜索"
+            : filters.certificate
+              ? "当前证书内搜索"
+              : "证书名称、编号或姓名"
         }
         value={filters.keyword ?? ""}
         onChange={(e) => update("keyword", e.target.value)}
@@ -257,9 +263,10 @@ export function Records({ mine = false }: { mine?: boolean }) {
       <Button
         variant="outline"
         onClick={() => {
-          if (filters.certificate) {
+          if (filters.certificate || filters.rule) {
             const url = new URL(location.href)
             url.searchParams.delete("certificate")
+            url.searchParams.delete("rule")
             window.history.replaceState(null, "", url)
           }
           set({})

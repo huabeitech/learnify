@@ -10,6 +10,10 @@ import (
 // orgRoutePermissions lists the org endpoints that require role permissions. Missing policies fail closed.
 // Each entry contains alternative capabilities; HasPermission enforces each capability's dependencies.
 var orgRoutePermissions = map[string][]string{
+	"GET /api/v1/org/certificate-rules":              {"certificate:manage"},
+	"POST /api/v1/org/certificate-rules":             {"certificate:manage"},
+	"PUT /api/v1/org/certificate-rules/:id":          {"certificate:manage"},
+	"DELETE /api/v1/org/certificate-rules/:id":       {"certificate:manage"},
 	"GET /api/v1/org/certificates":                   {"certificate:manage"},
 	"POST /api/v1/org/certificates":                  {"certificate:manage"},
 	"DELETE /api/v1/org/certificates/:id":            {"certificate:manage"},

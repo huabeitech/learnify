@@ -27,6 +27,7 @@ func newCertificateIssue(db *gorm.DB, opts ...gen.DOOption) certificateIssue {
 	_certificateIssue.OrganizationID = field.NewUint64(tableName, "organization_id")
 	_certificateIssue.UserID = field.NewString(tableName, "user_id")
 	_certificateIssue.CertificateID = field.NewUint64(tableName, "certificate_id")
+	_certificateIssue.RuleID = field.NewUint64(tableName, "rule_id")
 	_certificateIssue.Number = field.NewString(tableName, "number")
 	_certificateIssue.Token = field.NewString(tableName, "token")
 	_certificateIssue.Evidence = field.NewString(tableName, "evidence")
@@ -59,6 +60,7 @@ type certificateIssue struct {
 	OrganizationID field.Uint64
 	UserID         field.String
 	CertificateID  field.Uint64
+	RuleID         field.Uint64
 	Number         field.String
 	Token          field.String
 	Evidence       field.String
@@ -97,6 +99,7 @@ func (c *certificateIssue) updateTableName(table string) *certificateIssue {
 	c.OrganizationID = field.NewUint64(table, "organization_id")
 	c.UserID = field.NewString(table, "user_id")
 	c.CertificateID = field.NewUint64(table, "certificate_id")
+	c.RuleID = field.NewUint64(table, "rule_id")
 	c.Number = field.NewString(table, "number")
 	c.Token = field.NewString(table, "token")
 	c.Evidence = field.NewString(table, "evidence")
@@ -131,11 +134,12 @@ func (c *certificateIssue) GetFieldByName(fieldName string) (field.OrderExpr, bo
 }
 
 func (c *certificateIssue) fillFieldMap() {
-	c.fieldMap = make(map[string]field.Expr, 22)
+	c.fieldMap = make(map[string]field.Expr, 23)
 	c.fieldMap["id"] = c.ID
 	c.fieldMap["organization_id"] = c.OrganizationID
 	c.fieldMap["user_id"] = c.UserID
 	c.fieldMap["certificate_id"] = c.CertificateID
+	c.fieldMap["rule_id"] = c.RuleID
 	c.fieldMap["number"] = c.Number
 	c.fieldMap["token"] = c.Token
 	c.fieldMap["evidence"] = c.Evidence

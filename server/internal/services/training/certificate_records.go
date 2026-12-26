@@ -65,7 +65,7 @@ func issueView(x *model.CertificateIssue, now time.Time) (Issue, error) {
 	return out, err
 }
 
-type IssueQuery struct{ Certificate, Keyword, Status, Source, Department, From, To, Expiry string }
+type IssueQuery struct{ Rule, Certificate, Keyword, Status, Source, Department, From, To, Expiry string }
 
 func (s *Service) Issues(
 	page dto.PageQuery,
@@ -77,6 +77,13 @@ func (s *Service) Issues(
 	q := i.Where(i.CreatedAt.Lte(time.Now()))
 	if mine {
 		q = q.Where(i.UserID.Eq(s.User))
+	}
+	if f.Rule != "" {
+		id, err := strconv.ParseUint(f.Rule, 10, 64)
+		if err != nil || id == 0 {
+			return out, invalid("规则无效")
+		}
+		q = q.Where(i.RuleID.Eq(id))
 	}
 	if f.Certificate != "" {
 		id, err := strconv.ParseUint(f.Certificate, 10, 64)

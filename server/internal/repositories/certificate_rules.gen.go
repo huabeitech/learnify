@@ -27,7 +27,12 @@ func newCertificateRule(db *gorm.DB, opts ...gen.DOOption) certificateRule {
 	_certificateRule.OrganizationID = field.NewUint64(tableName, "organization_id")
 	_certificateRule.CertificateID = field.NewUint64(tableName, "certificate_id")
 	_certificateRule.Source = field.NewString(tableName, "source")
+	_certificateRule.Enabled = field.NewBool(tableName, "enabled")
+	_certificateRule.EffectiveAt = field.NewTime(tableName, "effective_at")
+	_certificateRule.CreatedBy = field.NewString(tableName, "created_by")
+	_certificateRule.UpdatedBy = field.NewString(tableName, "updated_by")
 	_certificateRule.CreatedAt = field.NewTime(tableName, "created_at")
+	_certificateRule.UpdatedAt = field.NewTime(tableName, "updated_at")
 
 	_certificateRule.fillFieldMap()
 
@@ -42,7 +47,12 @@ type certificateRule struct {
 	OrganizationID field.Uint64
 	CertificateID  field.Uint64
 	Source         field.String
+	Enabled        field.Bool
+	EffectiveAt    field.Time
+	CreatedBy      field.String
+	UpdatedBy      field.String
 	CreatedAt      field.Time
+	UpdatedAt      field.Time
 
 	fieldMap map[string]field.Expr
 }
@@ -63,7 +73,12 @@ func (c *certificateRule) updateTableName(table string) *certificateRule {
 	c.OrganizationID = field.NewUint64(table, "organization_id")
 	c.CertificateID = field.NewUint64(table, "certificate_id")
 	c.Source = field.NewString(table, "source")
+	c.Enabled = field.NewBool(table, "enabled")
+	c.EffectiveAt = field.NewTime(table, "effective_at")
+	c.CreatedBy = field.NewString(table, "created_by")
+	c.UpdatedBy = field.NewString(table, "updated_by")
 	c.CreatedAt = field.NewTime(table, "created_at")
+	c.UpdatedAt = field.NewTime(table, "updated_at")
 
 	c.fillFieldMap()
 
@@ -80,12 +95,17 @@ func (c *certificateRule) GetFieldByName(fieldName string) (field.OrderExpr, boo
 }
 
 func (c *certificateRule) fillFieldMap() {
-	c.fieldMap = make(map[string]field.Expr, 5)
+	c.fieldMap = make(map[string]field.Expr, 10)
 	c.fieldMap["id"] = c.ID
 	c.fieldMap["organization_id"] = c.OrganizationID
 	c.fieldMap["certificate_id"] = c.CertificateID
 	c.fieldMap["source"] = c.Source
+	c.fieldMap["enabled"] = c.Enabled
+	c.fieldMap["effective_at"] = c.EffectiveAt
+	c.fieldMap["created_by"] = c.CreatedBy
+	c.fieldMap["updated_by"] = c.UpdatedBy
 	c.fieldMap["created_at"] = c.CreatedAt
+	c.fieldMap["updated_at"] = c.UpdatedAt
 }
 
 func (c certificateRule) clone(db *gorm.DB) certificateRule {

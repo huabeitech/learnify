@@ -1,6 +1,6 @@
 "use client"
 
-import { useRouter } from "next/navigation"
+import { RuleDialog } from "@/features/certificates/rule-dialog"
 import { useDashboardAccount } from "@/components/dashboard-account"
 import { dialog } from "@/components/dialog"
 import { useWorkbenchAction } from "@/hooks/use-workbench-action"
@@ -44,7 +44,7 @@ export function ExamManagement({
   canReadResults: boolean
 }) {
   const { profile } = useDashboardAccount()
-  const router = useRouter()
+  const [rule, setRule] = useState<string>()
   const certificates =
     profile?.isOrgAdmin || profile?.permissions?.includes("certificate:manage")
   const [keyword, setKeyword] = useState("")
@@ -278,10 +278,7 @@ export function ExamManagement({
                   : [
                       certificates && {
                         label: "配置考试证书",
-                        onSelect: () =>
-                          router.push(
-                            "/dashboard/certificates?source=exam:" + row.id
-                          ),
+                        onSelect: () => setRule("exam:" + row.id),
                       },
                       canReadResults && {
                         label: "成绩",
@@ -330,6 +327,13 @@ export function ExamManagement({
           initial={editor === "new" ? undefined : editor}
           close={() => setEditor(undefined)}
           saved={saved}
+        />
+      )}
+      {rule && (
+        <RuleDialog
+          source={rule}
+          close={() => setRule(undefined)}
+          saved={() => setRule(undefined)}
         />
       )}
     </DashboardContent>

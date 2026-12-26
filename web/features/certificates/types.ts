@@ -16,7 +16,7 @@ export type Certificate = {
   design: Design
   enabled: boolean
   public: boolean
-  sources: string[]
+  ruleCount: number
   count: number
 }
 export type Option = {
@@ -24,6 +24,8 @@ export type Option = {
   name: string
   department?: string
   departmentId?: number
+  condition?: string
+  ruleId?: number
 }
 export type Options = {
   organization: string

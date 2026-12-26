@@ -16,239 +16,13 @@ import {
   useDashboardPagedList,
 } from "@/hooks/use-dashboard-paged-list"
 import { ReadError } from "@/components/dashboard/list/list-feedback"
-import { Editor, control } from "./editor"
+import { Editor } from "./editor"
 import { post, type Certificate, type Options } from "./types"
 
-type Candidate = { id: string; name: string; date: string; skip: string }
-function Award({
-  row,
-  options,
-  close,
-}: {
-  row: Certificate
-  options: Options
-  close: (refresh: boolean) => void
-}) {
-  const [source, change] = useState("manual")
-  const [users, select] = useState<string[]>([])
-  const [search, filter] = useState("")
-  const [note, describe] = useState("")
-  const [date, setDate] = useState(() => new Date().toLocaleDateString("sv-SE"))
-  const [preview, setPreview] = useState<Candidate[]>()
-  const [busy, setBusy] = useState(false)
-  const [error, fail] = useState("")
-  const people = useResource<Options>(
-    source === "manual" ? "/certificates/options?people=1" : ""
-  )
-  const members = people.data?.people ?? []
-  const eligible = preview?.filter((x) => !x.skip) ?? []
-  async function submit() {
-    setBusy(true)
-    fail("")
-    try {
-      const result = await post<Candidate[]>(
-        "/certificates/" + row.id + "/award",
-        {
-          source,
-          date,
-          users: preview
-            ? users.filter((id) => eligible.some((x) => x.id === id))
-            : source === "manual"
-              ? users
-              : [],
-          note,
-          confirm: !!preview,
-        }
-      )
-      if (preview) {
-        toast.add({
-          title:
-            "已颁发 " +
-            result.filter((x) => !x.skip).length +
-            " 张，跳过 " +
-            result.filter((x) => x.skip).length +
-            " 人",
-          type: "success",
-        })
-        close(true)
-      } else {
-        setPreview(result)
-        select(result.filter((x) => !x.skip).map((x) => x.id))
-      }
-    } catch (e) {
-      fail((e as Error).message)
-    } finally {
-      setBusy(false)
-    }
-  }
-  function toggle(id: string) {
-    select(users.includes(id) ? users.filter((v) => v !== id) : [...users, id])
-  }
-  return (
-    <ProjectDialog
-      open
-      title={"颁发证书 · " + row.name}
-      onOpenChange={(o) => {
-        if (!o && !busy) close(false)
-      }}
-      footer={
-        <>
-          <Button
-            variant="outline"
-            onClick={() => (preview ? setPreview(undefined) : close(false))}
-          >
-            {preview ? "返回" : "取消"}
-          </Button>
-          <Button
-            disabled={
-              busy || ((!!preview || source === "manual") && !users.length)
-            }
-            onClick={submit}
-          >
-            {preview ? "确认颁发（" + users.length + "）" : "预览名单"}
-          </Button>
-        </>
-      }
-    >
-      <div className="grid gap-3 text-sm">
-        {preview ? (
-          <>
-            <p>
-              符合条件 {eligible.length} 人 · 跳过{" "}
-              {preview.length - eligible.length} 人
-            </p>
-            {preview.map((x) => (
-              <label
-                key={x.id}
-                className="flex items-center gap-2 border-b pb-2"
-              >
-                <input
-                  type="checkbox"
-                  disabled={!!x.skip}
-                  checked={users.includes(x.id)}
-                  onChange={() => toggle(x.id)}
-                />
-                {x.name}
-                <span className="ml-auto">
-                  {x.date} {x.skip}
-                </span>
-              </label>
-            ))}
-          </>
-        ) : (
-          <>
-            <label className="grid gap-1">
-              发放方式
-              <select
-                className={control}
-                value={source}
-                onChange={(e) => {
-                  change(e.target.value)
-                  select([])
-                }}
-              >
-                <option value="manual">手动颁发</option>
-                {row.sources.map((key) => (
-                  <option key={key} value={key}>
-                    历史补发 ·{" "}
-                    {options.sources?.find((o) => o.id === key)?.name ?? key}
-                  </option>
-                ))}
-              </select>
-            </label>
-            {source === "manual" ? (
-              <>
-                <label>
-                  达标日期
-                  <Input
-                    type="date"
-                    value={date}
-                    onChange={(e) => setDate(e.target.value)}
-                  />
-                </label>
-                <Input
-                  aria-label="筛选成员"
-                  placeholder="搜索成员姓名、账号或部门"
-                  value={search}
-                  onChange={(e) => filter(e.target.value)}
-                />
-                <select
-                  aria-label="添加部门"
-                  className={control}
-                  value=""
-                  onChange={(e) =>
-                    select([
-                      ...new Set([
-                        ...users,
-                        ...members
-                          .filter(
-                            (m) => String(m.departmentId) === e.target.value
-                          )
-                          .map((m) => m.id),
-                      ]),
-                    ])
-                  }
-                >
-                  <option value="">按部门添加成员</option>
-                  {Array.from(
-                    new Map(members.map((m) => [m.departmentId, m.department]))
-                  ).map(
-                    ([id, d]) =>
-                      id &&
-                      d && (
-                        <option key={id} value={id}>
-                          {d} · #{id}
-                        </option>
-                      )
-                  )}
-                </select>
-                <div className="grid max-h-56 gap-2 overflow-auto">
-                  {members
-                    .filter((m) =>
-                      (m.name + (m.department ?? "")).includes(search)
-                    )
-                    .map((m) => (
-                      <label key={m.id}>
-                        <input
-                          type="checkbox"
-                          checked={users.includes(m.id)}
-                          onChange={() => toggle(m.id)}
-                        />{" "}
-                        {m.name} {m.department}
-                      </label>
-                    ))}
-                </div>
-                {people.error && (
-                  <ReadError error={people.error} retry={people.reload} />
-                )}
-                <p>已选 {users.length} 人</p>
-              </>
-            ) : (
-              <p>按原始达标日期计算有效期，已签发或已过期的记录将跳过。</p>
-            )}
-            <label>
-              颁发说明
-              <Input
-                placeholder={
-                  source === "manual" ? "请填写颁发依据" : "历史补发（可选）"
-                }
-                maxLength={500}
-                value={note}
-                onChange={(e) => describe(e.target.value)}
-              />
-            </label>
-          </>
-        )}
-        {error && (
-          <p role="alert" className="text-destructive">
-            {error}
-          </p>
-        )}
-      </div>
-    </ProjectDialog>
-  )
-}
-
+import { Award } from "./award"
+import { RuleDialog } from "./rule-dialog"
+import { Art, Download } from "./art"
+import { sampleIssue } from "./editor"
 export function Manage() {
   const router = useRouter()
   const [keyword, search] = useState("")
@@ -259,10 +33,10 @@ export function Manage() {
     "/certificates?keyword=" + encodeURIComponent(keyword)
   )
   const options = useResource<Options>("/certificates/options")
-  const source =
-    typeof window === "undefined"
-      ? ""
-      : (new URLSearchParams(location.search).get("source") ?? "")
+  const [rule, setRule] = useState<Certificate>()
+  const [preview, setPreview] = useState<Certificate>()
+  const sample =
+    preview && sampleIssue(preview, options.data?.organization ?? "")
   function saved() {
     open(undefined)
     list.reload()
@@ -321,12 +95,6 @@ export function Manage() {
             <Button variant="outline" onClick={list.reload}>
               刷新
             </Button>
-            {source && (
-              <span>
-                编辑证书以关联{" "}
-                {options.data?.sources?.find((o) => o.id === source)?.name}
-              </span>
-            )}
           </div>
         }
         actions={
@@ -360,16 +128,25 @@ export function Manage() {
             size: 110,
           },
           {
-            id: "source",
-            header: "自动发放来源",
-            accessorFn: (r) =>
-              r.sources
-                .map(
-                  (s) =>
-                    options.data?.sources?.find((x) => x.id === s)?.name ?? s
-                )
-                .join("、") || "—",
-            size: 210,
+            id: "ruleCount",
+            header: "发放规则",
+            size: 105,
+            accessorFn: (r) => r.ruleCount,
+            cell: ({ row }) => (
+              <Button
+                variant="link"
+                size="sm"
+                aria-label={"查看发放规则 · " + row.original.name}
+                onClick={() =>
+                  router.push(
+                    "/dashboard/certificate-rules?certificate=" +
+                      row.original.id
+                  )
+                }
+              >
+                {row.original.ruleCount} 条
+              </Button>
+            ),
           },
           {
             id: "count",
@@ -389,7 +166,12 @@ export function Manage() {
               busy: busy || !options.data,
               primary: { label: "编辑", onSelect: () => open(r) },
               items: [
-                r.enabled && { label: "颁发证书", onSelect: () => give(r) },
+                { label: "预览证书", onSelect: () => setPreview(r) },
+                r.enabled && {
+                  label: "新建发放规则",
+                  onSelect: () => setRule(r),
+                },
+                r.enabled && { label: "手动颁发", onSelect: () => give(r) },
                 {
                   label: "复制",
                   onSelect: () =>
@@ -397,7 +179,7 @@ export function Manage() {
                       ...r,
                       id: 0,
                       name: r.name + " 副本",
-                      sources: [],
+                      ruleCount: 0,
                       public: false,
                     }),
                 },
@@ -412,21 +194,46 @@ export function Manage() {
                   label: r.enabled ? "停用" : "启用",
                   onSelect: () => void update(r),
                 },
-                !r.count && {
-                  label: "删除",
-                  destructive: true,
-                  onSelect: () => void update(r, true),
-                },
+                !r.count &&
+                  !r.ruleCount && {
+                    label: "删除",
+                    destructive: true,
+                    onSelect: () => void update(r, true),
+                  },
               ],
             }),
             { inline: true }
           ),
         ]}
       />
+      {rule && (
+        <RuleDialog
+          certificate={rule}
+          close={() => setRule(undefined)}
+          saved={() => {
+            setRule(undefined)
+            list.reload()
+          }}
+        />
+      )}
+      {sample && (
+        <ProjectDialog
+          open
+          title="证书预览"
+          size="xl"
+          onOpenChange={(o) => {
+            if (!o) setPreview(undefined)
+          }}
+          footer={<Download row={sample} />}
+        >
+          {" "}
+          <Art row={sample} />
+        </ProjectDialog>
+      )}
       {edit && options.data && (
         <Editor
           options={options.data}
-          source={source}
+
           initial={edit === "new" ? undefined : edit}
           close={() => open(undefined)}
           saved={saved}
@@ -435,7 +242,6 @@ export function Manage() {
       {award && options.data && (
         <Award
           row={award}
-          options={options.data}
           close={(refresh) => {
             give(undefined)
             if (refresh) list.reload()
