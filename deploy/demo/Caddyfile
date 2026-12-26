@@ -1,0 +1,26 @@
+{
+	admin off
+}
+
+http://127.0.0.1:3000, http://localhost:3000 {
+	@adminWrite {
+		path /admin/api/*
+		not method GET HEAD
+	}
+	@sameOrigin expression `{http.request.header.Origin} == "http://" + {http.request.hostport}`
+
+	handle @adminWrite {
+		# The published Web image expects an HTTPS origin for admin mutations.
+		# Only a matching loopback HTTP origin can be mapped to that origin.
+		handle @sameOrigin {
+			reverse_proxy web:3000 {
+				header_up Origin https://{http.request.hostport}
+			}
+		}
+		respond 403
+	}
+
+	handle {
+		reverse_proxy web:3000
+	}
+}

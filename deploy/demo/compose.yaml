@@ -8,12 +8,12 @@ services:
     volumes:
       - postgres:/var/lib/postgresql/data
     healthcheck:
-      test: ["CMD", "pg_isready", "-U", "postgres", "-d", "learnify"]
+      test: ["CMD", "pg_isready", "-h", "127.0.0.1", "-U", "postgres", "-d", "learnify"]
       interval: 2s
       timeout: 3s
       retries: 30
   server:
-    image: ghcr.io/huabeitech/learnify-server:${LEARNIFY_VERSION:-sha-02b4ef3c4fb6}
+    image: ghcr.io/huabeitech/learnify-server:${LEARNIFY_VERSION:-sha-84da32314a34}
     env_file: ./app.env
     depends_on:
       db:
@@ -21,9 +21,14 @@ services:
     volumes:
       - attachments:/app/data/attachments
   web:
-    image: ghcr.io/huabeitech/learnify-web:${LEARNIFY_VERSION:-sha-02b4ef3c4fb6}
+    image: ghcr.io/huabeitech/learnify-web:${LEARNIFY_VERSION:-sha-84da32314a34}
     depends_on: [server]
+  gateway:
+    image: caddy:2.11-alpine
+    depends_on: [web]
     ports: ["127.0.0.1:${DEMO_PORT:-3100}:3000"]
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
 volumes:
   postgres:
   attachments:

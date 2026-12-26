@@ -2,16 +2,9 @@ import { setTimeout as sleep } from "node:timers/promises";
 
 const origin = new URL("/api/v1", process.env.LEARNIFY_API_ORIGIN || "http://server:8080").href;
 const admin = {
-  username: "admin",
-  displayName: "陈老师",
-  email: "admin@example.com",
+  username: process.env.DEMO_ADMIN_USERNAME,
+  email: process.env.DEMO_ADMIN_EMAIL,
   password: process.env.DEMO_ADMIN_PASSWORD,
-};
-const learner = {
-  username: "learner",
-  displayName: "林晓",
-  email: "learner@example.com",
-  password: process.env.DEMO_LEARNER_PASSWORD,
 };
 
 async function request(path, token, body, method) {
@@ -68,7 +61,6 @@ function question(stem, options, correct, explanation) {
 }
 
 async function seed(api) {
-  await api("/users", learner);
   const course = await api("/training/courses", {
     title: "新员工入职指南 · 开好第一次项目会",
     summary: "从发出邀请到跟进分工，练习把一次项目讨论变成可执行的行动清单。",
@@ -139,32 +131,34 @@ for (let i = 0; ; i++) {
   await sleep(1000);
 }
 
-// Never modify an existing organization on restart.
-await session(
-  "admin",
-  {
-    email: "platform@example.com",
-    password: process.env.DEMO_PLATFORM_PASSWORD,
-  },
-  async (api) => {
-    const { total } = await api("/organizations");
-    if (total) {
-      console.log("已有组织，保留当前账号和数据，跳过初始化。");
-      return;
-    }
-    const temporary = "Tmp9" + crypto.randomUUID();
-    await api("/organizations", {
-      code: "demo", name: "青禾体验中心",
-      admin: { ...admin, password: temporary },
-    });
-    const { accessToken } = await request("/org/auth/login", null, {
-      email: admin.email, password: temporary,
-    });
-    // Changing the initial password revokes the bootstrap session.
-    await request("/org/auth/password", accessToken, {
-      currentPassword: temporary, newPassword: admin.password,
-    }, "PUT");
-    await session("org", admin, seed);
-    await session("org", learner, (api) => api("/auth/me"));
-  },
-);
+if (process.env.DEMO_PLATFORM_EMAIL) {
+  await session(
+    "admin",
+    {
+      email: process.env.DEMO_PLATFORM_EMAIL,
+      password: process.env.DEMO_PLATFORM_PASSWORD,
+    },
+    async (api) => {
+      const name = process.env.DEMO_ORGANIZATION_NAME;
+      if (!name) return;
+      const { total } = await api("/organizations");
+      if (total) {
+        console.log("已有组织，保留当前账号和数据，跳过初始化。");
+        return;
+      }
+      const temporary = "Tmp9" + crypto.randomUUID();
+      await api("/organizations", {
+        code: "demo", name,
+        admin: { ...admin, password: temporary },
+      });
+      const { accessToken } = await request("/org/auth/login", null, {
+        email: admin.email, password: temporary,
+      });
+      // Changing the initial password revokes the bootstrap session.
+      await request("/org/auth/password", accessToken, {
+        currentPassword: temporary, newPassword: admin.password,
+      }, "PUT");
+      await session("org", admin, seed);
+    },
+  );
+}
