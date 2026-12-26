@@ -2,9 +2,9 @@ name: learnify-demo
 services:
   db:
     image: postgres:17-alpine
+    env_file: ./app.env
     environment:
       POSTGRES_DB: learnify
-      POSTGRES_PASSWORD: ${DEMO_DB_PASSWORD:?run sh deploy/demo/start.sh}
     volumes:
       - postgres:/var/lib/postgresql/data
     healthcheck:
@@ -14,14 +14,10 @@ services:
       retries: 30
   server:
     image: ghcr.io/huabeitech/learnify-server:${LEARNIFY_VERSION:-sha-02b4ef3c4fb6}
+    env_file: ./app.env
     depends_on:
       db:
         condition: service_healthy
-    environment:
-      DB_DSN: host=db user=postgres password=${DEMO_DB_PASSWORD:?required} dbname=learnify sslmode=disable
-      AUTH_INITIAL_ADMIN_USERNAME: platform
-      AUTH_INITIAL_ADMIN_EMAIL: platform@example.com
-      AUTH_INITIAL_ADMIN_PASSWORD: ${DEMO_PLATFORM_PASSWORD:?required}
     volumes:
       - attachments:/app/data/attachments
   web:

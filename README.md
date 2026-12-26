@@ -35,7 +35,7 @@ sh deploy/demo/start.sh
 2. 用另一个浏览器或无痕窗口，以 `admin@example.com` 登录[管理后台](http://127.0.0.1:3100/dashboard)，查看练习参与情况，再去「考试管理 → 题库管理」看看这三道题。
 3. 试着换成自己的内容。新建一门图文课程，发布后回到学员端查看。
 
-演示仅监听本机，使用独立的 PostgreSQL 和附件卷，无需 AI 密钥。再次运行保留已有数据。[查看日志与重置方法](deploy/demo/README.md)。端口被占用时用 `DEMO_PORT=3101 sh deploy/demo/start.sh`。停止服务可运行 `docker compose -f deploy/demo/compose.yaml down`。请保管好 `deploy/demo/.env`，不要把演示环境对外开放。
+演示仅监听本机，使用独立的 PostgreSQL 和附件卷，无需 AI 密钥。再次运行保留已有数据。[查看日志与重置方法](deploy/demo/README.md)。端口被占用时用 `DEMO_PORT=3101 sh deploy/demo/start.sh`。停止服务可运行 `docker compose -f deploy/demo/compose.yaml down`。请保管好启动时生成的 `deploy/demo/app.env`，不要把演示环境对外开放。
 
 ## 能做什么
 
