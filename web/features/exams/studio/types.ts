@@ -1,3 +1,4 @@
+import type { EditableQuestion } from "@/api/questions"
 import { QuestionKind, QuestionKindLabels } from "@/src/generated/enums"
 export const base = "/training/question-generations"
 export const kinds = Object.values(QuestionKind)
@@ -41,6 +42,7 @@ export type Targets = {
   total?: number
 }
 export type Studio = RecordSummary & {
+  editable: EditableQuestion[]
   preview?: {
     stem: string
     options?: { content: string }[]

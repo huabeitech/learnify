@@ -24,8 +24,9 @@ type StudioTurn struct {
 	Revision *int   `json:"revision"`
 }
 type StudioDraft struct {
-	Title string     `json:"title"`
-	Items []gen.Item `json:"items"`
+	Title string                  `json:"title"`
+	Items []gen.Item              `json:"items"`
+	Edits map[string]dto.Question `json:"edits,omitempty"`
 }
 type StudioView struct {
 	ID uint64 `json:"id"`
@@ -39,12 +40,15 @@ type StudioView struct {
 	ExpiresAt time.Time    `json:"expiresAt"`
 }
 type StudioAction struct {
-	Revision   int       `json:"revision"`
-	Restore    int       `json:"restore"`
-	Title      string    `json:"title"`
-	Item       *gen.Item `json:"item"`
-	Paper      bool      `json:"paper"`
-	CategoryID *uint64   `json:"categoryId"`
+	Revision   int           `json:"revision"`
+	Restore    int           `json:"restore"`
+	Title      string        `json:"title"`
+	Key        string        `json:"key"`
+	Points     int           `json:"points"`
+	Question   *dto.Question `json:"question"`
+	Item       *gen.Item     `json:"item"`
+	Paper      bool          `json:"paper"`
+	CategoryID *uint64       `json:"categoryId"`
 }
 
 func studioSummary(row *model.QuestionGeneration) StudioView {
@@ -227,6 +231,15 @@ func (s *Service) StudioAction(id uint64, op string, in StudioAction) error {
 		switch {
 		case in.Restore > 0:
 			turn.Reply = fmt.Sprintf("已恢复版本 %d。", in.Restore)
+		case in.Question != nil:
+			index := slices.IndexFunc(d.Items, func(it gen.Item) bool { return it.Key == in.Key })
+			if index < 0 {
+				return invalid("未找到原题")
+			}
+			if err := tx.editStudioQuestion(&d, index, *in.Question, in.Points); err != nil {
+				return err
+			}
+			turn.Focus = in.Key
 		case in.Item != nil:
 			it := in.Item
 			if e = it.Validate(); e != nil {
@@ -248,6 +261,12 @@ func (s *Service) StudioAction(id uint64, op string, in StudioAction) error {
 					!slices.EqualFunc(it.Blanks, prev.Blanks, func(a, b answers.BlankSetting) bool {
 						return a.Answer == b.Answer && slices.Equal(a.Alternatives, b.Alternatives)
 					})
+				if _, edited := d.Edits[it.Key]; edited {
+					// Older clients send the entire plain item when toggling adoption.
+					excluded := it.Excluded
+					*it = prev
+					it.Excluded = excluded
+				}
 				if it.Excluded {
 					it.Issue = prev.Issue
 				} else {
@@ -292,6 +311,9 @@ func studioQuestion(it gen.Item) dto.Question {
 		q.Stem = formattedBlankStem(it.Stem)
 		q.AnswerKey.Blanks = dto.BlankSettings{}
 		for i, b := range it.Blanks {
+			if b.Alternatives == nil {
+				b.Alternatives = []string{}
+			}
 			q.AnswerKey.Blanks[blankID(i+1)] = b
 		}
 	default:
@@ -317,6 +339,10 @@ func (s *Service) publishStudio(row *model.QuestionGeneration, in StudioAction) 
 	if e != nil {
 		return e
 	}
+	draft, e := s.studioDraft(row, row.Revision)
+	if e != nil {
+		return e
+	}
 	paper := dto.Material{NamedItem: dto.NamedItem{Name: row.Title}, CategoryID: in.CategoryID}
 	for _, item := range items {
 		var it gen.Item
@@ -329,8 +355,13 @@ func (s *Service) publishStudio(row *model.QuestionGeneration, in StudioAction) 
 		if it.Validate() != nil || it.Issue != "" {
 			return invalid("请先核对试题")
 		}
-		question := studioQuestion(it)
-		if it.Topic != "" {
+		question, edited := draft.Edits[it.Key]
+		if edited {
+			question = newImportQuestion(question)
+		} else {
+			question = studioQuestion(it)
+		}
+		if question.KnowledgePointIDs == nil && it.Topic != "" {
 			k := s.Q.KnowledgePoint
 			points, err := k.Where(k.Name.Eq(it.Topic)).Limit(2).Find()
 			if err != nil {

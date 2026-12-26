@@ -6,6 +6,7 @@ import (
 	"strings"
 	"testing"
 
+	"learnify/server/internal/pkg/dto"
 	"learnify/shared/agentapi"
 	kind "learnify/shared/question/enums"
 	gen "learnify/shared/questiongen"
@@ -82,7 +83,10 @@ func TestStudioEditScope(t *testing.T) {
 	a.Key, a.Manual = "a", true
 	b.Key, b.Stem, b.Excluded = "b", "二加零", true
 	in := studioInput{
-		StudioDraft:   StudioDraft{Items: []gen.Item{a, b}},
+		StudioDraft: StudioDraft{
+			Items: []gen.Item{a, b},
+			Edits: map[string]dto.Question{"a": studioQuestion(a), "b": studioQuestion(b)},
+		},
 		StudioRequest: StudioRequest{Focus: b.Key},
 	}
 	c := agentapi.ProjectCandidate{
@@ -99,7 +103,9 @@ func TestStudioEditScope(t *testing.T) {
 	c.Files[changesFile] = jsonText(b)
 	out, err := in.evaluate(c, false)
 	if err != nil || !reflect.DeepEqual(out.Items[0], a) || !out.Items[1].Excluded ||
-		out.Items[1].Points != 10 {
+		len(
+			out.Edits,
+		) != 1 || out.Edits["a"].Stem != in.Edits["a"].Stem || out.Items[1].Points != 10 {
 		t.Fatal("incorrect merge", out, err)
 	}
 	for _, mode := range []studioMode{rewrite, extend, discuss} {

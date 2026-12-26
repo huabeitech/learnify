@@ -35,7 +35,10 @@ import {
 } from "lucide-react"
 import { ReadError } from "@/components/dashboard/list/list-feedback"
 import { TreeSelect } from "@/components/tree-select"
-import { ProjectDialog } from "@/components/project-dialog"
+import {
+  ProjectDialog,
+  nestedDialogBackdrop,
+} from "@/components/project-dialog"
 import { Button } from "@/components/ui/button"
 import {
   Select,
@@ -65,6 +68,7 @@ import {
   changeQuestionKind,
   type ChoiceEditor,
   questionFormSchema,
+  studioQuestionSchema,
   encodeEditor,
   letter,
   makeRows,
@@ -438,14 +442,22 @@ export function EditQuestion({
   onClose,
   onSave,
   onDraft,
+  score,
+  suggestedTopic,
+  nested,
 }: {
-  onDraft?: (value: EditableQuestion) => void
+  suggestedTopic?: string
+  score?: number
+  nested?: boolean
+  onDraft?: (value: EditableQuestion, points: number) => void | Promise<void>
   question: EditableQuestion | null
   points: KnowledgePoint[]
   onClose: () => void
   onSave: () => void
 }) {
+  const studio = score !== undefined
   const [defaults] = useState(() => ({
+    score: score ?? 1,
     stem: question?.stem ?? emptyContent(),
     blankSettings: question?.answerKey?.blanks ?? {},
     referenceAnswer: question?.answerKey?.reference ?? emptyContent(),
@@ -456,13 +468,18 @@ export function EditQuestion({
   }))
   const {
     control,
+    register,
     setValue,
     setError,
     clearErrors,
     handleSubmit,
     formState: { errors, isDirty, isSubmitting: busy },
   } = useForm({
-    resolver: onDraft ? undefined : zodResolver(questionFormSchema),
+    resolver: studio
+      ? zodResolver(studioQuestionSchema)
+      : onDraft
+        ? undefined
+        : zodResolver(questionFormSchema),
     defaultValues: defaults,
     shouldFocusError: false,
   })
@@ -532,6 +549,7 @@ export function EditQuestion({
   const save = (event: React.FormEvent<HTMLFormElement>) =>
     handleSubmit(
       async ({
+        score,
         stem,
         explanation,
         editor,
@@ -554,19 +572,24 @@ export function EditQuestion({
             ...encoded,
           }
           if (onDraft) {
-            onDraft({
-              ...payload,
-              id: "",
-              updatedAt: "0001-01-01T00:00:00Z",
-              options: ("options" in encoded
-                ? (encoded.options ?? [])
-                : []
-              ).map((o) => ({ id: o.id ?? o.clientId!, content: o.content })),
-            })
+            await onDraft(
+              {
+                ...payload,
+                id: "",
+                updatedAt: "0001-01-01T00:00:00Z",
+                options: ("options" in encoded
+                  ? (encoded.options ?? [])
+                  : []
+                ).map((o) => ({ id: o.id ?? o.clientId!, content: o.content })),
+              },
+              score
+            )
           } else {
             await write(training + "/questions", [payload])
           }
         } catch (error) {
+          focusAfterValidation.current = () =>
+            document.getElementById("exam-save-error")?.focus()
           setError("root.server", {
             message: errorMessage(error, "试题保存失败，请重试"),
           })
@@ -579,7 +602,15 @@ export function EditQuestion({
         onClose()
       },
       (invalid) => {
-        const first = invalid.stem ? "exam-stem" : "exam-options"
+        const first = invalid.score
+          ? "exam-score"
+          : invalid.stem
+            ? "exam-stem"
+            : invalid.referenceAnswer
+              ? "exam-reference-answer"
+              : invalid.gradingNotes
+                ? "exam-grading-notes"
+                : "exam-options"
         focusAfterValidation.current = () => {
           const container = document.getElementById(first)
           const input = container?.querySelector<HTMLElement>(
@@ -597,6 +628,7 @@ export function EditQuestion({
   return (
     <ProjectDialog
       open
+      backdropProps={nested ? nestedDialogBackdrop : undefined}
       title={question ? "编辑试题" : "新建试题"}
       size="xl"
       allowFullscreen
@@ -611,18 +643,32 @@ export function EditQuestion({
             取消
           </Button>
           <Button type="submit" form="exam-question" disabled={busy}>
-            {busy ? "正在保存…" : onDraft ? "应用到校对稿" : "保存试题"}
+            {busy
+              ? "正在保存…"
+              : studio
+                ? "保存并采用"
+                : onDraft
+                  ? "应用到校对稿"
+                  : "保存试题"}
           </Button>
         </>
       }
     >
       <form
+        noValidate
         id="exam-question"
         className="mx-auto w-full max-w-4xl"
         onSubmit={save}
       >
         <FieldGroup>
-          <div className="grid items-start gap-4 border-b pb-4 sm:grid-cols-[minmax(0,2fr)_minmax(0,3fr)]">
+          <div
+            className={
+              "grid items-start gap-4 border-b pb-4 " +
+              (studio
+                ? "sm:grid-cols-[minmax(0,2fr)_minmax(0,2fr)_6rem]"
+                : "sm:grid-cols-[minmax(0,2fr)_minmax(0,3fr)]")
+            }
+          >
             <FieldSet className="min-w-0 gap-2">
               <FieldLegend variant="label">题型</FieldLegend>
               <div className="grid w-full grid-cols-5">
@@ -709,7 +755,28 @@ export function EditQuestion({
                   </div>
                 )}
               </div>
+              {suggestedTopic && !ids.length && (
+                <p className="text-xs wrap-anywhere text-muted-foreground">
+                  AI 建议「{suggestedTopic}」，尚未关联知识点
+                </p>
+              )}
             </Field>
+            {studio && (
+              <Field data-invalid={!!errors.score || undefined}>
+                <FieldLabel htmlFor="exam-score">分值</FieldLabel>
+                <Input
+                  id="exam-score"
+                  type="number"
+                  min={1}
+                  max={100000}
+                  disabled={busy}
+                  {...register("score", { valueAsNumber: true })}
+                />
+                {errors.score && (
+                  <FieldError>{errors.score.message}</FieldError>
+                )}
+              </Field>
+            )}
           </div>
           <Field data-invalid={!!errors.stem || undefined}>
             <FieldLabel htmlFor="exam-stem">
@@ -748,7 +815,9 @@ export function EditQuestion({
           {fillBlank ? (
             <Field inert={busy}>
               <div className="flex items-center justify-between gap-2">
-                <strong className="text-sm">填空答案（选填）</strong>
+                <strong className="text-sm">
+                  {studio ? "填空答案（必填）" : "填空答案（选填）"}
+                </strong>
                 {blankOrder.length > 0 && (
                   <span className="text-sm text-muted-foreground">
                     {
@@ -768,8 +837,9 @@ export function EditQuestion({
                     onEdit={(id) => editorActions.current?.editBlank(id)}
                   />
                   <p className="text-xs text-muted-foreground">
-                    所有空位都有标准答案时，全部答对才得分。缺少任一标准答案时，未启用
-                    AI 阅卷的考试中作答即得满分，练习不计正确率。
+                    {studio
+                      ? "请为每个空位设置标准答案。"
+                      : "所有空位都有标准答案时，全部答对才得分。缺少任一标准答案时，未启用 AI 阅卷的考试中作答即得满分，练习不计正确率。"}
                   </p>
                 </>
               ) : (
@@ -782,14 +852,16 @@ export function EditQuestion({
             <>
               <DocumentField
                 id="exam-reference-answer"
-                label="参考答案（选填）"
+                label={studio ? "参考答案（必填）" : "参考答案（选填）"}
+                error={errors.referenceAnswer?.message}
                 field={referenceField}
                 busy={busy}
                 hint="填写后，学员可在练习提交后对照。"
               />
               <DocumentField
                 id="exam-grading-notes"
-                label="评分要点（选填）"
+                label={studio ? "评分要点（必填）" : "评分要点（选填）"}
+                error={errors.gradingNotes?.message}
                 field={notesField}
                 busy={busy}
                 hint="供阅卷人使用。可按比例说明各要点的权重，以适用于不同卷面分值。"
@@ -812,9 +884,11 @@ export function EditQuestion({
                     选项与答案
                   </strong>
                   <div className="flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
-                    正确答案（选填）
+                    {studio ? "正确答案（必填）" : "正确答案（选填）"}
                     {editor.type === QuestionKind.MultipleChoice
-                      ? " · 如填写，至少选择两项"
+                      ? studio
+                        ? " · 至少选择两项"
+                        : " · 如填写，至少选择两项"
                       : ""}
                     {editor.rows.some((row) => row.correct) && (
                       <Button
@@ -837,7 +911,7 @@ export function EditQuestion({
                     )}
                   </div>
                 </div>
-                {!editor.rows.some((row) => row.correct) && (
+                {!studio && !editor.rows.some((row) => row.correct) && (
                   <p className="mb-2 text-xs text-muted-foreground">
                     未设置正确答案时，未启用 AI
                     阅卷的考试中作答即得满分，练习不计正确率。
@@ -952,18 +1026,19 @@ export function EditQuestion({
                   添加选项
                 </Button>
               </section>
-              {!onDraft && editor.type !== QuestionKind.TrueFalse && (
-                <FieldLabel>
-                  <Checkbox
-                    checked={!!editor.allowShuffle}
-                    disabled={busy}
-                    onCheckedChange={(allowShuffle) =>
-                      update({ ...editor, allowShuffle })
-                    }
-                  />
-                  允许考试时打乱选项
-                </FieldLabel>
-              )}
+              {(!onDraft || studio) &&
+                editor.type !== QuestionKind.TrueFalse && (
+                  <FieldLabel>
+                    <Checkbox
+                      checked={!!editor.allowShuffle}
+                      disabled={busy}
+                      onCheckedChange={(allowShuffle) =>
+                        update({ ...editor, allowShuffle })
+                      }
+                    />
+                    允许考试时打乱选项
+                  </FieldLabel>
+                )}
               {errors.editor && (
                 <FieldError id="exam-options-error">
                   {errors.editor.message}
@@ -978,7 +1053,9 @@ export function EditQuestion({
             busy={busy}
           />
           {errors.root?.server && (
-            <FieldError>{errors.root.server.message}</FieldError>
+            <FieldError id="exam-save-error" tabIndex={-1}>
+              {errors.root.server.message}
+            </FieldError>
           )}
         </FieldGroup>
       </form>
@@ -1004,7 +1081,9 @@ function DocumentField({
   field,
   busy,
   hint,
+  error,
 }: {
+  error?: string
   id: string
   label: string
   field: { value: QuestionContent; onChange: (value: QuestionContent) => void }
@@ -1026,6 +1105,7 @@ function DocumentField({
           hidePreviewButton
         />
       </div>
+      {error && <FieldError>{error}</FieldError>}
       {hint && (
         <p id={id + "-message"} className="text-xs text-muted-foreground">
           {hint}

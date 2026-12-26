@@ -172,7 +172,14 @@ func studioInline(s string) []studioNode {
 func (v StudioView) PreviewQuestions() []dto.Question {
 	rows := make([]dto.Question, len(v.Items))
 	for i, item := range v.Items {
-		rows[i] = studioQuestion(item)
+		q, edited := v.Edits[item.Key]
+		if !edited {
+			q = studioQuestion(item)
+			for j := range q.Options {
+				q.Options[j].ID, q.Options[j].ClientID = q.Options[j].ClientID, 0
+			}
+		}
+		rows[i] = q
 	}
 	return rows
 }

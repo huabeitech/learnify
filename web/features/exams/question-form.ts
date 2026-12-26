@@ -135,6 +135,11 @@ export const questionFormSchema = z
     referenceAnswer: z.custom<QuestionContent>(),
     gradingNotes: z.custom<QuestionContent>(),
     ids: z.array(z.string()),
+    score: z
+      .number({ error: "请输入分值" })
+      .int("请输入整数分值")
+      .min(1, "分值至少为 1")
+      .max(100000, "分值不能超过 100000"),
   })
   .superRefine((form, ctx) => {
     if (form.editor.type !== QuestionKind.FillBlank) return
@@ -146,3 +151,40 @@ export const questionFormSchema = z
         message: "请在题干中插入至少一个空位",
       })
   })
+
+export const studioQuestionSchema = questionFormSchema.superRefine(
+  (form, ctx) => {
+    const editor = form.editor
+    if ("rows" in editor && !editor.rows.some((row) => row.correct))
+      ctx.addIssue({
+        code: "custom",
+        path: ["editor"],
+        message: "请选择正确答案",
+      })
+    if (
+      editor.type === QuestionKind.FillBlank &&
+      blankIds(form.stem.doc).some(
+        (id) => !form.blankSettings[id]?.answer.trim()
+      )
+    )
+      ctx.addIssue({
+        code: "custom",
+        path: ["stem"],
+        message: "请填写每空的标准答案",
+      })
+    if (editor.type === QuestionKind.Essay) {
+      if (!contentText(form.referenceAnswer).trim())
+        ctx.addIssue({
+          code: "custom",
+          path: ["referenceAnswer"],
+          message: "请填写参考答案",
+        })
+      if (!contentText(form.gradingNotes).trim())
+        ctx.addIssue({
+          code: "custom",
+          path: ["gradingNotes"],
+          message: "请填写评分要点",
+        })
+    }
+  }
+)

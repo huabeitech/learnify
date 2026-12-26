@@ -58,14 +58,17 @@ func QuestionStudio(c *gin.Context) error {
 		if e != nil {
 			return e
 		}
-		data, err := renders.QuestionView(c.Request.Context(), struct {
-			tr.StudioView
-			Preview []dto.Question `json:"preview"`
-		}{v, v.PreviewQuestions()})
+		questions := v.PreviewQuestions()
+		preview, err := renders.QuestionView(c.Request.Context(), questions)
 		if err != nil {
 			return err
 		}
-		return httpx.WriteJSON(c, data)
+		v.Edits = nil
+		return httpx.WriteJSON(c, struct {
+			tr.StudioView
+			Preview  json.RawMessage `json:"preview"`
+			Editable []dto.Question  `json:"editable"`
+		}{v, preview, questions})
 	}
 	if path.Base(c.FullPath()) == "cancel" {
 		if e = s.CancelQuestions(id); e != nil {

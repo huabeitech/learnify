@@ -45,9 +45,11 @@ import {
   ReplySummary,
   CopyMessage,
 } from "@/features/courses/courseware/Message"
-import { write } from "../api"
+import { EditQuestion } from "../questions"
+import { ReadError } from "@/components/dashboard/list/list-feedback"
+import { write, training, type KnowledgePoint } from "../api"
 import { base, Item, Studio, labels, Targets } from "./types"
-import { Chapters, Edit, Publish, Records, Settings } from "./Forms"
+import { Chapters, Publish, Records, Settings } from "./Forms"
 import { Paper } from "./Paper"
 
 export function PaperStudioButton({ reload }: { reload: () => void }) {
@@ -98,6 +100,17 @@ export function QuestionStudio({
   } = useResource<Studio>(
     id ? base + "/" + id + (reading ? "?revision=" + reading : "") : ""
   )
+  const knowledge = useResource<KnowledgePoint[]>(
+    editing ? training + "/knowledge-points" : ""
+  )
+  const question = editing && data?.editable?.[data.items.indexOf(editing)]
+  const matches = knowledge.data?.filter(
+    (point) => point.name === editing?.topic
+  )
+  const suggested =
+    question && question.knowledgePointIds == null && matches?.length !== 1
+      ? editing?.topic
+      : undefined
   const running = data?.status === "generating",
     published = data?.status === "published",
     locked =
@@ -589,10 +602,7 @@ export function QuestionStudio({
             selection={selected}
             select={select}
             ask={ask}
-            edit={(q) => {
-              edit(q)
-              dialog("编辑试题")
-            }}
+            edit={edit}
             toggle={(q) =>
               change("edit", { item: { ...q, excluded: !q.excluded } })
             }
@@ -603,6 +613,53 @@ export function QuestionStudio({
           />
         </SplitPanel>
       </div>
+      {editing &&
+        (question && knowledge.data ? (
+          <EditQuestion
+            question={{
+              ...question,
+              knowledgePointIds:
+                question.knowledgePointIds ??
+                (matches?.length === 1 ? [matches[0].id] : []),
+            }}
+            points={knowledge.data}
+            score={editing.points}
+            suggestedTopic={suggested}
+            nested={paper}
+            onDraft={async (value, points) => {
+              await write(base + "/" + id + "/edit", {
+                revision: data?.revision,
+                key: editing.key,
+                points,
+                question: {
+                  ...value,
+                  knowledgePointIds:
+                    suggested && !value.knowledgePointIds.length
+                      ? null
+                      : value.knowledgePointIds,
+                },
+              })
+            }}
+            onSave={refresh}
+            onClose={() => edit(undefined)}
+          />
+        ) : (
+          <ProjectDialog
+            open
+            title="编辑试题"
+            onOpenChange={(open) => {
+              if (!open) edit(undefined)
+            }}
+          >
+            {!question ? (
+              <p role="alert">无法读取试题，请刷新后重试</p>
+            ) : knowledge.error ? (
+              <ReadError error={knowledge.error} retry={knowledge.reload} />
+            ) : (
+              <p role="status">正在加载知识点…</p>
+            )}
+          </ProjectDialog>
+        ))}
       {modal && (
         <ProjectDialog
           title={modal}
@@ -616,13 +673,6 @@ export function QuestionStudio({
             <p role="alert" className="text-destructive">
               {error}
             </p>
-          )}
-          {modal === "编辑试题" && editing && (
-            <Edit
-              item={editing}
-              disabled={busy}
-              save={(item) => change("edit", { item })}
-            />
           )}
           {modal === "确认使用" && data && (
             <Publish

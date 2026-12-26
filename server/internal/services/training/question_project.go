@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"maps"
 	"slices"
 	"strconv"
 	"strings"
@@ -14,6 +15,7 @@ import (
 	"gorm.io/gorm"
 
 	"learnify/server/internal/model"
+	"learnify/server/internal/pkg/dto"
 	"learnify/server/internal/services"
 	"learnify/server/internal/services/aitask"
 	"learnify/shared/agentapi"
@@ -43,8 +45,9 @@ type studioReply struct {
 
 type studioResult struct {
 	studioReply
-	Items   []gen.Item     `json:"items,omitempty"`
-	Sources []studioSource `json:"sources,omitempty"`
+	Edits   map[string]dto.Question `json:"edits,omitempty"`
+	Items   []gen.Item              `json:"items,omitempty"`
+	Sources []studioSource          `json:"sources,omitempty"`
 }
 
 func QuestionTask() aitask.Definition {
@@ -77,7 +80,7 @@ func studioProject(_ *gorm.DB, t *model.AITask) (json.RawMessage, error) {
 		SourceLimit: maxStudioText,
 	}
 	if len(in.Items) > 0 {
-		p.ReadOnly["paper.json"] = jsonText(in.StudioDraft)
+		p.ReadOnly["paper.json"] = jsonText(StudioDraft{Title: in.Title, Items: in.Items})
 	}
 	if len(in.History) > 0 {
 		p.ReadOnly["history.json"] = jsonText(in.History)
@@ -232,7 +235,7 @@ func (in studioInput) evaluate(c agentapi.ProjectCandidate, final bool) (studioR
 		out.Reply += " 图像中无法核对原文的题目暂未采用，请对照原件确认。"
 	}
 	// Reserve room for the server-generated keys and the title.
-	if len(jsonText(out.Items))+maxQuestions*50 > 1<<20 {
+	if len(jsonText(out.Items))+len(jsonText(out.Edits))+maxQuestions*50 > 1<<20 {
 		return out, errors.New("试卷过长，请缩减试题内容")
 	}
 	return out, nil
@@ -252,6 +255,7 @@ func (in studioInput) mergeChanges(out *studioResult, raw string, final bool) ([
 	case rewrite:
 	case extend, revise:
 		out.Items = slices.Clone(in.Items)
+		out.Edits = maps.Clone(in.Edits)
 		for i, q := range in.Items {
 			index[q.Key] = i
 		}
@@ -280,6 +284,7 @@ func (in studioInput) mergeChanges(out *studioResult, raw string, final bool) ([
 				return nil, errors.New("请仅修改指定的原题，使用未重复的原题 key")
 			}
 			delete(index, it.Key)
+			delete(out.Edits, it.Key)
 		} else if it.Key != "" {
 			return nil, errors.New("新增题目不得指定 key")
 		}
@@ -439,7 +444,7 @@ func projectQuestions(db *gorm.DB, t *model.AITask, o aitask.Outcome) (time.Time
 					out.Items[i].Key = uuid.NewString()
 				}
 			}
-			if err = s.saveStudio(row, StudioDraft{Title: row.Title, Items: out.Items}, turn); err != nil {
+			if err = s.saveStudio(row, StudioDraft{Title: row.Title, Items: out.Items, Edits: out.Edits}, turn); err != nil {
 				return time.Time{}, err
 			}
 		}

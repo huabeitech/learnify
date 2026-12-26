@@ -3,15 +3,18 @@ package http
 import (
 	"encoding/json"
 	"fmt"
+	"strings"
 	"testing"
 	"time"
 
 	"github.com/google/uuid"
 
 	"learnify/server/internal/model"
+	"learnify/server/internal/pkg/dto"
 	"learnify/server/internal/pkg/httpx"
 	"learnify/server/internal/services/training"
 	"learnify/shared/question/answers"
+	content "learnify/shared/question/content"
 	gen "learnify/shared/questiongen"
 )
 
@@ -104,14 +107,81 @@ func TestQuestionGenerationReviewAndPublish(t *testing.T) {
 	f.call("POST", path+"/edit", f.token, `{"revision":1,"title":"新名称"}`, httpx.CodeOK, nil)
 	f.call("POST", path+"/publish", f.token, `{"revision":1}`, httpx.CodeConflict, nil)
 	f.call("POST", path+"/edit", f.token, `{"revision":2,"restore":1}`, httpx.CodeOK, nil)
+	check(f.svc.SaveKnowledgePoint(0, dto.KnowledgePointInput{Name: "基础"}))
+	points, err := f.svc.KnowledgePoints()
+	check(err)
+	var response struct {
+		Editable []dto.Question          `json:"editable"`
+		Preview  []struct{ Stem string } `json:"preview"`
+	}
+	f.call("GET", path, f.token, "", httpx.CodeOK, &response)
+	if response.Editable[0].Options[1].ID != 2 ||
+		response.Editable[3].Stem.BlankIDs()[0] != "blank1" ||
+		response.Editable[3].AnswerKey.Blanks["blank1"].Alternatives == nil {
+		t.Fatal(response)
+	}
+	edited := dto.Question{
+		Kind: "multiple_choice", AllowShuffle: true,
+		Stem: content.Document(
+			`{"schemaVersion":1,"doc":{"type":"doc","content":[{"type":"paragraph","content":[{"type":"text","text":"新题干","marks":[{"type":"bold"}]}]}]}}`,
+		),
+		Options: []dto.Choice{
+			{ID: 4, Content: content.FromText("甲")},
+			{ID: 7, Content: content.FromText("乙")},
+			{ID: 9, Content: content.FromText("丙")},
+		},
+		AnswerKey:         dto.AnswerKey{OptionIDs: []uint64{4, 9}},
+		KnowledgePointIDs: []uint64{points[0].ID},
+	}
+	edit := func(code int) {
+		raw, err := json.Marshal(
+			training.StudioAction{
+				Revision: 3,
+				Key:      draft.Items[0].Key,
+				Question: &edited,
+				Points:   12,
+			},
+		)
+		check(err)
+		f.call("POST", path+"/edit", f.token, string(raw), code, nil)
+	}
+	edited.ID = uuid.NewString()
+	edit(httpx.CodeInvalidParam)
+	edited.ID = ""
+	edit(httpx.CodeOK)
+	edit(httpx.CodeConflict)
+	f.call("GET", path, f.token, "", httpx.CodeOK, &response)
+	if !strings.Contains(response.Preview[0].Stem, "新题干") ||
+		!strings.Contains(string(response.Editable[0].Stem), "bold") ||
+		response.Editable[0].Options[2].ID != 9 {
+		t.Fatal(response)
+	}
+	f.call("GET", path, f.token, "", httpx.CodeOK, &v)
+	if !v.Items[0].Manual || v.Items[0].Points != 12 || v.Items[0].Correct[1] != 3 ||
+		v.Items[0].Topic != "基础" {
+		t.Fatal(v.Items[0])
+	}
+	f.call("POST", path+"/edit", f.token, `{"revision":4,"restore":1}`, httpx.CodeOK, nil)
+	f.call("POST", path+"/edit", f.token, `{"revision":5,"restore":4}`, httpx.CodeOK, nil)
 	for range 2 {
-		f.call("POST", path+"/publish", f.token, `{"revision":3,"paper":true}`, httpx.CodeOK, nil)
+		f.call("POST", path+"/publish", f.token, `{"revision":6,"paper":true}`, httpx.CodeOK, nil)
 	}
 	f.call("GET", path, f.token, "", httpx.CodeOK, &v)
 	if v.Title != "测试卷" || v.PaperID == nil || v.Status != "published" {
 		t.Fatal(v)
 	}
 	q := f.svc.Q.QuestionGenerationItem
+	item, e := q.Where(q.GenerationID.Eq(row.ID), q.ItemKey.Eq(draft.Items[0].Key)).First()
+	check(e)
+	saved, e := f.svc.QuestionSource(*item.QuestionID)
+	check(e)
+	if !saved.AllowShuffle || !strings.Contains(string(saved.Stem), "bold") ||
+		len(saved.KnowledgePointIDs) != 1 ||
+		saved.KnowledgePointIDs[0] != points[0].ID ||
+		len(saved.AnswerKey.OptionIDs) != 2 ||
+		saved.AnswerKey.OptionIDs[1] != saved.Options[2].ID {
+		t.Fatal(saved)
+	}
 	n, e := q.Where(q.GenerationID.Eq(row.ID), q.QuestionID.IsNotNull()).Count()
 	check(e)
 	if n != 5 {
