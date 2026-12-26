@@ -124,7 +124,7 @@ func VerifyCertificate(c *gin.Context) error {
 
 func issueFilters(c *gin.Context) tr.IssueQuery {
 	return tr.IssueQuery{
-		Keyword:    c.Query("keyword"),
+		Certificate: c.Query("certificate"), Keyword: c.Query("keyword"),
 		Department: c.Query("department"),
 		Status:     c.Query("status"),
 		Source:     c.Query("source"),

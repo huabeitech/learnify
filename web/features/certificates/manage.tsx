@@ -181,15 +181,25 @@ function Award({
                       ...new Set([
                         ...users,
                         ...members
-                          .filter((m) => m.department === e.target.value)
+                          .filter(
+                            (m) => String(m.departmentId) === e.target.value
+                          )
                           .map((m) => m.id),
                       ]),
                     ])
                   }
                 >
                   <option value="">按部门添加成员</option>
-                  {Array.from(new Set(members.map((m) => m.department))).map(
-                    (d) => d && <option key={d}>{d}</option>
+                  {Array.from(
+                    new Map(members.map((m) => [m.departmentId, m.department]))
+                  ).map(
+                    ([id, d]) =>
+                      id &&
+                      d && (
+                        <option key={id} value={id}>
+                          {d} · #{id}
+                        </option>
+                      )
                   )}
                 </select>
                 <div className="grid max-h-56 gap-2 overflow-auto">
@@ -395,8 +405,7 @@ export function Manage() {
                   label: "发放记录",
                   onSelect: () =>
                     router.push(
-                      "/dashboard/certificate-issues?keyword=" +
-                        encodeURIComponent(r.name)
+                      "/dashboard/certificate-issues?certificate=" + r.id
                     ),
                 },
                 {

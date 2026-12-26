@@ -5,6 +5,7 @@ import (
 	"learnify/server/internal/model"
 	"learnify/server/internal/pkg/dto"
 	"learnify/server/internal/pkg/httpx"
+	"strconv"
 	"time"
 )
 
@@ -64,7 +65,7 @@ func issueView(x *model.CertificateIssue, now time.Time) (Issue, error) {
 	return out, err
 }
 
-type IssueQuery struct{ Keyword, Status, Source, Department, From, To, Expiry string }
+type IssueQuery struct{ Certificate, Keyword, Status, Source, Department, From, To, Expiry string }
 
 func (s *Service) Issues(
 	page dto.PageQuery,
@@ -76,6 +77,13 @@ func (s *Service) Issues(
 	q := i.Where(i.CreatedAt.Lte(time.Now()))
 	if mine {
 		q = q.Where(i.UserID.Eq(s.User))
+	}
+	if f.Certificate != "" {
+		id, err := strconv.ParseUint(f.Certificate, 10, 64)
+		if err != nil || id == 0 {
+			return out, invalid("证书编号无效")
+		}
+		q = q.Where(i.CertificateID.Eq(id))
 	}
 	if f.Keyword != "" {
 		k := "%" + f.Keyword + "%"
@@ -134,6 +142,30 @@ func (s *Service) Issues(
 	if err != nil {
 		return out, err
 	}
+	names := map[string]string{}
+	if !mine {
+		var ids []string
+		for _, v := range rows {
+			for _, uid := range []string{v.CreatedBy, v.RevokedBy} {
+				if uid != "" {
+					ids = append(ids, uid)
+				}
+			}
+		}
+		if len(ids) > 0 {
+			u := s.Q.User
+			people, err := u.Select(u.ID, u.Username, u.DisplayName).Where(u.ID.In(ids...)).Find()
+			if err != nil {
+				return out, err
+			}
+			for _, person := range people {
+				names[person.ID] = person.Username
+				if person.DisplayName != "" {
+					names[person.ID] = person.DisplayName + " (" + person.Username + ")"
+				}
+			}
+		}
+	}
 	for _, row := range rows {
 		v, err := issueView(row, now)
 		if err != nil {
@@ -144,6 +176,13 @@ func (s *Service) Issues(
 			v.Note = ""
 			v.Reason = ""
 			v.RevokedBy = ""
+		} else {
+			if name := names[v.Actor]; name != "" {
+				v.Actor = name
+			}
+			if name := names[v.RevokedBy]; name != "" {
+				v.RevokedBy = name
+			}
 		}
 		out.Items = append(out.Items, v)
 	}

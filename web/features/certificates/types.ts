@@ -19,7 +19,12 @@ export type Certificate = {
   sources: string[]
   count: number
 }
-export type Option = { id: string; name: string; department?: string }
+export type Option = {
+  id: string
+  name: string
+  department?: string
+  departmentId?: number
+}
 export type Options = {
   organization: string
   sources: Option[] | null

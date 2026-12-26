@@ -40,9 +40,10 @@ type Certificate struct {
 	Count   int64    `json:"count"`
 }
 type Option struct {
-	ID         string `json:"id"`
-	Name       string `json:"name"`
-	Department string `json:"department,omitempty"`
+	ID           string  `json:"id"`
+	Name         string  `json:"name"`
+	Department   string  `json:"department,omitempty"`
+	DepartmentID *uint64 `json:"departmentId,omitempty"`
 }
 type CertificateOptions struct {
 	Organization string   `json:"organization"`
@@ -82,7 +83,12 @@ func (s *Service) CertificateOptions(people bool) (out CertificateOptions, err e
 			}
 			out.People = append(
 				out.People,
-				Option{v.ID, v.DisplayName + " (" + v.Username + ")", dep},
+				Option{
+					ID:           v.ID,
+					Name:         strings.TrimSpace(v.DisplayName + " (" + v.Username + ")"),
+					Department:   dep,
+					DepartmentID: v.DepartmentID,
+				},
 			)
 		}
 		return out, nil
@@ -127,6 +133,32 @@ func (s *Service) Certificates(p dto.PageQuery, k string) (dto.PageResult[Certif
 	if err != nil {
 		return out, err
 	}
+	ids := make([]uint64, 0, len(rows))
+	for _, v := range rows {
+		ids = append(ids, v.ID)
+	}
+	if len(ids) == 0 {
+		return dto.NewPageResult(out.Items, total), nil
+	}
+	rules, err := r.Where(r.CertificateID.In(ids...)).Order(r.ID).Find()
+	if err != nil {
+		return out, err
+	}
+	sources := map[uint64][]string{}
+	for _, rule := range rules {
+		sources[rule.CertificateID] = append(sources[rule.CertificateID], rule.Source)
+	}
+	var counts []struct {
+		CertificateID uint64
+		Total         int64
+	}
+	if err = i.Select(i.CertificateID, i.ID.Count().As("total")).Where(i.CertificateID.In(ids...), i.CreatedAt.Lte(time.Now())).Group(i.CertificateID).Scan(&counts); err != nil {
+		return out, err
+	}
+	totals := map[uint64]int64{}
+	for _, row := range counts {
+		totals[row.CertificateID] = row.Total
+	}
 	for _, v := range rows {
 		x := Certificate{
 			ID:      v.ID,
@@ -138,13 +170,8 @@ func (s *Service) Certificates(p dto.PageQuery, k string) (dto.PageResult[Certif
 		if err = json.Unmarshal([]byte(v.Design), &x.Design); err != nil {
 			return out, err
 		}
-		if err = r.Where(r.CertificateID.Eq(v.ID)).Pluck(r.Source, &x.Sources); err != nil {
-			return out, err
-		}
-		x.Count, err = i.Where(i.CertificateID.Eq(v.ID), i.CreatedAt.Lte(time.Now())).Count()
-		if err != nil {
-			return out, err
-		}
+		x.Sources = append(x.Sources, sources[v.ID]...)
+		x.Count = totals[v.ID]
 		out.Items = append(out.Items, x)
 	}
 	return dto.NewPageResult(out.Items, total), nil

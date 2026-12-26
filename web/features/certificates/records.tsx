@@ -148,10 +148,10 @@ export function CertificateLink({ source }: { source: string }) {
 }
 export function Records({ mine = false }: { mine?: boolean }) {
   const [filters, set] = useState<Record<string, string>>(() => ({
-    keyword:
+    certificate:
       typeof window === "undefined"
         ? ""
-        : (new URLSearchParams(location.search).get("keyword") ?? ""),
+        : (new URLSearchParams(location.search).get("certificate") ?? ""),
   }))
   const [selected, show] = useState<Issue>()
   const [busy, loading] = useState(false)
@@ -192,7 +192,9 @@ export function Records({ mine = false }: { mine?: boolean }) {
       <Input
         className="w-52 max-w-full"
         aria-label="搜索证书"
-        placeholder="证书名称、编号或姓名"
+        placeholder={
+          filters.certificate ? "当前证书内搜索" : "证书名称、编号或姓名"
+        }
         value={filters.keyword ?? ""}
         onChange={(e) => update("keyword", e.target.value)}
       />
@@ -223,7 +225,7 @@ export function Records({ mine = false }: { mine?: boolean }) {
               </option>
             ))}
           </select>
-          <details className="w-full">
+          <details className="open:w-full">
             <summary className="cursor-pointer text-sm">部门及日期筛选</summary>
             <div className="mt-2 flex flex-wrap gap-2">
               <Input
@@ -252,7 +254,17 @@ export function Records({ mine = false }: { mine?: boolean }) {
           </details>
         </>
       )}
-      <Button variant="outline" onClick={() => set({})}>
+      <Button
+        variant="outline"
+        onClick={() => {
+          if (filters.certificate) {
+            const url = new URL(location.href)
+            url.searchParams.delete("certificate")
+            window.history.replaceState(null, "", url)
+          }
+          set({})
+        }}
+      >
         重置
       </Button>
       <Button variant="outline" onClick={list.reload}>
