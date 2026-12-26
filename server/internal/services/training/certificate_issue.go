@@ -28,7 +28,8 @@ type Candidate struct {
 	Skip string `json:"skip"`
 }
 type AwardInput struct {
-	Source  string   `json:"source"`
+	RuleID *uint64 `json:"ruleId"`
+
 	Users   []string `json:"users"`
 	Date    string   `json:"date"`
 	Note    string   `json:"note"`
@@ -43,7 +44,7 @@ func (s *Service) issue(
 	c *model.Certificate,
 	a achievement,
 	note, actor string,
-	save bool,
+	save bool, ruleID *uint64,
 ) (Candidate, error) {
 	out := Candidate{ID: a.user, Date: a.at.In(time.Local).Format(time.DateOnly)}
 	u, i := s.Q.User, s.Q.CertificateIssue
@@ -176,7 +177,7 @@ func (s *Service) issue(
 	)
 	return out, i.Create(
 		&model.CertificateIssue{
-			UserID:        a.user,
+			UserID: a.user, RuleID: ruleID,
 			CertificateID: c.ID,
 			Name:          c.Name,
 			Token:         uuid.NewString(),
@@ -198,14 +199,14 @@ func (s *Service) issue(
 
 func (s *Service) awardAutomatic(a achievement) error {
 	r, c := s.Q.CertificateRule, s.Q.Certificate
-	rule, err := r.Where(r.Source.Eq(a.source)).First()
+	rule, err := r.Where(r.Source.Eq(a.source), r.Enabled.Is(true)).First()
 	if missing(err) {
 		return nil
 	}
 	if err != nil {
 		return err
 	}
-	if a.at.Before(rule.CreatedAt) {
+	if a.at.Before(rule.EffectiveAt) {
 		return nil
 	}
 	row, err := c.Clauses(lock).Where(c.ID.Eq(rule.CertificateID), c.Enabled.Is(true)).First()
@@ -215,11 +216,16 @@ func (s *Service) awardAutomatic(a achievement) error {
 	if err != nil {
 		return err
 	}
-	count, err := r.Where(r.ID.Eq(rule.ID)).Count()
-	if err != nil || count == 0 {
+	_, err = r.Clauses(lock).
+		Where(r.ID.Eq(rule.ID), r.CertificateID.Eq(row.ID), r.Enabled.Is(true), r.EffectiveAt.Lte(a.at)).
+		First()
+	if missing(err) {
+		return nil
+	}
+	if err != nil {
 		return err
 	}
-	_, err = s.issue(row, a, "系统自动颁发", "", true)
+	_, err = s.issue(row, a, "系统自动颁发", "", true, &rule.ID)
 	return err
 }
 func (s *Service) courseAward(id uint64) error {
@@ -260,12 +266,12 @@ func (s *Service) gradedAward(exam *model.Exam, attempt *model.ExamAttempt) erro
 	}
 	return s.courseAward(row.ID)
 }
-func (s *Service) candidates(id uint64, in AwardInput) ([]achievement, error) {
+func (s *Service) candidates(source string, in AwardInput) ([]achievement, error) {
 	var entries []achievement
 	if len(in.Users) > 2000 || len(in.Note) > 1500 {
 		return nil, invalid("请缩小发放范围或缩短说明")
 	}
-	if in.Source == "manual" {
+	if source == "manual" {
 		date, err := time.ParseInLocation(time.DateOnly, in.Date, time.Local)
 		if err != nil || date.After(time.Now()) || date.Year() < 1900 || len(in.Users) == 0 ||
 			!requiredText(in.Note, 500) {
@@ -279,11 +285,7 @@ func (s *Service) candidates(id uint64, in AwardInput) ([]achievement, error) {
 		}
 		return entries, nil
 	}
-	r := s.Q.CertificateRule
-	if _, err := r.Where(r.CertificateID.Eq(id), r.Source.Eq(in.Source)).First(); err != nil {
-		return nil, err
-	}
-	if cid, ok := strings.CutPrefix(in.Source, "course:"); ok {
+	if cid, ok := strings.CutPrefix(source, "course:"); ok {
 		n, _ := strconv.ParseUint(cid, 10, 64)
 		e := s.Q.CourseEnrollment
 		rows, err := e.Where(e.CourseID.Eq(n), e.CompletedAt.IsNotNull()).Order(e.ID).Find()
@@ -293,17 +295,17 @@ func (s *Service) candidates(id uint64, in AwardInput) ([]achievement, error) {
 		for _, v := range rows {
 			entries = append(
 				entries,
-				achievement{v.UserID, in.Source, text(v.PassedAttemptID), *v.CompletedAt},
+				achievement{v.UserID, source, text(v.PassedAttemptID), *v.CompletedAt},
 			)
 		}
 	} else {
 		a := s.Q.ExamAttempt
-		rows, err := a.Where(a.ExamID.Eq(strings.TrimPrefix(in.Source, "exam:")), a.Passed.Is(true), a.SubmittedAt.IsNotNull(), a.IntegrityStatus.In("", "completed")).Order(a.SubmittedAt, a.ID).Find()
+		rows, err := a.Where(a.ExamID.Eq(strings.TrimPrefix(source, "exam:")), a.Passed.Is(true), a.SubmittedAt.IsNotNull(), a.IntegrityStatus.In("", "completed")).Order(a.SubmittedAt, a.ID).Find()
 		if err != nil {
 			return nil, err
 		}
 		for _, v := range rows {
-			entries = append(entries, achievement{v.UserID, in.Source, v.ID, *v.SubmittedAt})
+			entries = append(entries, achievement{v.UserID, source, v.ID, *v.SubmittedAt})
 		}
 	}
 	return entries, nil
@@ -316,7 +318,19 @@ func (s *Service) Award(id uint64, in AwardInput) ([]Candidate, error) {
 		if err != nil {
 			return err
 		}
-		entries, err := tx.candidates(id, in)
+		source := "manual"
+		if in.RuleID != nil {
+			r := tx.Q.CertificateRule
+			rule, err := r.Clauses(lock).Where(r.ID.Eq(*in.RuleID), r.CertificateID.Eq(id)).First()
+			if err != nil {
+				return err
+			}
+			if !rule.Enabled {
+				return conflict("请先启用发放规则")
+			}
+			source = rule.Source
+		}
+		entries, err := tx.candidates(source, in)
 		if err != nil {
 			return err
 		}
@@ -332,7 +346,7 @@ func (s *Service) Award(id uint64, in AwardInput) ([]Candidate, error) {
 				continue
 			}
 			seen[a.user] = true
-			result, err := tx.issue(row, a, in.Note, tx.User, in.Confirm)
+			result, err := tx.issue(row, a, in.Note, tx.User, in.Confirm, in.RuleID)
 			if err != nil {
 				return err
 			}

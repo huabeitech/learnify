@@ -123,7 +123,7 @@ func VerifyCertificate(c *gin.Context) error {
 }
 
 func issueFilters(c *gin.Context) tr.IssueQuery {
-	return tr.IssueQuery{
+	return tr.IssueQuery{Rule: c.Query("rule"),
 		Certificate: c.Query("certificate"), Keyword: c.Query("keyword"),
 		Department: c.Query("department"),
 		Status:     c.Query("status"),
@@ -203,4 +203,52 @@ func ExportCertificates(c *gin.Context) error {
 		"application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
 		buf.Bytes(),
 	)
+}
+
+func CertificateRules(c *gin.Context) error {
+	p, err := params.NewQueryParams(c).Page()
+	if err != nil {
+		return err
+	}
+	out, err := newTrainingService(
+		c,
+	).CertificateRules(p, tr.RuleFilter{Keyword: c.Query("keyword"), Kind: c.Query("kind"), Source: c.Query("source"), Certificate: c.Query("certificate"), Status: c.Query("status")})
+	if err != nil {
+		return err
+	}
+	return httpx.WriteJSON(c, out)
+}
+func SaveCertificateRules(c *gin.Context) error {
+	var in tr.CertificateRuleInput
+	if err := params.ReadJSON(c, &in); err != nil {
+		return err
+	}
+	var id uint64
+	status := 201
+	if c.Request.Method == "PUT" {
+		var err error
+		id, err = httpx.GetPathUint64(c, "id")
+		if err != nil {
+			return err
+		}
+		if id == 0 {
+			return httpx.NewError(httpx.CodeInvalidParam, "规则无效")
+		}
+		status = 200
+	}
+	ids, err := newTrainingService(c).SaveCertificateRules(id, in)
+	if err != nil {
+		return err
+	}
+	return httpx.WriteHTTPStatusJSON(c, status, ids)
+}
+func DeleteCertificateRule(c *gin.Context) error {
+	id, err := httpx.GetPathUint64(c, "id")
+	if err != nil {
+		return err
+	}
+	if err = newTrainingService(c).DeleteCertificateRule(id); err != nil {
+		return err
+	}
+	return httpx.WriteJSON(c, true)
 }

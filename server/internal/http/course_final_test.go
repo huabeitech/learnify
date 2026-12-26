@@ -84,11 +84,11 @@ func testCourseFinal(t *testing.T, mode string) {
 		t.Fatal(draft.FinalExamConfig)
 	}
 	check(s.PublishCourse(id, draft.UpdatedAt))
-	_, err = s.SaveCertificate(
+	certID, err := s.SaveCertificate(
 		tr.Certificate{
 			Name:    "入职证明",
 			Enabled: true,
-			Sources: []string{fmt.Sprint("course:", id)},
+
 			Design: tr.Design{
 				Issuer: "学院",
 				Title:  "入职证明",
@@ -97,6 +97,15 @@ func testCourseFinal(t *testing.T, mode string) {
 				Unit:   "forever",
 				Style:  "blue",
 			},
+		},
+	)
+	check(err)
+	_, err = s.SaveCertificateRules(
+		0,
+		tr.CertificateRuleInput{
+			CertificateID: certID,
+			Sources:       []string{fmt.Sprint("course:", id)},
+			Enabled:       true,
 		},
 	)
 	check(err)

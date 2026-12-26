@@ -31,18 +31,20 @@ type Design struct {
 	Seal     string `json:"seal"`
 }
 type Certificate struct {
-	ID      uint64   `json:"id"`
-	Name    string   `json:"name"`
-	Design  Design   `json:"design"`
-	Enabled bool     `json:"enabled"`
-	Public  bool     `json:"public"`
-	Sources []string `json:"sources"`
-	Count   int64    `json:"count"`
+	ID        uint64 `json:"id"`
+	Name      string `json:"name"`
+	Design    Design `json:"design"`
+	Enabled   bool   `json:"enabled"`
+	Public    bool   `json:"public"`
+	RuleCount int64  `json:"ruleCount"`
+	Count     int64  `json:"count"`
 }
 type Option struct {
 	ID           string  `json:"id"`
 	Name         string  `json:"name"`
 	Department   string  `json:"department,omitempty"`
+	RuleID       uint64  `json:"ruleId,omitempty"`
+	Condition    string  `json:"condition,omitempty"`
 	DepartmentID *uint64 `json:"departmentId,omitempty"`
 }
 type CertificateOptions struct {
@@ -94,7 +96,7 @@ func (s *Service) CertificateOptions(people bool) (out CertificateOptions, err e
 		return out, nil
 	}
 	c := s.Q.Course
-	cs, err := c.Select(c.ID, c.Title).
+	cs, err := c.Select(c.ID, c.Title, c.FinalExamID).
 		Where(c.Status.Neq(model.CourseStatusDraft)).
 		Order(c.ID.Desc()).
 		Find()
@@ -102,13 +104,17 @@ func (s *Service) CertificateOptions(people bool) (out CertificateOptions, err e
 		return out, err
 	}
 	for _, v := range cs {
+		condition := "完成全部章节"
+		if v.FinalExamID != nil {
+			condition = "完成全部章节并通过结课考核"
+		}
 		out.Sources = append(
 			out.Sources,
-			Option{ID: fmt.Sprint("course:", v.ID), Name: "课程 · " + v.Title},
+			Option{Condition: condition, ID: fmt.Sprint("course:", v.ID), Name: "课程 · " + v.Title},
 		)
 	}
 	e := s.Q.Exam
-	es, err := e.Select(e.ID, e.Title).
+	es, err := e.Select(e.ID, e.Title, e.PassScore).
 		Where(e.CourseID.IsNull(), e.PassScore.IsNotNull(), e.PublishedAt.IsNotNull()).
 		Order(e.PublishedAt.Desc()).
 		Find()
@@ -116,7 +122,26 @@ func (s *Service) CertificateOptions(people bool) (out CertificateOptions, err e
 		return out, err
 	}
 	for _, v := range es {
-		out.Sources = append(out.Sources, Option{ID: "exam:" + v.ID, Name: "考试 · " + v.Title})
+		out.Sources = append(
+			out.Sources,
+			Option{
+				Condition: fmt.Sprintf("考试通过（%d 分及格）且成绩已公布", *v.PassScore),
+				ID:        "exam:" + v.ID,
+				Name:      "考试 · " + v.Title,
+			},
+		)
+	}
+	r := s.Q.CertificateRule
+	rules, err := r.Select(r.ID, r.Source).Find()
+	if err != nil {
+		return out, err
+	}
+	bound := map[string]uint64{}
+	for _, rule := range rules {
+		bound[rule.Source] = rule.ID
+	}
+	for j := range out.Sources {
+		out.Sources[j].RuleID = bound[out.Sources[j].ID]
 	}
 	return out, nil
 }
@@ -140,13 +165,16 @@ func (s *Service) Certificates(p dto.PageQuery, k string) (dto.PageResult[Certif
 	if len(ids) == 0 {
 		return dto.NewPageResult(out.Items, total), nil
 	}
-	rules, err := r.Where(r.CertificateID.In(ids...)).Order(r.ID).Find()
-	if err != nil {
+	var ruleCounts []struct {
+		CertificateID uint64
+		Total         int64
+	}
+	if err = r.Select(r.CertificateID, r.ID.Count().As("total")).Where(r.CertificateID.In(ids...)).Group(r.CertificateID).Scan(&ruleCounts); err != nil {
 		return out, err
 	}
-	sources := map[uint64][]string{}
-	for _, rule := range rules {
-		sources[rule.CertificateID] = append(sources[rule.CertificateID], rule.Source)
+	byCertificate := map[uint64]int64{}
+	for _, row := range ruleCounts {
+		byCertificate[row.CertificateID] = row.Total
 	}
 	var counts []struct {
 		CertificateID uint64
@@ -161,16 +189,16 @@ func (s *Service) Certificates(p dto.PageQuery, k string) (dto.PageResult[Certif
 	}
 	for _, v := range rows {
 		x := Certificate{
-			ID:      v.ID,
-			Name:    v.Name,
-			Enabled: v.Enabled,
-			Public:  v.Public,
-			Sources: []string{},
+			ID:        v.ID,
+			Name:      v.Name,
+			Enabled:   v.Enabled,
+			Public:    v.Public,
+			RuleCount: byCertificate[v.ID],
 		}
 		if err = json.Unmarshal([]byte(v.Design), &x.Design); err != nil {
 			return out, err
 		}
-		x.Sources = append(x.Sources, sources[v.ID]...)
+
 		x.Count = totals[v.ID]
 		out.Items = append(out.Items, x)
 	}
@@ -225,9 +253,6 @@ func (in Certificate) validate() error {
 	default:
 		return invalid("有效期单位无效")
 	}
-	if len(in.Sources) > 100 {
-		return invalid("最多关联 100 个来源")
-	}
 	return nil
 }
 func (s *Service) SaveCertificate(in Certificate) (uint64, error) {
@@ -262,33 +287,14 @@ func (s *Service) SaveCertificate(in Certificate) (uint64, error) {
 				return err
 			}
 		}
-		old, err := r.Where(r.CertificateID.Eq(in.ID)).Find()
-		if err != nil {
-			return err
-		}
-		keep := map[string]bool{}
-		for _, key := range in.Sources {
-			if keep[key] {
-				return invalid("来源重复")
-			}
-			keep[key] = true
-			if err = tx.validateSource(key, in.Design.Body); err != nil {
+		// Editing content may invalidate variables used by an existing source.
+		if strings.Contains(in.Design.Body, "【课程名称】") || strings.Contains(in.Design.Body, "【考试") {
+			rules, err := r.Where(r.CertificateID.Eq(in.ID)).Find()
+			if err != nil {
 				return err
 			}
-			rule, e := r.Where(r.Source.Eq(key)).First()
-			if missing(e) {
-				if err = r.Create(&model.CertificateRule{CertificateID: in.ID, Source: key}); err != nil {
-					return err
-				}
-			} else if e != nil {
-				return e
-			} else if rule.CertificateID != in.ID {
-				return conflict("该来源已配置其他证书")
-			}
-		}
-		for _, v := range old {
-			if !keep[v.Source] {
-				if _, err = r.Where(r.ID.Eq(v.ID)).Delete(); err != nil {
+			for _, rule := range rules {
+				if err = tx.validateSource(rule.Source, in.Design.Body); err != nil {
 					return err
 				}
 			}
@@ -315,7 +321,7 @@ func (s *Service) validateSource(key, body string) error {
 			return invalid("无考核课程不能使用考试变量")
 		}
 	case "exam":
-		if _, err := uuid.Parse(id); err != nil {
+		if parsed, err := uuid.Parse(id); err != nil || parsed.String() != id {
 			return invalid("考试无效")
 		}
 		e := s.Q.Exam
@@ -343,8 +349,12 @@ func (s *Service) DeleteCertificate(id uint64) error {
 		if n > 0 {
 			return conflict("已有发放记录，只能停用")
 		}
-		if _, err = r.Where(r.CertificateID.Eq(id)).Delete(); err != nil {
+		n, err = r.Where(r.CertificateID.Eq(id)).Count()
+		if err != nil {
 			return err
+		}
+		if n > 0 {
+			return conflict("请先删除关联的发放规则")
 		}
 		_, err = c.Where(c.ID.Eq(id)).Delete()
 		return err

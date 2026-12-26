@@ -31,7 +31,7 @@ func TestCertificateScopeAndRevocation(t *testing.T) {
 		t.Fatal(err)
 	}
 	in := tr.AwardInput{
-		Source:  "manual",
+
 		Date:    time.Now().Format(time.DateOnly),
 		Note:    "线下培训",
 		Users:   []string{f.svc.User, f.svc.User},
@@ -116,7 +116,7 @@ func TestCertificateHistoryAndExpiry(t *testing.T) {
 	c := tr.Certificate{
 		Name:    "安全",
 		Enabled: true,
-		Sources: []string{source},
+
 		Design: tr.Design{
 			Issuer:   "测试学院",
 			Title:    "安全",
@@ -129,10 +129,13 @@ func TestCertificateHistoryAndExpiry(t *testing.T) {
 	}
 	id, err := s.SaveCertificate(c)
 	check(err)
-	if _, err = s.SaveCertificate(c); err == nil {
+	cfg := tr.CertificateRuleInput{CertificateID: id, Sources: []string{source}, Enabled: true}
+	rules, err := s.SaveCertificateRules(0, cfg)
+	check(err)
+	if _, err = s.SaveCertificateRules(0, cfg); err == nil {
 		t.Fatal("duplicate rule")
 	}
-	in := tr.AwardInput{Source: source}
+	in := tr.AwardInput{RuleID: &rules[0]}
 	preview, err := s.Award(id, in)
 	check(err)
 	if len(preview) != 1 || preview[0].Skip != "" {
@@ -165,4 +168,94 @@ func TestCertificateHistoryAndExpiry(t *testing.T) {
 		results.Items[0].Until != time.Now().AddDate(0, 0, 9).Format(time.DateOnly) {
 		t.Fatal(results)
 	}
+
+	check(s.DeleteCertificateRule(rules[0]))
+	results, err = s.Issues(page, tr.IssueQuery{Rule: fmt.Sprint(rules[0])}, false)
+	check(err)
+	if results.Total != 1 {
+		t.Fatal("removing a rule must retain issue history")
+	}
+	if _, err = s.Award(id, in); err == nil {
+		t.Fatal("deleted rule allowed backfill")
+	}
+}
+func TestIndependentCertificateRules(t *testing.T) {
+	f := newExamTestSetup(t)
+	s := f.svc
+	check := func(err error) {
+		t.Helper()
+		if err != nil {
+			t.Fatal(err)
+		}
+	}
+	f.input.Publish = true
+	exam, err := s.SaveExam("", f.input)
+	check(err)
+	source := "exam:" + exam
+	def := tr.Certificate{
+		Name:    "考试合格",
+		Enabled: true,
+		Design: tr.Design{
+			Issuer: "学院",
+			Title:  "合格证",
+			Body:   "已达标",
+			Prefix: "QA",
+			Unit:   "forever",
+			Style:  "blue",
+		},
+	}
+	id, err := s.SaveCertificate(def)
+	check(err)
+	def.ID = id
+	path := "/api/v1/org/certificate-rules"
+	f.call("GET", path, "", "", httpx.CodeUnauthorized, nil)
+	f.call("GET", path, f.peerToken, "", httpx.CodeForbidden, nil)
+	f.call("GET", path+"?page=0", f.token, "", httpx.CodeInvalidParam, nil)
+	cfg := tr.CertificateRuleInput{
+		CertificateID: id,
+		Sources:       []string{source, source},
+		Enabled:       true,
+	}
+	if _, err = s.SaveCertificateRules(0, cfg); err == nil {
+		t.Fatal("duplicated batch must roll back")
+	}
+	cfg.Sources = []string{source}
+	ids, err := s.SaveCertificateRules(0, cfg)
+	check(err)
+	if s.DeleteCertificate(id) == nil {
+		t.Fatal("deleted a certificate in use")
+	}
+	route := fmt.Sprintf("%s/%d", path, ids[0])
+	f.call("DELETE", route, f.otherToken, "", httpx.CodeConflict, nil)
+	var list dto.PageResult[tr.CertificateRuleView]
+	f.call("GET", path+"?kind=exam&status=enabled", f.token, "", 0, &list)
+	if list.Total != 1 {
+		t.Fatal(list)
+	}
+	first := list.Items[0].EffectiveAt
+	def.Enabled = false
+	def.Design.Title = "新版证书"
+	_, err = s.SaveCertificate(def)
+	check(err)
+	f.call("GET", path, f.token, "", 0, &list)
+	row := list.Items[0]
+	if row.CertificateEnabled || !row.Enabled || !row.EffectiveAt.Equal(first) {
+		t.Fatal("certificate edit modified rule", row)
+	}
+	def.Enabled = true
+	_, err = s.SaveCertificate(def)
+	check(err)
+	body := fmt.Sprintf(`{"certificateId":%d,"sources":[%q],"enabled":false}`, id, source)
+	f.call("PUT", route, f.token, body, 0, nil)
+	if _, err = s.Award(id, tr.AwardInput{RuleID: &ids[0]}); err == nil {
+		t.Fatal("disabled rule allowed backfill")
+	}
+	_, err = s.SaveCertificateRules(ids[0], cfg)
+	check(err)
+	f.call("GET", path+"?source="+source, f.token, "", 0, &list)
+	if list.Total != 1 || !list.Items[0].EffectiveAt.After(first) {
+		t.Fatal("rule did not restart")
+	}
+	f.call("DELETE", route, f.token, "", 0, nil)
+	check(s.DeleteCertificate(id))
 }

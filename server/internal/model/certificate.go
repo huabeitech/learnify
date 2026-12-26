@@ -18,7 +18,12 @@ type CertificateRule struct {
 	OrganizationID uint64    `gorm:"not null;uniqueIndex:uk_certificate_source"` // 所属组织
 	CertificateID  uint64    `gorm:"not null;index"`                             // 证书
 	Source         string    `gorm:"not null;uniqueIndex:uk_certificate_source"` // 来源类型和业务主键
-	CreatedAt      time.Time // 生效时间
+	Enabled        bool      // 是否启用
+	EffectiveAt    time.Time // 本次生效时间
+	CreatedBy      string    `gorm:"type:uuid"` // 创建人
+	UpdatedBy      string    `gorm:"type:uuid"` // 修改人
+	CreatedAt      time.Time // 创建时间
+	UpdatedAt      time.Time // 修改时间
 }
 
 type CertificateIssue struct {
@@ -26,6 +31,7 @@ type CertificateIssue struct {
 	OrganizationID uint64     `gorm:"not null;index:idx_certificate_owner"`           // 所属组织
 	UserID         string     `gorm:"type:uuid;not null;index:idx_certificate_owner"` // 持有人
 	CertificateID  uint64     `gorm:"not null;index"`                                 // 证书
+	RuleID         *uint64    `gorm:"index"`                                          // 发放规则，手动颁发为空
 	Number         string     `gorm:"uniqueIndex;not null"`                           // 编号
 	Token          string     `gorm:"uniqueIndex;not null"`                           // 随机查验标识
 	Evidence       string     `gorm:"uniqueIndex;not null"`                           // 达标凭据去重键

@@ -138,6 +138,10 @@ func NewRouter() http.Handler {
 			handle(training.VerifyCertificate),
 		)
 		org.GET("/public-certificates/:token", handle(training.VerifyCertificate))
+		orgProtected.GET("/certificate-rules", handle(training.CertificateRules))
+		orgProtected.POST("/certificate-rules", handle(training.SaveCertificateRules))
+		orgProtected.PUT("/certificate-rules/:id", handle(training.SaveCertificateRules))
+		orgProtected.DELETE("/certificate-rules/:id", handle(training.DeleteCertificateRule))
 		orgProtected.GET("/certificates", handle(training.Certificates))
 		orgProtected.POST(
 			"/certificates",

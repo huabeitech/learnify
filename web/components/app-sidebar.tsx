@@ -51,6 +51,7 @@ const icons: Record<string, LucideIcon> = {
   首页: LayoutDashboardIcon,
   学员端: GraduationCapIcon,
   证书列表: ShieldCheckIcon,
+  发放规则: ListChecksIcon,
   发放记录: FileClockIcon,
   课程列表: BookOpenIcon,
   "AI 课件": PanelsTopLeftIcon,

@@ -1,4 +1,5 @@
-import { useRouter } from "next/navigation"
+import { RuleDialog } from "@/features/certificates/rule-dialog"
+import { useState } from "react"
 import { useDashboardAccount } from "@/components/dashboard-account"
 import { BookOpen, UserPlus, Ellipsis, Eye, Undo2, Trash2 } from "lucide-react"
 
@@ -57,7 +58,7 @@ export function CourseListRow({
   onToggleListing: (course: Course) => void
 }) {
   const { profile } = useDashboardAccount()
-  const router = useRouter()
+  const [rule, setRule] = useState<string>()
   const certificates =
     profile?.isOrgAdmin || profile?.permissions?.includes("certificate:manage")
   const listed = course.status === "listed"
@@ -155,11 +156,7 @@ export function CourseListRow({
               <DropdownMenuGroup>
                 {!draft && certificates && (
                   <DropdownMenuItem
-                    onClick={() =>
-                      router.push(
-                        "/dashboard/certificates?source=course:" + course.id
-                      )
-                    }
+                    onClick={() => setRule("course:" + course.id)}
                   >
                     配置结业证书
                   </DropdownMenuItem>
@@ -216,6 +213,13 @@ export function CourseListRow({
           </DropdownMenu>
         </ButtonGroup>
       </div>
+      {rule && (
+        <RuleDialog
+          source={rule}
+          close={() => setRule(undefined)}
+          saved={() => setRule(undefined)}
+        />
+      )}
     </li>
   )
 }
