@@ -26,6 +26,7 @@ var registry = taskRegistry()
 
 func taskRegistry() aitask.Registry {
 	tasks := aitask.Registry{
+		training.CoursewareKey:   training.CoursewareTask(),
 		training.PaperAgentKey:   training.PaperTask(),
 		agentapi.DocumentConvert: training.CourseDocumentTask(),
 	}
@@ -62,6 +63,13 @@ func Routes(router *gin.Engine) {
 		"/renew",
 		withTask(func(c *gin.Context, r *aitask.Runtime) (any, error) { return nil, r.Renew() }),
 	)
+	tasks.POST("/preview", withTask(func(c *gin.Context, r *aitask.Runtime) (any, error) {
+		var candidate agentapi.ProjectCandidate
+		if !decode(c, agentapi.MaxCheckpoint, &candidate) {
+			return nil, nil
+		}
+		return r.Preview(candidate)
+	}))
 	tasks.POST("/commit", command(agentapi.MaxCommit, (*aitask.Runtime).Commit))
 	tasks.POST("/finish", command(maxFinishBody, (*aitask.Runtime).Finish))
 	tasks.POST("/usage/reserve", command(maxUsageBody, (*aitask.Runtime).Reserve))

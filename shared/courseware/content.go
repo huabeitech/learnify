@@ -1,22 +1,83 @@
-// Package courseware validates and packages interactive course content.
+// Package courseware defines the web course authoring protocol.
 package courseware
 
 import (
 	"bytes"
 	"errors"
 	"image/jpeg"
+	"reflect"
 	"regexp"
 	"strings"
+	"time"
 	"unicode/utf8"
 )
 
-func fits(
-	v string,
-	n int,
-) bool {
+// Intent is inferred by the agent from the conversation, never selected by the client.
+type Intent string
+
+const (
+	Answer   Intent = "answer"
+	Outline  Intent = "outline"
+	Generate Intent = "generate"
+	Verify   Intent = "verify"
+	Restore  Intent = "restore"
+)
+
+func (v Intent) IsMessage() bool { return v == Answer || v == Outline }
+
+type Settings struct {
+	Title  string `json:"title"`
+	Prompt string `json:"prompt"`
+}
+
+func (s Settings) Validate() error {
+	if !has(s.Title, 100) || !has(s.Prompt, 3000) {
+		return errors.New("请检查标题和创作需求")
+	}
+	return nil
+}
+
+type Input struct {
+	Course       *Content `json:"course,omitempty"`
+	Revision     int      `json:"revision"`     // Latest saved version.
+	BaseRevision int      `json:"baseRevision"` // Preview used for this turn. Zero denotes an unversioned draft.
+	History      []Turn   `json:"history,omitempty"`
+	Settings     Settings `json:"settings"`
+	Attachments  []string `json:"attachments,omitempty"`
+	Files        []string `json:"files"`
+	Instruction  string   `json:"instruction,omitempty"`
+}
+
+func (in Input) CanRestore(revision int) bool {
+	return in.Course != nil && revision > 0 && (revision < in.Revision ||
+		(revision == in.Revision && in.BaseRevision == 0))
+}
+
+type Update struct {
+	Restore    int      `json:"restore,omitempty"`
+	Activities []string `json:"activities,omitempty"`
+	Reply      string   `json:"reply,omitempty"`
+	Intent     Intent   `json:"intent,omitempty"`
+	Stage      string   `json:"stage"`
+	Progress   int      `json:"progress"`
+	Content    *Content `json:"content,omitempty"`
+}
+
+func fits(v string, n int) bool {
 	return utf8.RuneCountInString(v) <= n && !strings.ContainsRune(v, 0)
 }
 func has(v string, n int) bool { return fits(v, n) && strings.TrimSpace(v) != "" }
+
+type Turn struct {
+	ID         uint64    `json:"id,omitempty"`
+	Intent     Intent    `json:"intent,omitempty"`
+	Activities []string  `json:"activities,omitempty"`
+	Files      []string  `json:"files,omitempty"`
+	CreatedAt  time.Time `json:"createdAt"`
+	Prompt     string    `json:"prompt"`
+	Reply      string    `json:"reply"`
+	Revision   int       `json:"revision"`
+}
 
 const Version = 6
 const MaxImageBytes = 112 << 10
@@ -107,8 +168,39 @@ func (c Content) AssetIDs() []string {
 	}
 	return ids
 }
+func (c Content) SameDraft(other Content) bool {
+	// Trial instructions and diagnostics are not part of the authored source.
+	c.Verification, other.Verification = nil, nil
+	c.Steps, other.Steps = nil, nil
+	return reflect.DeepEqual(c, other)
+}
+
 func (c Content) Verified() bool {
 	v := c.Verification
 	return v != nil && v.Issue == "" && v.Steps > 0 && v.Steps == len(c.Steps) &&
 		c.ValidatePath() == nil
+}
+
+func (u Update) Acceptable(in Input) bool {
+	if !has(u.Reply, 12000) {
+		return false
+	}
+	if u.Intent == Restore {
+		return u.Content == nil && in.CanRestore(u.Restore)
+	}
+	if u.Restore != 0 {
+		return false
+	}
+	if u.Intent.IsMessage() {
+		return u.Content == nil
+	}
+	c := u.Content
+	if (u.Intent != Generate && u.Intent != Verify) || c == nil || c.ValidateSource() != nil ||
+		c.Verification == nil {
+		return false
+	}
+	if u.Intent == Verify && (in.Course == nil || !in.Course.SameDraft(*c)) {
+		return false
+	}
+	return c.Verified() || has(c.Verification.Issue, 500) && fits(c.Verification.Detail, 2000)
 }

@@ -37,6 +37,7 @@ var (
 type Key = agentapi.Key
 
 type Definition struct {
+	Preview      func(*model.AITask, agentapi.ProjectCandidate) (agentapi.ProjectPreview, error)
 	ReserveModel func(*gorm.DB, *model.AITask) error
 	// SingleResult tasks can read inputs and publish one validated JSON result.
 	SingleResult func(*gorm.DB, *model.AITask, json.RawMessage) error
@@ -174,6 +175,16 @@ func (registry Registry) Events(
 	}
 	ev := q.AITaskEvent
 	return ev.Where(ev.TaskID.Eq(id), ev.ID.Gt(after)).Order(ev.ID).Limit(100).Find()
+}
+
+// Preview is a pure rendering of an immutable input and a transient candidate.
+// Resolve has checked the lease and organization. This operation cannot publish.
+func (r *Runtime) Preview(candidate agentapi.ProjectCandidate) (agentapi.ProjectPreview, error) {
+	if r.definition.Preview == nil || !r.Task.TaskKey().IsProjectSkill() ||
+		agentapi.ValidateSkillJSON(candidate.Output) != nil {
+		return agentapi.ProjectPreview{}, ErrConflict
+	}
+	return r.definition.Preview(&r.Task, candidate)
 }
 
 // Write fences every tool side effect, including delayed results of old runs.

@@ -133,11 +133,15 @@ PDF 可直接阅读。DOCX 需要 Agent 使用 LibreOffice Writer 转换为 PDF�
 
 ### Agent 运行时
 
-Server 与 Agent 需要同时升级到使用 `/internal/v2` 的构建。切换前停止提交并排空旧 AI 任务，确认没有处于「AI 阅卷中」的答卷。新版 Worker 支持试卷导入和课程文档转换。AI 出题和课件生成暂不可用。启用 AI 阅卷的考试按规则判分，问答题和缺少标准答案的已答题目直接转人工。现有试卷、成绩和已发布课件继续按原业务路径访问。
+Server 与 Agent 需要同时升级到使用 `/internal/v2` 的构建。切换前停止提交并排空旧 AI 任务，确认没有处于「AI 阅卷中」的答卷。新版 Worker 支持试卷导入、自动阅卷、课程文档转换和 AI 课件制作。独立 AI 出题暂不可用。现有试卷、成绩和已发布课件继续按原业务路径访问。
 
 Agent 从构建内的 `skills/` 读取受信任的技能。私有部署若提供自己的技能目录，可配置 Agent 的 `AGENT_SKILLS_DIR` 并只读挂载相应目录。该目录由运维维护。
 
 试卷导入需要带有 `paper-import` 技能的 Worker 和支持工具调用的模型。自定义技能目录需保留该技能。粘贴文本和简单 DOCX 使用文本识别，PDF 和复杂 DOCX 会把页面图片一并提交给模型，请确认模型支持图片且允许处理相应资料。导入后在组织管理端校对题目、插图、答案及分值，再确认发布。试卷导入无需开启脚本执行。
+
+AI 课件制作需要独立的 SCORM 播放域名、包含 `courseware` 技能和离线浏览器的配套 Agent 镜像，以及支持图片和工具调用的模型。课件试学不依赖 OpenSandbox。浏览器检查程序随镜像构建，修改检查程序后需重新构建，单独挂载技能目录不会替换它。浏览器不可用时保留可编辑草稿，通过试学后才能导出。macOS 源码开发可在主仓库根目录执行 `docker build --target browser -t learnify-browser:local -f agent/Dockerfile .` 准备隔离试学镜像。
+
+可选的插图服务通过 Agent 的 `AI_IMAGE_ENDPOINT`、`AI_IMAGE_MODEL` 和 `AI_IMAGE_API_KEY` 配置。仅在允许发送插图描述给该服务时启用。留空仍可使用参考图片、SVG 和页面绘图。
 
 脚本默认关闭。仅在专用 OpenSandbox 服务已配置 gVisor、拒绝出站网络并完成自检后，配置 `AGENT_SANDBOX_URL`、`AGENT_SANDBOX_KEY` 和 `AGENT_SANDBOX_IMAGE`。使用已锁定且含固定 `/opt/runner.py` 入口的隔离镜像。默认只开放获授权的预置脚本。动态 Python 还要在 Worker 单独配置 `AGENT_DYNAMIC_PYTHON=true`，并由 Server 明确指定对应任务类型。Worker 自检通过后上报脚本能力，首个合格的 JSON 文件作为任务结果。OpenSandbox 需要在独立的受控网络中部署，Agent 容器不需要 Docker 套接字。
 
