@@ -383,7 +383,7 @@ export function QuestionStudio({
         {published ? (
           <p className="text-muted-foreground">已入库 · 此对话只读</p>
         ) : (
-          <div className="rounded-lg border border-input p-2 focus-within:border-ring">
+          <div className="rounded-md border border-input p-2 focus-within:border-ring">
             {selection && (
               <Button
                 variant="secondary"
