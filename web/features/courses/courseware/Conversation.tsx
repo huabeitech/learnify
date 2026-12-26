@@ -8,6 +8,7 @@ import {
   LoaderCircle,
 } from "lucide-react"
 import { Button } from "@/components/ui/button"
+import { useChatScroll } from "@/hooks/use-chat-scroll"
 import { request } from "@/api/client"
 import { cn } from "@/lib/utils"
 import { base, busy, type RecordItem } from "./data"
@@ -30,30 +31,23 @@ type Props = {
 }
 export function Conversation(props: Props) {
   const { record, lock, view, error, loading, reload } = props
-  const list = useRef<HTMLDivElement>(null)
-  const follow = useRef(true)
+  const { list, onScroll, resume, scrollToLatest } = useChatScroll()
+  const wasPending = useRef(false)
   const latest = useRef<HTMLDivElement>(null)
   const pending = record && busy(record)
   const welcome = !record && !loading
   const failed = record && ["failed", "cancelled"].includes(record.status)
-  useEffect(() => {
-    const el = list.current
-    if (!el) return
-    const observer = new ResizeObserver(() => {
-      if (follow.current && el.clientHeight) el.scrollTop = el.scrollHeight
-    })
-    observer.observe(el)
-    return () => observer.disconnect()
-  }, [])
   useLayoutEffect(() => {
-    const el = list.current
-    if (!el || !follow.current || !el.clientHeight) return
-    // Keep the beginning of a long answer in view when streaming ends.
-    el.scrollTop = latest.current
-      ? latest.current.offsetTop - 20
-      : el.scrollHeight
-    follow.current = el.scrollHeight - el.scrollTop - el.clientHeight < 64
+    const finished = wasPending.current && !pending
+    wasPending.current = !!pending
+    // Only anchor a long reply at its start when live generation finishes.
+    scrollToLatest(
+      finished && latest.current ? latest.current.offsetTop - 20 : undefined
+    )
   }, [
+    scrollToLatest,
+    pending,
+    record?.id,
     record?.turns?.length,
     record?.activity,
     record?.partial,
@@ -76,12 +70,7 @@ export function Conversation(props: Props) {
         <div
           ref={list}
           className="relative min-h-0 flex-1 overflow-y-auto overscroll-contain"
-          onScroll={(e) => {
-            const el = e.currentTarget
-            if (el.clientHeight)
-              follow.current =
-                el.scrollHeight - el.scrollTop - el.clientHeight < 64
-          }}
+          onScroll={onScroll}
         >
           <div className="mx-auto w-full max-w-3xl space-y-6 px-4 py-5 leading-relaxed">
             {loading && !error && (
@@ -156,12 +145,7 @@ export function Conversation(props: Props) {
           </div>
         )}
         {!record?.legacy && !loading && (
-          <Composer
-            {...props}
-            submitted={() => {
-              follow.current = true
-            }}
-          />
+          <Composer {...props} submitted={resume} />
         )}
       </div>
     </div>

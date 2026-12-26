@@ -1,6 +1,6 @@
 "use client"
 
-import { useEffect, useRef, useState } from "react"
+import { useEffect, useLayoutEffect, useRef, useState } from "react"
 import {
   ArrowUp,
   History,
@@ -37,6 +37,7 @@ import {
 } from "@/components/ui/dropdown-menu"
 import { toast } from "@/components/ui/toast"
 import { cn } from "@/lib/utils"
+import { useChatScroll } from "@/hooks/use-chat-scroll"
 import { useResource } from "@/hooks/use-dashboard-paged-list"
 import {
   Prompt,
@@ -87,8 +88,8 @@ export function QuestionStudio({
     [attachments, attach] = useState<Attachment[]>([]),
     [key, renew] = useState(() => crypto.randomUUID())
   const upload = useRef<HTMLInputElement>(null),
-    input = useRef<HTMLTextAreaElement>(null),
-    chat = useRef<HTMLDivElement>(null)
+    input = useRef<HTMLTextAreaElement>(null)
+  const { list: chat, onScroll, resume, scrollToLatest } = useChatScroll()
   const {
     data,
     loading,
@@ -110,9 +111,11 @@ export function QuestionStudio({
       return () => clearTimeout(t)
     }
   }, [loading, running, refresh, loadError])
-  useEffect(() => {
-    if (chat.current) chat.current.scrollTop = chat.current.scrollHeight
-  }, [turns?.length, running])
+  useLayoutEffect(() => {
+    if (!data?.id) return
+    resume()
+    scrollToLatest()
+  }, [resume, scrollToLatest, data?.id, turns?.length, running])
   function dialog(name = "") {
     fail("")
     setModal(name)
@@ -252,6 +255,7 @@ export function QuestionStudio({
       </div>
       <div
         ref={chat}
+        onScroll={onScroll}
         className="min-h-0 flex-1 space-y-5 overflow-auto px-5 py-4 leading-6"
       >
         {!id && (

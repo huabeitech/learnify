@@ -13,6 +13,7 @@ test("题库和侧栏共用 AI 出题页面，出题记录支持 Markdown 表格
       {
         prompt: "给出试题分布",
         reply:
+          "培训知识点与考查要求\n\n".repeat(50) +
           "## 试题分布\n\n| 模块 | 题型 | 分数 |\n|---|---|---|\n| 公司产品 | **问答** | 10 |",
         revision: 1,
       },
@@ -49,6 +50,8 @@ test("题库和侧栏共用 AI 出题页面，出题记录支持 Markdown 表格
   await expect(page.getByRole("dialog")).toHaveCount(0)
   await page.getByRole("button", { name: "出题记录" }).click()
   await page.getByRole("button", { name: /新员工培训测试/ }).click()
+  const latest = page.getByRole("button", { name: "版本 1 · 当前版本" })
+  await expect(latest).toBeInViewport({ ratio: 1 })
   const table = page.getByRole("table")
   await expect(table.getByRole("columnheader")).toHaveText([
     "模块",
@@ -63,7 +66,8 @@ test("题库和侧栏共用 AI 出题页面，出题记录支持 Markdown 表格
   await expect(versions).not.toContainText(/##|\||\*\*/)
   await page.keyboard.press("Escape")
 
-  await page.setViewportSize({ width: 375, height: 812 })
+  await page.setViewportSize({ width: 375, height: 650 })
+  await expect(latest).toBeInViewport({ ratio: 1 })
   await expect(page.getByRole("button", { name: "发送" })).toBeInViewport({
     ratio: 1,
   })

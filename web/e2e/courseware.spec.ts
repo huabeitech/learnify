@@ -13,6 +13,7 @@ test("课件历史对话中的 Markdown 提纲显示为表格", async ({ page })
         prompt: "请先给出培训提纲",
         reply: [
           "## 新员工入职培训",
+          ...Array.from({ length: 50 }, (_, i) => `- 培训目标 ${i + 1}`),
           "",
           "| 模块 | 核心内容 | 互动设计 |",
           "|---|---|---|",
@@ -45,6 +46,7 @@ test("课件历史对话中的 Markdown 提纲显示为表格", async ({ page })
   await expect(
     page.getByRole("heading", { name: "新员工入职培训" })
   ).toBeVisible()
+  await expect(page.getByText("认识公司与产品")).toBeInViewport({ ratio: 1 })
   const table = page.getByRole("table")
   await expect(table.getByRole("columnheader")).toHaveText([
     "模块",
