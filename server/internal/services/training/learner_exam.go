@@ -117,6 +117,18 @@ func (s *Service) LearnerExam(id string) (dto.LearnerExamDetail, error) {
 			summary := examAttemptSummary(row)
 			summary.LeaveCount = row.LeaveCount
 			summary.SavedCount = saved[row.ExamPaperID]
+			if exam.AIGrading && row.GradingState == gradeRunning {
+				i := tx.Q.ExamPaperItem
+				q := i.Where(i.ExamPaperID.Eq(row.ExamPaperID))
+				summary.GradingTotal, err = q.Count()
+				if err != nil {
+					return err
+				}
+				summary.Graded, err = q.Where(i.GradeSource.Neq("")).Count()
+				if err != nil {
+					return err
+				}
+			}
 			if row.Status == enums.ExamAttemptStatusSubmitted {
 				summary.IntegrityStatus = row.IntegrityStatus
 			}

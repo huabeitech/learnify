@@ -140,16 +140,10 @@ func (g *gradeQuestion) run(skill gradeSkill, candidate *gradeResult) (*gradeRes
 		Version:   gradingDigest(g.content.Standard),
 		Candidate: candidate,
 	}
-	// Identical submissions share a result, not a learner identity.
-	key := fmt.Sprintf("%s/%s/%d/%s", skill, exam.ID, ref.Source, ref.Version)
-	if candidate != nil {
-		key += "/" + gradingDigest(candidate)
-	}
 	if skill == scoreSkill {
 		ref.Item = item.ID
-		key += fmt.Sprintf("/%d/%s", item.Points, gradingDigest(item.Answer))
 	}
-	digest := gradingDigest(key)
+	digest := ref.requestKey(skill, exam.ID, item)
 	t := &model.AITask{
 		Kind: agentapi.SkillRun.Kind, Version: agentapi.SkillRun.Version, CreatedBy: *exam.PublishedBy,
 		BusinessType: ExamGradingBusiness, BusinessID: exam.ID,
@@ -249,4 +243,20 @@ func (s *Service) gradeImages(q dto.ExamQuestionContent) ([]string, []uint64, er
 		files = append(files, file.ID)
 	}
 	return ids, files, nil
+}
+
+func (ref gradeRequest) requestKey(
+	skill gradeSkill,
+	examID string,
+	item *model.ExamPaperItem,
+) string {
+	// Identical submissions share a result, not a learner identity.
+	key := fmt.Sprintf("%s/%s/%d/%s", skill, examID, ref.Source, ref.Version)
+	if ref.Candidate != nil {
+		key += "/" + gradingDigest(ref.Candidate)
+	}
+	if skill == scoreSkill {
+		key += fmt.Sprintf("/%d/%s", item.Points, gradingDigest(item.Answer))
+	}
+	return gradingDigest(key)
 }

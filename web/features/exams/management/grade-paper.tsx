@@ -1,6 +1,7 @@
 import { useEffect, useState, type ReactNode } from "react"
 import { zodResolver } from "@hookform/resolvers/zod"
 import { useForm, useWatch } from "react-hook-form"
+import { PaperProgress, useGradingRefresh } from "@/components/grading-progress"
 import { z } from "zod"
 import { ApiError, errorMessage } from "@/api/client"
 import { Button } from "@/components/ui/button"
@@ -114,6 +115,14 @@ export function GradePaper({
   })
   const marks = useWatch({ control: form.control, name: "marks" })
   const { isSubmitting, isDirty, errors } = form.formState
+  useGradingRefresh(
+    detail.gradingState === "running" &&
+      !isDirty &&
+      !isSubmitting &&
+      !reloading &&
+      !conflict,
+    reload
+  )
   useUnsavedChanges(isDirty || isSubmitting)
   useEffect(() => {
     setGuard(isSubmitting ? "busy" : isDirty ? "dirty" : null)
@@ -163,7 +172,14 @@ export function GradePaper({
   return (
     <ReviewPaper
       detail={detail}
-      summary={summary}
+      summary={
+        <>
+          {summary}
+          {detail.gradingState === "running" && (
+            <PaperProgress items={detail.items} />
+          )}
+        </>
+      }
       standardAction={{ examId, onSaved, disabled: disabled || isDirty }}
       grading={{
         score: (item) =>

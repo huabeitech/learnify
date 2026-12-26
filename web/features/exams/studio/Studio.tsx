@@ -1,5 +1,11 @@
 "use client"
 
+import {
+  AgentActivity,
+  useActivity,
+  draftStep,
+  LiveDraft,
+} from "@/components/agent-activity"
 import { useEffect, useLayoutEffect, useRef, useState } from "react"
 import {
   ArrowUp,
@@ -13,7 +19,6 @@ import {
   Settings2,
   Plus,
   X,
-  LoaderCircle,
   FileText,
   Pencil,
   FilePenLine,
@@ -115,12 +120,18 @@ export function QuestionStudio({
     published = data?.status === "published",
     locked =
       busy || running || published || !!reading || (!!id && (!data || loading))
+  const feed = useActivity(
+    data && !reading ? base + "/" + id : "",
+    running,
+    refresh
+  )
+  const live = running ? draftStep(feed) : undefined
   const idx = data?.items.findIndex((q) => q.key === focus) ?? -1
   const turns = data?.turns
   const versions = turns?.filter((t) => t.revision).reverse() ?? []
   useEffect(() => {
     if (running && !loading && !loadError) {
-      const t = setTimeout(refresh, 1500)
+      const t = setTimeout(refresh, 6000)
       return () => clearTimeout(t)
     }
   }, [loading, running, refresh, loadError])
@@ -129,6 +140,9 @@ export function QuestionStudio({
     resume()
     scrollToLatest()
   }, [resume, scrollToLatest, data?.id, turns?.length, running])
+  useLayoutEffect(() => {
+    if (running) scrollToLatest()
+  }, [running, scrollToLatest, feed?.events.length])
   function dialog(name = "") {
     fail("")
     setModal(name)
@@ -305,6 +319,9 @@ export function QuestionStudio({
                 focus={data?.items.find((q) => q.key === t.focus)?.stem}
               />
             )}
+            {!running && i === turns.length - 1 && (
+              <AgentActivity feed={feed} />
+            )}
             {t.reply && <Reply text={t.reply} />}
             {t.revision && (
               <Button
@@ -342,13 +359,11 @@ export function QuestionStudio({
           </div>
         ))}
         {running && (
-          <div
-            className="flex items-center gap-2 text-muted-foreground"
-            role="status"
-          >
-            <LoaderCircle className="size-4 animate-spin" />
-            正在生成，可稍后从出题记录查看
-          </div>
+          <AgentActivity
+            active
+            feed={feed}
+            fallback="正在生成，可稍后从出题记录查看"
+          />
         )}
         {data?.status === "failed" && (
           <Button
@@ -596,21 +611,25 @@ export function QuestionStudio({
               "@min-[851px]/studio:grid-cols-1! @min-[851px]/studio:[&>div]:hidden"
           )}
         >
-          <Paper
-            actions={!paper && actions}
-            draft={data}
-            selection={selected}
-            select={select}
-            ask={ask}
-            edit={edit}
-            toggle={(q) =>
-              change("edit", { item: { ...q, excluded: !q.excluded } })
-            }
-            readonly={locked}
-            wide={wide}
-            expand={() => expand(!wide)}
-            locate={locate}
-          />
+          {live?.draft?.length ? (
+            <LiveDraft step={live} />
+          ) : (
+            <Paper
+              actions={!paper && actions}
+              draft={data}
+              selection={selected}
+              select={select}
+              ask={ask}
+              edit={edit}
+              toggle={(q) =>
+                change("edit", { item: { ...q, excluded: !q.excluded } })
+              }
+              readonly={locked}
+              wide={wide}
+              expand={() => expand(!wide)}
+              locate={locate}
+            />
+          )}
         </SplitPanel>
       </div>
       {editing &&

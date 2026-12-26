@@ -48,6 +48,9 @@ func QuestionStudio(c *gin.Context) error {
 	if e != nil || id == 0 {
 		return httpx.NewError(httpx.CodeInvalidParam, "出题记录编号无效")
 	}
+	if c.Request.Method == "GET" && c.Query("activity") != "" {
+		return streamActivity(c, id, true)
+	}
 	s := newPaperImportService(c)
 	if c.Request.Method == "GET" {
 		rev, e := strconv.Atoi(c.DefaultQuery("revision", "0"))

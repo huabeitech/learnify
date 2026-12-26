@@ -45,7 +45,7 @@ func startWorker(t *testing.T) (context.Context, *training.Service) {
 	Routes(router)
 	server := httptest.NewServer(router)
 	t.Cleanup(server.Close)
-	ctx, cancel := context.WithTimeout(t.Context(), 90*time.Second)
+	ctx, cancel := context.WithTimeout(t.Context(), 240*time.Second)
 	t.Cleanup(cancel)
 	cmd := exec.CommandContext(ctx, binary)
 	cmd.Dir = t.TempDir()
@@ -186,4 +186,66 @@ func TestPaperWorkerRoundTrip(t *testing.T) {
 		}
 	}
 	t.Fatal(ctx.Err())
+}
+
+func TestProjectActivityRoundTrip(t *testing.T) {
+	for _, questions := range []bool{true, false} {
+		t.Run(
+			map[bool]string{true: "questions", false: "courseware"}[questions],
+			func(t *testing.T) {
+				ctx, s := startWorker(t)
+				var id uint64
+				var err error
+				for ctx.Err() == nil {
+					n, e := s.Q.AIWorker.Where(s.Q.AIWorker.Status.In("ready", "degraded")).Count()
+					if e != nil {
+						t.Fatal(e)
+					}
+					if n > 0 {
+						break
+					}
+					time.Sleep(250 * time.Millisecond)
+				}
+				if questions {
+					id, err = s.GenerateQuestions(
+						training.StudioRequest{
+							Key:    uuid.NewString(),
+							Prompt: "生成三道关于办公消防安全的判断题，每题5分",
+							Total:  15,
+						},
+						nil,
+					)
+				} else {
+					id, err = s.StartCourseware(0, nil, "制作一份简短的办公室消防安全课件，两个章节，一道互动练习，无需插图", nil, uuid.NewString())
+				}
+				if err != nil {
+					t.Fatal(err)
+				}
+				var cursor, task uint64
+				seen := map[string]bool{}
+				for ctx.Err() == nil {
+					f, e := s.Activity(id, questions, task, cursor)
+					if e != nil {
+						t.Fatal(e)
+					}
+					for _, event := range f.Events {
+						seen[event.Code] = true
+						t.Log(event.Code, event.Count)
+					}
+					task, cursor = f.Task, f.Cursor
+					if f.Status == "succeeded" {
+						if !seen["model"] || !seen["checking"] || !seen["write_file"] {
+							t.Fatal(seen)
+						}
+						return
+					}
+					if f.Status != "running" && f.Status != "queued" {
+						t.Fatal(f.Status)
+					}
+					time.Sleep(250 * time.Millisecond)
+				}
+				t.Fatal(ctx.Err())
+			},
+		)
+	}
 }

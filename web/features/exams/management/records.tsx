@@ -2,6 +2,7 @@
 
 import { MessageDialog } from "@/components/dialog"
 import { useWorkbenchAction } from "@/hooks/use-workbench-action"
+import { PaperProgress, useGradingRefresh } from "@/components/grading-progress"
 import { useState } from "react"
 import { addDays, format, startOfDay } from "date-fns"
 import { zhCN } from "date-fns/locale"
@@ -473,6 +474,7 @@ function RecordDetail({
   const { data, loading, error, reload } = useResource<ExamAttemptDetail>(
     `${examPath}/${record.examId}/attempts/${record.id}`
   )
+  useGradingRefresh(!canGrade && data?.gradingState === "running", reload)
   if (error) return <ReadError error={error} retry={reload} />
   if (!data)
     return (
@@ -514,7 +516,14 @@ function RecordDetail({
   return (
     <ReviewPaper
       detail={data}
-      summary={summary}
+      summary={
+        <>
+          {summary}
+          {data.gradingState === "running" && (
+            <PaperProgress items={data.items} />
+          )}
+        </>
+      }
       standardAction={
         canGrade
           ? {

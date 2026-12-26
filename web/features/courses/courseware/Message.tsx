@@ -1,14 +1,7 @@
 import { useState } from "react"
 import Markdown from "react-markdown"
 import remarkGfm from "remark-gfm"
-import {
-  Check,
-  Copy,
-  Paperclip,
-  Quote,
-  ChevronRight,
-  LoaderCircle,
-} from "lucide-react"
+import { Check, Copy, Paperclip, Quote, ChevronRight } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { Table } from "@/components/ui/table"
 
@@ -139,35 +132,20 @@ export function CopyMessage({ text }: { text: string }) {
   )
 }
 
-export function Process({
-  activities = [],
-  stage,
-  partial,
-}: {
-  activities?: string[]
-  stage?: string
-  partial?: string
-}) {
-  if (!stage && !activities.length) return null
+export function Process({ activities = [] }: { activities?: string[] }) {
+  if (!activities.length) return null
   return (
-    <details className="group text-[13px] text-muted-foreground" open={!!stage}>
+    <details className="group text-[13px] text-muted-foreground">
       <summary className="flex w-fit cursor-pointer list-none items-center gap-1.5 hover:text-foreground [&::-webkit-details-marker]:hidden">
-        {stage ? (
-          <LoaderCircle className="size-3.5 animate-spin" />
-        ) : (
-          <Check className="size-3.5" />
-        )}
-        {stage || "制作过程"}
-        <ChevronRight className="size-3.5 transition-transform group-open:rotate-90" />
+        <Check className="size-3.5" />
+        制作过程
+        <ChevronRight className="size-3.5 group-open:rotate-90 motion-safe:transition-transform" />
       </summary>
-      {(activities.length > 0 || partial) && (
-        <div className="mt-2 ml-1.5 space-y-2 border-l pl-4 leading-relaxed wrap-anywhere">
-          {activities.map((v, i) => (
-            <p key={i}>{v}</p>
-          ))}
-          {partial && <Reply text={partial} />}
-        </div>
-      )}
+      <div className="mt-2 ml-1.5 space-y-2 border-l pl-4 leading-relaxed wrap-anywhere">
+        {activities.map((v, i) => (
+          <p key={i}>{v}</p>
+        ))}
+      </div>
     </details>
   )
 }

@@ -1,3 +1,4 @@
+import { AgentActivity, type useActivity } from "@/components/agent-activity"
 import { useRef, useEffect, useLayoutEffect, useState } from "react"
 import {
   ArrowUp,
@@ -16,6 +17,7 @@ import { Prompt, Reply, Process, CopyMessage } from "./Message"
 import type { Draft } from "./Workbench"
 
 type Props = {
+  feed: ReturnType<typeof useActivity>
   record?: RecordItem
   draft: Draft
   patch: (v: Partial<Draft>) => void
@@ -52,6 +54,7 @@ export function Conversation(props: Props) {
     record?.activity,
     record?.partial,
     record?.activities?.length,
+    props.feed?.events.length,
     record?.status,
     error,
   ])
@@ -87,9 +90,16 @@ export function Conversation(props: Props) {
                 }
               >
                 {t.prompt && <Prompt text={t.prompt} files={t.files} />}
-                <Process
-                  activities={t.activities?.filter((v) => v !== t.reply)}
-                />
+                {!pending &&
+                !failed &&
+                i === turns.length - 1 &&
+                props.feed?.events.length ? (
+                  <AgentActivity feed={props.feed} />
+                ) : (
+                  <Process
+                    activities={t.activities?.filter((v) => v !== t.reply)}
+                  />
+                )}
                 <Reply text={t.reply} />
                 <div className="-mt-1.5 flex items-center gap-1 text-xs text-muted-foreground">
                   <CopyMessage text={t.reply} />
@@ -113,11 +123,12 @@ export function Conversation(props: Props) {
             {(pending || failed) && !record.legacy && (
               <div className="space-y-4" aria-live="polite">
                 <Prompt text={record.prompt || ""} files={record.files} />
-                <Process
-                  activities={record.activities}
-                  stage={pending ? record.activity : undefined}
-                  partial={pending ? record.partial : undefined}
+                <AgentActivity
+                  feed={props.feed}
+                  active={pending}
+                  fallback={record.activity}
                 />
+                {pending && record.partial && <Reply text={record.partial} />}
                 {failed && (
                   <p className="text-muted-foreground">
                     {record.status === "cancelled"

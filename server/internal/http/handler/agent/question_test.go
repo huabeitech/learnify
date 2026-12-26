@@ -39,6 +39,37 @@ func TestQuestionProjectLifecycle(t *testing.T) {
 		t.Fatal("invalid input")
 	}
 	api.base, api.lease = "/tasks/"+strconv.FormatUint(task.ID, 10), task.LeaseToken
+	before, err := svc.Activity(id, true, 0, 0)
+	if err != nil || before.Status != "running" || before.Task != task.ID {
+		t.Fatal(before, err)
+	}
+	eventID := uuid.NewString()
+	for range 2 {
+		api.call(
+			"POST",
+			"/activity",
+			eventID,
+			agentapi.Activity{Code: "questions", Count: 1, Draft: []string{"1+1 等于几？"}},
+			200,
+			nil,
+		)
+	}
+	api.call(
+		"POST",
+		"/activity",
+		uuid.NewString(),
+		agentapi.Activity{Code: "model_reasoning"},
+		400,
+		nil,
+	)
+	feed, err := svc.Activity(id, true, task.ID, before.Cursor)
+	if err != nil || len(feed.Events) != 1 || feed.Events[0].Count != 1 ||
+		feed.Cursor <= before.Cursor {
+		t.Fatal(feed, err)
+	}
+	if _, err = training.New(svc.DB, uuid.NewString()).Activity(id, true, task.ID, 0); err == nil {
+		t.Fatal("another author accessed progress")
+	}
 	c := agentapi.ProjectCandidate{
 		Files:  in.Files,
 		Output: json.RawMessage(`{"mode":"replace","count":1,"title":"运算","reply":"完成"}`),

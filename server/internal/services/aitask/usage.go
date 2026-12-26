@@ -55,6 +55,11 @@ func (r *Runtime) reserveCall(tx *gorm.DB, c agentapi.Reserve) error {
 				return err
 			}
 		}
+		if r.Task.TaskKey().IsProjectSkill() {
+			if e = event(tx, &r.Task, "model", "started"); e != nil {
+				return e
+			}
+		}
 		_, e = run.UpdateSimple(q.Model.Value(c.Model), q.ModelCalls.Add(1))
 		return e
 	}

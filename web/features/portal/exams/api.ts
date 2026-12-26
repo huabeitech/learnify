@@ -23,6 +23,8 @@ export type ExamAttempt = {
   submitType: "manual" | "timeout" | "forced" | null
   integrityStatus?: import("@/features/exams/integrity").IntegrityStatus
   leaveCount?: number
+  graded?: number
+  gradingTotal?: number
   savedCount?: number
   score: number | null
   pendingReview: boolean

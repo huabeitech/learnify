@@ -83,7 +83,7 @@ Compose 将整个 `app.env` 注入 Server 和启用的 Agent。文件里的注�
 | `.env` | `LEARNIFY_VERSION`、`SERVER_IMAGE`、`WEB_IMAGE`、`AGENT_IMAGE`、`WEB_PORT`、`LEARNIFY_API_ORIGIN`；旧 `SERVER_PORT` 改名为 `SERVER_PUBLISHED_PORT` |
 | `app.env` 共享区 | `AGENT_TOKEN` |
 | `app.env` Server 区 | `DB_DSN`、`APP_ENV`、`SCORM_*`、`STORAGE_*`、`AUTH_*`、`AI_AGENT_*`。容器固定的 `STORAGE_LOCAL_DIR` 由 Compose 提供 |
-| `app.env` Agent 区 | `AI_ENDPOINT`、`AI_API_KEY`、`AI_MODEL`、`AI_TIMEOUT_SECONDS`、`AI_IMAGE_*`、`AGENT_NAME`、`AGENT_CONCURRENCY`、`AGENT_SKILLS_DIR`、`AGENT_SANDBOX_*`、`AGENT_DYNAMIC_PYTHON` |
+| `app.env` Agent 区 | `AI_ENDPOINT`、`AI_API_KEY`、`AI_MODEL`、`AI_TIMEOUT_SECONDS`、`AI_STREAM`、`AI_IMAGE_*`、`AGENT_NAME`、`AGENT_CONCURRENCY`、`AGENT_SKILLS_DIR`、`AGENT_SANDBOX_*`、`AGENT_DYNAMIC_PYTHON` |
 
 ### 启动服务
 
@@ -182,6 +182,7 @@ Agent 需要访问 Server 和已启用的模型服务。启用脚本时额外访
 | `AI_MODEL` | 请求使用的模型名称 |
 | `AI_API_KEY` | 服务密钥，免鉴权的接口可留空 |
 | `AI_TIMEOUT_SECONDS` | 单次请求超时秒数，默认 90 |
+| `AI_STREAM` | 默认关闭。模型服务支持 Chat Completions 流式响应时可设为 `true`，课件和出题会报告当前调用已接收的数据量。工具进度和草稿展示无需开启此选项。 |
 
 离线部署时，在与目标机器架构一致的联网机器上拉取镜像并用 `docker image save` 导出，传输到目标机器后执行 `docker image load`。在部署环境文件中将 `AGENT_IMAGE` 设为已加载的镜像名，跳过部署命令中的 pull 步骤。Server、Web、数据库镜像及模型服务也需要预先准备。
 
