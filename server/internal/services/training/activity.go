@@ -17,12 +17,13 @@ type DisplayEvent struct {
 	agentapi.Activity
 }
 type ActivityFeed struct {
-	More    bool           `json:"more"`
-	Task    uint64         `json:"task"`
-	Started time.Time      `json:"started"`
-	Status  string         `json:"status"`
-	Cursor  uint64         `json:"cursor"`
-	Events  []DisplayEvent `json:"events"`
+	Interrupted bool           `json:"interrupted,omitempty"`
+	More        bool           `json:"more"`
+	Task        uint64         `json:"task"`
+	Started     time.Time      `json:"started"`
+	Status      string         `json:"status"`
+	Cursor      uint64         `json:"cursor"`
+	Events      []DisplayEvent `json:"events"`
 }
 
 // Resolve through the business object on every read, including reconnects.
@@ -57,7 +58,9 @@ func (s *Service) Activity(id uint64, questions bool, task, after uint64) (Activ
 		f.Task = row.AITaskID
 	}
 	a := s.Q.AITask
-	row, e := a.Select(a.Status, a.CreatedAt).Where(a.ID.Eq(f.Task), a.CreatedBy.Eq(s.User)).First()
+	row, e := a.Select(a.Status, a.CreatedAt, a.NextRunAt).
+		Where(a.ID.Eq(f.Task), a.CreatedBy.Eq(s.User)).
+		First()
 	if errors.Is(e, gorm.ErrRecordNotFound) {
 		return ActivityFeed{}, nil
 	}
@@ -66,6 +69,7 @@ func (s *Service) Activity(id uint64, questions bool, task, after uint64) (Activ
 	}
 	f.Started = row.CreatedAt
 	f.Status = string(row.Status)
+	f.Interrupted = f.Status == "running" && !row.NextRunAt.After(time.Now())
 	if f.Task == task {
 		f.Cursor = after
 	}

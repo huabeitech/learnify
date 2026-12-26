@@ -18,6 +18,7 @@ type Step = {
   targets?: Partial<Record<QuestionKind, number>>
 }
 type Batch = {
+  interrupted?: boolean
   task: number
   cursor: number
   started: string
@@ -26,6 +27,7 @@ type Batch = {
   more: boolean
 }
 type Feed = {
+  interrupted?: boolean
   active: boolean
   path: string
   started: string
@@ -65,7 +67,14 @@ export function useActivity(
       }
       after = batch.cursor
       events = events.concat(batch.events ?? [])
-      set({ active, events, path, started: batch.started, offline: false })
+      set({
+        active,
+        events,
+        path,
+        started: batch.started,
+        offline: false,
+        interrupted: batch.interrupted,
+      })
     }
     async function read(stream: boolean) {
       const url =
@@ -233,9 +242,11 @@ export function AgentActivity({
   const label =
     feed?.offline && active
       ? "进度连接中断，正在重连"
-      : last
-        ? describe(last)
-        : fallback
+      : feed?.interrupted && active
+        ? "执行暂时中断，等待恢复"
+        : last
+          ? describe(last)
+          : fallback
   return (
     <details
       key={String(active)}

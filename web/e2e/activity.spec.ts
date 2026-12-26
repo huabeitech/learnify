@@ -131,6 +131,26 @@ for (const questions of [true, false]) {
         .filter({ hasText: questions ? "正在校验作品" : "正在试学" })
         .click()
       await expect(more).toBeHidden()
+      await page.keyboard.press("Enter")
+      await expect(more).toBeVisible()
+      await page.reload()
+      await page
+        .getByRole("button", { name: questions ? "出题记录" : "历史对话" })
+        .click()
+      await page.getByText(title, { exact: true }).first().click()
+      await expect(page.getByText(draft[0], { exact: true })).toHaveCount(1)
+      await page.setViewportSize({ width: 390, height: 844 })
+      await page
+        .getByRole("button", { name: questions ? "试卷" : "预览", exact: true })
+        .click()
+      await expect(page.getByText(draft[0], { exact: true })).toBeVisible()
+      await page.getByRole("button", { name: "对话", exact: true }).click()
+      await expect(
+        page.getByRole("button", {
+          name: questions ? "停止" : "停止生成",
+          exact: true,
+        })
+      ).toBeVisible()
     }
   )
 }
@@ -164,6 +184,13 @@ test("学员交卷仅展示阅卷数量", async ({ page }) => {
   await page.goto("/learn/exams/00000000-0000-4000-8000-000000000001/attempt")
   await expect(page.getByText("已阅 6 / 10 题")).toBeVisible()
   await expect(page.getByText("待阅卷")).toBeVisible()
+  await expect(page.getByText("标准答案")).toHaveCount(0)
+  await mock("exams/00000000-0000-4000-8000-000000000001", {
+    ...exam,
+    attempts: [{ ...attempt, gradingState: "", pendingReview: false }],
+  })
+  await expect(page.getByText("待公布", { exact: true })).toBeVisible()
+  await expect(page.getByRole("progressbar")).toHaveCount(0)
   await expect(page.getByText("标准答案")).toHaveCount(0)
 })
 test("整场阅卷和答卷逐题进度", async ({ page }) => {

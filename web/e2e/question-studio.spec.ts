@@ -39,6 +39,10 @@ test("题库和侧栏共用 AI 出题页面，出题记录支持 Markdown 表格
   await mock("training/questions?*", { items: [], total: 0 })
   await mock("training/question-generations?*", { items: [record], total: 1 })
   await mock("training/question-generations/1", record)
+  await mock("training/question-generations/1?activity=*", {
+    task: 0,
+    events: [],
+  })
   await page.goto("/dashboard/exams/questions")
   const studio = "/dashboard/exams/studio"
   const toolbar = page
@@ -140,6 +144,10 @@ test("AI 试卷使用题库编辑器，保存失败保留输入并可重试", as
   ])
   await mock("training/question-generations?*", { items: [record], total: 1 })
   await mock("training/question-generations/2", record)
+  await mock("training/question-generations/2?activity=*", {
+    task: 0,
+    events: [],
+  })
   let attempts = 0
   await page.route(
     "**/org/training/question-generations/2/edit",

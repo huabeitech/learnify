@@ -21,6 +21,7 @@ func streamActivity(c *gin.Context, id uint64, questions bool) error {
 		return httpx.NewError(httpx.CodeInvalidParam, "进度游标无效")
 	}
 	stream := c.Query("activity") == "stream"
+	interrupted := false
 	for i := 0; i < 20; i++ {
 		feed, err := s.Activity(id, questions, task, after)
 		if err != nil {
@@ -37,7 +38,7 @@ func streamActivity(c *gin.Context, id uint64, questions bool) error {
 			c.Header("Cache-Control", "no-cache, no-transform")
 			c.Header("X-Accel-Buffering", "no")
 		}
-		if i == 0 || feed.Cursor != after || feed.Task != task ||
+		if i == 0 || feed.Interrupted != interrupted || feed.Cursor != after || feed.Task != task ||
 			feed.Status != "running" && feed.Status != "queued" {
 			b, err := json.Marshal(feed)
 			if err != nil {
@@ -48,6 +49,7 @@ func streamActivity(c *gin.Context, id uint64, questions bool) error {
 			}
 			c.Writer.Flush()
 		}
+		interrupted = feed.Interrupted
 		task, after = feed.Task, feed.Cursor
 		if feed.More {
 			continue
