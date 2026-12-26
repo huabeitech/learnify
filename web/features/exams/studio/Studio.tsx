@@ -490,11 +490,14 @@ export function QuestionStudio({
       {data && (
         <Button
           variant="ghost"
-          className="hidden min-w-0 sm:inline-flex"
+          className="hidden min-w-0 shrink sm:inline-flex @max-[620px]/preview:size-7 @max-[620px]/preview:p-0"
+          aria-label={`修改试卷名称：${data.title}`}
           disabled={locked}
           onClick={() => dialog("试卷名称")}
         >
-          <span className="max-w-[34vw] truncate">{data.title}</span>
+          <span className="max-w-[34vw] truncate @max-[620px]/preview:hidden">
+            {data.title}
+          </span>
           <Pencil />
         </Button>
       )}
@@ -550,7 +553,7 @@ export function QuestionStudio({
           )}
         </div>
       )}
-      <div className="flex justify-center gap-2 border-b py-1 @min-[851px]/studio:hidden">
+      <div className="flex items-center justify-center gap-2 border-b px-3 py-1 @min-[851px]/studio:hidden">
         {["对话", "试卷"].map((s, i) => (
           <Button
             key={s}
@@ -560,6 +563,7 @@ export function QuestionStudio({
             {s}
           </Button>
         ))}
+        {!paper && <div className="ml-auto min-w-0">{actions}</div>}
       </div>
       <div className="min-h-0 flex-1">
         <SplitPanel
@@ -576,6 +580,7 @@ export function QuestionStudio({
           )}
         >
           <Paper
+            actions={!paper && actions}
             draft={data}
             selection={selected}
             select={select}
@@ -733,9 +738,6 @@ export function QuestionStudio({
       layout="flush"
       className="@container/studio flex flex-col text-sm"
     >
-      <div className="flex shrink-0 justify-end border-b px-3 py-2">
-        {actions}
-      </div>
       {content}
     </DashboardContent>
   )

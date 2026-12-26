@@ -1,4 +1,4 @@
-import { useState } from "react"
+import { useState, type ReactNode } from "react"
 import {
   MessageSquare,
   Pencil,
@@ -34,6 +34,7 @@ function solution(q: Item) {
 }
 
 export function Paper({
+  actions,
   draft,
   selection,
   select,
@@ -45,6 +46,7 @@ export function Paper({
   expand,
   locate,
 }: {
+  actions?: ReactNode
   draft?: Studio
   selection: string
   select: (key: string) => void
@@ -69,8 +71,8 @@ export function Paper({
     groups[groups.length - 1].rows.push(q)
   })
   return (
-    <section className="flex size-full min-h-0 min-w-0 flex-col bg-muted">
-      <div className="flex h-12 shrink-0 items-center gap-2 border-b bg-background px-3">
+    <section className="@container/preview flex size-full min-h-0 min-w-0 flex-col bg-muted">
+      <div className="flex h-12 shrink-0 items-center gap-2 border-b bg-background px-3 @max-[540px]/preview:gap-0 @max-[540px]/preview:px-1 @max-[540px]/preview:[&_button]:px-1">
         <Button
           aria-label="试题目录"
           size="icon-sm"
@@ -88,10 +90,18 @@ export function Paper({
             aria-pressed={answers === !!i}
             onClick={() => show(!!i)}
           >
-            {t}
+            <span className="@min-[851px]/studio:@max-[430px]/preview:sr-only">
+              {t}
+            </span>
+            <span
+              aria-hidden
+              className="hidden @min-[851px]/studio:@max-[430px]/preview:inline"
+            >
+              {i ? "解析" : "预览"}
+            </span>
           </Button>
         ))}
-        <div className="ml-auto hidden items-center gap-1 @min-[851px]/studio:flex">
+        <div className="ml-auto hidden items-center gap-1 @max-[540px]/preview:gap-0 @min-[851px]/studio:flex">
           <Button
             size="icon-sm"
             aria-label="缩小"
@@ -122,6 +132,11 @@ export function Paper({
             {wide ? <Minimize2 /> : <Maximize2 />}
           </Button>
         </div>
+        {actions && (
+          <div className="hidden min-w-0 @min-[851px]/studio:block">
+            {actions}
+          </div>
+        )}
       </div>
       {!!pending.length && (
         <button
