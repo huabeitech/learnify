@@ -3,3 +3,6 @@ services:
   agent:
     security_opt:
       - apparmor=learnify-agent
+  sandbox-agent:
+    security_opt:
+      - apparmor=learnify-agent

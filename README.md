@@ -21,7 +21,7 @@
 
 ## 本机体验
 
-准备好 Git、Docker Compose v2 或更高版本、OpenSSL 和 POSIX Shell。Windows 可在 WSL 中运行。首次启动从 GHCR 拉取 Server 和 Web，从 Docker Hub 拉取 PostgreSQL 和 Caddy。无需登录 GitHub 或安装编译工具。
+准备好 Git、Docker Compose 2.24.4 或更高版本、OpenSSL 和 POSIX Shell。Windows 可在 WSL 中运行。首次启动从 GHCR 拉取 Server 和 Web，从 Docker Hub 拉取 PostgreSQL 和 Caddy。无需登录 GitHub 或安装编译工具。
 
 ```sh
 git clone https://github.com/huabeitech/learnify.git
@@ -35,7 +35,7 @@ sh deploy/demo/start.sh
 2. 用组织管理员登录[组织后台](http://127.0.0.1:3100/dashboard)，管理课程、练习和题库。
 3. 用同一个组织管理员账号打开[学员端](http://127.0.0.1:3100/learn)，学习「新员工入职指南」并完成「项目会议三问」。
 
-演示仅监听本机，使用独立的 PostgreSQL 和附件卷，无需 AI 密钥。再次运行保留已有数据。[查看日志与重置方法](deploy/demo/README.md)。端口被占用时用 `DEMO_PORT=3101 sh deploy/demo/start.sh`。停止服务可运行 `docker compose -f deploy/demo/compose.yaml down`。请保管好启动时生成的 `deploy/demo/app.env`，不要把演示环境对外开放。
+默认演示仅监听本机，使用独立的 PostgreSQL 和附件卷，无需 AI 密钥。需要运行技能脚本时可启用 [OpenSandbox 演示](deploy/demo/README.md#可选的-opensandbox-演示)。再次运行保留已有数据。[查看日志与重置方法](deploy/demo/README.md)。端口被占用时用 `DEMO_PORT=3101 sh deploy/demo/start.sh`。停止服务可运行 `docker compose -f deploy/demo/compose.yaml down`。请保管好启动时生成的 `deploy/demo/app.env`，不要把演示环境对外开放。
 
 ## 能做什么
 

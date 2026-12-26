@@ -1,6 +1,6 @@
 # Learnify 开发与部署
 
-[本机演示](../README.md#本机体验) · [本地启动](#本地启动) · [独立部署与升级](#独立部署与升级) · [创建组织](#创建第一个组织) · [文件存储](#文件存储) · [Agent 配置](#agent-配置) · [SCORM 课件](#scorm-课件)
+[本机演示](../README.md#本机体验) · [本地启动](#本地启动) · [独立部署与升级](#独立部署与升级) · [创建组织](#创建第一个组织) · [文件存储](#文件存储) · [Agent 配置](#agent-配置) · [OpenSandbox](#opensandbox) · [SCORM 课件](#scorm-课件)
 
 ## 本地启动
 
@@ -50,12 +50,13 @@ go install github.com/golangci/golangci-lint/v2/cmd/golangci-lint@v2.13.2
 
 ### 部署目录
 
-将 [`deploy/docker/`](docker/) 中的部署文件放在同一个目录，例如 `/opt/learnify`。在该目录运行 Compose。数据库地址必须能从 Server 容器访问，反向代理和附件存储也需提前准备。
+将 [`deploy/docker/`](docker/) 连同子目录复制到部署目录，例如 `/opt/learnify`。在该目录运行 Compose。数据库地址必须能从 Server 容器访问，反向代理和附件存储也需提前准备。
 
 ```text
 /opt/learnify/
 ├── compose.yaml
-├── .env                       # 镜像、宿主机端口和 Web 到 Server 的地址
+├── .env                       # 镜像、宿主机端口、Web 到 Server 的地址和可选沙箱参数
+├── opensandbox/               # 可选，保留此子目录及其中的 Dockerfile 和 Python 文件
 ├── app.env                    # Server、Agent 共用的应用配置，按注释分区
 ├── compose.override.yaml      # 可选，用于挂载自定义 YAML
 ├── server.yaml                # 可选，Server 的结构化配置
@@ -204,7 +205,37 @@ AI 课件制作需要独立的 SCORM 播放域名、包含 `courseware` 技能�
 
 可选的插图服务通过 Agent 的 `AI_IMAGE_ENDPOINT`、`AI_IMAGE_MODEL` 和 `AI_IMAGE_API_KEY` 配置。仅在允许发送插图描述给该服务时启用。留空仍可使用参考图片、SVG 和页面绘图。
 
-脚本默认关闭。仅在专用 OpenSandbox 服务已配置 gVisor、拒绝出站网络并完成自检后，配置 `AGENT_SANDBOX_URL`、`AGENT_SANDBOX_KEY` 和 `AGENT_SANDBOX_IMAGE`。使用已锁定且含固定 `/opt/runner.py` 入口的隔离镜像。默认只开放获授权的预置脚本。动态 Python 还要在 Worker 单独配置 `AGENT_DYNAMIC_PYTHON=true`，并由 Server 明确指定对应任务类型。Worker 自检通过后上报脚本能力，首个合格的 JSON 文件作为任务结果。OpenSandbox 需要在独立的受控网络中部署，Agent 容器不需要 Docker 套接字。
+脚本默认关闭。需要执行技能脚本时，按下方说明选择本机 Profile 或已部署的独立服务。两种方式都默认只开放获授权的预置脚本。动态 Python 还需在 Agent 配置 `AGENT_DYNAMIC_PYTHON=true`，且由 Server 明确指定对应任务类型。
+
+### OpenSandbox
+
+| 启动方式 | 服务 |
+| --- | --- |
+| 默认 | Server、Web |
+| `--profile agent` | 增加普通 Agent，可连接外部 OpenSandbox |
+| `--profile opensandbox` | 增加 OpenSandbox 和已连接它的 `sandbox-agent`，无需再启用 `agent` |
+
+**本机 Profile 仅适用于受控的 Linux Docker 主机。** 只有 OpenSandbox 挂载 `/var/run/docker.sock`，它有权管理整台主机的容器。不要在有其他租户的主机上启用。生产环境需要独立隔离主机时，使用下方的外部服务方式。
+
+1. 在 Docker Engine 中安装并注册 gVisor 的 `runsc`，用 `docker info --format '{{json .Runtimes}}'` 确认。缺少该运行时会拒绝启动。Docker Desktop 不适用。
+2. 在 `app.env` 中配置 `AGENT_TOKEN`、`AI_ENDPOINT`、`AI_MODEL` 及模型服务需要的 `AI_API_KEY`。在 `.env` 中单独设置 `AGENT_SANDBOX_KEY`，用 `openssl rand -hex 32` 生成，不复用 Agent 令牌。两个文件均设为权限 600。本机 Profile 固定连接 `http://opensandbox:8080`。
+3. 在部署目录准备镜像并启动。已有普通 Agent 时先排空任务并执行 `docker compose stop agent`。使用 AppArmor 时沿用[启动服务](#启动服务)中的覆盖文件。
+
+```sh
+docker pull opensandbox/execd:release-1.3.0
+docker build -t learnify-sandbox-python:1 ./opensandbox
+docker compose --profile opensandbox config --quiet
+docker compose --profile opensandbox up -d --wait --wait-timeout 150
+docker compose --profile opensandbox logs --tail=80 opensandbox sandbox-agent
+```
+
+OpenSandbox 启动时检查运行时、execd 和 Python 镜像。自建镜像可在 `.env` 指定 `AGENT_SANDBOX_IMAGE`，提前拉取并锁定版本，保留 [runner.py](docker/opensandbox/runner.py) 入口。离线部署还需准备 `opensandbox/server:release-1.3.1`。Agent 启动前自动执行 `-check`，验证 Server 鉴权、文件传输、UID/GID 65534 执行、套接字禁用及 JSON 回传。检查日志中的 `agent environment checked` 和 `worker capabilities`，再核对 Worker 心跳。自检不调用模型。
+
+控制 API 只监听内部网桥。Agent 直连 execd，临时端口仅绑定 `sandbox-control` 网桥的私有 IPv4 网关。任务容器使用独立的 `sandbox-jobs` 网桥，关闭容器互通和地址伪装，执行入口通过 seccomp 拒绝创建套接字。部署时还需通过宿主机防火墙禁止任务网段主动出站，并限制对临时端口的访问。上线前验证网络策略，确认任务结束后临时容器已回收。自检失败时检查运行时、镜像、网桥地址和防火墙，不要改用公网端口。
+
+停用时先排空脚本任务，执行 `docker compose --profile opensandbox stop sandbox-agent opensandbox`。按需用 `docker compose --profile agent up -d` 恢复普通 Agent。整套停止用 `docker compose --profile opensandbox down`。
+
+**已有独立服务** 时，保留 `agent` Profile，在 `app.env` 设置 `AGENT_SANDBOX_URL`、`AGENT_SANDBOX_KEY`、`AGENT_SANDBOX_IMAGE`。服务端需配置 gVisor、拒绝出站并准备同一执行镜像，Agent 须能访问 API 和返回的 execd 地址。按[启动服务](#启动服务)执行自检。注意共享的 `app.env` 也会注入 Server。
 
 ### 并发与用量
 

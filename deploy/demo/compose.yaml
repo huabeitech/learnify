@@ -13,15 +13,17 @@ services:
       timeout: 3s
       retries: 30
   server:
-    image: ghcr.io/huabeitech/learnify-server:${LEARNIFY_VERSION:-sha-84da32314a34}
+    image: ghcr.io/huabeitech/learnify-server:${LEARNIFY_VERSION:-sha-26cc85a475cf}
     env_file: ./app.env
+    environment:
+      AGENT_TOKEN: ${AGENT_TOKEN:-}
     depends_on:
       db:
         condition: service_healthy
     volumes:
       - attachments:/app/data/attachments
   web:
-    image: ghcr.io/huabeitech/learnify-web:${LEARNIFY_VERSION:-sha-84da32314a34}
+    image: ghcr.io/huabeitech/learnify-web:${LEARNIFY_VERSION:-sha-26cc85a475cf}
     depends_on: [server]
   gateway:
     image: caddy:2.11-alpine
@@ -29,6 +31,30 @@ services:
     ports: ["127.0.0.1:${DEMO_PORT:-3100}:3000"]
     volumes:
       - ./Caddyfile:/etc/caddy/Caddyfile:ro
+  opensandbox:
+    extends:
+      file: ../docker/compose.yaml
+      service: opensandbox
+  sandbox-agent:
+    extends:
+      file: ../docker/compose.yaml
+      service: sandbox-agent
+    env_file: !override []
+    security_opt: !override
+      - no-new-privileges:true
+      - seccomp=../docker/agent-seccomp.json
+    environment:
+      AGENT_TOKEN: ${AGENT_TOKEN:-}
+      AI_ENDPOINT: ${AI_ENDPOINT:-}
+      AI_MODEL: ${AI_MODEL:-}
+      AI_API_KEY: ${AI_API_KEY:-}
+networks:
+  sandbox-control:
+    internal: true
+  sandbox-jobs:
+    driver_opts:
+      com.docker.network.bridge.enable_icc: "false"
+      com.docker.network.bridge.enable_ip_masquerade: "false"
 volumes:
   postgres:
   attachments:

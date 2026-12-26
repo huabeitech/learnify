@@ -1,11 +1,14 @@
 #!/bin/sh
 set -eu
 cd "$(dirname "$0")"
-case "$*" in
-    "") build=no ;;
-    --build) build=yes ;;
-    *) echo '用法 sh deploy/demo/start.sh [--build]' >&2; exit 2 ;;
-esac
+build=no
+for arg do
+    case "$arg" in
+        --build) build=yes ;;
+        --opensandbox) export COMPOSE_PROFILES=opensandbox ;;
+        *) echo '用法 sh deploy/demo/start.sh [--build] [--opensandbox]' >&2; exit 2 ;;
+    esac
+done
 
 compose() {
     if [ "$build" = yes ]; then
@@ -168,7 +171,7 @@ else
     printf '%s\n' '平台管理员和组织已存在，保留当前账号和数据。'
 fi
 
-compose up -d --no-build
+compose up -d --no-build --wait --wait-timeout 150
 compose exec -T web node --input-type=module - < seed.mjs
 web_address=$(compose port gateway 3000)
 printf '\n'
