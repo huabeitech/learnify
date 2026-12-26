@@ -192,7 +192,7 @@ func (s *Service) SaveCertificateRules(id uint64, in CertificateRuleInput) ([]ui
 				}
 				start = now
 			}
-			if _, err = r.Where(r.ID.Eq(id)).UpdateSimple(r.CertificateID.Value(def.ID), r.Enabled.Value(in.Enabled), r.EffectiveAt.Value(start), r.UpdatedBy.Value(tx.User), r.UpdatedAt.Value(now)); err != nil {
+			if _, err = r.Where(r.ID.Eq(id)).UpdateSimple(r.CertificateID.Value(def.ID), r.Enabled.Value(in.Enabled), r.EffectiveAt.Value(start), r.UpdatedBy.Value(tx.User)); err != nil {
 				return err
 			}
 			ids = append(ids, id)
