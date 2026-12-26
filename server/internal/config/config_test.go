@@ -58,7 +58,8 @@ func TestStorageConfig(t *testing.T) {
 	if cfg := load("{}"); cfg.Provider != "local" || cfg.Local.Dir != "data/attachments" {
 		t.Fatal("default local storage settings were not loaded")
 	}
-	if cfg := load("storageProvider: local\nattachmentDir: /legacy"); cfg.Local.Dir != "/legacy" {
+	if cfg := load("storageProvider: oss\nattachmentDir: /legacy"); cfg.Provider != "oss" ||
+		cfg.Local.Dir != "/legacy" {
 		t.Fatal("legacy storage settings were not loaded")
 	}
 
@@ -169,5 +170,171 @@ func TestScormOptions(t *testing.T) {
 		if _, err = Load(""); err == nil {
 			t.Error(v)
 		}
+	}
+}
+
+func TestConfigSources(t *testing.T) {
+	dir := t.TempDir()
+	path := filepath.Join(dir, "config.yaml")
+	t.Setenv("ENV_FILE", filepath.Join(dir, "missing.env"))
+	t.Setenv("ATTACHMENT_DIR", "")
+	key := base64.StdEncoding.EncodeToString(make([]byte, 32))
+	env := map[string]string{
+		"APP_ENV":                            "test",
+		"SERVER_HOST":                        "localhost",
+		"SERVER_PORT":                        "9090",
+		"SERVER_READ_HEADER_TIMEOUT_SECONDS": "15",
+		"DB_TYPE":                            "sqlite",
+		"DB_DSN":                             "test.db",
+		"DB_MAX_IDLE_CONNS":                  "2",
+		"DB_MAX_OPEN_CONNS":                  "8",
+		"DB_CONN_MAX_IDLE_TIME_SECONDS":      "60",
+		"DB_CONN_MAX_LIFETIME_SECONDS":       "600",
+		"LOGGER_LEVEL":                       "debug",
+		"LOGGER_FORMAT":                      "text",
+		"LOGGER_ADD_SOURCE":                  "true",
+		"AUTH_INITIAL_ADMIN_USERNAME":        "admin",
+		"AUTH_INITIAL_ADMIN_PASSWORD":        "password",
+		"AUTH_INITIAL_ADMIN_EMAIL":           "admin@example.com",
+		"AUTH_SESSION_TTL_HOURS":             "12",
+		"AUTH_EXTERNAL_LOGIN_ORIGIN":         "https://login.example",
+		"AUTH_EXTERNAL_LOGIN_KEY":            "external",
+		"AGENT_TOKEN":                        "agent",
+		"AI_AGENT_MAX_CONCURRENT":            "3",
+		"AI_AGENT_MAX_MINUTES":               "20",
+		"AI_AGENT_MAX_EXAM_CALLS":            "100",
+		"AI_AGENT_MAX_MODEL_CALLS":           "101",
+		"AI_AGENT_MAX_TOOL_CALLS":            "102",
+		"AI_AGENT_MAX_TOKENS":                "50000",
+		"AI_AGENT_MAX_PAGES":                 "10",
+		"AI_AGENT_WORKSPACE_MIB":             "64",
+		"STORAGE_PROVIDER":                   "oss",
+		"STORAGE_LOCAL_DIR":                  "/files",
+		"STORAGE_OSS_ACCESS_ID":              "id",
+		"STORAGE_OSS_ACCESS_SECRET":          "secret",
+		"STORAGE_OSS_REGION":                 "region",
+		"STORAGE_OSS_BUCKET":                 "bucket",
+		"STORAGE_OSS_ENDPOINT":               "files.example",
+		"STORAGE_OSS_CNAME":                  "true",
+		"SCORM_PLAYER_ORIGIN":                "https://player.example",
+		"SCORM_TOKEN_KEY":                    key,
+		"SCORM_MAX_UPLOAD_MB":                "20",
+		"SCORM_MAX_EXTRACT_MB":               "80",
+		"SCORM_MAX_FILES":                    "500",
+		"SCORM_WORKERS":                      "4",
+	}
+	for name := range env {
+		t.Setenv(name, "")
+	}
+	load := func(path string) Config {
+		t.Helper()
+		cfg, err := Load(path)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return cfg
+	}
+	defaults := load(path)
+	if defaults != load("../../config/config.example.yaml") {
+		t.Fatal("defaults without a config file differ from config.example.yaml")
+	}
+	const yaml = `appEnv: test
+server: {host: localhost, port: 9090, readHeaderTimeoutSeconds: 15}
+db:
+  type: sqlite
+  dsn: test.db
+  maxIdleConns: 2
+  maxOpenConns: 8
+  connMaxIdleTimeSeconds: 60
+  connMaxLifetimeSeconds: 600
+logger: {level: debug, format: text, addSource: true}
+auth:
+  initialAdmin: {username: admin, password: password, email: admin@example.com}
+  sessionTTLHours: 12
+  externalLoginOrigin: https://login.example
+  externalLoginKey: external
+agent:
+  token: agent
+  maxConcurrent: 3
+  maxMinutes: 20
+  maxExamCalls: 100
+  maxModelCalls: 101
+  maxToolCalls: 102
+  maxTokens: 50000
+  maxPages: 10
+  workspaceMiB: 64
+storage:
+  provider: oss
+  local: {dir: /files}
+  oss:
+    accessId: id
+    accessSecret: secret
+    region: region
+    bucket: bucket
+    endpoint: files.example
+    cname: true
+scorm:
+  playerOrigin: https://player.example
+  maxUploadMB: 20
+  maxExtractMB: 80
+  maxFiles: 500
+  workers: 4
+  tokenKey: `
+	if err := os.WriteFile(path, []byte(yaml+key), 0600); err != nil {
+		t.Fatal(err)
+	}
+	want := load(path)
+	for name, value := range env {
+		t.Setenv(name, value)
+	}
+	for _, source := range []string{"", "../../config/config.example.yaml"} {
+		if got := load(source); got != want {
+			t.Errorf(
+				"environment overrides for %q differ from YAML: got %+v, want %+v",
+				source,
+				got,
+				want,
+			)
+		}
+	}
+}
+
+func TestEnvFilePrecedence(t *testing.T) {
+	dir := t.TempDir()
+	path := filepath.Join(dir, "config.yaml")
+	env := filepath.Join(dir, "custom.env")
+	t.Setenv("ENV_FILE", env)
+	t.Setenv("SERVER_HOST", "process")
+	t.Setenv("SERVER_PORT", "") // 让测试结束时恢复原有环境。
+	if err := os.Unsetenv("SERVER_PORT"); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(env, []byte("SERVER_PORT=9091\nSERVER_HOST=file\n"), 0600); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(path, []byte("server: {port: 9092, host: yaml}"), 0600); err != nil {
+		t.Fatal(err)
+	}
+	cfg, err := Load(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if cfg.Server.Port != 9091 || cfg.Server.Host != "process" {
+		t.Fatalf("expected process env > ENV_FILE > YAML, got %+v", cfg.Server)
+	}
+}
+
+func TestInvalidConfig(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "config.yaml")
+	t.Setenv("ENV_FILE", os.DevNull)
+	if err := os.WriteFile(path, []byte("server: ["), 0600); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := Load(path); err == nil {
+		t.Error("accepted malformed YAML")
+	}
+	t.Setenv("SERVER_PORT", "abc")
+	if _, err := Load(""); err == nil {
+		t.Error("accepted invalid SERVER_PORT")
 	}
 }

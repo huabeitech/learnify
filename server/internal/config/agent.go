@@ -1,38 +1,15 @@
 package config
 
-import (
-	"github.com/spf13/viper"
-)
-
 type AgentConfig struct {
-	Token         string `yaml:"token"`
-	MaxConcurrent int    `yaml:"maxConcurrent"`
-	MaxMinutes    int    `yaml:"maxMinutes"`
-	MaxExamCalls  int    `yaml:"maxExamCalls"`
-	MaxModelCalls int    `yaml:"maxModelCalls"`
-	MaxToolCalls  int    `yaml:"maxToolCalls"`
-	MaxTokens     int    `yaml:"maxTokens"`
-	MaxPages      int    `yaml:"maxPages"`
-	WorkspaceMiB  int    `yaml:"workspaceMiB"`
-}
-
-func bindAgent(v *viper.Viper) {
-	v.SetDefault("agent.token", "")
-	_ = v.BindEnv("agent.token", "AGENT_TOKEN")
-	for name, env := range map[string]string{
-		"maxConcurrent": "MAX_CONCURRENT",
-		"maxMinutes":    "MAX_MINUTES",
-		"maxExamCalls":  "MAX_EXAM_CALLS",
-		"maxModelCalls": "MAX_MODEL_CALLS",
-		"maxToolCalls":  "MAX_TOOL_CALLS",
-		"maxTokens":     "MAX_TOKENS",
-		"maxPages":      "MAX_PAGES",
-		"workspaceMiB":  "WORKSPACE_MIB",
-	} {
-		key := "agent." + name
-		v.SetDefault(key, 0)
-		_ = v.BindEnv(key, "AI_AGENT_"+env)
-	}
+	Token         string `yaml:"token"         env:"AGENT_TOKEN"`
+	MaxConcurrent int    `yaml:"maxConcurrent" env:"AI_AGENT_MAX_CONCURRENT"`
+	MaxMinutes    int    `yaml:"maxMinutes"    env:"AI_AGENT_MAX_MINUTES"`
+	MaxExamCalls  int    `yaml:"maxExamCalls"  env:"AI_AGENT_MAX_EXAM_CALLS"`
+	MaxModelCalls int    `yaml:"maxModelCalls" env:"AI_AGENT_MAX_MODEL_CALLS"`
+	MaxToolCalls  int    `yaml:"maxToolCalls"  env:"AI_AGENT_MAX_TOOL_CALLS"`
+	MaxTokens     int    `yaml:"maxTokens"     env:"AI_AGENT_MAX_TOKENS"`
+	MaxPages      int    `yaml:"maxPages"      env:"AI_AGENT_MAX_PAGES"`
+	WorkspaceMiB  int    `yaml:"workspaceMiB"  env:"AI_AGENT_WORKSPACE_MIB"`
 }
 
 // Limits remain finite for missing or invalid settings, including in tests and

@@ -7,29 +7,31 @@ import (
 	"net/url"
 	"os"
 	"path/filepath"
-
+	"reflect"
 	"strings"
 	"time"
 
 	"learnify/server/internal/logging"
 
+	"github.com/go-viper/mapstructure/v2"
 	"github.com/spf13/viper"
 	"github.com/subosito/gotenv"
 )
 
 type ScormConfig struct {
-	TokenKey     string `yaml:"tokenKey"     json:"-"`
-	PlayerOrigin string `yaml:"playerOrigin"`
-	MaxUploadMB  int64  `yaml:"maxUploadMB"`
-	MaxExtractMB int64  `yaml:"maxExtractMB"`
-	MaxFiles     int    `yaml:"maxFiles"`
-	Workers      int    `yaml:"workers"`
+	TokenKey     string `yaml:"tokenKey"     env:"SCORM_TOKEN_KEY"      json:"-"`
+	PlayerOrigin string `yaml:"playerOrigin" env:"SCORM_PLAYER_ORIGIN"`
+	MaxUploadMB  int64  `yaml:"maxUploadMB"  env:"SCORM_MAX_UPLOAD_MB"           default:"500"`
+	MaxExtractMB int64  `yaml:"maxExtractMB" env:"SCORM_MAX_EXTRACT_MB"          default:"2048"`
+	MaxFiles     int    `yaml:"maxFiles"     env:"SCORM_MAX_FILES"               default:"10000"`
+	Workers      int    `yaml:"workers"      env:"SCORM_WORKERS"                 default:"2"`
 }
+
 type Config struct {
 	Scorm   ScormConfig    `yaml:"scorm"`
 	Agent   AgentConfig    `yaml:"agent"`
 	Storage StorageConfig  `yaml:"storage"`
-	AppEnv  string         `yaml:"appEnv"`
+	AppEnv  string         `yaml:"appEnv"  env:"APP_ENV" default:"development"`
 	Server  ServerConfig   `yaml:"server"`
 	DB      DBConfig       `yaml:"db"`
 	Logger  logging.Config `yaml:"logger"`
@@ -37,67 +39,61 @@ type Config struct {
 }
 
 type StorageConfig struct {
-	Provider string             `yaml:"provider"`
+	Provider string             `yaml:"provider" env:"STORAGE_PROVIDER" default:"local"`
 	OSS      OSSStorageConfig   `yaml:"oss"`
 	Local    LocalStorageConfig `yaml:"local"`
 }
 
 type OSSStorageConfig struct {
-	AccessID     string `yaml:"accessId"`
-	AccessSecret string `yaml:"accessSecret"`
-	Region       string `yaml:"region"`
-	Bucket       string `yaml:"bucket"`
-	Endpoint     string `yaml:"endpoint"`
-	CNAME        bool   `yaml:"cname"`
+	AccessID     string `yaml:"accessId"     env:"STORAGE_OSS_ACCESS_ID"`
+	AccessSecret string `yaml:"accessSecret" env:"STORAGE_OSS_ACCESS_SECRET"`
+	Region       string `yaml:"region"       env:"STORAGE_OSS_REGION"`
+	Bucket       string `yaml:"bucket"       env:"STORAGE_OSS_BUCKET"`
+	Endpoint     string `yaml:"endpoint"     env:"STORAGE_OSS_ENDPOINT"`
+	CNAME        bool   `yaml:"cname"        env:"STORAGE_OSS_CNAME"`
 }
 
 type LocalStorageConfig struct {
-	Dir string `yaml:"dir"`
+	Dir string `yaml:"dir" env:"STORAGE_LOCAL_DIR,ATTACHMENT_DIR" default:"data/attachments"`
 }
 
 type ServerConfig struct {
-	Host                     string `yaml:"host"`
-	Port                     int    `yaml:"port"`
-	ReadHeaderTimeoutSeconds int    `yaml:"readHeaderTimeoutSeconds"`
+	Host                     string `yaml:"host"                     env:"SERVER_HOST"                        default:"0.0.0.0"`
+	Port                     int    `yaml:"port"                     env:"SERVER_PORT"                        default:"8080"`
+	ReadHeaderTimeoutSeconds int    `yaml:"readHeaderTimeoutSeconds" env:"SERVER_READ_HEADER_TIMEOUT_SECONDS" default:"10"`
 }
 
 type DBConfig struct {
-	Type                   string `yaml:"type"`
-	DSN                    string `yaml:"dsn"`
-	MaxIdleConns           int    `yaml:"maxIdleConns"`
-	MaxOpenConns           int    `yaml:"maxOpenConns"`
-	ConnMaxIdleTimeSeconds int    `yaml:"connMaxIdleTimeSeconds"`
-	ConnMaxLifetimeSeconds int    `yaml:"connMaxLifetimeSeconds"`
+	Type                   string `yaml:"type"                   env:"DB_TYPE"                       default:"postgres"`
+	DSN                    string `yaml:"dsn"                    env:"DB_DSN"`
+	MaxIdleConns           int    `yaml:"maxIdleConns"           env:"DB_MAX_IDLE_CONNS"             default:"5"`
+	MaxOpenConns           int    `yaml:"maxOpenConns"           env:"DB_MAX_OPEN_CONNS"             default:"20"`
+	ConnMaxIdleTimeSeconds int    `yaml:"connMaxIdleTimeSeconds" env:"DB_CONN_MAX_IDLE_TIME_SECONDS" default:"300"`
+	ConnMaxLifetimeSeconds int    `yaml:"connMaxLifetimeSeconds" env:"DB_CONN_MAX_LIFETIME_SECONDS"  default:"1800"`
 }
 
 type AuthConfig struct {
-	ExternalLoginOrigin string             `yaml:"externalLoginOrigin"`
-	ExternalLoginKey    string             `yaml:"externalLoginKey"`
+	ExternalLoginOrigin string             `yaml:"externalLoginOrigin" env:"AUTH_EXTERNAL_LOGIN_ORIGIN"`
+	ExternalLoginKey    string             `yaml:"externalLoginKey"    env:"AUTH_EXTERNAL_LOGIN_KEY"`
 	InitialAdmin        InitialAdminConfig `yaml:"initialAdmin"`
-	SessionTTLHours     int                `yaml:"sessionTTLHours"`
+	SessionTTLHours     int                `yaml:"sessionTTLHours"     env:"AUTH_SESSION_TTL_HOURS"     default:"24"`
 }
 
 type InitialAdminConfig struct {
-	Username string `yaml:"username"`
-	Password string `yaml:"password"`
-	Email    string `yaml:"email"`
+	Username string `yaml:"username" env:"AUTH_INITIAL_ADMIN_USERNAME"`
+	Password string `yaml:"password" env:"AUTH_INITIAL_ADMIN_PASSWORD"`
+	Email    string `yaml:"email"    env:"AUTH_INITIAL_ADMIN_EMAIL"`
 }
 
 func Load(path string) (Config, error) {
 	loadDotEnv(path)
 
 	v := viper.New()
-	bindConfigDefaults(v)
+	bindConfig(v, reflect.TypeFor[Config](), "")
 
 	if strings.TrimSpace(path) != "" {
 		v.SetConfigFile(path)
 		v.SetConfigType("yaml")
-	}
-
-	bindEnvironmentVariables(v)
-	bindAgent(v)
-
-	if strings.TrimSpace(path) != "" {
 		if err := v.ReadInConfig(); err != nil {
 			var configFileNotFoundError viper.ConfigFileNotFoundError
 			if !os.IsNotExist(err) && !errors.As(err, &configFileNotFoundError) {
@@ -115,7 +111,9 @@ func Load(path string) (Config, error) {
 	}
 
 	cfg := Config{}
-	if err := v.Unmarshal(&cfg); err != nil {
+	if err := v.Unmarshal(&cfg, func(d *mapstructure.DecoderConfig) {
+		d.TagName = "yaml"
+	}); err != nil {
 		return Config{}, err
 	}
 
@@ -158,76 +156,24 @@ func loadDotEnv(configPath string) {
 	}
 }
 
-func bindConfigDefaults(v *viper.Viper) {
-	v.SetDefault("scorm.playerOrigin", "")
-	v.SetDefault("scorm.tokenKey", "")
-	v.SetDefault("scorm.maxUploadMB", 500)
-	v.SetDefault("scorm.maxExtractMB", 2048)
-	v.SetDefault("scorm.maxFiles", 10000)
-	v.SetDefault("scorm.workers", 2)
-	v.SetDefault("storage.provider", "local")
-	v.SetDefault("storage.local.dir", "data/attachments")
-	v.SetDefault("storage.oss.accessId", "")
-	v.SetDefault("storage.oss.accessSecret", "")
-	v.SetDefault("storage.oss.region", "")
-	v.SetDefault("storage.oss.bucket", "")
-	v.SetDefault("storage.oss.endpoint", "")
-	v.SetDefault("storage.oss.cname", false)
-	v.SetDefault("appEnv", "development")
-	v.SetDefault("server.host", "0.0.0.0")
-	v.SetDefault("server.port", 8080)
-	v.SetDefault("server.readHeaderTimeoutSeconds", 10)
-	v.SetDefault("db.type", "postgres")
-	v.SetDefault("db.dsn", "")
-	v.SetDefault("db.maxIdleConns", 5)
-	v.SetDefault("db.maxOpenConns", 20)
-	v.SetDefault("db.connMaxIdleTimeSeconds", 300)
-	v.SetDefault("db.connMaxLifetimeSeconds", 1800)
-	v.SetDefault("logger.level", "info")
-	v.SetDefault("logger.format", "json")
-	v.SetDefault("logger.addSource", false)
-	v.SetDefault("auth.initialAdmin.username", "")
-	v.SetDefault("auth.initialAdmin.password", "")
-	v.SetDefault("auth.initialAdmin.email", "")
-	v.SetDefault("auth.sessionTTLHours", 24)
-	v.SetDefault("auth.externalLoginOrigin", "")
-	v.SetDefault("auth.externalLoginKey", "")
-}
-
-func bindEnvironmentVariables(v *viper.Viper) {
-	_ = v.BindEnv("scorm.playerOrigin", "SCORM_PLAYER_ORIGIN")
-	_ = v.BindEnv("scorm.tokenKey", "SCORM_TOKEN_KEY")
-	_ = v.BindEnv("scorm.maxUploadMB", "SCORM_MAX_UPLOAD_MB")
-	_ = v.BindEnv("scorm.maxExtractMB", "SCORM_MAX_EXTRACT_MB")
-	_ = v.BindEnv("scorm.maxFiles", "SCORM_MAX_FILES")
-	_ = v.BindEnv("scorm.workers", "SCORM_WORKERS")
-	_ = v.BindEnv("storage.provider", "STORAGE_PROVIDER")
-	_ = v.BindEnv("storage.local.dir", "STORAGE_LOCAL_DIR", "ATTACHMENT_DIR")
-	_ = v.BindEnv("storage.oss.accessId", "STORAGE_OSS_ACCESS_ID")
-	_ = v.BindEnv("storage.oss.accessSecret", "STORAGE_OSS_ACCESS_SECRET")
-	_ = v.BindEnv("storage.oss.region", "STORAGE_OSS_REGION")
-	_ = v.BindEnv("storage.oss.bucket", "STORAGE_OSS_BUCKET")
-	_ = v.BindEnv("storage.oss.endpoint", "STORAGE_OSS_ENDPOINT")
-	_ = v.BindEnv("storage.oss.cname", "STORAGE_OSS_CNAME")
-	_ = v.BindEnv("appEnv", "APP_ENV")
-	_ = v.BindEnv("server.host", "SERVER_HOST")
-	_ = v.BindEnv("server.port", "SERVER_PORT")
-	_ = v.BindEnv("server.readHeaderTimeoutSeconds", "SERVER_READ_HEADER_TIMEOUT_SECONDS")
-	_ = v.BindEnv("db.type", "DB_TYPE")
-	_ = v.BindEnv("db.dsn", "DB_DSN")
-	_ = v.BindEnv("db.maxIdleConns", "DB_MAX_IDLE_CONNS")
-	_ = v.BindEnv("db.maxOpenConns", "DB_MAX_OPEN_CONNS")
-	_ = v.BindEnv("db.connMaxIdleTimeSeconds", "DB_CONN_MAX_IDLE_TIME_SECONDS")
-	_ = v.BindEnv("db.connMaxLifetimeSeconds", "DB_CONN_MAX_LIFETIME_SECONDS")
-	_ = v.BindEnv("logger.level", "LOGGER_LEVEL")
-	_ = v.BindEnv("logger.format", "LOGGER_FORMAT")
-	_ = v.BindEnv("logger.addSource", "LOGGER_ADD_SOURCE")
-	_ = v.BindEnv("auth.initialAdmin.username", "AUTH_INITIAL_ADMIN_USERNAME")
-	_ = v.BindEnv("auth.initialAdmin.password", "AUTH_INITIAL_ADMIN_PASSWORD")
-	_ = v.BindEnv("auth.initialAdmin.email", "AUTH_INITIAL_ADMIN_EMAIL")
-	_ = v.BindEnv("auth.sessionTTLHours", "AUTH_SESSION_TTL_HOURS")
-	_ = v.BindEnv("auth.externalLoginOrigin", "AUTH_EXTERNAL_LOGIN_ORIGIN")
-	_ = v.BindEnv("auth.externalLoginKey", "AUTH_EXTERNAL_LOGIN_KEY")
+func bindConfig(v *viper.Viper, typ reflect.Type, prefix string) {
+	for i := range typ.NumField() {
+		field := typ.Field(i)
+		key := prefix + field.Tag.Get("yaml")
+		if field.Type.Kind() == reflect.Struct {
+			bindConfig(v, field.Type, key+".")
+			continue
+		}
+		if value, ok := field.Tag.Lookup("default"); ok {
+			v.SetDefault(key, value)
+		}
+		if env := field.Tag.Get("env"); env != "" {
+			// 多个环境变量按声明顺序匹配，旧名称放在最后。
+			for name := range strings.SplitSeq(env, ",") {
+				v.MustBindEnv(key, name)
+			}
+		}
+	}
 }
 
 func (s *ScormConfig) validate() error {

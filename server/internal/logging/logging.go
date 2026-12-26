@@ -28,9 +28,9 @@ var (
 
 // Config controls the process-wide structured logger.
 type Config struct {
-	Level     string `yaml:"level"`
-	Format    string `yaml:"format"`
-	AddSource bool   `yaml:"addSource"`
+	Level     string `yaml:"level"     env:"LOGGER_LEVEL"      default:"info"`
+	Format    string `yaml:"format"    env:"LOGGER_FORMAT"     default:"json"`
+	AddSource bool   `yaml:"addSource" env:"LOGGER_ADD_SOURCE"`
 }
 
 // Init installs the process-wide logger. Application logs intentionally go to
