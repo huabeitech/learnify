@@ -30,6 +30,7 @@ import {
   points,
   Studio,
   RecordSummary,
+  Targets,
 } from "./types"
 
 const required = z.string().trim().min(1, "请填写内容")
@@ -169,15 +170,16 @@ export function Edit({
   )
 }
 
-export function Settings({ apply }: { apply: (s: string) => void }) {
+export function Settings({ apply }: { apply: (s: Targets) => void }) {
   const { register, handleSubmit } = useForm({
     resolver: zodResolver(
       z.object({
         counts: z.array(z.number().min(0).max(100).int()),
         level: z.string(),
+        total: z.string(),
       })
     ),
-    defaultValues: { counts: [3, 2, 2, 2, 1], level: "适中" },
+    defaultValues: { counts: [3, 2, 2, 2, 1], level: "适中", total: "" },
   })
   const [error, set] = useState("")
   return (
@@ -187,12 +189,23 @@ export function Settings({ apply }: { apply: (s: string) => void }) {
         (v) => {
           const n = v.counts.reduce((a, b) => a + b, 0)
           if (!n || n > 100) return set("合计应为 1 至 100 道题")
-          apply(
-            kinds.map((k, i) => labels[k] + v.counts[i] + "道").join("，") +
-              "，难度" +
-              v.level +
-              "。"
+          const total = v.total ? Number(v.total) : undefined
+          if (
+            total !== undefined &&
+            (!Number.isInteger(total) || total < n || total > 100000)
           )
+            return set("总分应为不低于题量且不超过 100000 的整数")
+          const description =
+            kinds.map((k, i) => labels[k] + v.counts[i] + "道").join("，") +
+            "，难度" +
+            v.level +
+            (total ? "，总分" + total + "分" : "") +
+            "。"
+          apply({
+            description,
+            counts: Object.fromEntries(kinds.map((k, i) => [k, v.counts[i]])),
+            total,
+          })
         },
         () => set("请输入 0 至 100 的整数")
       )}
@@ -207,6 +220,15 @@ export function Settings({ apply }: { apply: (s: string) => void }) {
           />
         </label>
       ))}
+      <label className="flex items-center justify-between">
+        总分
+        <Input
+          className="w-28"
+          type="number"
+          placeholder="可选"
+          {...register("total")}
+        />
+      </label>
       <div className="flex gap-3">
         {["简单", "适中", "困难"].map((l) => (
           <label key={l}>

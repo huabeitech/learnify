@@ -1,7 +1,6 @@
 package training
 
 import (
-	"fmt"
 	"slices"
 
 	"learnify/server/internal/model"
@@ -46,12 +45,7 @@ func (s *Service) discardCoursewareSources(id uint64, keep []uint64) error {
 		return e
 	}
 	for _, asset := range assets {
-		f := s.Q.Attachment
-		file, e := f.Where(f.ID.Eq(asset.AttachmentID)).First()
-		if e != nil {
-			return e
-		}
-		if e = s.Q.AIWorkspaceFile.Create(&model.AIWorkspaceFile{Path: fmt.Sprintf("discard/courseware/%d", asset.ID), Ownership: model.FileOwned, Status: model.FileDeleting, Purpose: model.FileInput, Origin: "{}", AttachmentID: file.ID, Provider: file.StorageType, ObjectKey: file.ObjectKey}); e != nil {
+		if e := s.discardMaterial(asset.AttachmentID); e != nil {
 			return e
 		}
 	}

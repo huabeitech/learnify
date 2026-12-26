@@ -19,16 +19,21 @@ func (k Key) IsProjectSkill() bool {
 }
 
 type ProjectInput struct {
-	Context   json.RawMessage   `json:"context"`
-	Materials []Material        `json:"materials,omitempty"`
-	Files     map[string]string `json:"files"`
-	Images    map[string][]byte `json:"images,omitempty"`
+	// ReadOnly files never enter the editable checkpoint or candidate.
+	ReadOnly map[string]string `json:"readOnly,omitempty"`
+	// A positive character budget requests tool-extracted material snapshots.
+	SourceLimit int               `json:"sourceLimit,omitempty"`
+	Context     json.RawMessage   `json:"context"`
+	Materials   []Material        `json:"materials,omitempty"`
+	Files       map[string]string `json:"files"`
+	Images      map[string][]byte `json:"images,omitempty"`
 }
 
 type ProjectCandidate struct {
-	Files  map[string]string `json:"files"`
-	Images map[string][]byte `json:"images,omitempty"`
-	Output json.RawMessage   `json:"output"`
+	Sources []SourceBlock     `json:"sources,omitempty"`
+	Files   map[string]string `json:"files"`
+	Images  map[string][]byte `json:"images,omitempty"`
+	Output  json.RawMessage   `json:"output"`
 }
 
 type ProjectPreview struct {

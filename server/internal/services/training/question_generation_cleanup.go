@@ -2,6 +2,7 @@ package training
 
 import (
 	"context"
+	"encoding/json"
 	"time"
 
 	"learnify/server/internal/logging"
@@ -36,6 +37,13 @@ func CleanupQuestionStudios(ctx context.Context, db *gorm.DB) error {
 				return nil
 			}
 			if err != nil {
+				return err
+			}
+			var sources []studioSource
+			if err = json.Unmarshal([]byte(row.Sources), &sources); err != nil {
+				return err
+			}
+			if err = tx.discardSources(sources); err != nil {
 				return err
 			}
 			if _, err = b.Where(b.GenerationID.Eq(row.ID)).Delete(); err != nil {

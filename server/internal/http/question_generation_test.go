@@ -36,7 +36,7 @@ func TestQuestionGenerationReviewAndPublish(t *testing.T) {
 		"/api/v1/org/training/question-generations",
 		f.token,
 		"{}",
-		httpx.CodeConflict,
+		httpx.CodeInvalidParam,
 		nil,
 	)
 	if count, err := f.svc.Q.AITask.Count(); err != nil || count != 0 {
