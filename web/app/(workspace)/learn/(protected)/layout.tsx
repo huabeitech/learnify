@@ -24,7 +24,7 @@ export default function LearnerLayout({ children }: { children: ReactNode }) {
 
   if (error) {
     return (
-      <div className="container mx-auto p-4">
+      <div className="portal-container py-4">
         <PortalTaskError error={error} retry={retry} />
       </div>
     )

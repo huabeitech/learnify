@@ -219,7 +219,7 @@ export function ActiveExam({
     <WatermarkContext value={paper.watermark}>
       <div className="flex flex-col gap-3">
         {guard.notice && !guard.blocked && !atLimit && (
-          <div className="container mx-auto px-3 pt-3 md:px-4">
+          <div className="portal-container pt-3">
             <Alert className="border-transparent bg-(--warning-background) text-(--warning-foreground)">
               <AlertDescription className="flex flex-wrap items-center justify-between gap-2 text-inherit">
                 <span>{guard.notice}</span>
@@ -231,7 +231,7 @@ export function ActiveExam({
           </div>
         )}
         {guard.failed && !guard.blocked && (
-          <div className="container mx-auto px-3 pt-3 md:px-4">
+          <div className="portal-container pt-3">
             <Alert>
               <AlertDescription className="flex flex-wrap items-center justify-between gap-2">
                 暂时无法核对考试状态，计时仍在继续。
@@ -243,7 +243,7 @@ export function ActiveExam({
           </div>
         )}
         {stale && (
-          <div className="container mx-auto px-3 md:px-4">
+          <div className="portal-container">
             <Alert variant="destructive">
               <AlertDescription className="flex flex-wrap items-center justify-between gap-2">
                 答案已在其他页面更新，请重新加载已保存的答卷。
@@ -258,7 +258,7 @@ export function ActiveExam({
           !stale &&
           remaining > 0 &&
           activeId !== undefined && (
-            <div className="container mx-auto px-3 md:px-4">
+            <div className="portal-container">
               <Alert>
                 <AlertDescription className="flex flex-wrap items-center justify-between gap-2">
                   当前题目位置未保存，刷新后可能返回上次保存的位置。
@@ -288,10 +288,10 @@ export function ActiveExam({
             onAnswer={save}
             title={
               <div className="flex min-w-0 flex-col gap-1">
-                <h1 className="text-[19px] leading-snug font-semibold wrap-anywhere lg:text-[22px]">
+                <h1 className="text-[19px] leading-snug font-semibold wrap-anywhere min-[68rem]:text-[22px]">
                   {exam.title}
                 </h1>
-                <p className="flex flex-wrap gap-x-3 text-[13px] text-(--learner-muted) max-lg:mr-[175px]">
+                <p className="flex flex-wrap gap-x-3 text-[13px] text-(--learner-muted) max-[68rem]:mr-[175px]">
                   <span>第 {paper.attemptNo} 次考试</span>
                   {switching && <span>已计切屏 {guard.count} 次</span>}
                 </p>
@@ -300,7 +300,7 @@ export function ActiveExam({
             timer={<ExamTimer seconds={remaining} />}
             submit={(hasDrafts) => (
               <Button
-                className="learner-submit min-w-[115px] max-[360px]:min-w-20 md:h-11 lg:w-30"
+                className="learner-submit min-w-[115px] max-[360px]:min-w-20 md:h-11 min-[68rem]:w-30"
                 disabled={hasDrafts || busy}
                 onClick={(event) => {
                   submitTrigger.current = event.currentTarget
@@ -363,7 +363,7 @@ function ExamTimer({ seconds }: { seconds: number }) {
     <div
       role="timer"
       className={cn(
-        "ml-auto flex min-h-9 w-[163px] shrink-0 items-center justify-between gap-3 rounded-md bg-(--learner-tint) px-3 text-(--learner-accent) md:min-h-11 lg:w-[175px]",
+        "ml-auto flex min-h-9 w-[163px] shrink-0 items-center justify-between gap-3 rounded-md bg-(--learner-tint) px-3 text-(--learner-accent) md:min-h-11 min-[68rem]:w-[175px]",
         seconds <= 60 && "bg-destructive/10 text-destructive"
       )}
     >

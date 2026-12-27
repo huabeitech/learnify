@@ -131,31 +131,31 @@ export function PortalUserCenterPage({
   const name = profile?.displayName.trim() || profile?.username || "用户"
 
   return (
-    <div className="grid items-start gap-3 md:gap-4 xl:grid-cols-[232px_minmax(0,1fr)]">
+    <div className="grid items-start gap-3 md:gap-4 @min-[78rem]/portal:grid-cols-[232px_minmax(0,1fr)]">
       <aside
         className="learner-panel flex min-w-0 flex-col overflow-hidden"
         aria-label="个人中心侧边栏"
       >
-        <Card className="hidden rounded-none border-b shadow-none ring-0 md:flex md:max-xl:py-2">
-          <CardHeader className="items-center justify-items-center gap-3 text-center md:max-xl:grid-cols-[40px_minmax(0,1fr)] md:max-xl:justify-items-start md:max-xl:gap-x-3 md:max-xl:gap-y-0 md:max-xl:text-left">
+        <Card className="hidden rounded-none border-b shadow-none ring-0 md:flex md:@max-[78rem]/portal:py-2">
+          <CardHeader className="items-center justify-items-center gap-3 text-center md:@max-[78rem]/portal:grid-cols-[40px_minmax(0,1fr)] md:@max-[78rem]/portal:justify-items-start md:@max-[78rem]/portal:gap-x-3 md:@max-[78rem]/portal:gap-y-0 md:@max-[78rem]/portal:text-left">
             {loading ? (
               <Skeleton
-                className="size-16 md:max-xl:col-span-2 md:max-xl:size-10"
+                className="size-16 md:@max-[78rem]/portal:col-span-2 md:@max-[78rem]/portal:size-10"
                 aria-label="正在加载用户信息"
               />
             ) : profile ? (
               <>
-                <Avatar className="size-16 md:max-xl:col-start-1 md:max-xl:row-span-2 md:max-xl:row-start-1 md:max-xl:size-10">
+                <Avatar className="size-16 md:@max-[78rem]/portal:col-start-1 md:@max-[78rem]/portal:row-span-2 md:@max-[78rem]/portal:row-start-1 md:@max-[78rem]/portal:size-10">
                   <AvatarImage src={avatar} alt="" />
                   <AvatarFallback>
                     {Array.from(name).slice(0, 2).join("")}
                   </AvatarFallback>
                 </Avatar>
-                <CardTitle className="w-full break-all md:max-xl:col-start-2 md:max-xl:row-start-1 md:max-xl:self-end">
+                <CardTitle className="w-full break-all md:@max-[78rem]/portal:col-start-2 md:@max-[78rem]/portal:row-start-1 md:@max-[78rem]/portal:self-end">
                   {name}
                 </CardTitle>
                 {profile.organizationName && (
-                  <CardDescription className="flex max-w-full items-start justify-center gap-1.5 md:max-xl:col-start-2 md:max-xl:row-start-2 md:max-xl:self-start">
+                  <CardDescription className="flex max-w-full items-start justify-center gap-1.5 md:@max-[78rem]/portal:col-start-2 md:@max-[78rem]/portal:row-start-2 md:@max-[78rem]/portal:self-start">
                     <Building2
                       className="mt-0.5 size-4 shrink-0"
                       aria-hidden="true"
@@ -173,14 +173,14 @@ export function PortalUserCenterPage({
         </Card>
         <nav
           aria-label="个人中心"
-          className="portal-user-nav grid grid-cols-4 gap-x-1 gap-y-2.5 px-1.5 py-[5px] min-[560px]:grid-cols-7 md:gap-y-1 md:p-2 xl:grid-cols-1 xl:p-2.5"
+          className="portal-user-nav grid grid-cols-4 gap-x-1 gap-y-2.5 px-1.5 py-[5px] min-[560px]:grid-cols-7 md:gap-y-1 md:p-2 @min-[78rem]/portal:grid-cols-1 @min-[78rem]/portal:p-2.5"
         >
           {pages.map(({ href, label, icon: Icon }) => (
             <Link
               key={href}
               href={href}
               aria-current={activeHref === href ? "page" : undefined}
-              className="flex min-h-11 min-w-11 items-center justify-center rounded-md px-0.5 text-center text-[13px] whitespace-nowrap max-md:relative max-md:min-h-[34px] max-md:before:absolute max-md:before:inset-x-0 max-md:before:-inset-y-[5px] md:min-h-9 md:min-w-0 md:gap-2 md:px-1 md:text-sm lg:px-2 xl:justify-start xl:text-left"
+              className="flex min-h-11 min-w-11 items-center justify-center rounded-md px-0.5 text-center text-[13px] whitespace-nowrap max-md:relative max-md:min-h-[34px] max-md:before:absolute max-md:before:inset-x-0 max-md:before:-inset-y-[5px] md:min-h-9 md:min-w-0 md:gap-2 md:px-1 md:text-sm lg:px-2 @min-[78rem]/portal:justify-start @min-[78rem]/portal:text-left"
             >
               <Icon
                 className="hidden size-4 shrink-0 lg:block"

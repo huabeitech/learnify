@@ -28,7 +28,7 @@ export function ReviewSession() {
   return (
     <main className="learner-ui min-h-dvh [background:var(--page-background)]">
       <header className="border-b bg-card">
-        <div className="container mx-auto flex min-h-14 flex-wrap items-center gap-3 px-3 md:px-4">
+        <div className="portal-container flex min-h-14 flex-wrap items-center gap-3">
           <Button
             variant="ghost"
             className="learner-submit md:h-11"

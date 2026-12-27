@@ -30,7 +30,7 @@ function PortalNavigation() {
 export function PortalHeader() {
   return (
     <header className="portal-header sticky top-0 z-50 w-full border-b">
-      <div className="portal-header-inner container mx-auto flex h-12 items-center px-3 md:h-14 md:px-4">
+      <div className="portal-header-inner portal-container flex h-12 items-center md:h-14">
         <Link
           href="/learn"
           className="portal-brand flex h-full items-center"

@@ -17,7 +17,7 @@ export function PortalLayout({
       <PortalHeader />
       <div
         className={cn(
-          "container mx-auto flex w-full flex-1 px-3 md:px-4",
+          "portal-container flex flex-1",
           variant === "tasks" ? "pt-3 pb-12 md:pt-5" : "py-3 md:py-5"
         )}
       >
@@ -25,7 +25,7 @@ export function PortalLayout({
           id="portal-content"
           tabIndex={-1}
           className={cn(
-            "flex min-w-0 flex-1 flex-col",
+            "@container/portal flex min-w-0 flex-1 flex-col",
             variant && "learner-ui text-foreground"
           )}
         >
@@ -34,7 +34,7 @@ export function PortalLayout({
       </div>
       <footer
         className={cn(
-          "container mx-auto w-full px-3 text-xs text-muted-foreground md:px-4",
+          "portal-container text-xs text-muted-foreground",
           variant ? "learner-ui hidden md:block" : "py-6"
         )}
       >

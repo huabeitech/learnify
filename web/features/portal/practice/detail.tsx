@@ -345,12 +345,12 @@ function PracticeSession({
           <header className="border-b border-(--learner-border) bg-card">
             <Link
               href="/learn"
-              className="container mx-auto flex h-14 items-center gap-2 px-3 font-semibold md:h-[71px] md:px-4"
+              className="portal-container flex h-14 items-center gap-2 font-semibold md:h-[71px]"
             >
               <BrandLogo />
             </Link>
           </header>
-          <div className="container mx-auto flex flex-col items-start gap-3 px-3 pt-3 md:gap-4 md:px-4 md:pt-7">
+          <div className="portal-container flex flex-col items-start gap-3 pt-3 md:gap-4 md:pt-7">
             <Button
               variant="ghost"
               nativeButton={false}
@@ -432,7 +432,7 @@ function PracticeSession({
             tool={menu}
           />
           {readOnly && (
-            <div className="container mx-auto mt-4 px-3 md:px-4">
+            <div className="portal-container mt-4">
               <Alert>
                 <AlertDescription>
                   练习已截止或你已不在参与范围内，仅可回看已提交的题目。

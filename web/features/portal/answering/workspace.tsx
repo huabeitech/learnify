@@ -177,12 +177,12 @@ export function AnsweringWorkspace(props: AnsweringWorkspaceProps) {
       {firstFailedIndex >= 0 && firstFailedIndex !== index && (
         <Button
           variant="link"
-          className="h-11 gap-0 px-0 text-xs text-(--learner-accent) lg:text-sm"
+          className="h-11 gap-0 px-0 text-xs text-(--learner-accent) min-[68rem]:text-sm"
           disabled={navigationDisabled}
           onClick={() => select(items[firstFailedIndex].id)}
         >
           第 {firstFailedIndex + 1} 题未保存
-          <span className="hidden lg:inline">，返回重试</span>
+          <span className="hidden min-[68rem]:inline">，返回重试</span>
         </Button>
       )}
       {exam.submit(Object.keys(drafts).length > 0)}
@@ -200,7 +200,7 @@ export function AnsweringWorkspace(props: AnsweringWorkspaceProps) {
   }
 
   return (
-    <div className="pb-[calc(5.5rem+env(safe-area-inset-bottom))] lg:pb-0">
+    <div className="pb-[calc(5.5rem+env(safe-area-inset-bottom))] min-[68rem]:pb-0">
       {exam && (
         <AnsweringHeader
           detail={exam.title}
@@ -208,9 +208,9 @@ export function AnsweringWorkspace(props: AnsweringWorkspaceProps) {
           action={submit}
         />
       )}
-      <div className="container mx-auto grid items-start gap-6 px-3 pt-3 md:px-4 md:pt-4 lg:grid-cols-[minmax(0,1fr)_312px] lg:pt-[35px]">
+      <div className="portal-container grid items-start gap-6 pt-3 md:pt-4 min-[68rem]:grid-cols-[minmax(0,1fr)_312px] min-[68rem]:pt-[35px]">
         <section
-          className="learner-panel relative flex min-w-0 flex-col gap-3 px-3 py-3 md:gap-5 md:px-[15px] md:pt-4 md:pb-5 lg:px-[29px] lg:pt-3.5 lg:pb-8"
+          className="learner-panel relative flex min-w-0 flex-col gap-3 px-3 py-3 md:gap-5 md:px-[15px] md:pt-4 md:pb-5 min-[68rem]:px-[29px] min-[68rem]:pt-3.5 min-[68rem]:pb-8"
           aria-label={studying ? "背题区域" : "答题区域"}
         >
           {exam && <Watermark />}
@@ -446,7 +446,7 @@ export function AnsweringWorkspace(props: AnsweringWorkspaceProps) {
         {items.length > 0 && (
           <aside
             aria-label={cardTitle}
-            className="learner-panel hidden min-w-0 px-[23px] py-[17px] lg:sticky lg:top-6 lg:block lg:min-h-[315px]"
+            className="learner-panel hidden min-w-0 px-[23px] py-[17px] min-[68rem]:sticky min-[68rem]:top-6 min-[68rem]:block min-[68rem]:min-h-[315px]"
           >
             <AnswerCard {...cardProps} />
           </aside>
@@ -454,8 +454,8 @@ export function AnsweringWorkspace(props: AnsweringWorkspaceProps) {
       </div>
       {items.length > 0 && (
         <Sheet open={cardOpen} onOpenChange={setCardOpen}>
-          <div className="fixed inset-x-0 bottom-0 z-20 border-t border-(--learner-border) bg-card pt-2 pb-[calc(0.5rem+env(safe-area-inset-bottom))] md:pt-3.5 md:pb-[calc(1rem+env(safe-area-inset-bottom))] lg:hidden">
-            <div className="container mx-auto flex min-h-12 items-center justify-between gap-3 px-3 md:px-4">
+          <div className="fixed inset-x-0 bottom-0 z-20 border-t border-(--learner-border) bg-card pt-2 pb-[calc(0.5rem+env(safe-area-inset-bottom))] md:pt-3.5 md:pb-[calc(1rem+env(safe-area-inset-bottom))] min-[68rem]:hidden">
+            <div className="portal-container flex min-h-12 items-center justify-between gap-3">
               <SheetTrigger
                 render={
                   <Button
@@ -527,16 +527,16 @@ export function AnsweringHeader({
 }) {
   return (
     <header className="border-b border-(--learner-border) bg-card">
-      <div className="relative container mx-auto flex min-h-[87px] flex-wrap items-center justify-between gap-x-6 gap-y-2 px-3 py-3.5 max-lg:items-start max-md:min-h-[108px] md:px-4 md:max-lg:min-h-[124px]">
-        <div className="min-w-0 flex-1 max-lg:basis-full max-lg:[&_p]:mt-6">
+      <div className="portal-container relative flex min-h-[87px] flex-wrap items-center justify-between gap-x-6 gap-y-2 py-3.5 max-[68rem]:items-start max-md:min-h-[108px] md:max-[68rem]:min-h-[124px]">
+        <div className="min-w-0 flex-1 max-[68rem]:basis-full max-[68rem]:[&_p]:mt-6">
           {detail}
         </div>
         {tool && (
-          <div className="max-lg:absolute max-lg:right-3 max-md:bottom-3 md:max-lg:right-4 md:max-lg:bottom-5">
+          <div className="max-[68rem]:absolute max-[68rem]:right-(--portal-gutter) max-md:bottom-3 md:max-[68rem]:bottom-5">
             {tool}
           </div>
         )}
-        {action && <div className="hidden lg:block">{action}</div>}
+        {action && <div className="hidden min-[68rem]:block">{action}</div>}
       </div>
     </header>
   )

@@ -60,6 +60,13 @@ html:not(.dark) .learner-portal {
   background: var(--page-background);
   color: var(--foreground);
 }
+.portal-container {
+  --portal-gutter: clamp(12px, 2vw, 20px);
+  width: 100%;
+  max-width: 1440px;
+  margin-inline: auto;
+  padding-inline: var(--portal-gutter);
+}
 html:has(.portal-header) {
   scrollbar-gutter: stable;
 }
@@ -242,12 +249,10 @@ html:has(.portal-header) {
 }
 
 @media (width < 48rem) {
-  .portal-layout > .container:has(.course-toolbar) {
-    max-width: none;
-  }
   .course-toolbar {
-    margin: -12px -12px 12px;
-    padding-inline: 16px;
+    margin-block: -12px 12px;
+    margin-inline: calc(-1 * var(--portal-gutter));
+    padding-inline: var(--portal-gutter);
     border-radius: 0;
   }
   .course-toolbar nav a {
