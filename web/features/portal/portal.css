@@ -249,12 +249,6 @@ html:has(.portal-header) {
 }
 
 @media (width < 48rem) {
-  .course-toolbar {
-    margin-block: -12px 12px;
-    margin-inline: calc(-1 * var(--portal-gutter));
-    padding-inline: var(--portal-gutter);
-    border-radius: 0;
-  }
   .course-toolbar nav a {
     position: relative;
     border: 0;

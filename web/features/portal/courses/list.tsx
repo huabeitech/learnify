@@ -58,7 +58,7 @@ type Item = Progress &
 
 const defaultPageSize = 12
 const gridClass =
-  "grid gap-3 md:gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4"
+  "grid gap-3 md:gap-4 @min-[30rem]/list:grid-cols-2 @min-[50rem]/list:grid-cols-3"
 const mobileCoverHeight = "max-sm:h-[clamp(110px,calc(20vw+44px),135px)]"
 const cardClass = "min-w-0 overflow-hidden rounded-[10px] bg-card"
 const compactNumber = new Intl.NumberFormat("zh-CN", {
@@ -426,7 +426,7 @@ function CourseNavigation({
   return (
     <LearnerSection
       unboxed
-      headerClassName="course-toolbar"
+      headerClassName="course-toolbar md:@max-[40rem]/list:flex-col md:@max-[40rem]/list:items-start md:@max-[40rem]/list:pb-3"
       heading="h1"
       title="课程"
       tabs={

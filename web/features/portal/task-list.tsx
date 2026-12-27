@@ -278,9 +278,9 @@ export function LearnerTaskRow({
           </span>
         )}
       </div>
-      <div className="col-start-1 row-span-2 row-start-1 flex min-w-0 flex-col gap-1.5 md:col-start-2 md:gap-2 lg:grid lg:grid-cols-[minmax(0,1fr)_minmax(13rem,42%)] lg:items-center">
+      <div className="col-start-1 row-span-2 row-start-1 flex min-w-0 flex-col gap-1.5 md:col-start-2 md:gap-2 @min-[54rem]/list:grid @min-[54rem]/list:grid-cols-[minmax(0,1fr)_minmax(13rem,42%)] @min-[54rem]/list:items-center">
         <h3 className="text-[15px] font-medium wrap-anywhere">{title}</h3>
-        <div className="flex min-w-0 flex-wrap items-center gap-x-5 gap-y-1.5 text-[13px] text-(--learner-muted) max-md:flex-col max-md:items-start lg:flex-col lg:items-start">
+        <div className="flex min-w-0 flex-wrap items-center gap-x-5 gap-y-1.5 text-[13px] text-(--learner-muted) max-md:flex-col max-md:items-start @min-[54rem]/list:flex-col @min-[54rem]/list:items-start">
           {meta}
           {progress && (
             <progress
