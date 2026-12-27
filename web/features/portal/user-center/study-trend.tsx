@@ -140,10 +140,10 @@ export function StudyTrend({
             </div>
           </div>
         ) : (
-          <p className="px-3 py-4 text-center text-[13px] text-muted-foreground md:py-5 md:text-sm">
+          <p className="px-3 py-3 text-center text-[13px] text-muted-foreground">
             近 {range} 天暂无每日学习记录
             {studySeconds > 0 && !days.some((day) => day.seconds > 0) && (
-              <span className="mt-2 block px-4 text-xs">
+              <span className="mt-1 block px-4 text-xs">
                 历史时长已计入总时长，后续学习将按天展示。
               </span>
             )}

@@ -221,7 +221,7 @@ function Collection({ favorites }: { favorites: boolean }) {
               ) : (
                 <li className="min-w-0 py-3.5 md:py-4" key={item.id}>
                   <div className="flex items-start gap-2 text-[15px] leading-6 wrap-anywhere">
-                    <span className="shrink-0 rounded-sm bg-(--learner-tint) px-2 text-xs leading-6 text-(--learner-accent)">
+                    <span className="shrink-0 rounded-[4px] bg-muted px-2 text-xs leading-6 text-muted-foreground">
                       {QuestionKindLabels[item.kind]}题
                     </span>
                     <div
@@ -231,20 +231,14 @@ function Collection({ favorites }: { favorites: boolean }) {
                       <QuestionHTML html={item.stem} />
                     </div>
                   </div>
-                  <div className="mt-2 flex flex-wrap items-center gap-x-4 text-xs leading-5">
+                  <div className="mt-2 flex flex-wrap items-center justify-between gap-x-4 gap-y-1 text-xs leading-5">
                     <div className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-0.5 text-muted-foreground">
                       <span className="flex min-w-0 items-center gap-1 wrap-anywhere">
                         <BookOpen className="size-3.5 shrink-0" />
                         {item.title}
                       </span>
                       {item.mistakes > 0 && (
-                        <span
-                          className={
-                            item.mastered
-                              ? "text-success"
-                              : "text-answer-incorrect"
-                          }
-                        >
+                        <span>
                           {item.mastered ? "已掌握 · " : ""}答错 {item.mistakes}{" "}
                           次
                         </span>
@@ -268,7 +262,7 @@ function Collection({ favorites }: { favorites: boolean }) {
                         <span>仅可回看</span>
                       ) : null}
                     </div>
-                    <div className="flex shrink-0 items-center gap-3 md:border-l md:pl-4">
+                    <div className="ml-auto flex shrink-0 items-center gap-4">
                       <FavoriteButton
                         item={item}
                         onChange={reload}

@@ -18,13 +18,21 @@ export function PracticeListPage() {
         path="/practices"
         label="练习"
         activeTitle="进行中"
-        renderRow={(practice) => <PracticeRow practice={practice} />}
+        renderRow={(practice, groupTitle) => (
+          <PracticeRow practice={practice} groupTitle={groupTitle} />
+        )}
       />
     </PracticeAccess>
   )
 }
 
-function PracticeRow({ practice }: { practice: Practice }) {
+function PracticeRow({
+  practice,
+  groupTitle,
+}: {
+  practice: Practice
+  groupTitle: string
+}) {
   const { profile } = useAccount()
   const key = practicePreferenceKey(
     profile?.id ?? profile?.username,
@@ -35,7 +43,10 @@ function PracticeRow({ practice }: { practice: Practice }) {
     () => readPracticePreferences(key).mode,
     () => undefined
   )
-  const status = progressLabel(practice)
+  const status =
+    !practice.canAnswer && !practice.completed
+      ? "只读"
+      : progressLabel(practice)
   const active = practice.started && !practice.completed && practice.canAnswer
   const { date, time } = learnerDate(practice.deadlineAt)
   let action = "开始练习"
@@ -48,7 +59,7 @@ function PracticeRow({ practice }: { practice: Practice }) {
       href={`/learn/practice/${practice.id}${practice.completed ? "?mode=answer" : ""}`}
       newTab
       title={practice.title}
-      status={!practice.canAnswer && !practice.completed ? "只读" : status}
+      status={status === groupTitle ? undefined : status}
       tone={practice.completed ? "success" : active ? "active" : undefined}
       date={date}
       time={time && `${time} 截止`}
@@ -62,7 +73,11 @@ function PracticeRow({ practice }: { practice: Practice }) {
       }
       action={action}
       actionType={
-        active ? "continue" : practice.completed ? "history" : "entry"
+        practice.completed
+          ? "history"
+          : practice.canAnswer
+            ? "primary"
+            : "entry"
       }
     />
   )

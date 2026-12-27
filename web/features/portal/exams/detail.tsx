@@ -124,7 +124,7 @@ function ExamOverview({
   }
 
   return (
-    <div className="flex flex-col gap-3 md:gap-4 md:pt-3">
+    <div className="flex flex-col gap-3 md:gap-4">
       <header className="flex flex-col gap-2 pb-1">
         <div className="flex min-h-11 flex-wrap items-center gap-x-3 gap-y-1">
           <h1 className="text-xl leading-8 font-semibold wrap-anywhere md:text-2xl">
@@ -147,16 +147,28 @@ function ExamOverview({
           </p>
         )}
       </header>
-      <dl className="grid grid-cols-2 divide-x divide-(--learner-control-border) rounded-md bg-(--learner-tint) py-3 md:min-h-[116px] md:py-[22px]">
+      <dl
+        className={cn(
+          "grid grid-cols-2 divide-x divide-(--learner-control-border) rounded-[10px] py-3 md:py-4",
+          exam.phase === "closed"
+            ? "bg-card text-muted-foreground"
+            : "bg-(--learner-tint)"
+        )}
+      >
         {times.map(([label, { date, time }]) => (
           <div
             key={label}
             className="flex min-w-0 flex-col gap-2 px-3 md:gap-3 md:px-7"
           >
-            <dt className="text-sm font-medium text-(--learner-accent)">
+            <dt
+              className={cn(
+                "text-sm font-medium",
+                exam.phase !== "closed" && "text-(--learner-accent)"
+              )}
+            >
               {label}
             </dt>
-            <dd className="flex flex-wrap gap-x-2 text-base font-semibold tabular-nums md:text-[23px] md:leading-8">
+            <dd className="flex flex-wrap gap-x-2 text-base font-medium tabular-nums md:text-xl">
               <span>{time ? date : "—"}</span>
               {time && <span>{time}</span>}
             </dd>
@@ -171,7 +183,7 @@ function ExamOverview({
       >
         <section
           className={cn(
-            "rounded-md border border-(--learner-border) bg-card p-3 md:px-6 md:py-5",
+            "learner-panel p-3 md:px-6 md:py-5",
             showStartPanel && "md:min-h-[225px]"
           )}
         >
@@ -195,7 +207,7 @@ function ExamOverview({
           </dl>
         </section>
         {showStartPanel && (
-          <section className="flex flex-col gap-3 rounded-md border border-(--learner-border) bg-card p-3 md:px-6 md:py-5">
+          <section className="learner-panel flex flex-col gap-3 p-3 md:px-6 md:py-5">
             <h2 className="text-base font-semibold md:text-lg">开考须知</h2>
             <div className="flex flex-col gap-1 text-sm leading-6 text-(--learner-muted)">
               <p>开考后开始计时，离开页面仍会计时。</p>
@@ -273,7 +285,7 @@ function ExamRecords({
   return (
     <section
       aria-labelledby="exam-attempts"
-      className="rounded-md border border-(--learner-border) bg-card px-3 md:px-6"
+      className="learner-panel px-3 md:px-6"
     >
       <div className="flex min-h-14 items-center justify-between gap-3 border-b border-(--learner-border)">
         <h2 id="exam-attempts" className="text-base font-semibold md:text-lg">
@@ -336,7 +348,7 @@ function ExamRecords({
                     </>
                   ) : (
                     <>
-                      <p className="text-xl font-semibold tabular-nums">
+                      <p className="text-2xl font-semibold tabular-nums">
                         {attempt.score == null
                           ? "已阅卷"
                           : `${attempt.score} / ${exam.totalScore} 分`}

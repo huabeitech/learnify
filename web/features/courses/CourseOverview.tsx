@@ -91,6 +91,7 @@ function OverviewDirectory({ lessons }: { lessons: Lesson[] }) {
 
 export function CourseOverview({
   data,
+  cover,
   stats,
   directory,
   onDirectoryChange,
@@ -98,6 +99,7 @@ export function CourseOverview({
   busy = false,
   error,
 }: {
+  cover?: React.ReactNode
   data: CourseOverviewData
   stats: CourseStats
   directory: boolean
@@ -114,7 +116,7 @@ export function CourseOverview({
     <div className="grid min-w-0 gap-3 md:gap-5 md:pt-2">
       <section className={cn(panel, "min-w-0 overflow-hidden")}>
         <div className="grid items-start gap-3 p-3 md:grid-cols-[minmax(0,0.85fr)_minmax(0,1.5fr)] md:gap-7 md:p-7 xl:grid-cols-[380px_minmax(0,1fr)] xl:gap-8 xl:p-8">
-          <CourseCover source={data.coverUrl} className="w-full" />
+          {cover ?? <CourseCover source={data.coverUrl} className="w-full" />}
           <div className="flex min-w-0 flex-col gap-3 md:gap-4 md:self-center">
             <div className="flex items-start gap-x-6 gap-y-2 max-md:flex-wrap">
               <h1 className="min-w-0 text-xl leading-7 font-semibold wrap-anywhere max-md:py-1 md:text-2xl md:leading-9">

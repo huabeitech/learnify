@@ -210,7 +210,7 @@ export function AnsweringWorkspace(props: AnsweringWorkspaceProps) {
       )}
       <div className="container mx-auto grid items-start gap-6 px-3 pt-3 md:px-4 md:pt-4 lg:grid-cols-[minmax(0,1fr)_312px] lg:pt-[35px]">
         <section
-          className="relative flex min-w-0 flex-col gap-3 rounded-md border border-(--learner-border) bg-card px-3 py-3 md:gap-5 md:px-[15px] md:pt-4 md:pb-5 lg:px-[29px] lg:pt-3.5 lg:pb-8"
+          className="learner-panel relative flex min-w-0 flex-col gap-3 px-3 py-3 md:gap-5 md:px-[15px] md:pt-4 md:pb-5 lg:px-[29px] lg:pt-3.5 lg:pb-8"
           aria-label={studying ? "背题区域" : "答题区域"}
         >
           {exam && <Watermark />}
@@ -446,7 +446,7 @@ export function AnsweringWorkspace(props: AnsweringWorkspaceProps) {
         {items.length > 0 && (
           <aside
             aria-label={cardTitle}
-            className="hidden min-w-0 rounded-md border border-(--learner-border) bg-card px-[23px] py-[17px] lg:sticky lg:top-6 lg:block lg:min-h-[315px]"
+            className="learner-panel hidden min-w-0 px-[23px] py-[17px] lg:sticky lg:top-6 lg:block lg:min-h-[315px]"
           >
             <AnswerCard {...cardProps} />
           </aside>

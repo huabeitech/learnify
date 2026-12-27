@@ -63,7 +63,7 @@ function DateHeading({ date }: { date: Date }) {
         : ""
   const label = learnerDate(date)
   return (
-    <h2 className="flex min-h-8 items-center gap-2 text-[13px] font-semibold after:h-px after:flex-1 after:bg-border">
+    <h2 className="flex min-h-8 items-center gap-2 text-[13px] font-medium after:h-px after:flex-1 after:bg-(--list-line)">
       {relative || label}
       <span className="text-xs font-normal text-muted-foreground">
         {relative
@@ -180,7 +180,7 @@ function LearnerRecordList({ exam }: { exam: boolean }) {
           {exam && (
             <CourseFilter
               label="考试来源"
-              className="h-9 max-md:mb-2.5 max-md:w-full max-md:text-[13px]"
+              className="min-h-9 text-[13px] leading-5 max-md:mb-2.5 max-md:w-full md:min-h-[34px]"
               options={[
                 { value: "", label: "全部来源" },
                 { value: "course", label: "课程考核" },

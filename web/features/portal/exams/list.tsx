@@ -12,7 +12,7 @@ export function ExamListPage() {
         label="考试"
         activeTitle="开放中"
         description="考试安排发布后会显示在这里。"
-        renderRow={(exam) => {
+        renderRow={(exam, groupTitle) => {
           const scheduled = exam.phase === "scheduled"
           const { date, time } = learnerDate(
             scheduled ? exam.startAt : exam.endAt
@@ -22,7 +22,18 @@ export function ExamListPage() {
               href={`/learn/exams/${exam.id}`}
               newTab
               title={exam.title}
-              status={examPhases[exam.phase]}
+              status={
+                examPhases[exam.phase] === groupTitle
+                  ? undefined
+                  : examPhases[exam.phase]
+              }
+              actionType={
+                exam.phase === "closed"
+                  ? "history"
+                  : scheduled
+                    ? "entry"
+                    : "primary"
+              }
               tone={
                 scheduled
                   ? "warning"

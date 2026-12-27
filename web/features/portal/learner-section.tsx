@@ -34,17 +34,14 @@ export function LearnerSection({
   return (
     <section
       aria-labelledby={id}
-      className={cn(
-        "min-w-0",
-        !unboxed && "rounded-md border border-(--learner-border) bg-card"
-      )}
+      className={cn("min-w-0", !unboxed && "learner-panel")}
     >
       <header
         className={cn(
           "flex flex-wrap items-center justify-between gap-x-2 md:min-h-12 md:gap-x-4",
           unboxed
-            ? "mb-4 border-b border-(--learner-border) [&_button]:bg-card [&_input]:bg-card"
-            : "border-b px-3 md:px-5",
+            ? "mb-3 rounded-[10px] bg-card px-3.5 md:mb-4 md:px-5"
+            : "border-b border-(--list-line) px-3.5 md:px-5",
           filters && "max-md:flex-col max-md:items-stretch"
         )}
       >
@@ -53,7 +50,7 @@ export function LearnerSection({
           className={
             tabs
               ? "sr-only"
-              : "flex min-h-11 items-center gap-2 text-[15px] font-semibold before:h-3.5 before:w-0.75 before:rounded-sm before:bg-(--menu-marker) max-md:text-sm md:min-h-12"
+              : "flex min-h-11 items-center text-base font-semibold md:min-h-12"
           }
         >
           {title}
@@ -149,9 +146,6 @@ export function LearnerFilters({
   )
 }
 
-export const learnerEntryClass =
-  "border-(--learner-accent)/20 bg-(--learner-tint) text-(--learner-accent) hover:border-(--learner-accent)/50 hover:bg-(--learner-tint)"
-
 export type LearnerTone = "active" | "warning" | "success" | "error"
 export function LearnerStatus({
   tone,
@@ -183,24 +177,19 @@ export function LearnerStatus({
 export function LearnerPagination({
   label,
   unboxed = false,
-  showSinglePage = false,
-  hideDivider = false,
   ...props
 }: ComponentProps<typeof ListPagination> & {
   label: string
   unboxed?: boolean
-  showSinglePage?: boolean
-  hideDivider?: boolean
 }) {
-  if (!props.total || (!showSinglePage && props.total <= props.pageSize))
-    return null
+  if (!props.total || props.total <= props.pageSize) return null
   return (
     <footer
       aria-label={label + "分页"}
       className={cn(
         "max-[375px]:[&_[data-slot=select-trigger]]:w-full max-md:[&_button]:h-8 max-md:[&_button]:text-[13px] max-md:[&>div]:text-[13px]",
         unboxed ? "mt-3 md:mt-6" : "mx-3 py-3 md:mx-6 md:py-4",
-        !unboxed && !hideDivider && "border-t"
+        !unboxed && "border-t border-(--list-line)"
       )}
     >
       <ListPagination {...props} />

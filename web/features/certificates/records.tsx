@@ -272,7 +272,7 @@ export function Records({ mine = false }: { mine?: boolean }) {
               {list.rows.map((row) => (
                 <article
                   key={row.id}
-                  className="flex min-w-0 flex-col rounded-md border p-3"
+                  className="flex min-w-0 flex-col rounded-[8px] bg-muted/50 p-3"
                 >
                   <button
                     className="relative cursor-zoom-in rounded-sm focus-visible:ring-2 focus-visible:ring-ring"
@@ -287,7 +287,7 @@ export function Records({ mine = false }: { mine?: boolean }) {
                     )}
                   </button>
                   <div className="mt-3 flex items-start justify-between gap-2 max-[375px]:flex-col">
-                    <h2 className="text-[15px] font-semibold text-balance wrap-anywhere">
+                    <h2 className="text-[15px] font-medium text-balance wrap-anywhere">
                       {row.name}
                     </h2>
                     <LearnerStatus
@@ -317,7 +317,7 @@ export function Records({ mine = false }: { mine?: boolean }) {
                         : "有效期至 " + row.until}
                     </span>
                   </p>
-                  <div className="mt-auto flex flex-wrap items-center justify-between gap-1 border-t pt-2 max-md:[&_button]:min-h-11">
+                  <div className="learner-certificate-actions mt-auto flex flex-wrap items-center justify-between gap-1 border-t border-(--list-line) pt-2">
                     <Button
                       variant="link"
                       className="px-0 text-(--learner-accent)"

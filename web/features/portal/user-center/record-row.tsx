@@ -81,8 +81,8 @@ function RecordRow({
       <div className="col-start-1 row-start-1 min-w-0 @min-[700px]:col-start-2">
         <h3
           className={cn(
-            "font-semibold wrap-anywhere",
-            !overview && "text-sm md:text-base"
+            "font-medium wrap-anywhere",
+            !overview && "text-[15px]"
           )}
         >
           {title}

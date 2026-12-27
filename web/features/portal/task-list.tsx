@@ -2,20 +2,17 @@
 
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react"
 import Link from "next/link"
-import { ChevronRight, FileText, LoaderCircle } from "lucide-react"
+import { FileText, LoaderCircle } from "lucide-react"
 import { errorMessage, request } from "@/api/client"
 import { EmptyState } from "@/components/empty-state"
-import {
-  LearnerSection,
-  LearnerStatus,
-  learnerEntryClass,
-} from "./learner-section"
+import { LearnerSection, LearnerStatus } from "./learner-section"
 import { Button } from "@/components/ui/button"
 import { Separator } from "@/components/ui/separator"
 import { useLearningRefresh } from "./use-learning-refresh"
 import type { PageResult } from "@/hooks/use-dashboard-paged-list"
 import { cn } from "@/lib/utils"
-import { PortalTaskError, PortalTaskLoading } from "./task-access"
+import { Skeleton } from "@/components/ui/skeleton"
+import { PortalTaskError } from "./task-access"
 
 const pageSize = 10
 type TaskIdentity = { id: string | number }
@@ -114,25 +111,35 @@ function TaskGroup<T extends TaskIdentity>({
 }: {
   title: string
   list: ReturnType<typeof useTaskGroup<T>>
-  renderRow: (row: T) => ReactNode
+  renderRow: (row: T, groupTitle: string) => ReactNode
 }) {
   if (!list.first.loading && !list.first.error && !list.rows.length) return null
 
   return (
     <LearnerSection title={title}>
       {list.first.loading ? (
-        <PortalTaskLoading label={title} />
+        <div
+          role="status"
+          aria-label={`正在加载${title}`}
+          className="flex min-h-24 items-center justify-between gap-4 px-4 md:min-h-20 md:px-5"
+        >
+          <div className="grid flex-1 gap-2">
+            <Skeleton className="h-4 w-1/3" />
+            <Skeleton className="h-3 w-1/2" />
+          </div>
+          <Skeleton className="h-8 w-22" />
+        </div>
       ) : list.first.error ? (
         <div className="p-4">
           <PortalTaskError error={list.first.error} retry={list.first.reload} />
         </div>
       ) : (
         <ul
-          className="divide-y divide-(--list-line) px-3 md:px-5"
+          className="divide-y divide-(--list-line) px-3.5 md:px-5"
           aria-busy={list.loadingMore}
         >
           {list.rows.map((row) => (
-            <li key={row.id}>{renderRow(row)}</li>
+            <li key={row.id}>{renderRow(row, title)}</li>
           ))}
         </ul>
       )}
@@ -191,7 +198,7 @@ export function LearnerTaskList<T extends TaskIdentity>({
   label: "练习" | "考试"
   activeTitle: string
   description?: string
-  renderRow: (row: T) => ReactNode
+  renderRow: (row: T, groupTitle: string) => ReactNode
 }) {
   const active = useTaskGroup<T>(path, "active")
   const other = useTaskGroup<T>(path, "other")
@@ -252,52 +259,56 @@ export function LearnerTaskRow({
   href?: string
   newTab?: boolean
   title: string
-  status: string
+  status?: string
   tone?: "active" | "warning" | "success"
   date: string
   time?: string
   meta: string
   progress?: { value: number; total: number }
   action: string
-  actionType?: "entry" | "continue" | "history"
+  actionType?: "entry" | "primary" | "history"
 }) {
   return (
-    <div className="relative -mx-3 grid min-h-24 grid-cols-[minmax(0,1fr)_auto] items-start gap-x-2 gap-y-1 px-3 py-2.5 hover:bg-(--list-hover) md:-mx-5 md:min-h-20 md:grid-cols-[7.75rem_minmax(0,1fr)_auto_auto] md:items-center md:gap-x-[22px] md:px-5 md:py-3">
-      <div className="col-start-1 row-start-3 self-end text-xs text-(--learner-muted) md:row-span-2 md:row-start-1 md:self-center md:border-r md:border-(--learner-border) md:pr-3">
-        <span className="md:block md:text-sm md:font-medium md:text-foreground">
-          {date}
-        </span>
+    <div className="relative -mx-3.5 grid min-h-24 grid-cols-[minmax(0,1fr)_auto] items-start gap-x-2 gap-y-1.5 px-3.5 py-3 hover:bg-(--list-hover) md:-mx-5 md:min-h-20 md:grid-cols-[7.75rem_minmax(0,1fr)_auto_auto] md:items-center md:gap-x-[22px] md:px-5 md:py-3">
+      <div className="col-start-1 row-start-3 self-end text-xs text-(--learner-muted) md:row-span-2 md:row-start-1 md:self-center md:pr-3">
+        <span className="md:block md:text-sm">{date}</span>
         {time && (
           <span className="ml-1.5 md:mt-1 md:ml-0 md:block md:text-[13px]">
             {time}
           </span>
         )}
       </div>
-      <div className="col-start-1 row-span-2 row-start-1 flex min-w-0 flex-col gap-1.5 md:col-start-2 md:gap-2">
-        <h3 className="text-[15px] font-semibold wrap-anywhere max-md:text-sm">
-          {title}
-        </h3>
-        <div className="flex min-w-0 flex-wrap items-center gap-x-5 gap-y-1.5 text-[13px] text-(--learner-muted) max-md:flex-col max-md:items-start">
+      <div className="col-start-1 row-span-2 row-start-1 flex min-w-0 flex-col gap-1.5 md:col-start-2 md:gap-2 lg:grid lg:grid-cols-[minmax(0,1fr)_minmax(13rem,42%)] lg:items-center">
+        <h3 className="text-[15px] font-medium wrap-anywhere">{title}</h3>
+        <div className="flex min-w-0 flex-wrap items-center gap-x-5 gap-y-1.5 text-[13px] text-(--learner-muted) max-md:flex-col max-md:items-start lg:flex-col lg:items-start">
           {meta}
           {progress && (
             <progress
               aria-label="作答进度"
               value={progress.value}
               max={Math.max(1, progress.total)}
-              className="h-1 w-26 appearance-none overflow-hidden rounded-md bg-(--learner-tint) [&::-moz-progress-bar]:bg-(--learner-accent) [&::-webkit-progress-bar]:bg-transparent [&::-webkit-progress-value]:rounded-md [&::-webkit-progress-value]:bg-(--learner-accent)"
+              className="h-1.5 w-full max-w-44 appearance-none overflow-hidden rounded-md bg-muted [&::-moz-progress-bar]:bg-(--learner-accent) [&::-webkit-progress-bar]:bg-transparent [&::-webkit-progress-value]:rounded-md [&::-webkit-progress-value]:bg-(--learner-accent)"
             />
           )}
         </div>
       </div>
-      <LearnerStatus
-        tone={tone}
-        className="col-start-2 row-start-1 justify-self-end md:col-start-3 md:row-span-2"
-      >
-        {status}
-      </LearnerStatus>
+      {status && (
+        <LearnerStatus
+          tone={tone}
+          className="col-start-2 row-start-1 justify-self-end md:col-start-3 md:row-span-2"
+        >
+          {status}
+        </LearnerStatus>
+      )}
       {href && (
         <Button
-          variant={actionType === "continue" ? "default" : "secondary"}
+          variant={
+            actionType === "primary"
+              ? "default"
+              : actionType === "entry"
+                ? "outline"
+                : "secondary"
+          }
           nativeButton={false}
           render={
             <Link
@@ -307,17 +318,9 @@ export function LearnerTaskRow({
             />
           }
           aria-label={`${action} · ${title}`}
-          className={cn(
-            "col-start-2 row-span-2 row-start-2 h-8 min-w-24 self-end px-3 text-[13px] leading-5 after:absolute after:inset-0 max-md:min-w-22 md:col-start-4 md:row-start-1 md:h-[34px] md:w-28 md:self-center",
-            actionType === "entry" && learnerEntryClass
-          )}
+          className="col-start-2 row-span-2 row-start-2 h-8 min-w-22 self-end px-3 text-[13px] leading-5 after:absolute after:inset-0 md:col-start-4 md:row-start-1 md:h-[34px] md:w-26 md:self-center"
         >
           {action}
-          <ChevronRight
-            aria-hidden="true"
-            data-icon="inline-end"
-            className="max-md:hidden"
-          />
         </Button>
       )}
     </div>

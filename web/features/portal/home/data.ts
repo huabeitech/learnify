@@ -8,6 +8,7 @@ import {
 export type Course = {
   library?: boolean
   required?: boolean
+  courseId?: number
   id: number
   title: string
   standalone?: boolean

@@ -135,6 +135,7 @@ func (s *Service) learningList(
 	for _, course := range courses {
 		id := enrolled[course.ID]
 		item := dto.LearningItem{
+			CourseID:         course.ID,
 			Standalone:       course.Standalone,
 			CourseStats:      renders.CourseStats(course),
 			LearningProgress: totals[id],
@@ -255,6 +256,7 @@ func (s *Service) learningDetail(scope string, id uint64) (dto.LearningDetail, e
 		}
 		out.FinalExam = lockedFinal(exam)
 	}
+	out.CourseID = course.ID
 	out.Requirements = requirements[course.ID]
 	out.CourseStats = renders.CourseStats(course)
 	out.CourseDetail, err = s.courseDetail(course.ID, course.CourseContent, false)
@@ -279,7 +281,6 @@ func (s *Service) learningDetail(scope string, id uint64) (dto.LearningDetail, e
 		if err := s.annotateProgress(row.ID, &out); err != nil {
 			return out, err
 		}
-		out.CourseID = row.CourseID
 		out.EnrollmentID = row.ID
 	}
 	return out, nil

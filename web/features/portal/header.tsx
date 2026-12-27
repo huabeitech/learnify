@@ -23,7 +23,7 @@ function PortalNavigation() {
           target={newTab ? "_blank" : undefined}
           rel={newTab ? "noopener noreferrer" : undefined}
           aria-current={isCurrentPage(pathname, href) ? "page" : undefined}
-          className="flex min-h-11 items-center justify-center gap-1.5 rounded-[calc(var(--radius)+3px)] border-y-4 border-transparent bg-clip-padding px-3 text-sm font-medium focus-visible:ring-2 focus-visible:ring-ring lg:px-4"
+          className="flex min-h-11 items-center justify-center gap-1.5 rounded-[10px] border-y-4 border-transparent bg-clip-padding px-3 text-sm font-medium focus-visible:ring-2 focus-visible:ring-ring lg:px-4"
         >
           {label}
           {newTab && (
@@ -69,7 +69,7 @@ export function PortalMobileNavigation() {
             key={href}
             href={href}
             aria-current={active ? "page" : undefined}
-            className="flex flex-col items-center justify-center gap-1 text-xs text-muted-foreground aria-[current=page]:font-semibold aria-[current=page]:text-(--nav-selected-text)"
+            className="flex flex-col items-center justify-center gap-1 text-[11px] text-muted-foreground aria-[current=page]:font-semibold aria-[current=page]:text-(--nav-selected-text)"
           >
             <Icon
               aria-hidden="true"

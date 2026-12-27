@@ -104,7 +104,8 @@ func TestLearningAccessAndPublication(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if !home.Mine || len(home.Items) == 0 || home.Items[0].ID != id {
+	if !home.Mine || len(home.Items) == 0 || home.Items[0].ID != id ||
+		home.Items[0].CourseID != draft.CourseID {
 		t.Fatal(home)
 	}
 	again, err := s.JoinCourse(draft.CourseID)

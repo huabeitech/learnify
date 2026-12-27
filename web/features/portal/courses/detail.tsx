@@ -7,6 +7,7 @@ import { useEffect, useRef, useState } from "react"
 import { usePathname, useSearchParams } from "next/navigation"
 import { request, errorMessage } from "@/api/client"
 import { useResource } from "@/hooks/use-dashboard-paged-list"
+import { DefaultCourseCover } from "./default-cover"
 import { CourseOverview } from "@/features/courses/CourseOverview"
 import type { CourseStats, CourseDetail } from "@/features/courses/api"
 import { useLearnerPageTitle } from "../use-learner-page-title"
@@ -22,6 +23,7 @@ import { PortalAccountMenu } from "../account-menu"
 type Props = { path: string; preview: boolean; reading: boolean }
 type Detail = CourseDetail &
   CourseStats & {
+    courseId?: number
     lastChapterId?: number
     enrollmentId?: number
   }
@@ -94,6 +96,13 @@ function Overview({
   }
   return (
     <CourseOverview
+      cover={
+        !data.coverUrl ? (
+          <DefaultCourseCover
+            id={data.courseId ?? Number(path.split("/").at(-1))}
+          />
+        ) : undefined
+      }
       data={data}
       stats={{
         viewCount: Math.max(viewCount, data.viewCount),

@@ -35,7 +35,7 @@ function Retry({ error, reload }: { error: string; reload: () => void }) {
   return (
     <div
       role="alert"
-      className="flex flex-wrap items-center justify-center gap-3 rounded-md border bg-card p-4 text-sm"
+      className="learner-panel flex flex-wrap items-center justify-center gap-3 p-4 text-sm"
     >
       {error}
       <Button variant="outline" className="learner-action" onClick={reload}>
@@ -91,7 +91,7 @@ function Summary() {
   ]
   return (
     <>
-      <div className="grid grid-cols-2 gap-px overflow-hidden rounded-md border bg-border md:grid-cols-4">
+      <div className="grid grid-cols-2 gap-px overflow-hidden rounded-[10px] bg-(--list-line) md:grid-cols-4">
         {stats.map(({ label, icon: Icon, value, unit, href, title }) => (
           <div key={label} className="relative bg-card">
             <Link
@@ -99,17 +99,11 @@ function Summary() {
               className="block h-full px-3 py-3 hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset sm:px-5 md:py-4"
             >
               <div className="flex items-center gap-1.5 text-[13px] text-muted-foreground">
-                <Icon className="size-4 text-(--learner-accent)" aria-hidden />
+                <Icon className="size-4 text-muted-foreground" aria-hidden />
                 {label}
               </div>
-              <div
-                className={
-                  title
-                    ? "mt-1 flex flex-wrap items-baseline gap-x-1.5 max-md:pr-7 md:mt-2"
-                    : "mt-1 flex flex-wrap items-baseline gap-x-1.5 md:mt-2"
-                }
-              >
-                <strong className="text-2xl font-semibold wrap-anywhere tabular-nums max-md:text-xl md:text-[28px]">
+              <div className="mt-1 flex flex-wrap items-baseline gap-x-1.5 md:mt-2">
+                <strong className="text-[22px] leading-tight font-semibold wrap-anywhere tabular-nums md:text-[26px]">
                   {value.toLocaleString("zh-CN")}
                 </strong>
                 <span className="text-xs text-muted-foreground">{unit}</span>
@@ -119,7 +113,7 @@ function Summary() {
               <Popover>
                 <PopoverTrigger
                   aria-label="答题统计说明"
-                  className="absolute right-0 bottom-0 flex size-11 items-center justify-center rounded-md text-muted-foreground hover:text-foreground md:top-1 md:right-1 md:bottom-auto md:size-9"
+                  className="absolute top-0 right-0 flex size-11 items-center justify-center rounded-md text-muted-foreground hover:text-foreground max-[360px]:justify-end max-[360px]:pr-2 md:top-1 md:right-1 md:size-9"
                 >
                   <CircleHelp className="size-3.5" />
                 </PopoverTrigger>
@@ -144,9 +138,9 @@ function Mistakes() {
   if (error) return <Retry error={error} reload={reload} />
   if (!data || (!data.pending && !data.mastered)) return null
   return (
-    <section className="grid grid-cols-[1fr_auto] items-center gap-x-4 rounded-md border bg-card px-4 py-2 text-sm sm:grid-cols-[auto_1fr_auto] sm:gap-x-6 md:px-5">
+    <section className="learner-panel grid grid-cols-[1fr_auto] items-center gap-x-4 px-4 py-2 text-sm sm:grid-cols-[auto_1fr_auto] sm:gap-x-6 md:px-5">
       <Link
-        className="inline-flex min-h-11 w-fit items-center gap-1 text-[15px] font-semibold hover:underline"
+        className="inline-flex min-h-11 w-fit items-center gap-1 text-base font-semibold hover:underline"
         href="/learn/user/mistakes"
       >
         错题本
@@ -162,7 +156,7 @@ function Mistakes() {
           aria-label="错题掌握进度"
           value={data.mastered}
           max={data.pending + data.mastered}
-          className="hidden h-1.5 min-w-12 flex-1 appearance-none overflow-hidden rounded-full bg-muted text-primary sm:block [&::-moz-progress-bar]:bg-current [&::-webkit-progress-bar]:bg-transparent [&::-webkit-progress-value]:bg-current"
+          className="hidden h-1.5 max-w-44 min-w-12 flex-1 appearance-none overflow-hidden rounded-full bg-muted text-primary sm:block [&::-moz-progress-bar]:bg-current [&::-webkit-progress-bar]:bg-transparent [&::-webkit-progress-value]:bg-current"
         />
       </div>
       {data.available > 0 && (

@@ -150,6 +150,7 @@ type CourseLessonInput struct {
 }
 
 type LearningItem struct {
+	CourseID   uint64     `json:"courseId"`
 	Standalone bool       `json:"standalone"`
 	Library    bool       `json:"library,omitempty"`
 	Required   bool       `json:"required"`

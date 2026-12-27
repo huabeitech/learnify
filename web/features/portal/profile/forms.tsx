@@ -97,7 +97,7 @@ export function PortalProfileForm({
         save={save}
         onChange={() => setDirty(true)}
       >
-        <FieldGroup className="gap-4 md:gap-6">
+        <FieldGroup className="gap-4 md:gap-5">
           <Field>
             <FieldLabel htmlFor="portal-username">登录账号</FieldLabel>
             <Input
@@ -208,7 +208,7 @@ export function PortalPasswordForm({
       save={save}
       onChange={() => setDirty(true)}
     >
-      <FieldGroup className="gap-4 md:gap-6">
+      <FieldGroup className="gap-4 md:gap-5">
         <ValidatedField name="currentPassword">
           {(input) => (
             <>

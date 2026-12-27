@@ -122,10 +122,10 @@ export function PortalUserCenterPage({
   return (
     <div className="grid items-start gap-3 md:gap-4 xl:grid-cols-[232px_minmax(0,1fr)]">
       <aside
-        className="flex min-w-0 flex-col overflow-hidden rounded-md border bg-card"
+        className="learner-panel flex min-w-0 flex-col overflow-hidden"
         aria-label="个人中心侧边栏"
       >
-        <Card className="hidden rounded-none border-b shadow-none ring-0 md:flex md:max-xl:py-3">
+        <Card className="hidden rounded-none border-b shadow-none ring-0 md:flex md:max-xl:py-2">
           <CardHeader className="items-center justify-items-center gap-3 text-center md:max-xl:grid-cols-[40px_minmax(0,1fr)] md:max-xl:justify-items-start md:max-xl:gap-x-3 md:max-xl:gap-y-0 md:max-xl:text-left">
             {loading ? (
               <Skeleton
@@ -162,14 +162,14 @@ export function PortalUserCenterPage({
         </Card>
         <nav
           aria-label="个人中心"
-          className="portal-user-nav grid grid-cols-4 gap-x-1 px-1 min-[560px]:grid-cols-7 md:gap-y-1 md:p-2.5 xl:grid-cols-1"
+          className="portal-user-nav grid grid-cols-4 gap-x-1 gap-y-2.5 px-1.5 py-[5px] min-[560px]:grid-cols-7 md:gap-y-1 md:p-2 xl:grid-cols-1 xl:p-2.5"
         >
           {pages.map(({ href, label, icon: Icon }) => (
             <Link
               key={href}
               href={href}
               aria-current={activeHref === href ? "page" : undefined}
-              className="flex min-h-11 min-w-11 items-center justify-center rounded-md px-0.5 text-center text-[13px] whitespace-nowrap max-md:border-y-[5px] max-md:border-transparent max-md:bg-clip-padding md:min-h-9 md:min-w-0 md:gap-2 md:px-1 md:text-sm lg:px-2 xl:justify-start xl:text-left"
+              className="flex min-h-11 min-w-11 items-center justify-center rounded-md px-0.5 text-center text-[13px] whitespace-nowrap max-md:relative max-md:min-h-[34px] max-md:before:absolute max-md:before:inset-x-0 max-md:before:-inset-y-[5px] md:min-h-9 md:min-w-0 md:gap-2 md:px-1 md:text-sm lg:px-2 xl:justify-start xl:text-left"
             >
               <Icon
                 className="hidden size-4 shrink-0 lg:block"
@@ -192,7 +192,7 @@ export function PortalUserCenterPage({
           <LearnerRecords exam={section === "exam-records"} />
         </div>
       ) : error ? (
-        <div className="rounded-md border bg-card p-4">
+        <div className="learner-panel p-4">
           <p role="alert" className="text-sm">
             {error}
           </p>
@@ -206,7 +206,7 @@ export function PortalUserCenterPage({
         <PortalUserHome key={profile.id ?? profile.username} />
       ) : (
         <section
-          className="min-h-80 min-w-0 rounded-md border bg-card"
+          className="learner-panel min-h-80 min-w-0"
           aria-labelledby="portal-profile-heading"
         >
           <Tabs
@@ -224,7 +224,7 @@ export function PortalUserCenterPage({
             <h1 id="portal-profile-heading" className="sr-only">
               个人资料
             </h1>
-            <div className="border-b border-border px-3 md:px-5">
+            <div className="border-b border-(--list-line) px-3 md:px-5">
               <TabsList
                 variant="line"
                 aria-label="个人资料设置"

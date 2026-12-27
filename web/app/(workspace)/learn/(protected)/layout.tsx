@@ -31,5 +31,5 @@ export default function LearnerLayout({ children }: { children: ReactNode }) {
   }
   if (loading || !profile) return <PortalTaskLoading label="学员端" />
 
-  return children
+  return <div className="learner-portal contents">{children}</div>
 }

@@ -1,4 +1,61 @@
-/* Both platforms inherit the shared theme from the root provider. */
+/* Shared course previews also load this stylesheet in the dashboard. */
+.learner-portal {
+  --radius: 6px;
+  --control-radius: 6px;
+  --learner-border: var(--list-line);
+  --learner-control-border: var(--input);
+  --learner-accent: var(--nav-selected-text);
+  --learner-tint: var(--nav-selected-bg);
+  --learner-muted: var(--muted-foreground);
+  --nav-hover-bg: var(--list-hover);
+}
+html:not(.dark) .learner-portal {
+  --page-background: #f6f7f9;
+  --foreground: #1d2939;
+  --card-foreground: var(--foreground);
+  --muted-foreground: #667085;
+  --menu-text: #475467;
+  --input: #d9dfe7;
+  --list-line: #edf0f3;
+  --nav-selected-bg: #eaf7f2;
+  --nav-selected-text: #006f51;
+}
+.learner-panel {
+  border-radius: 10px;
+  background: var(--card);
+}
+.learner-portal [data-slot="avatar"],
+.learner-portal [data-slot="avatar"]::after,
+.learner-portal [data-slot="avatar-image"],
+.learner-portal [data-slot="avatar-fallback"] {
+  border-radius: 50%;
+}
+.learner-portal :is([data-slot="input"], [data-slot="select-trigger"]) {
+  border-radius: 7px;
+  &:not(:focus-visible) { box-shadow: none; }
+}
+.learner-portal [data-slot="button"][data-variant="outline"] {
+  border-color: var(--input);
+}
+@media (width >= 48rem) {
+  .learner-portal .learner-action,
+  .learner-certificate-actions button {
+    min-height: 0;
+    height: 34px;
+    font-size: 13px;
+  }
+  .learner-portal .learner-submit {
+    height: 36px;
+    font-size: 14px;
+  }
+}
+.learner-portal #course-content {
+  --radius: 8px;
+}
+.learner-portal #course-content h1 {
+  color: var(--foreground);
+}
+
 .portal-layout {
   background: var(--page-background);
   color: var(--foreground);
@@ -13,6 +70,7 @@ html:has(.portal-header) {
 }
 @media (width < 48rem) {
   .learner-action,
+  .learner-certificate-actions button,
   .learner-submit {
     position: relative;
     height: 32px;
@@ -24,6 +82,7 @@ html:has(.portal-header) {
   }
   /* Keep the hit area independent of the painted button. */
   .learner-action::before,
+  .learner-certificate-actions button::before,
   .learner-submit::before {
     content: "";
     position: absolute;
@@ -101,8 +160,11 @@ html:has(.portal-header) {
   color: var(--nav-selected-text);
   font-weight: 600;
 }
+.portal-profile-form {
+  max-width: 560px;
+}
 .portal-profile-form input {
-  min-height: 40px;
+  min-height: 36px;
   background: var(--background);
   border-color: var(--border);
   font-size: 14px;

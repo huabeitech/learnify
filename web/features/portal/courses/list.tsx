@@ -15,6 +15,7 @@ import {
   ArrowRight,
   BookOpen,
   CalendarDays,
+  CheckCircle2,
   Clock3,
   Eye,
   UsersRound,
@@ -32,6 +33,7 @@ import { Button } from "@/components/ui/button"
 import { cn } from "@/lib/utils"
 import { EmptyState } from "@/components/empty-state"
 
+import { DefaultCourseCover } from "./default-cover"
 import { CourseCover } from "@/features/courses/media"
 import {
   useDashboardPagedList,
@@ -41,6 +43,7 @@ import { PortalTaskAccess, PortalTaskError } from "../task-access"
 
 type Item = Progress &
   CourseStats & {
+    courseId?: number
     id: number
     title: string
     listed: boolean
@@ -55,8 +58,7 @@ type Item = Progress &
 const defaultPageSize = 12
 const gridClass =
   "grid gap-3 md:gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4"
-const cardClass =
-  "min-w-0 overflow-hidden rounded-md border border-(--learner-border)/60 bg-muted/70"
+const cardClass = "min-w-0 overflow-hidden rounded-[10px] bg-card"
 const compactNumber = new Intl.NumberFormat("zh-CN", {
   notation: "compact",
   useGrouping: true,
@@ -81,11 +83,16 @@ function CourseCounts({ row }: { row: Item }) {
 }
 
 function CourseProgress({ row }: { row: Item }) {
+  if (row.completedAt)
+    return (
+      <div className="flex items-center gap-1.5 text-[13px] text-success">
+        <CheckCircle2 className="size-4" aria-hidden />
+        {studyStatus(row)}
+      </div>
+    )
   const progress = row.progress ?? 0
   const studying =
-    row.startedAt &&
-    !row.completedAt &&
-    (!row.finalExam || row.finalExam.state === "locked")
+    row.startedAt && (!row.finalExam || row.finalExam.state === "locked")
   return (
     <div
       className={cn(
@@ -94,23 +101,16 @@ function CourseProgress({ row }: { row: Item }) {
       )}
     >
       <div className="flex items-baseline justify-between gap-2">
-        <span
-          className={row.completedAt ? "text-success" : "text-muted-foreground"}
-        >
+        <span className="text-muted-foreground">
           {studying && !row.standalone
             ? `已学 ${row.completedChapterCount ?? 0} / ${row.lessonCount} 章`
             : studyStatus(row)}
         </span>
-        <span
-          className={cn(
-            "font-semibold",
-            row.completedAt ? "text-success" : "text-primary"
-          )}
-        >
+        <span className="font-medium text-(--learner-accent)">
           {Math.floor(progress)}%
         </span>
       </div>
-      <ProgressMeter value={progress} complete={!!row.completedAt} />
+      <ProgressMeter value={progress} complete={false} />
     </div>
   )
 }
@@ -119,16 +119,21 @@ function CourseCard({ row, library }: { row: Item; library: boolean }) {
   const href = `/learn/courses/${library || row.library ? "library" : "learning"}/${row.id}`
   const available = library || row.listed
   const late = !row.completedAt && overdue(row.deadlineAt)
+  const coverClass = cn(
+    "aspect-[2/1] w-full rounded-none max-sm:h-[clamp(128px,34vw,150px)]",
+    !available && "opacity-65 grayscale"
+  )
   const content = (
     <>
       <div className="relative -mx-3 md:-mx-4 md:mb-1">
-        <CourseCover
-          source={row.coverUrl}
-          className={cn(
-            "aspect-[2/1] w-full rounded-none",
-            !available && "opacity-65 grayscale"
-          )}
-        />
+        {row.coverUrl ? (
+          <CourseCover source={row.coverUrl} className={coverClass} />
+        ) : (
+          <DefaultCourseCover
+            id={row.courseId ?? row.id}
+            className={coverClass}
+          />
+        )}
         {!library && (row.required || !row.listed) && (
           <div className="absolute top-2.5 left-2.5 flex gap-1.5">
             {row.required && (
@@ -143,7 +148,7 @@ function CourseCard({ row, library }: { row: Item; library: boolean }) {
       <h3
         title={row.title}
         className={cn(
-          "line-clamp-2 self-start text-sm leading-[22px] font-semibold wrap-anywhere md:text-[15px]",
+          "line-clamp-2 self-start text-[15px] leading-[22px] font-medium wrap-anywhere",
           available
             ? "group-hover:text-(--learner-accent)"
             : "text-muted-foreground"
@@ -161,7 +166,7 @@ function CourseCard({ row, library }: { row: Item; library: boolean }) {
       ) : (
         <CourseProgress row={row} />
       )}
-      <div className="mt-2 flex items-center justify-between gap-1 text-[13px] leading-5 text-muted-foreground">
+      <div className="mt-1 flex items-center justify-between gap-1 text-xs leading-5 text-muted-foreground">
         <div className="flex min-w-0 flex-wrap items-center gap-x-2.5 gap-y-1 [&_svg]:size-3.5 [&_svg]:shrink-0 [&>span]:inline-flex [&>span]:items-center [&>span]:gap-1">
           {library && (
             <span>
@@ -179,7 +184,7 @@ function CourseCard({ row, library }: { row: Item; library: boolean }) {
             <CourseCounts row={row} />
           )}
           {!library && row.startedAt && (
-            <span className="w-full">
+            <span className="min-w-0">
               <Clock3 aria-hidden />
               已学习 {duration(row.studySeconds)}
             </span>
@@ -202,7 +207,7 @@ function CourseCard({ row, library }: { row: Item; library: boolean }) {
         cardClass,
         "row-span-4 grid grid-rows-subgrid",
         available &&
-          "group transition-[background-color,border-color,box-shadow] focus-within:ring-2 focus-within:ring-ring hover:border-(--learner-accent)/35 hover:bg-card hover:shadow-sm motion-reduce:transition-none"
+          "group transition-[background-color,border-color,box-shadow] focus-within:ring-2 focus-within:ring-ring hover:ring-1 hover:ring-(--learner-accent)/35 motion-reduce:transition-none"
       )}
     >
       {available ? (
@@ -274,7 +279,7 @@ function Group({
   const title = library ? "开放课程" : "我的课程"
   return (
     <>
-      <div className="p-3 md:px-5 md:py-4">
+      <div>
         {paging.error ? (
           <PortalTaskError error={paging.error} retry={paging.reload} />
         ) : paging.loading ? (
@@ -320,8 +325,7 @@ function Group({
         )}
       </div>
       <LearnerPagination
-        showSinglePage
-        hideDivider
+        unboxed
         label={title}
         page={paging.page}
         total={paging.total}
@@ -393,6 +397,7 @@ function CourseNavigation({
     "flex min-h-11 md:min-h-12 items-center border-b-2 border-transparent text-sm md:text-[15px] font-medium text-muted-foreground hover:text-foreground aria-[current=page]:border-primary aria-[current=page]:font-semibold aria-[current=page]:text-(--learner-accent)"
   return (
     <LearnerSection
+      unboxed
       heading="h1"
       title="课程"
       tabs={
