@@ -9,6 +9,9 @@
     "Microsoft YaHei",
     sans-serif;
 }
+html:has(.portal-header) {
+  scrollbar-gutter: stable;
+}
 .portal-header {
   color: var(--foreground);
   background: color-mix(in oklab, var(--background) 95%, transparent);
