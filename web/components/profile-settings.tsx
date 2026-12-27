@@ -14,9 +14,9 @@ import {
 
 import { useWorkspaceGuard } from "@/hooks/use-workspace-guard"
 import { toast } from "@/components/ui/toast"
-import { EyeIcon, EyeOffIcon, UserRoundIcon } from "lucide-react"
+import { EyeIcon, EyeOffIcon } from "lucide-react"
 import { useRouter } from "next/navigation"
-import { useEffect, useRef, useState } from "react"
+import { useEffect, useState } from "react"
 
 import {
   clearAccessToken,
@@ -26,7 +26,7 @@ import {
   requestAvatar,
 } from "@/api/client"
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
-import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar"
+import { AvatarEditor } from "@/components/avatar-editor"
 import { Button } from "@/components/ui/button"
 import {
   Field,
@@ -38,7 +38,6 @@ import {
 import { Input } from "@/components/ui/input"
 import { Skeleton } from "@/components/ui/skeleton"
 import {
-  avatarFileTypes,
   profileUpdatedEvent,
   uploadAvatar,
   type CurrentUser,
@@ -173,7 +172,6 @@ function ProfileForm({
   setBusy: (busy: Busy) => void
   setDirty: (dirty: boolean) => void
 }) {
-  const picker = useRef<HTMLInputElement>(null)
   const [avatar, setAvatar] = useState<{ source: string; url: string }>()
   const { avatarUrl } = user
 
@@ -202,16 +200,14 @@ function ProfileForm({
     toast.add({ type: "success", title: message })
   }
 
-  async function changeAvatar(file?: File) {
-    if (!file || busy) return
+  async function changeAvatar(image: Blob) {
+    const token = getAccessToken()
     setBusy("avatar")
     try {
-      update({ avatarUrl: await uploadAvatar(file) }, "头像已更新")
-    } catch (error) {
-      toast.add({
-        type: "error",
-        title: error instanceof Error ? error.message : "头像上传失败",
-      })
+      const avatarUrl = await uploadAvatar(image)
+      if (token === getAccessToken()) {
+        update({ avatarUrl }, "头像已更新")
+      }
     } finally {
       setBusy(undefined)
     }
@@ -246,36 +242,11 @@ function ProfileForm({
 
   return (
     <div className="grid gap-6">
-      <div className="flex flex-wrap items-center gap-4">
-        <Avatar className="size-16">
-          <AvatarImage
-            src={avatar?.source === avatarUrl ? avatar.url : undefined}
-            alt=""
-          />
-          <AvatarFallback>
-            <UserRoundIcon className="size-7" aria-hidden="true" />
-          </AvatarFallback>
-        </Avatar>
-        <input
-          ref={picker}
-          type="file"
-          aria-label="选择头像"
-          accept={avatarFileTypes}
-          hidden
-          onChange={(event) => {
-            const file = event.currentTarget.files?.[0]
-            event.currentTarget.value = ""
-            void changeAvatar(file)
-          }}
-        />
-        <Button
-          variant="outline"
-          disabled={!!busy}
-          onClick={() => picker.current?.click()}
-        >
-          {busy === "avatar" ? "正在上传…" : "更换头像"}
-        </Button>
-      </div>
+      <AvatarEditor
+        src={avatar?.source === avatarUrl ? avatar?.url : undefined}
+        disabled={!!busy}
+        onConfirm={changeAvatar}
+      />
       <ValidatedForm
         schema={z.object({
           displayName: requiredText("请输入姓名"),

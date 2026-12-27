@@ -1,8 +1,8 @@
 "use client"
 
-import { useRef, useState, type ComponentProps } from "react"
+import { useState, type ComponentProps } from "react"
 import { useRouter } from "next/navigation"
-import { Eye, EyeOff, UserRound } from "lucide-react"
+import { Eye, EyeOff } from "lucide-react"
 import {
   clearAccessToken,
   errorMessage,
@@ -11,7 +11,7 @@ import {
 } from "@/api/client"
 import { useAccount } from "@/components/account-provider"
 import { ValidatedForm, ValidatedField } from "@/components/validated-form"
-import { Avatar, AvatarImage, AvatarFallback } from "@/components/ui/avatar"
+import { AvatarEditor } from "@/components/avatar-editor"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import {
@@ -22,7 +22,6 @@ import {
 } from "@/components/ui/field"
 import { toast } from "@/components/ui/toast"
 import {
-  avatarFileTypes,
   uploadAvatar,
   profileUpdatedEvent,
   type CurrentUser,
@@ -43,28 +42,18 @@ export function PortalProfileForm({
   setDirty,
 }: FormStateProps & { user: CurrentUser }) {
   const { avatar } = useAccount()
-  const picker = useRef<HTMLInputElement>(null)
   const [uploading, setUploading] = useState(false)
-  const uploadLock = useRef(false)
 
-  async function changeAvatar(file?: File) {
-    if (!file || busy || uploadLock.current) return
+  async function changeAvatar(image: Blob) {
     const token = getAccessToken()
-    uploadLock.current = true
     setBusy(true)
     setUploading(true)
     try {
-      await uploadAvatar(file)
+      await uploadAvatar(image)
       if (token !== getAccessToken()) return
       window.dispatchEvent(new Event(profileUpdatedEvent))
       toast.add({ type: "success", title: "头像已更新" })
-    } catch (error) {
-      toast.add({
-        type: "error",
-        title: error instanceof Error ? error.message : "头像上传失败",
-      })
     } finally {
-      uploadLock.current = false
       setBusy(false)
       setUploading(false)
     }
@@ -100,34 +89,7 @@ export function PortalProfileForm({
     <div className="portal-profile-form m-4 space-y-6">
       <Field>
         <FieldLabel>头像</FieldLabel>
-        <div className="flex flex-wrap items-center gap-4">
-          <Avatar className="size-20">
-            <AvatarImage src={avatar} alt="当前头像" />
-            <AvatarFallback>
-              <UserRound className="size-8" aria-hidden="true" />
-            </AvatarFallback>
-          </Avatar>
-          <input
-            ref={picker}
-            type="file"
-            hidden
-            aria-label="选择头像"
-            accept={avatarFileTypes}
-            onChange={(event) => {
-              const file = event.currentTarget.files?.[0]
-              event.currentTarget.value = ""
-              void changeAvatar(file)
-            }}
-          />
-          <Button
-            variant="outline"
-            disabled={busy}
-            onClick={() => picker.current?.click()}
-          >
-            {uploading ? "正在上传…" : "更换头像"}
-          </Button>
-        </div>
-        <FieldDescription>支持 JPG、PNG、WebP，最大 8 MB</FieldDescription>
+        <AvatarEditor src={avatar} disabled={busy} onConfirm={changeAvatar} />
       </Field>
       <ValidatedForm
         schema={profileSchema}

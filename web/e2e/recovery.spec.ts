@@ -302,3 +302,33 @@ test("校对未关联知识点的导入试题时可以编辑并应用评分要�
   await page.getByRole("button", { name: "应用到校对稿" }).click()
   await expect(page.getByText("理由明确得满分", { exact: true })).toBeVisible()
 })
+
+test("首次选择方形头像后直接保存，预览和上传均保留原图", async ({ page }) => {
+  await page.route("**/org/auth/avatar", (route) =>
+    ok(route, "/api/v1/org/auth/avatar/1234")
+  )
+  await page.goto("/learn/user/profile")
+  const png = await page.evaluate(() => {
+    const canvas = document.createElement("canvas")
+    canvas.width = canvas.height = 256
+    const ctx = canvas.getContext("2d")!
+    ctx.fillStyle = "red"
+    ctx.fillRect(0, 0, 256, 256)
+    ctx.fillStyle = "blue"
+    ctx.fillRect(4, 4, 248, 248)
+    return canvas.toDataURL()
+  })
+  const buffer = Buffer.from(png.split(",")[1], "base64")
+  const chooser = page.waitForEvent("filechooser")
+  await page.getByRole("button", { name: "更换头像" }).click()
+  await (
+    await chooser
+  ).setFiles({ name: "avatar.png", mimeType: "image/png", buffer })
+  const preview = page.locator('canvas[aria-label="头像预览"]')
+  expect(
+    await preview.evaluate((canvas: HTMLCanvasElement) => canvas.toDataURL())
+  ).toBe(png)
+  const upload = page.waitForRequest("**/org/auth/avatar")
+  await page.getByRole("button", { name: "保存头像" }).click()
+  expect((await upload).postDataBuffer()).toEqual(buffer)
+})

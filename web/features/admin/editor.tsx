@@ -1,5 +1,6 @@
+import { AvatarEditor } from "@/components/avatar-editor"
 import { DashboardFields } from "@/components/dashboard-content"
-import { useState, type FormEvent } from "react"
+import { useEffect, useState, type FormEvent } from "react"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { ProjectDialog } from "@/components/project-dialog"
@@ -7,6 +8,7 @@ import { toast } from "@/components/ui/toast"
 import { useResource } from "@/hooks/use-dashboard-paged-list"
 import {
   accountPath,
+  adminAvatarSrc,
   updateStatus,
   admin,
   write,
@@ -132,6 +134,16 @@ export function Editor({
     [error, setError] = useState(""),
     [receipt, setReceipt] = useState(""),
     [visible, show] = useState(false)
+  const [croppedAvatar, setCroppedAvatar] = useState<{
+    image: Blob
+    url: string
+  }>()
+  const croppedUrl = croppedAvatar?.url
+  useEffect(() => {
+    return () => {
+      if (croppedUrl) URL.revokeObjectURL(croppedUrl)
+    }
+  }, [croppedUrl])
   const { kind } = edit
   const org = "org" in edit ? edit.org : undefined,
     user = "user" in edit ? edit.user : undefined
@@ -224,9 +236,12 @@ export function Editor({
           location.replace("/admin/login")
           return
         case "profile": {
-          const file = f.get("avatar")
-          if (file instanceof File && file.size)
-            await admin("auth/avatar", { method: "PUT", body: file })
+          if (croppedAvatar) {
+            await admin("auth/avatar", {
+              method: "PUT",
+              body: croppedAvatar.image,
+            })
+          }
           await write("auth/profile", "PUT", {
             displayName: v.displayName,
             phone: v.phone,
@@ -392,10 +407,22 @@ export function Editor({
             <>
               {field("displayName", "姓名", true, user?.displayName)}
               {field("phone", "手机号", false, user?.phone, "tel", 32)}
-              <label className="grid gap-2">
-                头像（PNG，最大 512 × 512，1 MB）
-                <Input name="avatar" type="file" accept="image/png" />
-              </label>
+              <div className="grid gap-2">
+                <span className="font-medium">头像</span>
+                <AvatarEditor
+                  src={croppedUrl ?? adminAvatarSrc(user?.avatarUrl)}
+                  disabled={working}
+                  deferred
+                  onConfirm={(image) => {
+                    setCroppedAvatar({ image, url: URL.createObjectURL(image) })
+                  }}
+                />
+                {croppedAvatar && (
+                  <p className="text-muted-foreground">
+                    头像将在保存资料时更新。
+                  </p>
+                )}
+              </div>
             </>
           )}
           {status && (

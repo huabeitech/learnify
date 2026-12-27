@@ -14,7 +14,7 @@ import { Button } from "@/components/ui/button"
 import { ReadError } from "@/components/dashboard/list/list-feedback"
 import { useResource } from "@/hooks/use-dashboard-paged-list"
 
-import { admin, write, type Person } from "./api"
+import { admin, adminAvatarSrc, write, type Person } from "./api"
 import { Directory, Unit, Audit } from "./records"
 import { Editor, type Edit } from "./editor"
 
@@ -60,11 +60,6 @@ export function Platform({ children }: { children: ReactNode }) {
   const path = usePathname()
   if (path === "/admin/login") return <LoginView form={AdminLogin} />
   return <Workspace path={path}>{children}</Workspace>
-}
-function avatar(user: Person) {
-  return user.avatarUrl
-    ? "/admin/api/auth/avatar/" + user.avatarUrl.split("/").pop()
-    : undefined
 }
 function Workspace({ path, children }: { path: string; children: ReactNode }) {
   const router = useRouter()
@@ -119,7 +114,7 @@ function Workspace({ path, children }: { path: string; children: ReactNode }) {
               <AccountMenu
                 name={user.displayName || user.email || "平台管理员"}
                 email={user.email}
-                avatar={avatar(user)}
+                avatar={adminAvatarSrc(user.avatarUrl)}
                 profileHref="/admin/profile"
                 endSession={logout}
                 loggingOut={loggingOut}
@@ -251,7 +246,9 @@ function Profile({ user, edit }: { user: Person; edit: Actions["edit"] }) {
       {user.avatarUrl && (
         <div
           className="size-16 rounded-md bg-cover"
-          style={{ backgroundImage: "url(" + avatar(user) + ")" }}
+          style={{
+            backgroundImage: "url(" + adminAvatarSrc(user.avatarUrl) + ")",
+          }}
         />
       )}
       <DashboardFields

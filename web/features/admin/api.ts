@@ -78,3 +78,7 @@ export function updateStatus(target: Org | Person, enabled: boolean) {
         status: enabled ? 1 : 2,
       })
 }
+
+export function adminAvatarSrc(url?: string) {
+  return url ? "/admin/api/auth/avatar/" + url.split("/").pop() : undefined
+}
