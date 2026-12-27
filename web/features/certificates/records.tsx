@@ -8,7 +8,6 @@ import { dataGridActionsColumn } from "@/components/data-grid/row-actions"
 import { ProjectDialog } from "@/components/project-dialog"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
-import { RefreshCw } from "lucide-react"
 import {
   LearnerFilters,
   LearnerSection,
@@ -240,16 +239,6 @@ export function Records({ mine = false }: { mine?: boolean }) {
                 重置
               </Button>
             )}
-            <Button
-              variant="ghost"
-              size="icon"
-              className="max-md:size-11"
-              aria-label="刷新证书"
-              title="刷新"
-              onClick={list.reload}
-            >
-              <RefreshCw />
-            </Button>
           </div>
         }
       >

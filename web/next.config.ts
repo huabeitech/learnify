@@ -3,7 +3,11 @@ import type { NextConfig } from "next"
 const nextConfig: NextConfig = {
   devIndicators: false,
   output: process.env.LEARNIFY_STANDALONE === "1" ? "standalone" : undefined,
-  experimental: { proxyClientMaxBodySize: 52 * 1024 * 1024 },
+  experimental: {
+    proxyClientMaxBodySize: 52 * 1024 * 1024,
+    // Keep React debug data in the RSC response so hydration survives HMR disconnects.
+    reactDebugChannel: false,
+  },
   async redirects() {
     return [
       { source: "/", destination: "/login", permanent: false },
