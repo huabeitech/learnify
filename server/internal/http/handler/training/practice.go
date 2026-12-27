@@ -1,6 +1,7 @@
 package training
 
 import (
+	tr "learnify/server/internal/services/training"
 	"net/http"
 
 	"github.com/gin-gonic/gin"
@@ -18,16 +19,16 @@ func Practices(learner bool) func(*gin.Context) error {
 		if err != nil {
 			return err
 		}
-		service := newTrainingService(c)
+		service := trainingScope(c)
 		var practices dto.PageResult[dto.PracticeSummary]
 		if learner {
 			group, groupErr := readLearnerTaskGroup(query)
 			if groupErr != nil {
 				return groupErr
 			}
-			practices, err = service.LearnerPractices(page, group)
+			practices, err = tr.TrainingService.LearnerPractices(service, page, group)
 		} else {
-			practices, err = service.PracticeList(page, false)
+			practices, err = tr.TrainingService.PracticeList(service, page, false)
 		}
 		if err != nil {
 			return err
@@ -57,7 +58,12 @@ func PracticeRecords(c *gin.Context) error {
 	if err != nil {
 		return err
 	}
-	records, err := newTrainingService(c).PracticeRecords(page, c.Query("keyword"), status)
+	records, err := tr.TrainingService.PracticeRecords(
+		trainingScope(c),
+		page,
+		c.Query("keyword"),
+		status,
+	)
 	if err != nil {
 		return err
 	}
@@ -67,7 +73,7 @@ func PracticeRecords(c *gin.Context) error {
 func Practice(learner bool) func(*gin.Context) error {
 	return func(c *gin.Context) error {
 		practiceID, _ := httpx.GetPathUint64(c, "id")
-		detail, err := newTrainingService(c).PracticeDetail(practiceID, learner)
+		detail, err := tr.TrainingService.PracticeDetail(trainingScope(c), practiceID, learner)
 		if err != nil {
 			return err
 		}
@@ -94,7 +100,7 @@ func SavePractice(c *gin.Context) error {
 	if err := params.ReadJSON(c, &in); err != nil {
 		return err
 	}
-	savedID, err := newTrainingService(c).SavePractice(practiceID, in)
+	savedID, err := tr.TrainingService.SavePractice(trainingScope(c), practiceID, in)
 	if err != nil {
 		return err
 	}
@@ -107,7 +113,7 @@ func InvitePractice(c *gin.Context) error {
 		return err
 	}
 	practiceID, _ := httpx.GetPathUint64(c, "id")
-	if err := newTrainingService(c).InvitePractice(practiceID, in); err != nil {
+	if err := tr.TrainingService.InvitePractice(trainingScope(c), practiceID, in); err != nil {
 		return err
 	}
 	return httpx.WriteJSON(c, nil)
@@ -118,7 +124,7 @@ func PracticePeople(c *gin.Context) error {
 	if err != nil {
 		return err
 	}
-	people, err := newTrainingService(c).PracticePeople(page, c.Query("keyword"))
+	people, err := tr.TrainingService.PracticePeople(trainingScope(c), page, c.Query("keyword"))
 	if err != nil {
 		return err
 	}
@@ -131,7 +137,7 @@ func PracticeRoster(c *gin.Context) error {
 		return err
 	}
 	practiceID, _ := httpx.GetPathUint64(c, "id")
-	roster, err := newTrainingService(c).PracticeRoster(practiceID, page)
+	roster, err := tr.TrainingService.PracticeRoster(trainingScope(c), practiceID, page)
 	if err != nil {
 		return err
 	}
@@ -141,7 +147,7 @@ func PracticeRoster(c *gin.Context) error {
 func StudyPractice(c *gin.Context) error {
 	c.Writer.Header().Set("Cache-Control", "no-store")
 	practiceID, _ := httpx.GetPathUint64(c, "id")
-	detail, err := newTrainingService(c).StudyPractice(practiceID)
+	detail, err := tr.TrainingService.StudyPractice(trainingScope(c), practiceID)
 	if err != nil {
 		return err
 	}
@@ -154,7 +160,7 @@ func StudyPractice(c *gin.Context) error {
 
 func StartPractice(c *gin.Context) error {
 	practiceID, _ := httpx.GetPathUint64(c, "id")
-	if err := newTrainingService(c).StartPractice(practiceID); err != nil {
+	if err := tr.TrainingService.StartPractice(trainingScope(c), practiceID); err != nil {
 		return err
 	}
 	return httpx.WriteJSON(c, nil)
@@ -166,7 +172,7 @@ func SubmitPractice(c *gin.Context) error {
 		return err
 	}
 	practiceID, _ := httpx.GetPathUint64(c, "id")
-	if err := newTrainingService(c).SubmitPractice(practiceID, in); err != nil {
+	if err := tr.TrainingService.SubmitPractice(trainingScope(c), practiceID, in); err != nil {
 		return err
 	}
 	return httpx.WriteJSON(c, nil)
@@ -178,7 +184,7 @@ func RestartPractice(c *gin.Context) error {
 		return err
 	}
 	practiceID, _ := httpx.GetPathUint64(c, "id")
-	if err := newTrainingService(c).RestartPractice(practiceID, in.Round); err != nil {
+	if err := tr.TrainingService.RestartPractice(trainingScope(c), practiceID, in.Round); err != nil {
 		return err
 	}
 	return httpx.WriteJSON(c, nil)

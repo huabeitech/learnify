@@ -105,13 +105,17 @@ func validWord(data []byte) bool {
 	return types && document
 }
 
-func (s *Service) UploadCourseDocument(name string, data []byte) (dto.CourseDocument, error) {
+func (*trainingService) UploadCourseDocument(
+	s *Scope,
+	name string,
+	data []byte,
+) (dto.CourseDocument, error) {
 	var out dto.CourseDocument
 	if e := validateDocument(name, data); e != nil {
 		return out, e
 	}
 	var source *model.Attachment
-	err := s.Tx(func(tx *Service) error {
+	err := s.Tx(func(tx *Scope) error {
 		var e error
 		source, e = attachments.Upload(
 			tx.DB.Statement.Context,
@@ -138,7 +142,7 @@ func (s *Service) UploadCourseDocument(name string, data []byte) (dto.CourseDocu
 	return out, err
 }
 
-func (s *Service) queueDocument(id uint64) error {
+func (s *Scope) queueDocument(id uint64) error {
 	key := agentapi.DocumentConvert
 	input := strconv.FormatUint(id, 10)
 	task := model.AITask{
@@ -170,7 +174,7 @@ func (s *Service) queueDocument(id uint64) error {
 
 // The upload can be previewed before there is a course or chapter. Serialize the
 // draft's snapshot of the result and worker completion on the source attachment.
-func (s *Service) courseSource(id uint64, exclusive bool) (*model.Attachment, error) {
+func (s *Scope) courseSource(id uint64, exclusive bool) (*model.Attachment, error) {
 	prefix, err := storage.CourseMaterial.Prefix(tenant.ID(s.DB))
 	if err != nil {
 		return nil, err
@@ -185,7 +189,7 @@ func (s *Service) courseSource(id uint64, exclusive bool) (*model.Attachment, er
 		First()
 }
 
-func (s *Service) documentState(source *model.Attachment) (dto.CourseDocument, uint64, error) {
+func (s *Scope) documentState(source *model.Attachment) (dto.CourseDocument, uint64, error) {
 	out := dto.CourseDocument{ID: source.ID, Name: source.Name, Status: "ready"}
 	if source.ContentType == "application/pdf" {
 		return out, source.ID, nil
@@ -216,9 +220,13 @@ func (s *Service) documentState(source *model.Attachment) (dto.CourseDocument, u
 	return out, 0, nil
 }
 
-func (s *Service) CourseDocument(id uint64, retry bool) (dto.CourseDocument, error) {
+func (*trainingService) CourseDocument(
+	s *Scope,
+	id uint64,
+	retry bool,
+) (dto.CourseDocument, error) {
 	var out dto.CourseDocument
-	err := s.Tx(func(tx *Service) error {
+	err := s.Tx(func(tx *Scope) error {
 		source, e := tx.courseSource(id, retry)
 		if e != nil {
 			return e
@@ -246,7 +254,11 @@ func (s *Service) CourseDocument(id uint64, retry bool) (dto.CourseDocument, err
 	return out, err
 }
 
-func (s *Service) CourseDocumentFile(id uint64, original bool) (*model.Attachment, error) {
+func (*trainingService) CourseDocumentFile(
+	s *Scope,
+	id uint64,
+	original bool,
+) (*model.Attachment, error) {
 	source, e := s.courseSource(id, false)
 	if e != nil || original || source.ContentType == "application/pdf" {
 		return source, e
@@ -281,7 +293,7 @@ func projectDocument(tx *gorm.DB, t *model.AITask, o aitask.Outcome) (time.Time,
 	if e != nil || t.BusinessType != courseDocumentBusiness {
 		return time.Time{}, aitask.ErrConflict
 	}
-	s := New(tx, t.CreatedBy)
+	s := NewScope(tx, t.CreatedBy)
 	source, e := s.courseSource(id, true)
 	if e != nil {
 		return time.Time{}, e

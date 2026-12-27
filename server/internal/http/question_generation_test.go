@@ -107,8 +107,10 @@ func TestQuestionGenerationReviewAndPublish(t *testing.T) {
 	f.call("POST", path+"/edit", f.token, `{"revision":1,"title":"新名称"}`, httpx.CodeOK, nil)
 	f.call("POST", path+"/publish", f.token, `{"revision":1}`, httpx.CodeConflict, nil)
 	f.call("POST", path+"/edit", f.token, `{"revision":2,"restore":1}`, httpx.CodeOK, nil)
-	check(f.svc.SaveKnowledgePoint(0, dto.KnowledgePointInput{Name: "基础"}))
-	points, err := f.svc.KnowledgePoints()
+	check(
+		training.TrainingService.SaveKnowledgePoint(f.svc, 0, dto.KnowledgePointInput{Name: "基础"}),
+	)
+	points, err := training.TrainingService.KnowledgePoints(f.svc)
 	check(err)
 	var response struct {
 		Editable []dto.Question          `json:"editable"`
@@ -173,7 +175,7 @@ func TestQuestionGenerationReviewAndPublish(t *testing.T) {
 	q := f.svc.Q.QuestionGenerationItem
 	item, e := q.Where(q.GenerationID.Eq(row.ID), q.ItemKey.Eq(draft.Items[0].Key)).First()
 	check(e)
-	saved, e := f.svc.QuestionSource(*item.QuestionID)
+	saved, e := training.TrainingService.QuestionSource(f.svc, *item.QuestionID)
 	check(e)
 	if !saved.AllowShuffle || !strings.Contains(string(saved.Stem), "bold") ||
 		len(saved.KnowledgePointIDs) != 1 ||

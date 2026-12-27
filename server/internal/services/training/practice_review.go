@@ -26,7 +26,7 @@ func (v reviewEntry) eligible(f dto.ReviewFilter) bool {
 }
 
 // 收藏和错题按题库题目去重。练习记录只用于核对题目和解析的可见范围。
-func (s *Service) reviewIndex(
+func (s *Scope) reviewIndex(
 	f dto.ReviewFilter,
 	out *dto.ReviewList,
 ) (map[string]*reviewEntry, error) {
@@ -100,7 +100,7 @@ func (s *Service) reviewIndex(
 	return index, nil
 }
 
-func (s *Service) reviewEntries(f dto.ReviewFilter, out *dto.ReviewList) ([]reviewEntry, error) {
+func (s *Scope) reviewEntries(f dto.ReviewFilter, out *dto.ReviewList) ([]reviewEntry, error) {
 	index, err := s.reviewIndex(f, out)
 	if err != nil {
 		return nil, err
@@ -181,10 +181,14 @@ func (s *Service) reviewEntries(f dto.ReviewFilter, out *dto.ReviewList) ([]revi
 	return entries, nil
 }
 
-func (s *Service) Reviews(f dto.ReviewFilter, session bool) (dto.ReviewList, error) {
+func (*trainingService) Reviews(
+	s *Scope,
+	f dto.ReviewFilter,
+	session bool,
+) (dto.ReviewList, error) {
 	out := dto.ReviewList{Sources: []dto.ReviewSource{}}
 	err := s.DB.Transaction(func(db *gorm.DB) error {
-		tx := New(db, s.User)
+		tx := NewScope(db, s.User)
 		entries, err := tx.reviewEntries(f, &out)
 		if err != nil {
 			return err
@@ -232,7 +236,7 @@ func (s *Service) Reviews(f dto.ReviewFilter, session bool) (dto.ReviewList, err
 }
 
 // 与重开、题目调整使用相同锁顺序。已截止或移出范围后仅允许回看本人本轮已提交的题。
-func (s *Service) reviewQuestion(itemID uint64) (dto.ReviewItem, error) {
+func (s *Scope) reviewQuestion(itemID uint64) (dto.ReviewItem, error) {
 	var v dto.ReviewItem
 	it, p, g, a, q := s.Q.PracticeItem, s.Q.Practice, s.Q.PracticeProgress, s.Q.PracticeAnswer, s.Q.Question
 	item, err := it.Where(it.ID.Eq(itemID)).First()
@@ -284,9 +288,9 @@ func (s *Service) reviewQuestion(itemID uint64) (dto.ReviewItem, error) {
 	return v, nil
 }
 
-func (s *Service) ReviewDetail(itemID uint64) (dto.ReviewDetail, error) {
+func (*trainingService) ReviewDetail(s *Scope, itemID uint64) (dto.ReviewDetail, error) {
 	var detail dto.ReviewDetail
-	err := s.Tx(func(tx *Service) error {
+	err := s.Tx(func(tx *Scope) error {
 		v, err := tx.reviewQuestion(itemID)
 		if err != nil {
 			return err
@@ -337,8 +341,8 @@ func (s *Service) ReviewDetail(itemID uint64) (dto.ReviewDetail, error) {
 	return detail, err
 }
 
-func (s *Service) UpdateReview(itemID uint64, action string) error {
-	return s.Tx(func(tx *Service) error {
+func (*trainingService) UpdateReview(s *Scope, itemID uint64, action string) error {
+	return s.Tx(func(tx *Scope) error {
 		fav, m := tx.Q.QuestionFavorite, tx.Q.QuestionMistake
 		if action == "discard-favorite" {
 			_, err := fav.Where(fav.UserID.Eq(tx.User), fav.ID.Eq(itemID)).Delete()
@@ -372,13 +376,13 @@ func (s *Service) UpdateReview(itemID uint64, action string) error {
 	})
 }
 
-func (s *Service) SubmitReview(in dto.ReviewSubmission) (bool, error) {
+func (*trainingService) SubmitReview(s *Scope, in dto.ReviewSubmission) (bool, error) {
 	var correct bool
 	if !answered(in.Answer) {
 		return false, invalid("请填写答案后提交")
 	}
 	slices.Sort(in.Answer.OptionIDs)
-	err := s.Tx(func(tx *Service) error {
+	err := s.Tx(func(tx *Scope) error {
 		v, err := tx.reviewQuestion(in.ItemID)
 		if err != nil {
 			return err

@@ -3,6 +3,7 @@ package training
 import (
 	"encoding/json"
 	"fmt"
+	tr "learnify/server/internal/services/training"
 	"strconv"
 	"time"
 
@@ -14,7 +15,7 @@ import (
 // Short streams periodically return through authentication middleware. All
 // cursors are database IDs, so a reconnect may land on another server.
 func streamActivity(c *gin.Context, id uint64, questions bool) error {
-	s := newPaperImportService(c)
+	s := paperImportScope(c)
 	task, e := strconv.ParseUint(c.DefaultQuery("task", "0"), 10, 64)
 	after, err := strconv.ParseUint(c.DefaultQuery("after", "0"), 10, 64)
 	if e != nil || err != nil {
@@ -23,7 +24,7 @@ func streamActivity(c *gin.Context, id uint64, questions bool) error {
 	stream := c.Query("activity") == "stream"
 	interrupted := false
 	for i := 0; i < 20; i++ {
-		feed, err := s.Activity(id, questions, task, after)
+		feed, err := tr.TrainingService.Activity(s, id, questions, task, after)
 		if err != nil {
 			if c.Writer.Written() {
 				return nil

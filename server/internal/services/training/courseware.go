@@ -56,7 +56,7 @@ func view(row *model.Courseware) CoursewareView {
 		UpdatedAt: row.UpdatedAt,
 	}
 }
-func (s *Service) Coursewares(before uint64) ([]CoursewareView, error) {
+func (*trainingService) Coursewares(s *Scope, before uint64) ([]CoursewareView, error) {
 	q := s.Q.Courseware
 	query := q.Where(q.CreatedBy.Eq(s.User))
 	if before > 0 {
@@ -72,7 +72,7 @@ func (s *Service) Coursewares(before uint64) ([]CoursewareView, error) {
 	}
 	return out, nil
 }
-func (s *Service) ownedCourseware(id uint64, locked bool) (*model.Courseware, error) {
+func (s *Scope) ownedCourseware(id uint64, locked bool) (*model.Courseware, error) {
 	q := s.Q.Courseware
 	query := q.Where(q.ID.Eq(id), q.CreatedBy.Eq(s.User))
 	if locked {
@@ -80,7 +80,7 @@ func (s *Service) ownedCourseware(id uint64, locked bool) (*model.Courseware, er
 	}
 	return query.First()
 }
-func (s *Service) Courseware(id uint64) (CoursewareView, error) {
+func (*trainingService) Courseware(s *Scope, id uint64) (CoursewareView, error) {
 	row, e := s.ownedCourseware(id, false)
 	if e != nil {
 		return CoursewareView{}, e
@@ -147,7 +147,7 @@ func (s *Service) Courseware(id uint64) (CoursewareView, error) {
 	}
 	return out, e
 }
-func (s *Service) turns(id uint64) ([]cw.Turn, error) {
+func (s *Scope) turns(id uint64) ([]cw.Turn, error) {
 	q := s.Q.CoursewareTurn
 	rows, e := q.Where(q.CoursewareID.Eq(id)).
 		Omit(q.Content).
@@ -202,7 +202,7 @@ func coursewareTurn(row *model.CoursewareTurn) (cw.Turn, error) {
 	return turn, nil
 }
 
-func (s *Service) Snapshot(id uint64, v int) (*cw.Content, error) {
+func (*trainingService) Snapshot(s *Scope, id uint64, v int) (*cw.Content, error) {
 	if _, err := s.ownedCourseware(id, false); err != nil {
 		return nil, err
 	}
@@ -217,7 +217,7 @@ func (s *Service) Snapshot(id uint64, v int) (*cw.Content, error) {
 	}
 	return &c, nil
 }
-func (s *Service) remember(id uint64, t cw.Turn, data string) error {
+func (s *Scope) remember(id uint64, t cw.Turn, data string) error {
 	files, _ := json.Marshal(t.Files)
 	activities, _ := json.Marshal(t.Activities)
 	return s.Q.CoursewareTurn.Create(
@@ -240,7 +240,8 @@ func checkCoursewareRevision(row *model.Courseware, revision int) error {
 	return nil
 }
 
-func (s *Service) ChatCourseware(
+func (*trainingService) ChatCourseware(
+	s *Scope,
 	id uint64,
 	revision int,
 	instruction, key string,
@@ -303,7 +304,7 @@ func (s *Service) ChatCourseware(
 	if e != nil {
 		return e
 	}
-	return s.Tx(func(tx *Service) error {
+	return s.Tx(func(tx *Scope) error {
 		current, e := tx.ownedCourseware(id, true)
 		if e != nil {
 			return e
@@ -350,7 +351,7 @@ func (s *Service) ChatCourseware(
 		return e
 	})
 }
-func (s *Service) CancelCourseware(id uint64) error {
+func (*trainingService) CancelCourseware(s *Scope, id uint64) error {
 	row, e := s.ownedCourseware(id, false)
 	if e != nil {
 		return e
@@ -358,7 +359,11 @@ func (s *Service) CancelCourseware(id uint64) error {
 	return (aitask.Registry{CoursewareKey: CoursewareTask()}).Cancel(s.DB, row.AITaskID, s.User)
 }
 
-func (s *Service) PackCourseware(id uint64, revision int) (dto.ScormPackage, error) {
+func (*trainingService) PackCourseware(
+	s *Scope,
+	id uint64,
+	revision int,
+) (dto.ScormPackage, error) {
 	var out dto.ScormPackage
 	row, e := s.ownedCourseware(id, false)
 	if e != nil {
@@ -374,7 +379,7 @@ func (s *Service) PackCourseware(id uint64, revision int) (dto.ScormPackage, err
 	p := s.Q.CourseScormPackage
 	pkg, e := p.Where(p.CoursewareID.Eq(id), p.CoursewareRevision.Eq(revision)).First()
 	if e == nil {
-		return s.ScormInfo(pkg.ID, pkg.Status == "failed")
+		return TrainingService.ScormInfo(s, pkg.ID, pkg.Status == "failed")
 	}
 	if !missing(e) {
 		return out, e
@@ -392,7 +397,7 @@ func (s *Service) PackCourseware(id uint64, revision int) (dto.ScormPackage, err
 	)
 }
 
-func (s *Service) RenameCourseware(id uint64, name string) error {
+func (*trainingService) RenameCourseware(s *Scope, id uint64, name string) error {
 	name = strings.TrimSpace(name)
 	if name == "" || len([]rune(name)) > 100 {
 		return invalid("请输入 1 至 100 字的记录名称")
@@ -405,8 +410,8 @@ func (s *Service) RenameCourseware(id uint64, name string) error {
 	return e
 }
 
-func (s *Service) DeleteCourseware(id uint64) error {
-	return s.Tx(func(tx *Service) error {
+func (*trainingService) DeleteCourseware(s *Scope, id uint64) error {
+	return s.Tx(func(tx *Scope) error {
 		row, e := tx.ownedCourseware(id, true)
 		if e != nil {
 			return e

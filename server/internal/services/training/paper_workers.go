@@ -33,7 +33,7 @@ func checkPaperWorker(db *gorm.DB, t *model.AITask) error {
 
 // Only fetch worker availability for live tasks on this page. Never return
 // machine names or internal capability details to organization users.
-func (s *Service) paperWaiting(rows []*model.PaperImport, out []dto.PaperImportSummary) error {
+func (s *Scope) paperWaiting(rows []*model.PaperImport, out []dto.PaperImportSummary) error {
 	var ids []uint64
 	for i, r := range rows {
 		if !out[i].Expired && (r.Status == "queued" || r.Status == "running") {

@@ -7,7 +7,8 @@ import (
 	"learnify/server/internal/repositories"
 )
 
-func (s *Service) CourseEnrollments(
+func (*trainingService) CourseEnrollments(
+	s *Scope,
 	page dto.PageQuery,
 	filter dto.CourseEnrollmentFilter,
 ) (dto.PageResult[dto.CourseEnrollmentRecord], error) {

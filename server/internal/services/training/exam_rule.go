@@ -51,12 +51,12 @@ func examDraftRule(in dto.ExamRuleInput) (dto.ExamRuleConfig, error) {
 	}
 }
 
-func (s *Service) CheckExamRule(in dto.ExamRuleInput) (dto.ExamRuleCheck, error) {
+func (*trainingService) CheckExamRule(s *Scope, in dto.ExamRuleInput) (dto.ExamRuleCheck, error) {
 	check, _, err := s.buildExamSources("", in)
 	return check, err
 }
 
-func (s *Service) buildExamSources(
+func (s *Scope) buildExamSources(
 	examID string, in dto.ExamRuleInput,
 ) (dto.ExamRuleCheck, []*model.ExamSourceQuestion, error) {
 	config, err := examDraftRule(in)
@@ -73,7 +73,7 @@ func (s *Service) buildExamSources(
 	return s.randomExamSources(examID, out, in.AIGrading)
 }
 
-func (s *Service) examPaperVersion(id uint64) (*model.PaperVersion, error) {
+func (s *Scope) examPaperVersion(id uint64) (*model.PaperVersion, error) {
 	if id == 0 {
 		return nil, invalid("请选择已有试卷")
 	}
@@ -93,12 +93,12 @@ func (s *Service) examPaperVersion(id uint64) (*model.PaperVersion, error) {
 	return version, err
 }
 
-func (s *Service) ExamPaperOption(id uint64) (dto.ExamPaperOption, error) {
+func (*trainingService) ExamPaperOption(s *Scope, id uint64) (dto.ExamPaperOption, error) {
 	version, err := s.examPaperVersion(id)
 	if err != nil {
 		return dto.ExamPaperOption{}, err
 	}
-	paper, err := s.Paper(id, false)
+	paper, err := TrainingService.Paper(s, id, false)
 	if err == nil && paper.VersionID != version.ID {
 		return dto.ExamPaperOption{}, conflict("试卷版本已更新，请重新选择")
 	}
@@ -110,7 +110,7 @@ func awardsCreditForResponse(question *model.Question) bool {
 		!hasObjectiveKey(question.Kind, question.AnswerKey)
 }
 
-func (s *Service) fixedExamSources(
+func (s *Scope) fixedExamSources(
 	examID string,
 	out dto.ExamRuleCheck, ai bool,
 ) (dto.ExamRuleCheck, []*model.ExamSourceQuestion, error) {
@@ -189,7 +189,7 @@ func (s *Service) fixedExamSources(
 	return out, frozen, nil
 }
 
-func (s *Service) examKnowledgePoints() (map[uint64]*model.KnowledgePoint, error) {
+func (s *Scope) examKnowledgePoints() (map[uint64]*model.KnowledgePoint, error) {
 	rows, err := s.Q.KnowledgePoint.Find()
 	out := make(map[uint64]*model.KnowledgePoint, len(rows))
 	for _, row := range rows {
@@ -198,7 +198,7 @@ func (s *Service) examKnowledgePoints() (map[uint64]*model.KnowledgePoint, error
 	return out, err
 }
 
-func (s *Service) examQuestionPoints(ids []string) (map[string][]uint64, error) {
+func (s *Scope) examQuestionPoints(ids []string) (map[string][]uint64, error) {
 	result := make(map[string][]uint64)
 	for offset := 0; offset < len(ids); offset += 1000 {
 		batch, err := s.questionKnowledgePointIDs(ids[offset:min(offset+1000, len(ids))])
@@ -212,7 +212,7 @@ func (s *Service) examQuestionPoints(ids []string) (map[string][]uint64, error) 
 	return result, nil
 }
 
-func (s *Service) randomExamSources(
+func (s *Scope) randomExamSources(
 	examID string,
 	out dto.ExamRuleCheck, ai bool,
 ) (dto.ExamRuleCheck, []*model.ExamSourceQuestion, error) {
@@ -375,7 +375,7 @@ func matchExamGroups[T comparable](candidates [][]T, limits []int) (map[T]int, [
 	return owner, totals
 }
 
-func (s *Service) freezeExamQuestions(
+func (s *Scope) freezeExamQuestions(
 	examID string, rows []*model.Question, links map[string][]uint64,
 	points map[uint64]*model.KnowledgePoint, matches map[string][]dto.ExamRuleMatch,
 ) ([]*model.ExamSourceQuestion, error) {
@@ -439,11 +439,12 @@ func (s *Service) freezeExamQuestions(
 	return result, nil
 }
 
-func (s *Service) ExamPaperOptions(
+func (*trainingService) ExamPaperOptions(
+	s *Scope,
 	page dto.PageQuery,
 	keyword string,
 ) (dto.PageResult[dto.ExamPaperOption], error) {
-	papers, err := s.Papers(page, keyword)
+	papers, err := TrainingService.Papers(s, page, keyword)
 	if err != nil || len(papers.Items) == 0 {
 		return dto.NewPageResult[dto.ExamPaperOption](nil, papers.Total), err
 	}

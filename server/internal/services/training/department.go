@@ -10,7 +10,7 @@ import (
 	"learnify/server/internal/repositories"
 )
 
-func (s *Service) Departments() ([]dto.Department, error) {
+func (*trainingService) Departments(s *Scope) ([]dto.Department, error) {
 	q := s.Q.Department
 	rows, err := q.Order(q.SortOrder, q.Name, q.ID).Find()
 	if err != nil {
@@ -19,8 +19,8 @@ func (s *Service) Departments() ([]dto.Department, error) {
 	return s.renderDepartments(rows)
 }
 
-func (s *Service) DepartmentOverview() (dto.DepartmentOverview, error) {
-	rows, err := s.Departments()
+func (*trainingService) DepartmentOverview(s *Scope) (dto.DepartmentOverview, error) {
+	rows, err := TrainingService.Departments(s)
 	if err != nil {
 		return dto.DepartmentOverview{}, err
 	}
@@ -28,7 +28,8 @@ func (s *Service) DepartmentOverview() (dto.DepartmentOverview, error) {
 	return dto.DepartmentOverview{Departments: rows, TotalMembers: total}, err
 }
 
-func (s *Service) PageDepartments(
+func (*trainingService) PageDepartments(
+	s *Scope,
 	page dto.PageQuery,
 	keyword string,
 ) (dto.PageResult[dto.Department], error) {
@@ -45,7 +46,7 @@ func (s *Service) PageDepartments(
 	return dto.NewPageResult(items, total), err
 }
 
-func (s *Service) renderDepartments(rows []*model.Department) ([]dto.Department, error) {
+func (s *Scope) renderDepartments(rows []*model.Department) ([]dto.Department, error) {
 	out := make([]dto.Department, 0, len(rows))
 	if len(rows) == 0 {
 		return out, nil
@@ -78,12 +79,12 @@ func (s *Service) renderDepartments(rows []*model.Department) ([]dto.Department,
 	}
 	return out, nil
 }
-func (s *Service) AddDepartment(name string, parentID uint64) error {
+func (*trainingService) AddDepartment(s *Scope, name string, parentID uint64) error {
 	name = strings.TrimSpace(name)
 	if name == "" {
 		return invalid("请填写部门名称")
 	}
-	return s.Tx(func(s *Service) error {
+	return s.Tx(func(s *Scope) error {
 		if err := s.lockOrganizationTreeWrites(); err != nil {
 			return err
 		}
@@ -105,12 +106,12 @@ func (s *Service) AddDepartment(name string, parentID uint64) error {
 	})
 }
 
-func (s *Service) RenameDepartment(id uint64, name string) error {
+func (*trainingService) RenameDepartment(s *Scope, id uint64, name string) error {
 	name = strings.TrimSpace(name)
 	if id == 0 || name == "" {
 		return invalid("请选择部门并填写部门名称")
 	}
-	return s.Tx(func(s *Service) error {
+	return s.Tx(func(s *Scope) error {
 		if err := s.lockOrganizationTreeWrites(); err != nil {
 			return err
 		}
@@ -130,7 +131,7 @@ func (s *Service) RenameDepartment(id uint64, name string) error {
 	})
 }
 
-func (s *Service) MoveDepartment(id uint64, in dto.TreeMove) error {
+func (*trainingService) MoveDepartment(s *Scope, id uint64, in dto.TreeMove) error {
 	if id == 0 || id == in.TargetID {
 		return invalid("请选择其他部门作为目标")
 	}
@@ -138,7 +139,7 @@ func (s *Service) MoveDepartment(id uint64, in dto.TreeMove) error {
 		(in.TargetID == 0 || (in.Placement != "before" && in.Placement != "after")) {
 		return invalid("拖拽位置无效")
 	}
-	return s.Tx(func(s *Service) error {
+	return s.Tx(func(s *Scope) error {
 		if err := s.lockOrganizationTreeWrites(); err != nil {
 			return err
 		}

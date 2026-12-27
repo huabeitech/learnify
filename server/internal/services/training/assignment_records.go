@@ -7,14 +7,15 @@ import (
 	"learnify/server/internal/repositories"
 )
 
-func (s *Service) assignmentRoster() repositories.ICourseAssignmentMemberDo {
+func (s *Scope) assignmentRoster() repositories.ICourseAssignmentMemberDo {
 	m, a, e := s.Q.CourseAssignmentMember, s.Q.CourseAssignment, s.Q.CourseEnrollment
 	return m.Join(a, a.ID.EqCol(m.AssignmentID), a.OrganizationID.EqCol(m.OrganizationID)).
 		LeftJoin(e, e.UserID.EqCol(m.UserID), e.OrganizationID.EqCol(m.OrganizationID), e.CourseID.EqCol(a.CourseID)).
 		Where(m.RemovedAt.IsNull())
 }
 
-func (s *Service) Assignments(
+func (*trainingService) Assignments(
+	s *Scope,
 	page dto.PageQuery,
 	keyword, status string,
 ) (dto.PageResult[dto.Assignment], error) {
@@ -76,7 +77,8 @@ func (s *Service) Assignments(
 	return out, err
 }
 
-func (s *Service) AssignmentMembers(
+func (*trainingService) AssignmentMembers(
+	s *Scope,
 	id uint64,
 	page dto.PageQuery,
 	keyword, department, state, timing string,

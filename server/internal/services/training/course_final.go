@@ -11,7 +11,7 @@ import (
 	"learnify/server/internal/pkg/enums"
 )
 
-func (s *Service) finalSettings(
+func (s *Scope) finalSettings(
 	course uint64,
 	id string,
 ) (*model.Exam, dto.FinalExamConfig, dto.ExamRuleConfig, error) {
@@ -49,7 +49,7 @@ func (s *Service) finalSettings(
 	return x, cfg, rule, nil
 }
 
-func (s *Service) deleteFinalDraft(course uint64) error {
+func (s *Scope) deleteFinalDraft(course uint64) error {
 	e, r := s.Q.Exam, s.Q.ExamRule
 	drafts := e.Where(e.CourseID.Eq(course), e.PublishedAt.IsNull())
 	if _, err := r.Where(r.Columns(r.ExamID).In(drafts.Select(e.ID))).Delete(); err != nil {
@@ -60,7 +60,7 @@ func (s *Service) deleteFinalDraft(course uint64) error {
 }
 
 // The caller holds the course lock. A published sitting never changes its rules.
-func (s *Service) saveFinalExam(
+func (s *Scope) saveFinalExam(
 	course *model.Course,
 	previous *string,
 	cfg *dto.FinalExamConfig,
@@ -156,7 +156,7 @@ func finalExamField(column field.String, id *string) field.AssignExpr {
 	return column.Value(*id)
 }
 
-func (s *Service) publishFinalExam(course uint64, content model.CourseContent, old *string) error {
+func (s *Scope) publishFinalExam(course uint64, content model.CourseContent, old *string) error {
 	id := content.FinalExamID
 	if old != nil && (id == nil || *id != *old) {
 		a := s.Q.ExamAttempt
@@ -205,7 +205,10 @@ func (s *Service) publishFinalExam(course uint64, content model.CourseContent, o
 }
 
 // Course authors can select a paper without gaining access to its questions.
-func (s *Service) FinalPapers(page dto.PageQuery) (dto.PageResult[dto.FinalPaper], error) {
+func (*trainingService) FinalPapers(
+	s *Scope,
+	page dto.PageQuery,
+) (dto.PageResult[dto.FinalPaper], error) {
 	var out dto.PageResult[dto.FinalPaper]
 	p, v, i := s.Q.Paper, s.Q.PaperVersion, s.Q.PaperItem
 	q := p.Join(v, v.PaperID.EqCol(p.ID), v.ID.EqCol(p.PublishedVersionID), v.OrganizationID.EqCol(p.OrganizationID)).

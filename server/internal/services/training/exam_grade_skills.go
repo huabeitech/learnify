@@ -29,7 +29,7 @@ const (
 )
 
 type gradeQueue struct {
-	service *Service
+	service *Scope
 	exam    *model.Exam
 	workers aitask.Workers
 }
@@ -211,7 +211,7 @@ func (g *gradeQuestion) enqueue(t *model.AITask, skill gradeSkill, ref gradeRequ
 	return aitask.CreateSkill(g.queue.service.DB, t, agentapi.SkillRun, in, files...)
 }
 
-func (s *Service) gradeImages(q dto.ExamQuestionContent) ([]string, []uint64, error) {
+func (s *Scope) gradeImages(q dto.ExamQuestionContent) ([]string, []uint64, error) {
 	ids := q.Stem.ImageIDs()
 	for _, o := range q.Options {
 		ids = append(ids, o.Content.ImageIDs()...)

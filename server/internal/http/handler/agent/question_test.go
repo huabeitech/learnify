@@ -24,11 +24,12 @@ func TestQuestionProjectLifecycle(t *testing.T) {
 		Capacity: 1, StartedAt: time.Now(), Capabilities: []string{agentapi.CapabilityText},
 	}, 200, nil)
 	req := training.StudioRequest{Key: uuid.NewString(), Prompt: "一道单选题", Total: 5}
-	id, err := svc.GenerateQuestions(req, nil)
+	id, err := training.TrainingService.GenerateQuestions(svc, req, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if again, err := svc.GenerateQuestions(req, nil); err != nil || again != id {
+	if again, err := training.TrainingService.GenerateQuestions(svc, req, nil); err != nil ||
+		again != id {
 		t.Fatalf("duplicate submission: %d %v", again, err)
 	}
 	var task agentapi.Task
@@ -39,7 +40,7 @@ func TestQuestionProjectLifecycle(t *testing.T) {
 		t.Fatal("invalid input")
 	}
 	api.base, api.lease = "/tasks/"+strconv.FormatUint(task.ID, 10), task.LeaseToken
-	before, err := svc.Activity(id, true, 0, 0)
+	before, err := training.TrainingService.Activity(svc, id, true, 0, 0)
 	if err != nil || before.Status != "running" || before.Task != task.ID {
 		t.Fatal(before, err)
 	}
@@ -62,12 +63,12 @@ func TestQuestionProjectLifecycle(t *testing.T) {
 		400,
 		nil,
 	)
-	feed, err := svc.Activity(id, true, task.ID, before.Cursor)
+	feed, err := training.TrainingService.Activity(svc, id, true, task.ID, before.Cursor)
 	if err != nil || len(feed.Events) != 1 || feed.Events[0].Count != 1 ||
 		feed.Cursor <= before.Cursor {
 		t.Fatal(feed, err)
 	}
-	if _, err = training.New(svc.DB, uuid.NewString()).Activity(id, true, task.ID, 0); err == nil {
+	if _, err = training.TrainingService.Activity(training.NewScope(svc.DB, uuid.NewString()), id, true, task.ID, 0); err == nil {
 		t.Fatal("another author accessed progress")
 	}
 	c := agentapi.ProjectCandidate{
@@ -99,7 +100,7 @@ func TestQuestionProjectLifecycle(t *testing.T) {
 		200,
 		nil,
 	)
-	v, err := svc.Studio(id, 0)
+	v, err := training.TrainingService.Studio(svc, id, 0)
 	if err != nil || v.Status != "review" || v.Revision != 1 || len(v.Items) != 1 ||
 		uuid.Validate(v.Items[0].Key) != nil ||
 		v.PaperID != nil {
@@ -112,13 +113,13 @@ func TestQuestionProjectLifecycle(t *testing.T) {
 		Revision: 1,
 		Focus:    v.Items[0].Key,
 	}
-	if _, err = svc.GenerateQuestions(req, nil); err != nil {
+	if _, err = training.TrainingService.GenerateQuestions(svc, req, nil); err != nil {
 		t.Fatal(err)
 	}
-	if err = svc.CancelQuestions(id); err != nil {
+	if err = training.TrainingService.CancelQuestions(svc, id); err != nil {
 		t.Fatal(err)
 	}
-	after, err := svc.Studio(id, 0)
+	after, err := training.TrainingService.Studio(svc, id, 0)
 	if err != nil || after.Revision != 1 || after.Status == "generating" || len(after.Items) != 1 ||
 		after.Items[0].Key != req.Focus {
 		t.Fatalf("lost draft after cancellation: %+v %v", after, err)

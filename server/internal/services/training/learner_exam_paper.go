@@ -14,7 +14,7 @@ import (
 	"learnify/server/internal/pkg/httpx"
 )
 
-func (s *Service) createLearnerExamPaper(exam *model.Exam, number int) error {
+func (s *Scope) createLearnerExamPaper(exam *model.Exam, number int) error {
 	r, q := s.Q.ExamRule, s.Q.ExamSourceQuestion
 	rule, err := r.Where(r.ExamID.Eq(exam.ID)).First()
 	if err != nil {

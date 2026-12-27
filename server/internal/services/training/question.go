@@ -16,7 +16,7 @@ import (
 	qkind "learnify/shared/question/enums"
 )
 
-func (s *Service) QuestionSource(id string) (dto.Question, error) {
+func (*trainingService) QuestionSource(s *Scope, id string) (dto.Question, error) {
 	q := s.Q.Question
 	row, err := q.Where(q.ID.Eq(id)).First()
 	if missing(err) {
@@ -32,11 +32,15 @@ func (s *Service) QuestionSource(id string) (dto.Question, error) {
 	return items[0], nil
 }
 
-func (s *Service) Questions() ([]dto.Question, error) {
-	return s.FilterQuestions("", 0)
+func (*trainingService) Questions(s *Scope) ([]dto.Question, error) {
+	return TrainingService.FilterQuestions(s, "", 0)
 }
 
-func (s *Service) FilterQuestions(kind qkind.QuestionKind, pointID uint64) ([]dto.Question, error) {
+func (*trainingService) FilterQuestions(
+	s *Scope,
+	kind qkind.QuestionKind,
+	pointID uint64,
+) ([]dto.Question, error) {
 	query, err := s.questionQuery(kind, pointID, "")
 	if err != nil {
 		return nil, err
@@ -48,7 +52,8 @@ func (s *Service) FilterQuestions(kind qkind.QuestionKind, pointID uint64) ([]dt
 	return s.renderQuestions(rows)
 }
 
-func (s *Service) PageQuestions(
+func (*trainingService) PageQuestions(
+	s *Scope,
 	page dto.PageQuery,
 	kind qkind.QuestionKind,
 	pointID uint64,
@@ -66,7 +71,7 @@ func (s *Service) PageQuestions(
 	return dto.NewPageResult(items, total), err
 }
 
-func (s *Service) questionQuery(
+func (s *Scope) questionQuery(
 	kind qkind.QuestionKind,
 	pointID uint64,
 	keyword string,
@@ -96,7 +101,7 @@ func (s *Service) questionQuery(
 }
 
 // Search visible node values without matching schema keys or formatting marks.
-func (s *Service) questionSearchText() field.Expr {
+func (s *Scope) questionSearchText() field.Expr {
 	expression := `(select string_agg(coalesce(n->>'text', n->'attrs'->>'latex'), '' order by ord)
       from jsonb_path_query(?, 'strict $.doc.**') with ordinality as nodes(n,ord))`
 	if s.DB.Name() == "sqlite" {
@@ -105,7 +110,7 @@ func (s *Service) questionSearchText() field.Expr {
 	return field.NewUnsafeFieldRaw(expression, s.Q.Question.Stem.RawExpr())
 }
 
-func (s *Service) renderQuestions(rows []*model.Question) ([]dto.Question, error) {
+func (s *Scope) renderQuestions(rows []*model.Question) ([]dto.Question, error) {
 	ids := make([]string, 0, len(rows))
 	for _, row := range rows {
 		ids = append(ids, row.ID)
@@ -158,11 +163,11 @@ func (s *Service) renderQuestions(rows []*model.Question) ([]dto.Question, error
 	return out, nil
 }
 
-func (s *Service) SaveQuestions(inputs []dto.Question) error {
+func (*trainingService) SaveQuestions(s *Scope, inputs []dto.Question) error {
 	if len(inputs) == 0 || len(inputs) > 500 {
 		return invalid("每次提交 1 至 500 题")
 	}
-	return s.Tx(func(s *Service) error {
+	return s.Tx(func(s *Scope) error {
 		if slices.ContainsFunc(
 			inputs,
 			func(in dto.Question) bool { return in.KnowledgePointIDs != nil },
@@ -262,7 +267,7 @@ func validateQuestion(in *dto.Question) error {
 	return nil
 }
 
-func (s *Service) writeQuestion(in dto.Question, savedID *string) error {
+func (s *Scope) writeQuestion(in dto.Question, savedID *string) error {
 	if err := validateQuestion(&in); err != nil {
 		return err
 	}
@@ -374,8 +379,8 @@ func nullableDocument(column field.String, doc questioncontent.Document) field.A
 
 // ImportQuestion serializes imports for an organization so simultaneous uploads
 // cannot both insert the same question.
-func (s *Service) ImportQuestion(in dto.Question) error {
-	return s.Tx(func(tx *Service) error {
+func (*trainingService) ImportQuestion(s *Scope, in dto.Question) error {
+	return s.Tx(func(tx *Scope) error {
 		if e := tx.lockOrganizationTreeWrites(); e != nil {
 			return e
 		}

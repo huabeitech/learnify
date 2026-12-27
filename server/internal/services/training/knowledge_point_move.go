@@ -7,7 +7,7 @@ import (
 	"learnify/server/internal/pkg/dto"
 )
 
-func (s *Service) MoveKnowledgePoint(id uint64, in dto.TreeMove) error {
+func (*trainingService) MoveKnowledgePoint(s *Scope, id uint64, in dto.TreeMove) error {
 	if in.TargetID == 0 || in.TargetID == id {
 		return invalid("请选择其他知识点作为拖拽目标")
 	}
@@ -17,7 +17,7 @@ func (s *Service) MoveKnowledgePoint(id uint64, in dto.TreeMove) error {
 		return invalid("拖拽位置无效")
 	}
 
-	return s.Tx(func(s *Service) error {
+	return s.Tx(func(s *Scope) error {
 		if err := s.lockOrganizationTreeWrites(); err != nil {
 			return err
 		}

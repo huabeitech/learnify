@@ -17,7 +17,7 @@ import (
 
 func CoursewareList(c *gin.Context) error {
 	before, _ := strconv.ParseUint(c.Query("before"), 10, 64)
-	rows, e := newTrainingService(c).Coursewares(before)
+	rows, e := tr.TrainingService.Coursewares(trainingScope(c), before)
 	if e != nil {
 		return e
 	}
@@ -67,9 +67,14 @@ func GenerateCourseware(c *gin.Context) error {
 			keep = append(keep, id)
 		}
 	}
-	id, e := newTrainingService(
-		c,
-	).StartCourseware(restart, keep, c.PostForm("prompt"), files, c.PostForm("key"))
+	id, e := tr.TrainingService.StartCourseware(
+		trainingScope(c),
+		restart,
+		keep,
+		c.PostForm("prompt"),
+		files,
+		c.PostForm("key"),
+	)
 	if e != nil {
 		return e
 	}
@@ -84,7 +89,7 @@ func Courseware(c *gin.Context) error {
 	if c.Request.Method == "GET" && c.Query("activity") != "" {
 		return streamActivity(c, id, false)
 	}
-	s := newTrainingService(c)
+	s := trainingScope(c)
 	var in struct {
 		BaseRevision *int   `json:"baseRevision"`
 		TurnID       uint64 `json:"turnId"`
@@ -99,11 +104,11 @@ func Courseware(c *gin.Context) error {
 	var files []tr.Material
 	switch {
 	case c.Request.Method == "GET":
-		result, e = s.Courseware(id)
+		result, e = tr.TrainingService.Courseware(s, id)
 	case c.Request.Method == "DELETE":
-		e = s.DeleteCourseware(id)
+		e = tr.TrainingService.DeleteCourseware(s, id)
 	case op == "cancel":
-		e = s.CancelCourseware(id)
+		e = tr.TrainingService.CancelCourseware(s, id)
 	default:
 		var body io.Reader = http.MaxBytesReader(c.Writer, c.Request.Body, 2<<20)
 		if op == "chat" && c.ContentType() == "multipart/form-data" {
@@ -120,9 +125,9 @@ func Courseware(c *gin.Context) error {
 		}
 		switch op {
 		case "preview":
-			result, e = s.PreviewCourseware(id, in.Revision, in.DraftID)
+			result, e = tr.TrainingService.PreviewCourseware(s, id, in.Revision, in.DraftID)
 		case "chat":
-			e = s.ChatCourseware(
+			e = tr.TrainingService.ChatCourseware(s,
 				id,
 				in.Revision,
 				in.Instruction,
@@ -131,9 +136,9 @@ func Courseware(c *gin.Context) error {
 				files,
 			)
 		case "rename":
-			e = s.RenameCourseware(id, in.Name)
+			e = tr.TrainingService.RenameCourseware(s, id, in.Name)
 		case "package":
-			result, e = s.PackCourseware(id, in.Revision)
+			result, e = tr.TrainingService.PackCourseware(s, id, in.Revision)
 		}
 	}
 	if e != nil {

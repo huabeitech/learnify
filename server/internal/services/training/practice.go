@@ -13,12 +13,12 @@ import (
 	"learnify/server/internal/repositories"
 )
 
-func (s *Service) practiceUsers() repositories.IUserDo {
+func (s *Scope) practiceUsers() repositories.IUserDo {
 	u := s.Q.User
 	return u.Where(u.UserType.Eq("user"), u.Status.Eq(1))
 }
 
-func (s *Service) audiencePeople(page dto.PageQuery, keyword string) ([]*model.User, int64, error) {
+func (s *Scope) audiencePeople(page dto.PageQuery, keyword string) ([]*model.User, int64, error) {
 	u := s.Q.User
 	query := s.practiceUsers()
 	if keyword != "" {
@@ -30,7 +30,8 @@ func (s *Service) audiencePeople(page dto.PageQuery, keyword string) ([]*model.U
 	return query.Order(u.DisplayName, u.ID).FindByPage(page.Offset(), page.PageSize)
 }
 
-func (s *Service) PracticePeople(
+func (*trainingService) PracticePeople(
+	s *Scope,
 	page dto.PageQuery,
 	keyword string,
 ) (dto.PageResult[dto.PracticeAudiencePerson], error) {
@@ -49,7 +50,7 @@ func (s *Service) PracticePeople(
 	return dto.NewPageResult(out, total), err
 }
 
-func (s *Service) saveAudience(id uint64, in dto.Audience) error {
+func (s *Scope) saveAudience(id uint64, in dto.Audience) error {
 	a, u, d := s.Q.PracticeAudience, s.Q.User, s.Q.Department
 	rows := []*model.PracticeAudience{}
 	for _, uid := range in.Users {
@@ -92,7 +93,7 @@ func (s *Service) saveAudience(id uint64, in dto.Audience) error {
 	return a.Clauses(clause.OnConflict{DoNothing: true}).CreateInBatches(rows, 100)
 }
 
-func (s *Service) SavePractice(id uint64, in dto.PracticeInput) (uint64, error) {
+func (*trainingService) SavePractice(s *Scope, id uint64, in dto.PracticeInput) (uint64, error) {
 	title := strings.TrimSpace(in.Title)
 	if title == "" {
 		return 0, invalid("请填写练习名称")
@@ -109,7 +110,7 @@ func (s *Service) SavePractice(id uint64, in dto.PracticeInput) (uint64, error) 
 		}
 		questionIDs = append(questionIDs, id)
 	}
-	err := s.Tx(func(tx *Service) error {
+	err := s.Tx(func(tx *Scope) error {
 		p, it, a, q := tx.Q.Practice, tx.Q.PracticeItem, tx.Q.PracticeAudience, tx.Q.Question
 		now := time.Now()
 
@@ -236,8 +237,8 @@ func (s *Service) SavePractice(id uint64, in dto.PracticeInput) (uint64, error) 
 	return id, err
 }
 
-func (s *Service) InvitePractice(id uint64, in dto.Audience) error {
-	return s.Tx(func(tx *Service) error {
+func (*trainingService) InvitePractice(s *Scope, id uint64, in dto.Audience) error {
+	return s.Tx(func(tx *Scope) error {
 		p := tx.Q.Practice
 		row, err := p.Clauses(lock).Where(p.ID.Eq(id), p.PublishedAt.IsNotNull()).First()
 		if err != nil {
@@ -256,7 +257,7 @@ func expired(
 	return p.DeadlineAt != nil && !time.Now().Before(*p.DeadlineAt)
 }
 
-func (s *Service) audienceFor(u *model.User) repositories.IPracticeAudienceDo {
+func (s *Scope) audienceFor(u *model.User) repositories.IPracticeAudienceDo {
 	a := s.Q.PracticeAudience
 	match := a.Where(a.TargetType.Eq("all")).Or(a.UserID.Eq(u.ID))
 	if u.DepartmentID != nil {
@@ -265,7 +266,7 @@ func (s *Service) audienceFor(u *model.User) repositories.IPracticeAudienceDo {
 	return a.Where(match)
 }
 
-func (s *Service) summarizePractice(
+func (s *Scope) summarizePractice(
 	p *model.Practice,
 	progress *model.PracticeProgress,
 	eligible bool,
@@ -293,7 +294,7 @@ func (s *Service) summarizePractice(
 	return out, err
 }
 
-func (s *Service) practiceAccess(
+func (s *Scope) practiceAccess(
 	id uint64,
 ) (*model.Practice, *model.PracticeProgress, bool, error) {
 	p, g, u, a := s.Q.Practice, s.Q.PracticeProgress, s.Q.User, s.Q.PracticeAudience
@@ -317,21 +318,23 @@ func (s *Service) practiceAccess(
 	return row, progress, count > 0, err
 }
 
-func (s *Service) PracticeList(
+func (*trainingService) PracticeList(
+	s *Scope,
 	page dto.PageQuery,
 	learner bool,
 ) (dto.PageResult[dto.PracticeSummary], error) {
 	return s.practiceList(page, learner, "")
 }
 
-func (s *Service) LearnerPractices(
+func (*trainingService) LearnerPractices(
+	s *Scope,
 	page dto.PageQuery,
 	group dto.LearnerTaskGroup,
 ) (dto.PageResult[dto.PracticeSummary], error) {
 	return s.practiceList(page, true, group)
 }
 
-func (s *Service) practiceList(
+func (s *Scope) practiceList(
 	page dto.PageQuery,
 	learner bool,
 	group dto.LearnerTaskGroup,

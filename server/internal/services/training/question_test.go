@@ -31,8 +31,8 @@ func TestQuestionTenantScopeAndCurrentGrading(t *testing.T) {
 		t.Fatal(err)
 	}
 	tenant.Register(db)
-	service := func(org uint64) *Service {
-		return New(tenant.DB(db, tenant.WithOrganization(context.Background(), org)), "author")
+	service := func(org uint64) *Scope {
+		return NewScope(tenant.DB(db, tenant.WithOrganization(context.Background(), org)), "author")
 	}
 	org := model.Organization{Code: "test-authoring", Name: "题库测试"}
 	if err := db.Create(&org).Error; err != nil {
@@ -49,10 +49,10 @@ func TestQuestionTenantScopeAndCurrentGrading(t *testing.T) {
 			{Content: questioncontent.FromText("丙")},
 		},
 	}
-	if err := owner.SaveQuestions([]dto.Question{q}); err != nil {
+	if err := TrainingService.SaveQuestions(owner, []dto.Question{q}); err != nil {
 		t.Fatal(err)
 	}
-	visible, err := owner.Questions()
+	visible, err := TrainingService.Questions(owner)
 	if err != nil || len(visible) != 1 {
 		t.Fatalf("question list: %v %v", visible, err)
 	}
@@ -61,25 +61,37 @@ func TestQuestionTenantScopeAndCurrentGrading(t *testing.T) {
 	if err != nil || id.Version() != 7 || id.Variant() != uuid.RFC4122 {
 		t.Fatalf("expected UUIDv7, got %q", original.ID)
 	}
-	foreign, err := service(org.ID + 1).Questions()
+	foreign, err := TrainingService.Questions(service(org.ID + 1))
 	if err != nil || len(foreign) != 0 {
 		t.Fatalf("foreign pool: %v %v", foreign, err)
 	}
 	added := q
 	added.Stem = questioncontent.FromText("选择适用项 100%")
-	if err := owner.SaveQuestions([]dto.Question{added}); err != nil {
+	if err := TrainingService.SaveQuestions(owner, []dto.Question{added}); err != nil {
 		t.Fatal(err)
 	}
-	paged, err := owner.PageQuestions(dto.PageQuery{Page: 2, PageSize: 1}, q.Kind, 0, "选择适用项")
+	paged, err := TrainingService.PageQuestions(
+		owner,
+		dto.PageQuery{Page: 2, PageSize: 1},
+		q.Kind,
+		0,
+		"选择适用项",
+	)
 	if err != nil || paged.Total != 2 || len(paged.Items) != 1 || paged.Items[0].ID != original.ID {
 		t.Fatalf("second page: %+v, %v", paged, err)
 	}
-	paged, err = owner.PageQuestions(dto.PageQuery{Page: 1, PageSize: 10}, q.Kind, 0, "%")
+	paged, err = TrainingService.PageQuestions(
+		owner,
+		dto.PageQuery{Page: 1, PageSize: 10},
+		q.Kind,
+		0,
+		"%",
+	)
 	if err != nil || paged.Total != 1 || len(paged.Items) != 1 ||
 		paged.Items[0].Stem != added.Stem {
 		t.Fatalf("literal percent search: %+v, %v", paged, err)
 	}
-	if err := owner.SavePaper(dto.Material{
+	if err := TrainingService.SavePaper(owner, dto.Material{
 		NamedItem: dto.NamedItem{Name: "历史试卷"},
 		Items:     []dto.MaterialItem{{QuestionID: original.ID, Points: 10}},
 	}); err != nil {
@@ -94,17 +106,17 @@ func TestQuestionTenantScopeAndCurrentGrading(t *testing.T) {
 	q.AnswerKey.OptionIDs = []uint64{q.Options[1].ID, q.Options[2].ID}
 	q.Options[0].Content = questioncontent.FromText("修订选项")
 
-	if err := owner.SaveQuestions([]dto.Question{q}); err != nil {
+	if err := TrainingService.SaveQuestions(owner, []dto.Question{q}); err != nil {
 		t.Fatal(err)
 	}
-	papers, err := owner.Papers(dto.PageQuery{Page: 1, PageSize: 10}, "")
+	papers, err := TrainingService.Papers(owner, dto.PageQuery{Page: 1, PageSize: 10}, "")
 	if err != nil || len(papers.Items) != 1 || len(papers.Items[0].Items) != 1 {
 		t.Fatalf("paper list: %+v, %v", papers, err)
 	}
 	if item := papers.Items[0].Items[0]; item.Kind != "" || len(item.Options) != 0 {
 		t.Fatalf("unexpected question details in paper list: %+v", item)
 	}
-	paper, err := owner.Paper(papers.Items[0].ID, false)
+	paper, err := TrainingService.Paper(owner, papers.Items[0].ID, false)
 	if err != nil || len(paper.Items) != 1 {
 		t.Fatalf("paper detail: %+v, %v", paper, err)
 	}
@@ -119,7 +131,7 @@ func TestQuestionTenantScopeAndCurrentGrading(t *testing.T) {
 			t.Fatalf("paper option %d: %+v", i, option)
 		}
 	}
-	withAnswers, err := owner.Paper(papers.Items[0].ID, true)
+	withAnswers, err := TrainingService.Paper(owner, papers.Items[0].ID, true)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -130,7 +142,7 @@ func TestQuestionTenantScopeAndCurrentGrading(t *testing.T) {
 	}
 
 	// Reorder existing choices and add a correct choice with a request-local ID.
-	edited, err := owner.QuestionSource(original.ID)
+	edited, err := TrainingService.QuestionSource(owner, original.ID)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -141,10 +153,10 @@ func TestQuestionTenantScopeAndCurrentGrading(t *testing.T) {
 		retained,
 	}
 	edited.AnswerKey.OptionIDs = []uint64{temporaryID, retained.ID}
-	if err := owner.SaveQuestions([]dto.Question{edited}); err != nil {
+	if err := TrainingService.SaveQuestions(owner, []dto.Question{edited}); err != nil {
 		t.Fatal(err)
 	}
-	stored, err := owner.QuestionSource(original.ID)
+	stored, err := TrainingService.QuestionSource(owner, original.ID)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -155,7 +167,7 @@ func TestQuestionTenantScopeAndCurrentGrading(t *testing.T) {
 		t.Fatal("edited answer key did not resolve the new option ID", stored)
 	}
 	stored.AnswerKey.OptionIDs = []uint64{temporaryID, retained.ID}
-	if err := owner.SaveQuestions([]dto.Question{stored}); err == nil {
+	if err := TrainingService.SaveQuestions(owner, []dto.Question{stored}); err == nil {
 		t.Fatal("accepted a stale option reference")
 	}
 }

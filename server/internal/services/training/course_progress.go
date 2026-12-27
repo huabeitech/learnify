@@ -10,7 +10,7 @@ import (
 	"learnify/server/internal/pkg/dto"
 )
 
-func (s *Service) progressConditions(state string) ([]gen.Condition, error) {
+func (s *Scope) progressConditions(state string) ([]gen.Condition, error) {
 	e := s.Q.CourseEnrollment
 	switch state {
 	case "":
@@ -33,7 +33,7 @@ func (s *Service) progressConditions(state string) ([]gen.Condition, error) {
 }
 
 // Aggregate the current published outline for a page of enrollments.
-func (s *Service) progressTotals(ids []uint64) (map[uint64]dto.LearningProgress, error) {
+func (s *Scope) progressTotals(ids []uint64) (map[uint64]dto.LearningProgress, error) {
 	out := map[uint64]dto.LearningProgress{}
 	if len(ids) == 0 {
 		return out, nil
@@ -76,7 +76,7 @@ func chapterProgress(r *model.CourseChapterProgress) dto.ChapterProgress {
 	}
 }
 
-func (s *Service) annotateProgress(id uint64, out *dto.LearningDetail) error {
+func (s *Scope) annotateProgress(id uint64, out *dto.LearningDetail) error {
 	p := s.Q.CourseChapterProgress
 	rows, err := p.Where(p.EnrollmentID.Eq(id)).Find()
 	if err != nil {
@@ -109,7 +109,7 @@ func (s *Service) annotateProgress(id uint64, out *dto.LearningDetail) error {
 	return nil
 }
 
-func (s *Service) EnrollmentDetail(id uint64) ([]dto.CourseLesson, error) {
+func (*trainingService) EnrollmentDetail(s *Scope, id uint64) ([]dto.CourseLesson, error) {
 	e, l := s.Q.CourseEnrollment, s.Q.CourseChapter
 	row, err := e.Where(e.ID.Eq(id)).First()
 	if err != nil {
@@ -149,7 +149,7 @@ func (s *Service) EnrollmentDetail(id uint64) ([]dto.CourseLesson, error) {
 	return out.Lessons, err
 }
 
-func (s *Service) checkSequence(id, chapter uint64, course *model.Course) error {
+func (s *Scope) checkSequence(id, chapter uint64, course *model.Course) error {
 	if !course.Sequential {
 		return nil
 	}
@@ -174,21 +174,25 @@ func (s *Service) checkSequence(id, chapter uint64, course *model.Course) error 
 	return conflict("请先完成前面的章节")
 }
 
-func (s *Service) OpenChapter(id, chapter uint64) error {
+func (*trainingService) OpenChapter(s *Scope, id, chapter uint64) error {
 	_, err := s.recordStudy(id, chapter, nil)
 	return err
 }
 
-func (s *Service) StudyChapter(id, chapter uint64, in dto.StudyInput) (dto.StudyResult, error) {
+func (*trainingService) StudyChapter(
+	s *Scope,
+	id, chapter uint64,
+	in dto.StudyInput,
+) (dto.StudyResult, error) {
 	if in.Seconds < 0 || in.Seconds > 30 || (in.BaseSeconds != nil && *in.BaseSeconds < 0) {
 		return dto.StudyResult{}, invalid("学习时间无效")
 	}
 	return s.recordStudy(id, chapter, &in)
 }
 
-func (s *Service) recordStudy(id, chapter uint64, in *dto.StudyInput) (dto.StudyResult, error) {
+func (s *Scope) recordStudy(id, chapter uint64, in *dto.StudyInput) (dto.StudyResult, error) {
 	var result dto.StudyResult
-	err := s.Tx(func(tx *Service) error {
+	err := s.Tx(func(tx *Scope) error {
 		course, _, err := tx.learningCourse("learning", id)
 		if err != nil {
 			return err
@@ -285,7 +289,7 @@ func (s *Service) recordStudy(id, chapter uint64, in *dto.StudyInput) (dto.Study
 }
 
 // Called under the course publication lock after stable chapter IDs are restored.
-func (s *Service) refreshProgress(id uint64, old []*model.CourseChapter, requiresExam bool) error {
+func (s *Scope) refreshProgress(id uint64, old []*model.CourseChapter, requiresExam bool) error {
 	l, p, r, e := s.Q.CourseChapter, s.Q.CourseChapterProgress, s.Q.CourseReadingPosition, s.Q.CourseEnrollment
 	current, err := l.Select(l.ID, l.AttachmentID).
 		Where(l.CourseID.Eq(id), l.IsDraft.Is(false)).
@@ -344,7 +348,7 @@ func (s *Service) refreshProgress(id uint64, old []*model.CourseChapter, require
 	return err
 }
 
-func (tx *Service) completeChapter(
+func (tx *Scope) completeChapter(
 	course *model.Course,
 	enrollment *model.CourseEnrollment,
 	row *model.CourseChapterProgress,

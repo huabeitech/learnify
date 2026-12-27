@@ -27,7 +27,7 @@ func SettleExpiredExams(ctx context.Context, db *gorm.DB) error {
 	var result error
 	for _, row := range rows {
 		scoped := tenant.DB(db, tenant.WithOrganization(ctx, row.OrganizationID))
-		err := New(scoped, "").Tx(func(tx *Service) error {
+		err := NewScope(scoped, "").Tx(func(tx *Scope) error {
 			a, e := tx.Q.ExamAttempt, tx.Q.Exam
 			attempt, err := a.Clauses(clause.Locking{Strength: "UPDATE", Options: "SKIP LOCKED"}).
 				Where(a.ID.Eq(row.ID), a.Status.Eq(string(enums.ExamAttemptStatusInProgress))).

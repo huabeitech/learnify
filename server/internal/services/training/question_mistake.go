@@ -11,7 +11,7 @@ import (
 )
 
 // 在原练习或独立复习的提交事务内调用。仅首次答错才建行，答对不改变掌握状态。
-func (s *Service) recordMistake(
+func (s *Scope) recordMistake(
 	practiceID uint64,
 	questionID string,
 	answer *dto.Answer,

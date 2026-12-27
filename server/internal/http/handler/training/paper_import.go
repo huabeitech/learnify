@@ -20,9 +20,9 @@ import (
 	"learnify/shared/paperimport"
 )
 
-func newPaperImportService(c *gin.Context) *tr.Service {
-	s := newTrainingService(c)
-	return tr.New(s.DB.WithContext(logging.PrivateSQL(c.Request.Context())), s.User)
+func paperImportScope(c *gin.Context) *tr.Scope {
+	s := trainingScope(c)
+	return tr.NewScope(s.DB.WithContext(logging.PrivateSQL(c.Request.Context())), s.User)
 }
 
 func importUpload(h *multipart.FileHeader) (paperimport.File, error) {
@@ -62,9 +62,10 @@ func SubmitPaperImport(c *gin.Context) error {
 	if text := c.PostForm("text"); strings.TrimSpace(text) != "" {
 		files = append(files, paperimport.File{Name: paperimport.PastedName, Data: []byte(text)})
 	}
-	id, e := newPaperImportService(
-		c,
-	).SubmitPaperImport(c.PostForm("requestKey"), files...)
+	id, e := tr.TrainingService.SubmitPaperImport(
+		paperImportScope(c),
+		c.PostForm("requestKey"),
+		files...)
 	if e != nil {
 		return e
 	}
@@ -81,8 +82,14 @@ func PaperImports(c *gin.Context) error {
 	if e = query.ReadFilters(params.Filter("id", &id, params.PositiveUint64("任务 ID 无效"))); e != nil {
 		return e
 	}
-	svc := newPaperImportService(c)
-	data, e := svc.PaperImports(page, query.Get("keyword"), query.Get("status"), id)
+	scope := paperImportScope(c)
+	data, e := tr.TrainingService.PaperImports(
+		scope,
+		page,
+		query.Get("keyword"),
+		query.Get("status"),
+		id,
+	)
 	if e != nil {
 		return e
 	}
@@ -94,13 +101,13 @@ func PaperImport(c *gin.Context) error {
 	if e != nil || id == 0 {
 		return httpx.NewError(httpx.CodeInvalidParam, "任务 ID 无效")
 	}
-	svc := newPaperImportService(c)
-	data, e := svc.PaperImport(id)
+	scope := paperImportScope(c)
+	data, e := tr.TrainingService.PaperImport(scope, id)
 	if e != nil {
 		return e
 	}
 	c.Header("Cache-Control", "no-store")
-	images, e := renders.ImportImages(svc.DB, svc.User, id, tr.PaperAssetRefs(data.Draft, true))
+	images, e := renders.ImportImages(scope.DB, scope.User, id, tr.PaperAssetRefs(data.Draft, true))
 	if e != nil {
 		return e
 	}
@@ -136,7 +143,7 @@ func PaperImportSource(c *gin.Context) error {
 	if e != nil || id == 0 {
 		return httpx.NewError(httpx.CodeInvalidParam, "任务 ID 无效")
 	}
-	file, e := newPaperImportService(c).PaperImportFile(id, c.Query("source"))
+	file, e := tr.TrainingService.PaperImportFile(paperImportScope(c), id, c.Query("source"))
 	if e != nil {
 		return e
 	}
@@ -168,7 +175,13 @@ func SavePaperImport(c *gin.Context) error {
 	if e = params.ReadJSON(c, &in); e != nil {
 		return e
 	}
-	data, e := newPaperImportService(c).SavePaperImport(id, in.Revision, in.Draft, in.Order)
+	data, e := tr.TrainingService.SavePaperImport(
+		paperImportScope(c),
+		id,
+		in.Revision,
+		in.Draft,
+		in.Order,
+	)
 	if e != nil {
 		return e
 	}
@@ -180,7 +193,7 @@ func RetryPaperImport(c *gin.Context) error {
 	if e != nil || id == 0 {
 		return httpx.NewError(httpx.CodeInvalidParam, "任务 ID 无效")
 	}
-	if e = newPaperImportService(c).RetryPaperImport(id, c.Query("ignoreUnreadable") == "true"); e != nil {
+	if e = tr.TrainingService.RetryPaperImport(paperImportScope(c), id, c.Query("ignoreUnreadable") == "true"); e != nil {
 		return e
 	}
 	return httpx.WriteJSON(c, nil)
@@ -197,7 +210,7 @@ func PublishPaperImport(c *gin.Context) error {
 	if e = params.ReadJSON(c, &in); e != nil {
 		return e
 	}
-	data, e := newPaperImportService(c).PublishPaperImport(id, in.Revision)
+	data, e := tr.TrainingService.PublishPaperImport(paperImportScope(c), id, in.Revision)
 	if e != nil {
 		return e
 	}
@@ -218,7 +231,7 @@ func PaperImportItems(c *gin.Context) error {
 	if e != nil {
 		return httpx.NewError(httpx.CodeInvalidParam, "待处理筛选无效")
 	}
-	result, e := newPaperImportService(c).PagePaperImportItems(id, page, pending)
+	result, e := tr.TrainingService.PagePaperImportItems(paperImportScope(c), id, page, pending)
 	if e != nil {
 		return e
 	}

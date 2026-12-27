@@ -1,12 +1,12 @@
 package http
 
 import (
-	"testing"
-	"time"
-
 	"learnify/server/internal/model"
 	"learnify/server/internal/pkg/dto"
 	"learnify/server/internal/pkg/httpx"
+	tr "learnify/server/internal/services/training"
+	"testing"
+	"time"
 )
 
 func TestWorkbenchScope(t *testing.T) {
@@ -15,7 +15,7 @@ func TestWorkbenchScope(t *testing.T) {
 	f.call("GET", path, "", "", httpx.CodeUnauthorized, nil)
 	f.call("GET", path, f.peerToken, "", httpx.CodeForbidden, nil)
 	f.input.Publish = true
-	id, err := f.svc.SaveExam("", f.input)
+	id, err := tr.TrainingService.SaveExam(f.svc, "", f.input)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -25,10 +25,10 @@ func TestWorkbenchScope(t *testing.T) {
 		t.Fatal(err)
 	}
 	draft := f.courseDraft(t, "课程")
-	if err = f.svc.PublishCourse(draft.CourseID, draft.UpdatedAt); err != nil {
+	if err = tr.TrainingService.PublishCourse(f.svc, draft.CourseID, draft.UpdatedAt); err != nil {
 		t.Fatal(err)
 	}
-	if _, err = f.svc.JoinCourse(draft.CourseID); err != nil {
+	if _, err = tr.TrainingService.JoinCourse(f.svc, draft.CourseID); err != nil {
 		t.Fatal(err)
 	}
 	progress := model.PracticeProgress{
@@ -66,7 +66,10 @@ func TestWorkbenchScope(t *testing.T) {
 		len(other.Courses) != 0 {
 		t.Fatal(other)
 	}
-	restricted, err := f.svc.Workbench(func(code string) bool { return code == "course:manage" })
+	restricted, err := tr.TrainingService.Workbench(
+		f.svc,
+		func(code string) bool { return code == "course:manage" },
+	)
 	if err != nil || len(restricted.Totals) != 1 || len(restricted.Schedule) != 0 {
 		t.Fatal(restricted, err)
 	}
@@ -77,7 +80,7 @@ func TestWorkbenchRecentCourses(t *testing.T) {
 	for _, title := range []string{"一", "二", "三", "四", "五", "六", "七", "草稿"} {
 		draft := f.courseDraft(t, title)
 		if title != "草稿" {
-			if err := f.svc.PublishCourse(draft.CourseID, draft.UpdatedAt); err != nil {
+			if err := tr.TrainingService.PublishCourse(f.svc, draft.CourseID, draft.UpdatedAt); err != nil {
 				t.Fatal(err)
 			}
 		}

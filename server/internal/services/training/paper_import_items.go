@@ -14,7 +14,7 @@ import (
 )
 
 // The caller locks the parent task before reading or updating its editable rows.
-func (s *Service) loadPaperDraft(r *model.PaperImport) (dto.PaperImportDraft, error) {
+func (s *Scope) loadPaperDraft(r *model.PaperImport) (dto.PaperImportDraft, error) {
 	var d dto.PaperImportDraft
 	if err := json.Unmarshal([]byte(r.Draft), &d); err != nil {
 		return d, err
@@ -36,7 +36,7 @@ func (s *Service) loadPaperDraft(r *model.PaperImport) (dto.PaperImportDraft, er
 	return d, nil
 }
 
-func (s *Service) writeImportRows(
+func (s *Scope) writeImportRows(
 	id uint64,
 	old []dto.PaperImportItem,
 	d dto.PaperImportDraft,
@@ -107,7 +107,7 @@ func importTotals(d dto.PaperImportDraft) (count, pending int, total float64) {
 
 // Keep the small searchable summary in the same transaction as the draft.
 // History and progress polling must never load all source blocks or questions.
-func (s *Service) importDraftFields(
+func (s *Scope) importDraftFields(
 	header string,
 	d dto.PaperImportDraft,
 	revision int,
@@ -127,7 +127,7 @@ func (s *Service) importDraftFields(
 }
 
 // The agent already stored and validated every row in its last batch.
-func (s *Service) handoff(row *model.PaperImport, d dto.PaperImportDraft) error {
+func (s *Scope) handoff(row *model.PaperImport, d dto.PaperImportDraft) error {
 	q := s.Q.PaperImport
 	matched := 0
 	for _, item := range d.Items {
@@ -200,13 +200,14 @@ func mergeDraftItems(
 	return items, nil
 }
 
-func (s *Service) PagePaperImportItems(
+func (*trainingService) PagePaperImportItems(
+	s *Scope,
 	id uint64,
 	page dto.PageQuery,
 	pending bool,
 ) (dto.PageResult[dto.PaperImportItem], error) {
 	var result dto.PageResult[dto.PaperImportItem]
-	err := s.Tx(func(tx *Service) error {
+	err := s.Tx(func(tx *Scope) error {
 		parent, e := tx.ownedImport(id, true)
 		if e != nil {
 			return e

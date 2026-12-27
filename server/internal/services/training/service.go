@@ -11,19 +11,24 @@ import (
 	"learnify/server/internal/tenant"
 )
 
-type Service struct {
+var TrainingService = &trainingService{}
+
+type trainingService struct{}
+
+// Scope holds the caller identity and database session for a training operation.
+type Scope struct {
 	Q          *repositories.Query
 	DB         *gorm.DB
 	User       string
 	ExamWindow string
 }
 
-func New(db *gorm.DB, user string) *Service {
-	return &Service{Q: repositories.Use(db), DB: db, User: user}
+func NewScope(db *gorm.DB, user string) *Scope {
+	return &Scope{Q: repositories.Use(db), DB: db, User: user}
 }
-func (s *Service) Tx(fn func(*Service) error) error {
+func (s *Scope) Tx(fn func(*Scope) error) error {
 	return s.DB.Transaction(func(tx *gorm.DB) error {
-		child := New(tx, s.User)
+		child := NewScope(tx, s.User)
 		child.ExamWindow = s.ExamWindow
 		return fn(child)
 	})
@@ -34,7 +39,7 @@ func conflict(msg string) error { return httpx.NewError(httpx.CodeConflict, msg)
 var lock = clause.Locking{Strength: "UPDATE"}
 
 // Serialize tenant tree writes so parent validation stays valid until commit.
-func (s *Service) lockOrganizationTreeWrites() error {
+func (s *Scope) lockOrganizationTreeWrites() error {
 	q := s.Q.Organization
 	_, err := q.Clauses(lock).Where(q.ID.Eq(tenant.ID(s.DB))).First()
 	return err

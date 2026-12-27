@@ -14,7 +14,7 @@ import (
 	"gorm.io/gorm/clause"
 )
 
-func (s *Service) LearningCategories() ([]dto.NamedItem, error) {
+func (*trainingService) LearningCategories(s *Scope) ([]dto.NamedItem, error) {
 	q, c := s.Q.CourseCategory, s.Q.Course
 	items := []dto.NamedItem{}
 	err := q.Select(q.ID, q.Name).Where(gen.Exists(c.Where(
@@ -24,7 +24,8 @@ func (s *Service) LearningCategories() ([]dto.NamedItem, error) {
 	return items, err
 }
 
-func (s *Service) LearningList(
+func (*trainingService) LearningList(
+	s *Scope,
 	group, keyword string,
 	categoryID uint64,
 	page dto.PageQuery, state, kind string,
@@ -32,7 +33,7 @@ func (s *Service) LearningList(
 	return s.learningList(group, keyword, categoryID, page, false, state, kind)
 }
 
-func (s *Service) learningList(
+func (s *Scope) learningList(
 	group, keyword string,
 	categoryID uint64,
 	page dto.PageQuery,
@@ -169,13 +170,13 @@ func (s *Service) learningList(
 	return dto.NewPageResult(items, total), nil
 }
 
-func (s *Service) myAssignments() repositories.ICourseAssignmentDo {
+func (s *Scope) myAssignments() repositories.ICourseAssignmentDo {
 	a, m := s.Q.CourseAssignment, s.Q.CourseAssignmentMember
 	return a.Join(m, m.AssignmentID.EqCol(a.ID), m.OrganizationID.EqCol(a.OrganizationID)).
 		Where(m.UserID.Eq(s.User), m.RemovedAt.IsNull(), a.RevokedAt.IsNull())
 }
 
-func (s *Service) courseRequirements(ids []uint64) (map[uint64][]dto.CourseRequirement, error) {
+func (s *Scope) courseRequirements(ids []uint64) (map[uint64][]dto.CourseRequirement, error) {
 	a := s.Q.CourseAssignment
 	var rows []dto.CourseRequirement
 	err := s.myAssignments().Where(a.CourseID.In(ids...)).
@@ -188,7 +189,7 @@ func (s *Service) courseRequirements(ids []uint64) (map[uint64][]dto.CourseRequi
 	return out, err
 }
 
-func (s *Service) learningCourse(
+func (s *Scope) learningCourse(
 	scope string,
 	id uint64,
 ) (*model.Course, *model.CourseEnrollment, error) {
@@ -227,9 +228,13 @@ func (s *Service) learningCourse(
 	return course, enrollment, nil
 }
 
-func (s *Service) LearningDetail(scope string, id uint64) (dto.LearningDetail, error) {
+func (*trainingService) LearningDetail(
+	s *Scope,
+	scope string,
+	id uint64,
+) (dto.LearningDetail, error) {
 	var out dto.LearningDetail
-	err := s.Tx(func(tx *Service) error {
+	err := s.Tx(func(tx *Scope) error {
 		var err error
 		out, err = tx.learningDetail(scope, id)
 		return err
@@ -237,7 +242,7 @@ func (s *Service) LearningDetail(scope string, id uint64) (dto.LearningDetail, e
 	return out, err
 }
 
-func (s *Service) learningDetail(scope string, id uint64) (dto.LearningDetail, error) {
+func (s *Scope) learningDetail(scope string, id uint64) (dto.LearningDetail, error) {
 	var out dto.LearningDetail
 	course, row, err := s.learningCourse(scope, id)
 	if err != nil {
@@ -286,7 +291,7 @@ func (s *Service) learningDetail(scope string, id uint64) (dto.LearningDetail, e
 	return out, nil
 }
 
-func (s *Service) RecordCourseView(scope string, id uint64) (int64, error) {
+func (*trainingService) RecordCourseView(s *Scope, scope string, id uint64) (int64, error) {
 	c := s.Q.Course
 	query := c.Where(c.Status.Eq(model.CourseStatusListed))
 	switch scope {
@@ -309,7 +314,7 @@ func (s *Service) RecordCourseView(scope string, id uint64) (int64, error) {
 	return course.ViewCount, err
 }
 
-func (s *Service) LearningCover(scope string, id uint64) (io.ReadCloser, error) {
+func (*trainingService) LearningCover(s *Scope, scope string, id uint64) (io.ReadCloser, error) {
 	course, _, err := s.learningCourse(scope, id)
 	if err != nil {
 		return nil, err
@@ -321,7 +326,7 @@ func (s *Service) LearningCover(scope string, id uint64) (io.ReadCloser, error) 
 	return loc.Open(s.DB.Statement.Context)
 }
 
-func (s *Service) learningChapterQuery(id, chapter uint64) (repositories.ICourseChapterDo, error) {
+func (s *Scope) learningChapterQuery(id, chapter uint64) (repositories.ICourseChapterDo, error) {
 	course, _, err := s.learningCourse("learning", id)
 	if err != nil {
 		return nil, err
@@ -333,7 +338,7 @@ func (s *Service) learningChapterQuery(id, chapter uint64) (repositories.ICourse
 	return l.Where(l.CourseID.Eq(course.ID), l.ID.Eq(chapter), l.IsDraft.Is(false)), nil
 }
 
-func (s *Service) LearningPDF(id, chapter uint64) (*model.Attachment, error) {
+func (*trainingService) LearningPDF(s *Scope, id, chapter uint64) (*model.Attachment, error) {
 	query, err := s.learningChapterQuery(id, chapter)
 	if err != nil {
 		return nil, err
@@ -341,9 +346,9 @@ func (s *Service) LearningPDF(id, chapter uint64) (*model.Attachment, error) {
 	return s.coursePDF(query)
 }
 
-func (s *Service) JoinCourse(courseID uint64) (uint64, error) {
+func (*trainingService) JoinCourse(s *Scope, courseID uint64) (uint64, error) {
 	var id uint64
-	err := s.Tx(func(tx *Service) error {
+	err := s.Tx(func(tx *Scope) error {
 		c, e := tx.Q.Course, tx.Q.CourseEnrollment
 		_, err := c.Clauses(lock).
 			Where(c.ID.Eq(courseID), c.Status.Eq(model.CourseStatusListed)).

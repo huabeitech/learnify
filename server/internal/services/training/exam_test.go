@@ -36,17 +36,17 @@ func TestExamPublishFreezesSourcesAndDeduplicatesAudience(t *testing.T) {
 	organization := model.Organization{Code: "exam", Name: "考试测试"}
 	must(db.Create(&organization).Error)
 	ctx := tenant.WithOrganization(context.Background(), organization.ID)
-	s := New(tenant.DB(db, ctx), "")
+	s := NewScope(tenant.DB(db, ctx), "")
 	parent := model.Department{Name: "研发中心"}
 	must(s.Q.Department.Create(&parent))
 	child := model.Department{Name: "信息安全部", ParentID: parent.ID}
 	must(s.Q.Department.Create(&child))
 	user := model.User{Username: "exam-user", PasswordHash: "unused", DepartmentID: &child.ID}
 	must(s.Q.User.Create(&user))
-	s = New(s.DB, user.ID)
+	s = NewScope(s.DB, user.ID)
 	direct := dto.ExamAudience{Audience: dto.Audience{Users: []string{user.ID, user.ID},
 		Departments: []uint64{parent.ID}}, IncludeDescendants: true}
-	count, err := s.ExamAudienceCount(direct)
+	count, err := TrainingService.ExamAudienceCount(s, direct)
 	must(err)
 	if count != 1 {
 		t.Fatalf("deduplicated audience: got %d", count)
@@ -64,8 +64,8 @@ func TestExamPublishFreezesSourcesAndDeduplicatesAudience(t *testing.T) {
 			{Content: questioncontent.FromText("乙")},
 		},
 	}
-	must(s.SaveQuestions([]dto.Question{question}))
-	items, err := s.Questions()
+	must(TrainingService.SaveQuestions(s, []dto.Question{question}))
+	items, err := TrainingService.Questions(s)
 	must(err)
 	group := dto.ExamRuleGroup{
 		ID:                1,
@@ -77,7 +77,7 @@ func TestExamPublishFreezesSourcesAndDeduplicatesAudience(t *testing.T) {
 	overlap.ID = 2
 	random := dto.ExamRuleInput{RuleType: ptr(enums.ExamRuleTypeRandomRules),
 		Config: dto.ExamRuleConfig{Groups: []dto.ExamRuleGroup{group, overlap}}}
-	check, err := s.CheckExamRule(random)
+	check, err := TrainingService.CheckExamRule(s, random)
 	must(err)
 	if check.Matched != 1 || check.QuestionCount != 2 || check.Groups[0].Candidates != 1 ||
 		check.Groups[1].Candidates != 1 {
@@ -89,16 +89,16 @@ func TestExamPublishFreezesSourcesAndDeduplicatesAudience(t *testing.T) {
 		DurationSeconds: ptr(
 			1800,
 		), MaxAttempts: 1, PassScore: ptr(1), Audience: direct, Rule: random}
-	id, err := s.SaveExam("", input)
+	id, err := TrainingService.SaveExam(s, "", input)
 	must(err)
-	draft, err := s.Exam(id)
+	draft, err := TrainingService.Exam(s, id)
 	must(err)
 	input.UpdatedAt = &draft.UpdatedAt
 	input.Publish = true
-	if _, err := s.SaveExam(id, input); err == nil {
+	if _, err := TrainingService.SaveExam(s, id, input); err == nil {
 		t.Fatal("published an impossible rule")
 	}
-	stillDraft, err := s.Exam(id)
+	stillDraft, err := TrainingService.Exam(s, id)
 	must(err)
 	if stillDraft.Phase != dto.ExamDraft || len(stillDraft.Rule.Config.Groups) != 2 {
 		t.Fatalf("failed publication changed draft: %+v", stillDraft)
@@ -107,16 +107,16 @@ func TestExamPublishFreezesSourcesAndDeduplicatesAudience(t *testing.T) {
 		t.Fatalf("failed publication created participants: %d %v", n, err)
 	}
 
-	must(s.SavePaper(dto.Material{NamedItem: dto.NamedItem{Name: "来源试卷"},
+	must(TrainingService.SavePaper(s, dto.Material{NamedItem: dto.NamedItem{Name: "来源试卷"},
 		Items: []dto.MaterialItem{{QuestionID: items[0].ID, Points: 3}}}))
-	papers, err := s.Papers(dto.PageQuery{Page: 1, PageSize: 10}, "")
+	papers, err := TrainingService.Papers(s, dto.PageQuery{Page: 1, PageSize: 10}, "")
 	must(err)
 	paper := papers.Items[0]
 	input.Rule = dto.ExamRuleInput{RuleType: ptr(enums.ExamRuleTypeFixedPaper),
 		Config: dto.ExamRuleConfig{PaperID: paper.ID, PaperVersionID: paper.VersionID}}
-	_, err = s.SaveExam(id, input)
+	_, err = TrainingService.SaveExam(s, id, input)
 	must(err)
-	published, err := s.Exam(id)
+	published, err := TrainingService.Exam(s, id)
 	must(err)
 	if published.Phase != dto.ExamScheduled || published.Counts == nil ||
 		published.Counts.Participants != 1 ||
@@ -146,7 +146,7 @@ func TestExamPublishFreezesSourcesAndDeduplicatesAudience(t *testing.T) {
 		*frozen.PaperItemPoints != 3 {
 		t.Fatalf("unexpected frozen question: %+v", frozen)
 	}
-	list, err := s.Exams(
+	list, err := TrainingService.Exams(s,
 		dto.PageQuery{Page: 1, PageSize: 10},
 		"安全",
 		dto.ExamScheduled,
@@ -157,7 +157,7 @@ func TestExamPublishFreezesSourcesAndDeduplicatesAudience(t *testing.T) {
 	if list.Total != 1 || list.Items[0].ID != id {
 		t.Fatalf("unexpected filtered list: %+v", list)
 	}
-	roster, err := s.ExamRoster(
+	roster, err := TrainingService.ExamRoster(s,
 		id,
 		dto.PageQuery{Page: 1, PageSize: 10},
 		user.Username,
@@ -167,43 +167,43 @@ func TestExamPublishFreezesSourcesAndDeduplicatesAudience(t *testing.T) {
 	if roster.Total != 1 || roster.Items[0].UserID != user.ID {
 		t.Fatalf("unexpected roster: %+v", roster)
 	}
-	must(s.SetExamEnabled(id, false))
-	stopped, err := s.Exam(id)
+	must(TrainingService.SetExamEnabled(s, id, false))
+	stopped, err := TrainingService.Exam(s, id)
 	must(err)
 	if stopped.Enabled {
 		t.Fatal("exam remained enabled")
 	}
 	page := dto.PageQuery{Page: 1, PageSize: 10}
-	learnerList, err := s.LearnerExams(page)
+	learnerList, err := TrainingService.LearnerExams(s, page)
 	must(err)
 	if learnerList.Total != 0 {
 		t.Fatalf("disabled exam appeared in learner list: %+v", learnerList)
 	}
-	must(s.SetExamEnabled(id, true))
-	home, err := s.HomeSchedule()
+	must(TrainingService.SetExamEnabled(s, id, true))
+	home, err := TrainingService.HomeSchedule(s)
 	must(err)
 	if len(home.Tasks) != 1 || !home.Tasks[0].Scheduled {
 		t.Fatal(home)
 	}
-	if err := s.StartLearnerExam(id, 1); err == nil {
+	if err := TrainingService.StartLearnerExam(s, id, 1); err == nil {
 		t.Fatal("scheduled exam started early")
 	}
 	e := s.Q.Exam
 	_, err = e.Where(e.ID.Eq(id)).UpdateSimple(e.StartAt.Value(time.Now().Add(-time.Minute)))
 	must(err)
-	home, err = s.HomeSchedule()
+	home, err = TrainingService.HomeSchedule(s)
 	must(err)
 	if len(home.Tasks) != 1 || home.Tasks[0].Scheduled {
 		t.Fatal(home)
 	}
 	s.ExamWindow = "85f8081b-a66e-4e04-bfeb-d3bd36fdd5a8"
-	must(s.StartLearnerExam(id, 1))
-	home, err = s.HomeSchedule()
+	must(TrainingService.StartLearnerExam(s, id, 1))
+	home, err = TrainingService.HomeSchedule(s)
 	must(err)
 	if len(home.Tasks) != 1 || home.Tasks[0].AttemptID == "" || !home.Records {
 		t.Fatal(home)
 	}
-	detail, err := s.LearnerExam(id)
+	detail, err := TrainingService.LearnerExam(s, id)
 	must(err)
 	if detail.Active == nil || len(detail.Active.Items) != 1 ||
 		detail.Active.Items[0].Stem.Text() != "原题" || detail.Active.Items[0].Points != 3 {

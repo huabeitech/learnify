@@ -9,7 +9,11 @@ import (
 
 // Correlated eligibility and first-attempt aggregates keep historical participants
 // visible after a transfer without materializing a per-user invitation table.
-func (s *Service) PracticeRoster(id uint64, page dto.PageQuery) (dto.PracticeRoster, error) {
+func (*trainingService) PracticeRoster(
+	s *Scope,
+	id uint64,
+	page dto.PageQuery,
+) (dto.PracticeRoster, error) {
 	var out dto.PracticeRoster
 	p := s.Q.Practice
 	if _, err := p.Where(p.ID.Eq(id)).First(); err != nil {
@@ -55,7 +59,7 @@ const practiceMembers = ` WITH members AS (
  FROM "user" u LEFT JOIN practice_progress g ON g.practice_id=? AND g.user_id=u.id AND g.organization_id=u.organization_id
  WHERE u.organization_id=? AND u.user_type='user') `
 
-func (s *Service) practiceCounts(id uint64, out *dto.PracticeRoster) error {
+func (s *Scope) practiceCounts(id uint64, out *dto.PracticeRoster) error {
 	org := tenant.ID(s.DB)
 	return s.DB.Raw(practiceMembers+`SELECT count(*) AS total, count(*) FILTER (WHERE eligible) AS eligible,
  count(*) FILTER (WHERE eligible AND started_at IS NULL) AS not_started,

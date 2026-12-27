@@ -32,7 +32,7 @@ func validateAssignment(in *dto.AssignmentFields, previous *time.Time) error {
 	return nil
 }
 
-func (s *Service) editableAssignment(id uint64) (*model.CourseAssignment, error) {
+func (s *Scope) editableAssignment(id uint64) (*model.CourseAssignment, error) {
 	a := s.Q.CourseAssignment
 	row, err := a.Clauses(lock).Where(a.ID.Eq(id)).First()
 	if err != nil {
@@ -45,7 +45,7 @@ func (s *Service) editableAssignment(id uint64) (*model.CourseAssignment, error)
 }
 
 // Resolve the directory once per submission. Only fixed membership is persisted.
-func (s *Service) assignmentMembers(
+func (s *Scope) assignmentMembers(
 	id uint64,
 	in dto.ExamAudience,
 ) ([]*model.CourseAssignmentMember, int, error) {
@@ -93,7 +93,8 @@ func (s *Service) assignmentMembers(
 	return members, len(people) - len(members), nil
 }
 
-func (s *Service) PreviewAssignment(
+func (*trainingService) PreviewAssignment(
+	s *Scope,
 	id uint64,
 	in dto.AssignmentInput,
 ) (dto.AssignmentPreview, error) {
@@ -138,8 +139,8 @@ func (s *Service) PreviewAssignment(
 	return out, nil
 }
 
-func (s *Service) AssignCourse(id uint64, in dto.AssignmentInput) (uint64, error) {
-	err := s.Tx(func(tx *Service) error {
+func (*trainingService) AssignCourse(s *Scope, id uint64, in dto.AssignmentInput) (uint64, error) {
+	err := s.Tx(func(tx *Scope) error {
 		if id == 0 {
 			if err := validateAssignment(&in.AssignmentFields, nil); err != nil {
 				return err
@@ -197,8 +198,8 @@ func (s *Service) AssignCourse(id uint64, in dto.AssignmentInput) (uint64, error
 	return id, err
 }
 
-func (s *Service) UpdateAssignment(id uint64, in dto.AssignmentFields) error {
-	return s.Tx(func(tx *Service) error {
+func (*trainingService) UpdateAssignment(s *Scope, id uint64, in dto.AssignmentFields) error {
+	return s.Tx(func(tx *Scope) error {
 		row, err := tx.editableAssignment(id)
 		if err != nil {
 			return err
@@ -214,7 +215,7 @@ func (s *Service) UpdateAssignment(id uint64, in dto.AssignmentFields) error {
 	})
 }
 
-func (s *Service) RevokeAssignment(id uint64) error {
+func (*trainingService) RevokeAssignment(s *Scope, id uint64) error {
 	a := s.Q.CourseAssignment
 	res, err := a.Where(a.ID.Eq(id), a.RevokedAt.IsNull()).
 		UpdateSimple(a.RevokedAt.Value(time.Now()), a.RevokedBy.Value(s.User))
@@ -224,8 +225,8 @@ func (s *Service) RevokeAssignment(id uint64) error {
 	return err
 }
 
-func (s *Service) RemoveAssignmentMember(id, member uint64) error {
-	return s.Tx(func(tx *Service) error {
+func (*trainingService) RemoveAssignmentMember(s *Scope, id, member uint64) error {
+	return s.Tx(func(tx *Scope) error {
 		if _, err := tx.editableAssignment(id); err != nil {
 			return err
 		}

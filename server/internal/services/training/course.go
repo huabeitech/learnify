@@ -12,7 +12,8 @@ import (
 	"learnify/server/internal/repositories"
 )
 
-func (s *Service) Courses(
+func (*trainingService) Courses(
+	s *Scope,
 	page dto.PageQuery,
 	keyword, status string, categoryID *uint64,
 ) (dto.PageResult[dto.CourseListItem], error) {
@@ -48,8 +49,8 @@ func (s *Service) Courses(
 	return dto.NewPageResult(items, total), err
 }
 
-func (s *Service) DeleteCourse(courseID uint64) error {
-	return s.Tx(func(tx *Service) error {
+func (*trainingService) DeleteCourse(s *Scope, courseID uint64) error {
+	return s.Tx(func(tx *Scope) error {
 		c := tx.Q.Course
 		course, err := c.Clauses(lock).Where(c.ID.Eq(courseID)).First()
 		if err != nil {
@@ -84,8 +85,8 @@ func (s *Service) DeleteCourse(courseID uint64) error {
 	})
 }
 
-func (s *Service) SetCourseListed(courseID uint64, listed bool) error {
-	return s.Tx(func(tx *Service) error {
+func (*trainingService) SetCourseListed(s *Scope, courseID uint64, listed bool) error {
+	return s.Tx(func(tx *Scope) error {
 		c := tx.Q.Course
 		if !listed {
 			if _, err := c.Clauses(lock).Where(c.ID.Eq(courseID)).First(); err != nil {
@@ -113,9 +114,9 @@ func (s *Service) SetCourseListed(courseID uint64, listed bool) error {
 	})
 }
 
-func (s *Service) Course(courseID uint64) (dto.CourseDetail, error) {
+func (*trainingService) Course(s *Scope, courseID uint64) (dto.CourseDetail, error) {
 	var detail dto.CourseDetail
-	err := s.Tx(func(tx *Service) error {
+	err := s.Tx(func(tx *Scope) error {
 		c := tx.Q.Course
 		row, err := c.Clauses(clause.Locking{Strength: "SHARE"}).Where(c.ID.Eq(courseID)).First()
 		if err != nil {
@@ -127,7 +128,7 @@ func (s *Service) Course(courseID uint64) (dto.CourseDetail, error) {
 	return detail, err
 }
 
-func (s *Service) courseDetail(
+func (s *Scope) courseDetail(
 	id uint64,
 	content model.CourseContent,
 	pending bool,
@@ -140,12 +141,12 @@ func (s *Service) courseDetail(
 	return renders.CourseDetail(s.Q, content, lessons)
 }
 
-func (s *Service) CoursePDF(lessonID uint64) (*model.Attachment, error) {
+func (*trainingService) CoursePDF(s *Scope, lessonID uint64) (*model.Attachment, error) {
 	c, l := s.Q.Course, s.Q.CourseChapter
 	return s.coursePDF(l.Where(l.ID.Eq(lessonID), l.Columns(l.CourseID).In(c.Select(c.ID))))
 }
 
-func (s *Service) coursePDF(chapters repositories.ICourseChapterDo) (*model.Attachment, error) {
+func (s *Scope) coursePDF(chapters repositories.ICourseChapterDo) (*model.Attachment, error) {
 	l, a := s.Q.CourseChapter, s.Q.Attachment
 	lesson, e := chapters.Where(l.Kind.Eq("pdf")).First()
 	if e != nil {

@@ -36,7 +36,7 @@ func testWorker(t *testing.T, db *gorm.DB) aitask.Worker {
 	return w
 }
 
-func testOrganization(t *testing.T) (*gorm.DB, *training.Service) {
+func testOrganization(t *testing.T) (*gorm.DB, *training.Scope) {
 	t.Helper()
 	must := func(e error) {
 		t.Helper()
@@ -63,7 +63,7 @@ func testOrganization(t *testing.T) (*gorm.DB, *training.Service) {
 	role := model.Role{RoleType: enums.RoleTypeOrgAdmin}
 	must(q.Role.Create(&role))
 	must(q.UserRole.Create(&model.UserRole{UserID: actor.ID, RoleID: role.ID}))
-	return db, training.New(scoped, actor.ID)
+	return db, training.NewScope(scoped, actor.ID)
 }
 
 type remoteTest struct {

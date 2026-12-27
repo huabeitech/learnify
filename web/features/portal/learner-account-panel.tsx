@@ -19,7 +19,7 @@ function LearningStats() {
   return (
     <dl className="grid grid-cols-2 gap-x-3 gap-y-5 py-5">
       {learningStats(data).map(({ label, value, unit }) => (
-        <div key={label} className="flex min-w-0 flex-col gap-1 aaabbb">
+        <div key={label} className="aaabbb flex min-w-0 flex-col gap-1">
           <dt className="text-[13px] text-muted-foreground">{label}</dt>
           <dd className="order-first flex flex-wrap items-baseline gap-x-1 text-xs text-muted-foreground">
             <strong className="text-[22px] leading-tight font-semibold wrap-anywhere text-foreground tabular-nums">

@@ -16,7 +16,7 @@ import (
 	"gorm.io/gorm"
 )
 
-func (s *Service) checkExamRecusal(exam *model.Exam) error {
+func (s *Scope) checkExamRecusal(exam *model.Exam) error {
 	if exam.Integrity == nil || examPhase(exam, time.Now()) == dto.ExamClosed {
 		return nil
 	}
@@ -31,7 +31,7 @@ func (s *Service) checkExamRecusal(exam *model.Exam) error {
 	return nil
 }
 
-func (s *Service) integrityAttempt(
+func (s *Scope) integrityAttempt(
 	id, attemptID string,
 	write bool,
 ) (*dto.ExamIntegrity, *model.ExamAttempt, error) {
@@ -59,7 +59,10 @@ func (s *Service) integrityAttempt(
 	return p, row, err
 }
 
-func (s *Service) ExamIntegrity(id, attemptID string) (dto.ExamIntegrityDetail, error) {
+func (*trainingService) ExamIntegrity(
+	s *Scope,
+	id, attemptID string,
+) (dto.ExamIntegrityDetail, error) {
 	p, row, err := s.integrityAttempt(id, attemptID, false)
 	if err != nil {
 		return dto.ExamIntegrityDetail{}, err
@@ -84,13 +87,17 @@ func (s *Service) ExamIntegrity(id, attemptID string) (dto.ExamIntegrityDetail, 
 	return out, err
 }
 
-func (s *Service) DecideExamIntegrity(id, attemptID string, in dto.IntegrityDecision) error {
+func (*trainingService) DecideExamIntegrity(
+	s *Scope,
+	id, attemptID string,
+	in dto.IntegrityDecision,
+) error {
 	in.Note = strings.TrimSpace(in.Note)
 	if in.Note == "" || utf8.RuneCountInString(in.Note) > 500 ||
 		(in.Decision != "follow_up" && in.Decision != "completed") {
 		return invalid("请选择处理方式，填写 1–500 字复核意见")
 	}
-	return s.Tx(func(tx *Service) error {
+	return s.Tx(func(tx *Scope) error {
 		_, row, err := tx.integrityAttempt(id, attemptID, true)
 		if err != nil {
 			return err
@@ -155,7 +162,7 @@ func ClearExamEvents(ctx context.Context, db *gorm.DB) error {
 	}
 	for _, r := range rows {
 		scoped := tenant.DB(db, tenant.WithOrganization(ctx, r.OrganizationID))
-		err = New(scoped, "").Tx(func(tx *Service) error {
+		err = NewScope(scoped, "").Tx(func(tx *Scope) error {
 			a, v := tx.Q.ExamAttempt, tx.Q.ExamEvent
 			res, err := a.Where(a.ID.Eq(r.ID), a.EventsCleared.Is(false), a.IntegrityStatus.In("", "completed")).
 				UpdateSimple(a.EventsCleared.Value(true), a.WindowKey.Value(""))

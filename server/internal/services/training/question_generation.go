@@ -63,7 +63,7 @@ func studioSummary(row *model.QuestionGeneration) StudioView {
 	}
 }
 
-func (s *Service) Studios(page dto.PageQuery) (dto.PageResult[StudioView], error) {
+func (*trainingService) Studios(s *Scope, page dto.PageQuery) (dto.PageResult[StudioView], error) {
 	q := s.Q.QuestionGeneration
 	rows, n, e := q.Where(q.CreatedBy.Eq(s.User), q.CleanedAt.IsNull(), q.ExpiresAt.Gt(time.Now())).
 		Omit(q.Sources).
@@ -76,7 +76,7 @@ func (s *Service) Studios(page dto.PageQuery) (dto.PageResult[StudioView], error
 	return dto.NewPageResult(views, n), e
 }
 
-func (s *Service) studioRow(id uint64, write bool) (*model.QuestionGeneration, error) {
+func (s *Scope) studioRow(id uint64, write bool) (*model.QuestionGeneration, error) {
 	q := s.Q.QuestionGeneration
 	query := q.Where(
 		q.ID.Eq(id),
@@ -97,7 +97,7 @@ func (s *Service) studioRow(id uint64, write bool) (*model.QuestionGeneration, e
 	return row, e
 }
 
-func (s *Service) studioDraft(row *model.QuestionGeneration, rev int) (StudioDraft, error) {
+func (s *Scope) studioDraft(row *model.QuestionGeneration, rev int) (StudioDraft, error) {
 	var draft StudioDraft
 	if rev == 0 {
 		return StudioDraft{Title: row.Title, Items: []gen.Item{}}, nil
@@ -114,7 +114,7 @@ func (s *Service) studioDraft(row *model.QuestionGeneration, rev int) (StudioDra
 	return draft, e
 }
 
-func (s *Service) Studio(id uint64, rev int) (StudioView, error) {
+func (*trainingService) Studio(s *Scope, id uint64, rev int) (StudioView, error) {
 	row, e := s.studioRow(id, false)
 	if e != nil {
 		return StudioView{}, e
@@ -155,7 +155,7 @@ func (s *Service) Studio(id uint64, rev int) (StudioView, error) {
 
 func jsonText(v any) string { b, _ := json.Marshal(v); return string(b) }
 
-func (s *Service) saveStudio(
+func (s *Scope) saveStudio(
 	row *model.QuestionGeneration,
 	d StudioDraft,
 	turn *model.QuestionGenerationTurn,
@@ -198,8 +198,8 @@ func checkStudio(row *model.QuestionGeneration, rev int) error {
 	return nil
 }
 
-func (s *Service) StudioAction(id uint64, op string, in StudioAction) error {
-	return s.Tx(func(tx *Service) error {
+func (*trainingService) StudioAction(s *Scope, id uint64, op string, in StudioAction) error {
+	return s.Tx(func(tx *Scope) error {
 		row, e := tx.studioRow(id, true)
 		if e != nil {
 			return e
@@ -330,7 +330,7 @@ func studioQuestion(it gen.Item) dto.Question {
 	return q
 }
 
-func (s *Service) publishStudio(row *model.QuestionGeneration, in StudioAction) error {
+func (s *Scope) publishStudio(row *model.QuestionGeneration, in StudioAction) error {
 	if e := s.lockOrganizationTreeWrites(); e != nil {
 		return e
 	}

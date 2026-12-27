@@ -62,7 +62,7 @@ func materials(files []Material, names *[]string) (string, error) {
 	return fmt.Sprintf("%x", digest.Sum(nil)), nil
 }
 
-func (s *Service) stageMaterials(files []Material) ([]*model.AIWorkspaceFile, error) {
+func (s *Scope) stageMaterials(files []Material) ([]*model.AIWorkspaceFile, error) {
 	var staged []*model.AIWorkspaceFile
 	for _, f := range files {
 		ext := strings.ToLower(filepath.Ext(f.Name))
@@ -78,7 +78,7 @@ func (s *Service) stageMaterials(files []Material) ([]*model.AIWorkspaceFile, er
 	return staged, nil
 }
 
-func (s *Service) discardMaterial(id uint64) error {
+func (s *Scope) discardMaterial(id uint64) error {
 	a := s.Q.Attachment
 	file, err := a.Where(a.ID.Eq(id)).First()
 	if err != nil {

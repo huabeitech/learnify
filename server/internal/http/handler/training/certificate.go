@@ -19,14 +19,14 @@ func Certificates(c *gin.Context) error {
 	if err != nil {
 		return err
 	}
-	out, err := newTrainingService(c).Certificates(p, c.Query("keyword"))
+	out, err := tr.TrainingService.Certificates(trainingScope(c), p, c.Query("keyword"))
 	if err != nil {
 		return err
 	}
 	return httpx.WriteJSON(c, out)
 }
 func CertificateOptions(c *gin.Context) error {
-	out, err := newTrainingService(c).CertificateOptions(c.Query("people") == "1")
+	out, err := tr.TrainingService.CertificateOptions(trainingScope(c), c.Query("people") == "1")
 	if err != nil {
 		return err
 	}
@@ -37,7 +37,7 @@ func SaveCertificate(c *gin.Context) error {
 	if err := params.ReadJSON(c, &in); err != nil {
 		return err
 	}
-	id, err := newTrainingService(c).SaveCertificate(in)
+	id, err := tr.TrainingService.SaveCertificate(trainingScope(c), in)
 	if err != nil {
 		return err
 	}
@@ -52,7 +52,7 @@ func DeleteCertificate(c *gin.Context) error {
 	if err != nil {
 		return err
 	}
-	if err = newTrainingService(c).DeleteCertificate(id); err != nil {
+	if err = tr.TrainingService.DeleteCertificate(trainingScope(c), id); err != nil {
 		return err
 	}
 	return httpx.WriteJSON(c, true)
@@ -66,7 +66,7 @@ func Award(c *gin.Context) error {
 	if err = params.ReadJSON(c, &in); err != nil {
 		return err
 	}
-	out, err := newTrainingService(c).Award(id, in)
+	out, err := tr.TrainingService.Award(trainingScope(c), id, in)
 	if err != nil {
 		return err
 	}
@@ -87,7 +87,7 @@ func RevokeCertificate(c *gin.Context) error {
 	if err = params.ReadJSON(c, &in); err != nil {
 		return err
 	}
-	if err = newTrainingService(c).RevokeCertificate(id, in.Reason); err != nil {
+	if err = tr.TrainingService.RevokeCertificate(trainingScope(c), id, in.Reason); err != nil {
 		return err
 	}
 	return httpx.WriteJSON(c, true)
@@ -99,7 +99,7 @@ func issues(c *gin.Context, mine bool) error {
 	if err != nil {
 		return err
 	}
-	out, err := newTrainingService(c).Issues(p, issueFilters(c), mine)
+	out, err := tr.TrainingService.Issues(trainingScope(c), p, issueFilters(c), mine)
 	if err != nil {
 		return err
 	}
@@ -108,15 +108,15 @@ func issues(c *gin.Context, mine bool) error {
 func VerifyCertificate(c *gin.Context) error {
 	c.Header("Cache-Control", "no-store")
 	user, ok := middleware.CurrentUser(c)
-	var svc *tr.Service
+	var scope *tr.Scope
 	manager := false
 	if ok {
-		svc = newTrainingService(c)
+		scope = trainingScope(c)
 		manager = constant.HasPermission(user.IsOrgAdmin, user.Permissions, "certificate:manage")
 	} else {
-		svc = tr.New(sqls.DB().WithContext(c.Request.Context()), "")
+		scope = tr.NewScope(sqls.DB().WithContext(c.Request.Context()), "")
 	}
-	out, err := svc.VerifyCertificate(c.Param("token"), !ok, manager)
+	out, err := tr.TrainingService.VerifyCertificate(scope, c.Param("token"), !ok, manager)
 	if err != nil {
 		return err
 	}
@@ -135,7 +135,7 @@ func issueFilters(c *gin.Context) tr.IssueQuery {
 	}
 }
 func ExportCertificates(c *gin.Context) error {
-	svc := newTrainingService(c)
+	scope := trainingScope(c)
 	book := excelize.NewFile()
 	defer book.Close()
 	header := []any{
@@ -161,7 +161,12 @@ func ExportCertificates(c *gin.Context) error {
 	}
 	index := 1
 	for page := 1; ; page++ {
-		list, err := svc.Issues(dto.PageQuery{Page: page, PageSize: 100}, issueFilters(c), false)
+		list, err := tr.TrainingService.Issues(
+			scope,
+			dto.PageQuery{Page: page, PageSize: 100},
+			issueFilters(c),
+			false,
+		)
 		if err != nil {
 			return err
 		}
@@ -211,9 +216,17 @@ func CertificateRules(c *gin.Context) error {
 	if err != nil {
 		return err
 	}
-	out, err := newTrainingService(
-		c,
-	).CertificateRules(p, tr.RuleFilter{Keyword: c.Query("keyword"), Kind: c.Query("kind"), Source: c.Query("source"), Certificate: c.Query("certificate"), Status: c.Query("status")})
+	out, err := tr.TrainingService.CertificateRules(
+		trainingScope(c),
+		p,
+		tr.RuleFilter{
+			Keyword:     c.Query("keyword"),
+			Kind:        c.Query("kind"),
+			Source:      c.Query("source"),
+			Certificate: c.Query("certificate"),
+			Status:      c.Query("status"),
+		},
+	)
 	if err != nil {
 		return err
 	}
@@ -237,7 +250,7 @@ func SaveCertificateRules(c *gin.Context) error {
 		}
 		status = 200
 	}
-	ids, err := newTrainingService(c).SaveCertificateRules(id, in)
+	ids, err := tr.TrainingService.SaveCertificateRules(trainingScope(c), id, in)
 	if err != nil {
 		return err
 	}
@@ -248,7 +261,7 @@ func DeleteCertificateRule(c *gin.Context) error {
 	if err != nil {
 		return err
 	}
-	if err = newTrainingService(c).DeleteCertificateRule(id); err != nil {
+	if err = tr.TrainingService.DeleteCertificateRule(trainingScope(c), id); err != nil {
 		return err
 	}
 	return httpx.WriteJSON(c, true)

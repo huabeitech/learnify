@@ -13,7 +13,7 @@ import (
 
 const closingWindow = 72 * time.Hour
 
-func (s *Service) Workbench(can func(string) bool) (dto.Workbench, error) {
+func (*trainingService) Workbench(s *Scope, can func(string) bool) (dto.Workbench, error) {
 	out := dto.Workbench{
 		Totals:   map[string]int64{},
 		Courses:  []dto.CourseListItem{},
@@ -55,7 +55,7 @@ func (s *Service) Workbench(can func(string) bool) (dto.Workbench, error) {
 		if err != nil {
 			return out, err
 		}
-		records, err := s.CourseEnrollments(
+		records, err := TrainingService.CourseEnrollments(s,
 			dto.PageQuery{Page: 1, PageSize: 3},
 			dto.CourseEnrollmentFilter{},
 		)
@@ -98,7 +98,7 @@ func (s *Service) Workbench(can func(string) bool) (dto.Workbench, error) {
 	return out, nil
 }
 
-func (s *Service) workbenchExams(out *dto.Workbench, now time.Time, manage bool) error {
+func (s *Scope) workbenchExams(out *dto.Workbench, now time.Time, manage bool) error {
 	e := s.Q.Exam
 	query := e.Where()
 	if !manage {
@@ -158,7 +158,7 @@ func (s *Service) workbenchExams(out *dto.Workbench, now time.Time, manage bool)
 	return nil
 }
 
-func (s *Service) examEvents(out *dto.Workbench, grade bool) error {
+func (s *Scope) examEvents(out *dto.Workbench, grade bool) error {
 	a, p, e := s.Q.ExamAttempt, s.Q.ExamParticipant, s.Q.Exam
 	query := a.Join(p, p.ExamID.EqCol(a.ExamID), p.UserID.EqCol(a.UserID), p.OrganizationID.EqCol(a.OrganizationID)).
 		Join(e, e.ID.EqCol(a.ExamID), e.OrganizationID.EqCol(a.OrganizationID)).
@@ -184,7 +184,7 @@ func (s *Service) examEvents(out *dto.Workbench, grade bool) error {
 	return err
 }
 
-func (s *Service) workbenchPractices(out *dto.Workbench, now time.Time) error {
+func (s *Scope) workbenchPractices(out *dto.Workbench, now time.Time) error {
 	p, g, u, it := s.Q.Practice, s.Q.PracticeProgress, s.Q.User, s.Q.PracticeItem
 	var err error
 	out.Totals["practices"], err = p.Where().Count()

@@ -13,7 +13,7 @@ import (
 	"learnify/server/internal/services/training"
 )
 
-func backdateExamStart(t *testing.T, svc *training.Service, id string) {
+func backdateExamStart(t *testing.T, svc *training.Scope, id string) {
 	t.Helper()
 	a := svc.Q.ExamAttempt
 	if _, err := a.Where(a.ID.Eq(id)).UpdateSimple(a.StartedAt.Value(time.Now().Add(-time.Minute))); err != nil {
@@ -28,7 +28,7 @@ func TestExamWindowTransferAndReview(t *testing.T) {
 		Watermark: true,
 		Switching: &dto.SwitchPolicy{Seconds: 5, Limit: 2, Action: "warn"},
 	}
-	id, err := f.svc.SaveExam("", f.input)
+	id, err := training.TrainingService.SaveExam(f.svc, "", f.input)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -184,14 +184,14 @@ func TestExamForcedSubmission(t *testing.T) {
 	f.input.Publish = true
 	rule := &dto.SwitchPolicy{Seconds: 1, Limit: 1, Action: "force"}
 	f.input.Integrity.Switching = rule
-	id, err := f.svc.SaveExam("", f.input)
+	id, err := training.TrainingService.SaveExam(f.svc, "", f.input)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err = f.svc.StartLearnerExam(id, 1); err != nil {
+	if err = training.TrainingService.StartLearnerExam(f.svc, id, 1); err != nil {
 		t.Fatal(err)
 	}
-	data, err := f.svc.LearnerExam(id)
+	data, err := training.TrainingService.LearnerExam(f.svc, id)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -199,7 +199,7 @@ func TestExamForcedSubmission(t *testing.T) {
 	backdateExamStart(t, f.svc, paper.ID)
 	item := paper.Items[0]
 	answer := dto.LearnerExamAnswer{Answer: &dto.Answer{OptionIDs: []uint64{item.Options[0].ID}}}
-	if _, err = f.svc.SaveLearnerExamAnswer(id, paper.ID, item.ID, answer); err != nil {
+	if _, err = training.TrainingService.SaveLearnerExamAnswer(f.svc, id, paper.ID, item.ID, answer); err != nil {
 		t.Fatal(err)
 	}
 	ev := dto.ExamWindowRequest{
@@ -209,22 +209,22 @@ func TestExamForcedSubmission(t *testing.T) {
 		EventID:        uuid.NewString(),
 	}
 	for range 2 {
-		got, err := f.svc.SyncExamWindow(id, paper.ID, ev)
+		got, err := training.TrainingService.SyncExamWindow(f.svc, id, paper.ID, ev)
 		if err != nil || got.State != "submitted" || got.Count != 1 {
 			t.Fatal(got, err)
 		}
 	}
-	if err = f.svc.SubmitLearnerExam(id, paper.ID); err != nil {
+	if err = training.TrainingService.SubmitLearnerExam(f.svc, id, paper.ID); err != nil {
 		t.Fatal(err)
 	}
-	data, err = f.svc.LearnerExam(id)
+	data, err = training.TrainingService.LearnerExam(f.svc, id)
 	if err != nil || data.Active != nil || data.NextAttempt != 2 ||
 		data.Attempts[0].SavedCount != 1 ||
 		data.Attempts[0].Score != nil ||
 		*data.Attempts[0].SubmitType != enums.ExamSubmitTypeForced {
 		t.Fatal(data, err)
 	}
-	result, err := f.grader.ExamAttemptDetail(id, paper.ID)
+	result, err := training.TrainingService.ExamAttemptDetail(f.grader, id, paper.ID)
 	if err != nil || result.Score == nil || *result.Score != 2 {
 		t.Fatal(result, err)
 	}

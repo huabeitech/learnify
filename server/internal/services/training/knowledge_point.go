@@ -11,7 +11,7 @@ import (
 	"learnify/server/internal/pkg/dto"
 )
 
-func (s *Service) KnowledgePoints() ([]dto.KnowledgePoint, error) {
+func (*trainingService) KnowledgePoints(s *Scope) ([]dto.KnowledgePoint, error) {
 	q := s.Q.KnowledgePoint
 	rows, err := q.Order(q.SortOrder, q.ID).Find()
 	if err != nil {
@@ -29,12 +29,12 @@ func (s *Service) KnowledgePoints() ([]dto.KnowledgePoint, error) {
 	return out, nil
 }
 
-func (s *Service) SaveKnowledgePoint(id uint64, in dto.KnowledgePointInput) error {
+func (*trainingService) SaveKnowledgePoint(s *Scope, id uint64, in dto.KnowledgePointInput) error {
 	name := strings.TrimSpace(in.Name)
 	if name == "" {
 		return invalid("请填写知识点名称")
 	}
-	return s.Tx(func(s *Service) error {
+	return s.Tx(func(s *Scope) error {
 		if err := s.lockOrganizationTreeWrites(); err != nil {
 			return err
 		}
@@ -104,7 +104,7 @@ func sameKnowledgePointParent(a, b *uint64) bool {
 	return *a == *b
 }
 
-func (s *Service) knowledgePointParentCondition(parent *uint64) field.Expr {
+func (s *Scope) knowledgePointParentCondition(parent *uint64) field.Expr {
 	q := s.Q.KnowledgePoint
 	if parent == nil {
 		return q.ParentID.IsNull()
@@ -112,7 +112,7 @@ func (s *Service) knowledgePointParentCondition(parent *uint64) field.Expr {
 	return q.ParentID.Eq(*parent)
 }
 
-func (s *Service) knowledgePointParentValue(parent *uint64) field.AssignExpr {
+func (s *Scope) knowledgePointParentValue(parent *uint64) field.AssignExpr {
 	q := s.Q.KnowledgePoint
 	if parent == nil {
 		return q.ParentID.Null()
@@ -120,7 +120,7 @@ func (s *Service) knowledgePointParentValue(parent *uint64) field.AssignExpr {
 	return q.ParentID.Value(*parent)
 }
 
-func (s *Service) validateKnowledgePointDestination(
+func (s *Scope) validateKnowledgePointDestination(
 	id uint64,
 	name string,
 	parentID *uint64,
@@ -151,8 +151,8 @@ func (s *Service) validateKnowledgePointDestination(
 	return nil
 }
 
-func (s *Service) DeleteKnowledgePoint(id uint64) error {
-	return s.Tx(func(s *Service) error {
+func (*trainingService) DeleteKnowledgePoint(s *Scope, id uint64) error {
+	return s.Tx(func(s *Scope) error {
 		if err := s.lockOrganizationTreeWrites(); err != nil {
 			return err
 		}

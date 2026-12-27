@@ -21,7 +21,7 @@ import (
 )
 
 // The association is immutable. Always take the task lock before the business lock.
-func (s *Service) lockImportAndTask(id uint64) (*model.PaperImport, *model.AITask, error) {
+func (s *Scope) lockImportAndTask(id uint64) (*model.PaperImport, *model.AITask, error) {
 	row, e := s.ownedImport(id, false)
 	if e != nil {
 		return nil, nil, e
@@ -34,7 +34,7 @@ func (s *Service) lockImportAndTask(id uint64) (*model.PaperImport, *model.AITas
 	return row, task, e
 }
 
-func (s *Service) agentImport(t *model.AITask) (*model.PaperImport, error) {
+func (s *Scope) agentImport(t *model.AITask) (*model.PaperImport, error) {
 	id, e := strconv.ParseUint(t.BusinessID, 10, 64)
 	if e != nil {
 		return nil, e
@@ -51,7 +51,7 @@ func (s *Service) agentImport(t *model.AITask) (*model.PaperImport, error) {
 }
 
 func projectPaperTask(tx *gorm.DB, t *model.AITask, o aitask.Outcome) (time.Time, error) {
-	s := New(tx, t.CreatedBy)
+	s := NewScope(tx, t.CreatedBy)
 	row, e := s.agentImport(t)
 	if e != nil {
 		return time.Time{}, e
@@ -90,7 +90,7 @@ func projectPaperTask(tx *gorm.DB, t *model.AITask, o aitask.Outcome) (time.Time
 
 // saveAgentBatch shares a transaction with the checkpoint and receipt. A corrected page may remove
 // its own obsolete records before revision 1, never after handoff.
-func (s *Service) saveAgentBatch(
+func (s *Scope) saveAgentBatch(
 	t *model.AITask,
 	progress dto.PaperImportProgress,
 	blocks []dto.PaperSourceBlock,
@@ -194,7 +194,7 @@ func PaperAssetRefs(d dto.PaperImportDraft, includeExcluded bool) []string {
 	return refs
 }
 
-func (s *Service) adoptPaperAssets(task, paper uint64, d dto.PaperImportDraft) error {
+func (s *Scope) adoptPaperAssets(task, paper uint64, d dto.PaperImportDraft) error {
 	ids, e := aitask.Adopt(s.DB, task, PaperAssetRefs(d, false))
 	if errors.Is(e, aitask.ErrConflict) {
 		return invalid("试卷素材不属于本次导入或已失效，请检查题目")
@@ -223,12 +223,12 @@ func PaperTask() aitask.Definition {
 }
 
 func paperInput(tx *gorm.DB, t *model.AITask) (json.RawMessage, error) {
-	s := New(tx, t.CreatedBy)
+	s := NewScope(tx, t.CreatedBy)
 	row, e := s.agentImport(t)
 	if e != nil {
 		return nil, e
 	}
-	inputs, e := s.ImportMaterials(row.ID)
+	inputs, e := TrainingService.ImportMaterials(s, row.ID)
 	if e != nil {
 		return nil, e
 	}
@@ -268,7 +268,7 @@ func commitPaper(tx *gorm.DB, t *model.AITask, payload json.RawMessage) error {
 		TotalPages:          p.TotalPages,
 		CanIgnoreUnreadable: p.CanIgnoreUnreadable,
 	}
-	svc := New(tx, t.CreatedBy)
+	svc := NewScope(tx, t.CreatedBy)
 	draft, err := assemblePaperDraft(t.ID, batch)
 	if err != nil {
 		return err

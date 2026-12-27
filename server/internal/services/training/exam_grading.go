@@ -39,7 +39,7 @@ const (
 )
 
 // Submission is independent of the worker. Only the scheduler queues model work.
-func (s *Service) submitAIExam(
+func (s *Scope) submitAIExam(
 	exam *model.Exam,
 	attempt *model.ExamAttempt,
 	at time.Time,
@@ -75,7 +75,7 @@ func ProcessExamGrading(ctx context.Context, db *gorm.DB) error {
 	var failures error
 	for _, row := range attempts {
 		scoped := tenant.DB(db, tenant.WithOrganization(ctx, row.OrganizationID))
-		err = New(scoped, "").Tx(func(s *Service) error {
+		err = NewScope(scoped, "").Tx(func(s *Scope) error {
 			a, e, i := s.Q.ExamAttempt, s.Q.Exam, s.Q.ExamPaperItem
 			attempt, err := a.Clauses(clause.Locking{Strength: "UPDATE", Options: "SKIP LOCKED"}).
 				Where(a.ID.Eq(row.ID), a.Status.Eq(string(enums.ExamAttemptStatusSubmitted)), a.GradingState.Eq(gradeRunning), a.SkillGradingDueAt.Lte(now)).
@@ -145,7 +145,7 @@ func (queue *gradeQueue) currentStandards(
 	return standards, nil
 }
 
-func (s *Service) advanceGrading(
+func (s *Scope) advanceGrading(
 	exam *model.Exam,
 	attempt *model.ExamAttempt,
 	items []*model.ExamPaperItem,
@@ -252,7 +252,7 @@ func gradeByRule(item *model.ExamPaperItem, q dto.ExamQuestionContent) {
 	}
 }
 
-func (s *Service) writeGrade(row *model.ExamPaperItem) error {
+func (s *Scope) writeGrade(row *model.ExamPaperItem) error {
 	i := s.Q.ExamPaperItem
 	updates := []field.AssignExpr{
 		i.ReviewReason.Value(row.ReviewReason),
@@ -277,7 +277,7 @@ func (s *Service) writeGrade(row *model.ExamPaperItem) error {
 	return err
 }
 
-func (s *Service) completeGrading(
+func (s *Scope) completeGrading(
 	exam *model.Exam,
 	attempt *model.ExamAttempt,
 	items []*model.ExamPaperItem,
@@ -322,7 +322,7 @@ func (s *Service) completeGrading(
 
 // Saving a human edit takes ownership of unfinished questions. A scheduler
 // holding an older snapshot must recheck the attempt state under the same lock.
-func (s *Service) reviewAIExam(
+func (s *Scope) reviewAIExam(
 	exam *model.Exam,
 	attempt *model.ExamAttempt,
 	rows []*model.ExamPaperItem,

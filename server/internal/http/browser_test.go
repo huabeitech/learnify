@@ -1,13 +1,13 @@
 package http
 
 import (
+	"learnify/server/internal/pkg/dto"
+	"learnify/server/internal/pkg/enums"
+	tr "learnify/server/internal/services/training"
 	"net/http/httptest"
 	"os"
 	"os/exec"
 	"testing"
-
-	"learnify/server/internal/pkg/dto"
-	"learnify/server/internal/pkg/enums"
 )
 
 // Run with LEARNIFY_BROWSER_TEST=1 and a local Next.js server.
@@ -30,13 +30,13 @@ func TestBrowserTraining(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	qs, err := s.Questions()
+	qs, err := tr.TrainingService.Questions(s)
 	check(err)
 	if len(qs) != 1 {
 		t.Fatalf("expected one question, got %d", len(qs))
 	}
 	q := qs[0]
-	_, err = s.SavePractice(
+	_, err = tr.TrainingService.SavePractice(s,
 		0,
 		dto.PracticeInput{
 			Title:       "入职练习",
@@ -47,23 +47,23 @@ func TestBrowserTraining(t *testing.T) {
 	)
 	check(err)
 	f.input.Publish = true
-	_, err = s.SaveExam("", f.input)
+	_, err = tr.TrainingService.SaveExam(s, "", f.input)
 	check(err)
 	check(
-		s.SavePaper(
+		tr.TrainingService.SavePaper(s,
 			dto.Material{
 				NamedItem: dto.NamedItem{Name: "结业试卷"},
 				Items:     []dto.MaterialItem{{QuestionID: q.ID, Points: 100}},
 			},
 		),
 	)
-	papers, err := s.FinalPapers(dto.PageQuery{Page: 1, PageSize: 10})
+	papers, err := tr.TrainingService.FinalPapers(s, dto.PageQuery{Page: 1, PageSize: 10})
 	check(err)
 	if len(papers.Items) != 1 {
 		t.Fatalf("expected one paper, got %d", len(papers.Items))
 	}
 	paper := papers.Items[0]
-	draft, err := s.SaveCourseDraft(
+	draft, err := tr.TrainingService.SaveCourseDraft(s,
 		0,
 		dto.CourseDraftInput{
 			Title:   "入职培训",
@@ -82,8 +82,8 @@ func TestBrowserTraining(t *testing.T) {
 		nil,
 	)
 	check(err)
-	check(s.PublishCourse(draft.CourseID, draft.UpdatedAt))
-	_, err = s.AssignCourse(
+	check(tr.TrainingService.PublishCourse(s, draft.CourseID, draft.UpdatedAt))
+	_, err = tr.TrainingService.AssignCourse(s,
 		0,
 		dto.AssignmentInput{
 			AssignmentFields: dto.AssignmentFields{Title: "全员培训"},

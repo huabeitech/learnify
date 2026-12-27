@@ -33,7 +33,7 @@ func SubmitImport(c *gin.Context) error {
 	if e != nil {
 		return e
 	}
-	s := newTrainingService(c)
+	s := trainingScope(c)
 	id, e := task.Submit(s.DB, task.Questions, s.User, key.String(), f.Filename, "{}", data)
 	if e != nil {
 		return e
@@ -54,7 +54,7 @@ type importRecord struct {
 }
 
 func Imports(c *gin.Context) error {
-	s := newTrainingService(c)
+	s := trainingScope(c)
 	q := s.Q.ImportTask
 	rows, e := q.Where(q.Kind.Eq(task.Questions.Kind), q.CreatedBy.Eq(s.User)).
 		Order(q.ID.Desc()).
@@ -93,7 +93,7 @@ func ImportTemplate(c *gin.Context) error {
 	return nil
 }
 func ImportReport(c *gin.Context) error {
-	s := newTrainingService(c)
+	s := trainingScope(c)
 	q := s.Q.ImportTask
 	taskID, _ := httpx.GetPathUint64(c, "id")
 	t, e := q.Where(q.ID.Eq(taskID), q.CreatedBy.Eq(s.User), q.Kind.Eq(task.Questions.Kind)).First()

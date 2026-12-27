@@ -26,7 +26,7 @@ import (
 
 // Opt in with an absolute Worker binary path, AGENT_SKILLS_DIR and a test model.
 // The subprocess uses its normal registration, polling and accounting paths.
-func startWorker(t *testing.T) (context.Context, *training.Service) {
+func startWorker(t *testing.T) (context.Context, *training.Scope) {
 	t.Helper()
 	binary := os.Getenv("LEARNIFY_TEST_WORKER")
 	if binary == "" {
@@ -144,12 +144,12 @@ func TestPaperWorkerRoundTrip(t *testing.T) {
 		}
 		time.Sleep(100 * time.Millisecond)
 	}
-	id, err := svc.SubmitPaperImport(uuid.NewString(), files...)
+	id, err := training.TrainingService.SubmitPaperImport(svc, uuid.NewString(), files...)
 	if err != nil {
 		t.Fatal(err)
 	}
 	for ctx.Err() == nil {
-		d, err := svc.PaperImport(id)
+		d, err := training.TrainingService.PaperImport(svc, id)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -176,7 +176,7 @@ func TestPaperWorkerRoundTrip(t *testing.T) {
 				d.Draft.Items[4].Question.AnswerKey.Reference.Text() == "" {
 				t.Fatal("missing written answers")
 			}
-			paperID, err := svc.PublishPaperImport(id, d.Revision)
+			paperID, err := training.TrainingService.PublishPaperImport(svc, id, d.Revision)
 			if err != nil || paperID == 0 {
 				t.Fatalf("publish failed: %v", err)
 			}
@@ -207,7 +207,7 @@ func TestProjectActivityRoundTrip(t *testing.T) {
 					time.Sleep(250 * time.Millisecond)
 				}
 				if questions {
-					id, err = s.GenerateQuestions(
+					id, err = training.TrainingService.GenerateQuestions(s,
 						training.StudioRequest{
 							Key:    uuid.NewString(),
 							Prompt: "生成三道关于办公消防安全的判断题，每题5分",
@@ -216,7 +216,7 @@ func TestProjectActivityRoundTrip(t *testing.T) {
 						nil,
 					)
 				} else {
-					id, err = s.StartCourseware(0, nil, "制作一份简短的办公室消防安全课件，两个章节，一道互动练习，无需插图", nil, uuid.NewString())
+					id, err = training.TrainingService.StartCourseware(s, 0, nil, "制作一份简短的办公室消防安全课件，两个章节，一道互动练习，无需插图", nil, uuid.NewString())
 				}
 				if err != nil {
 					t.Fatal(err)
@@ -224,7 +224,7 @@ func TestProjectActivityRoundTrip(t *testing.T) {
 				var cursor, task uint64
 				seen := map[string]bool{}
 				for ctx.Err() == nil {
-					f, e := s.Activity(id, questions, task, cursor)
+					f, e := training.TrainingService.Activity(s, id, questions, task, cursor)
 					if e != nil {
 						t.Fatal(e)
 					}

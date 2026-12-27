@@ -1,6 +1,8 @@
 package training
 
 import (
+	tr "learnify/server/internal/services/training"
+
 	"github.com/gin-gonic/gin"
 
 	"learnify/server/internal/pkg/dto"
@@ -27,7 +29,7 @@ func SyncExamWindow(c *gin.Context) error {
 	if err = params.ReadJSON(c, &in); err != nil {
 		return err
 	}
-	out, err := newTrainingService(c).SyncExamWindow(id, attempt, in)
+	out, err := tr.TrainingService.SyncExamWindow(trainingScope(c), id, attempt, in)
 	if err != nil {
 		return err
 	}
@@ -39,7 +41,7 @@ func ExamIntegrity(c *gin.Context) error {
 	if err != nil {
 		return err
 	}
-	out, err := newTrainingService(c).ExamIntegrity(id, attempt)
+	out, err := tr.TrainingService.ExamIntegrity(trainingScope(c), id, attempt)
 	if err != nil {
 		return err
 	}
@@ -55,7 +57,7 @@ func DecideExamIntegrity(c *gin.Context) error {
 	if err = params.ReadJSON(c, &in); err != nil {
 		return err
 	}
-	if err = newTrainingService(c).DecideExamIntegrity(id, attempt, in); err != nil {
+	if err = tr.TrainingService.DecideExamIntegrity(trainingScope(c), id, attempt, in); err != nil {
 		return err
 	}
 	return httpx.WriteJSON(c, nil)

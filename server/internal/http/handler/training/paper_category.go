@@ -1,6 +1,7 @@
 package training
 
 import (
+	tr "learnify/server/internal/services/training"
 	"net/http"
 
 	"learnify/server/internal/pkg/httpx"
@@ -10,7 +11,7 @@ import (
 )
 
 func PaperCategories(c *gin.Context) error {
-	result, err := newTrainingService(c).PaperCategories()
+	result, err := tr.TrainingService.PaperCategories(trainingScope(c))
 	if err != nil {
 		return err
 	}
@@ -36,7 +37,7 @@ func savePaperCategory(c *gin.Context, id uint64, status int) error {
 	if err := params.ReadJSON(c, &input); err != nil {
 		return err
 	}
-	if err := newTrainingService(c).SavePaperCategory(id, input.Name); err != nil {
+	if err := tr.TrainingService.SavePaperCategory(trainingScope(c), id, input.Name); err != nil {
 		return err
 	}
 	return httpx.WriteHTTPStatusJSON(c, status, nil)
@@ -47,7 +48,7 @@ func DeletePaperCategory(c *gin.Context) error {
 	if id == 0 {
 		return httpx.NewError(httpx.CodeInvalidParam, "分类 ID 无效")
 	}
-	if err := newTrainingService(c).DeletePaperCategory(id); err != nil {
+	if err := tr.TrainingService.DeletePaperCategory(trainingScope(c), id); err != nil {
 		return err
 	}
 	return httpx.WriteJSON(c, nil)
@@ -67,7 +68,7 @@ func SetPaperCategory(c *gin.Context) error {
 	if input.CategoryID == nil {
 		return httpx.NewError(httpx.CodeInvalidParam, "请选择试卷分类")
 	}
-	if err := newTrainingService(c).SetPaperCategory(id, *input.CategoryID); err != nil {
+	if err := tr.TrainingService.SetPaperCategory(trainingScope(c), id, *input.CategoryID); err != nil {
 		return err
 	}
 	return httpx.WriteJSON(c, nil)
@@ -84,7 +85,7 @@ func SetPaperCategories(c *gin.Context) error {
 	if input.CategoryID == nil {
 		return httpx.NewError(httpx.CodeInvalidParam, "请选择试卷分类")
 	}
-	if err := newTrainingService(c).SetPaperCategories(input.PaperIDs, *input.CategoryID); err != nil {
+	if err := tr.TrainingService.SetPaperCategories(trainingScope(c), input.PaperIDs, *input.CategoryID); err != nil {
 		return err
 	}
 	return httpx.WriteJSON(c, nil)

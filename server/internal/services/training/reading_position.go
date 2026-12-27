@@ -7,11 +7,15 @@ import (
 	"gorm.io/gorm/clause"
 )
 
-func (s *Service) SaveReadingPosition(id, chapter uint64, in dto.ReadingPosition) error {
+func (*trainingService) SaveReadingPosition(
+	s *Scope,
+	id, chapter uint64,
+	in dto.ReadingPosition,
+) error {
 	if in.AttachmentID == 0 || in.Page < 1 || in.Page > 1000000 || in.Offset < 0 || in.Offset > 1 {
 		return invalid("阅读位置无效")
 	}
-	return s.Tx(func(tx *Service) error {
+	return s.Tx(func(tx *Scope) error {
 		query, err := tx.learningChapterQuery(id, chapter)
 		if err != nil {
 			return err
@@ -34,7 +38,7 @@ func (s *Service) SaveReadingPosition(id, chapter uint64, in dto.ReadingPosition
 	})
 }
 
-func (s *Service) readingPositions(
+func (s *Scope) readingPositions(
 	out *dto.LearningDetail,
 	enrollment *model.CourseEnrollment,
 ) error {

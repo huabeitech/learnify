@@ -5,6 +5,7 @@ import (
 	"learnify/server/internal/pkg/httpx"
 	"learnify/server/internal/pkg/httpx/params"
 	"learnify/server/internal/renders"
+	tr "learnify/server/internal/services/training"
 
 	"github.com/gin-gonic/gin"
 )
@@ -34,7 +35,7 @@ func Reviews(session bool) func(*gin.Context) error {
 		if err != nil {
 			return err
 		}
-		list, err := newTrainingService(c).Reviews(f, session)
+		list, err := tr.TrainingService.Reviews(trainingScope(c), f, session)
 		if err != nil {
 			return err
 		}
@@ -56,7 +57,7 @@ func ReviewDetail(c *gin.Context) error {
 	if err != nil || id == 0 {
 		return httpx.NewError(httpx.CodeInvalidParam, "题目 ID 无效")
 	}
-	detail, err := newTrainingService(c).ReviewDetail(id)
+	detail, err := tr.TrainingService.ReviewDetail(trainingScope(c), id)
 	if err != nil {
 		return err
 	}
@@ -68,7 +69,7 @@ func UpdateReview(c *gin.Context) error {
 	if err != nil || id == 0 {
 		return httpx.NewError(httpx.CodeInvalidParam, "题目 ID 无效")
 	}
-	if err = newTrainingService(c).UpdateReview(id, c.Param("action")); err != nil {
+	if err = tr.TrainingService.UpdateReview(trainingScope(c), id, c.Param("action")); err != nil {
 		return err
 	}
 	return httpx.WriteJSON(c, nil)
@@ -84,7 +85,7 @@ func SubmitReview(c *gin.Context) error {
 		return err
 	}
 	in.SubmissionID = id
-	correct, err := newTrainingService(c).SubmitReview(in)
+	correct, err := tr.TrainingService.SubmitReview(trainingScope(c), in)
 	if err != nil {
 		return err
 	}

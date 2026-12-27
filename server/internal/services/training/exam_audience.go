@@ -84,7 +84,7 @@ func examAudienceRows(examID string, in dto.ExamAudience) ([]*model.ExamAudience
 	return rows, nil
 }
 
-func (s *Service) ExamAudienceCount(in dto.ExamAudience) (int, error) {
+func (*trainingService) ExamAudienceCount(s *Scope, in dto.ExamAudience) (int, error) {
 	rows, err := examAudienceRows("", in)
 	if err != nil {
 		return 0, err
@@ -94,7 +94,7 @@ func (s *Service) ExamAudienceCount(in dto.ExamAudience) (int, error) {
 }
 
 // examParticipants resolves the directory once, retaining every matching invitation.
-func (s *Service) examParticipants(
+func (s *Scope) examParticipants(
 	examID string,
 	audience []*model.ExamAudience,
 ) ([]*model.ExamParticipant, error) {
@@ -202,7 +202,8 @@ func examUserName(user *model.User) string {
 	return user.Username
 }
 
-func (s *Service) ExamPeople(
+func (*trainingService) ExamPeople(
+	s *Scope,
 	page dto.PageQuery,
 	keyword string,
 ) (dto.PageResult[dto.ExamAudiencePerson], error) {

@@ -16,7 +16,11 @@ import (
 	qkind "learnify/shared/question/enums"
 )
 
-func (s *Service) SaveLearnerExamCurrentQuestion(examID, attemptID string, itemID uint64) error {
+func (*trainingService) SaveLearnerExamCurrentQuestion(
+	s *Scope,
+	examID, attemptID string,
+	itemID uint64,
+) error {
 	if itemID == 0 {
 		return invalid("卷面题目 ID 无效")
 	}
@@ -24,7 +28,7 @@ func (s *Service) SaveLearnerExamCurrentQuestion(examID, attemptID string, itemI
 	err := s.withLearnerAttempt(
 		examID,
 		attemptID,
-		func(tx *Service, _ *model.Exam, attempt *model.ExamAttempt, _ time.Time) error {
+		func(tx *Scope, _ *model.Exam, attempt *model.ExamAttempt, _ time.Time) error {
 			if attempt.Status == enums.ExamAttemptStatusSubmitted {
 				submitted = true
 				return nil
@@ -55,7 +59,8 @@ func (s *Service) SaveLearnerExamCurrentQuestion(examID, attemptID string, itemI
 	return nil
 }
 
-func (s *Service) SaveLearnerExamAnswer(
+func (*trainingService) SaveLearnerExamAnswer(
+	s *Scope,
 	examID, attemptID string,
 	itemID uint64,
 	in dto.LearnerExamAnswer,
@@ -67,7 +72,7 @@ func (s *Service) SaveLearnerExamAnswer(
 	err := s.withLearnerAttempt(
 		examID,
 		attemptID,
-		func(tx *Service, exam *model.Exam, attempt *model.ExamAttempt, now time.Time) error {
+		func(tx *Scope, exam *model.Exam, attempt *model.ExamAttempt, now time.Time) error {
 			if attempt.Status == enums.ExamAttemptStatusSubmitted {
 				return nil
 			}
@@ -183,11 +188,11 @@ func objectivelyCorrect(kind qkind.QuestionKind, key dto.AnswerKey, r *dto.Answe
 	return len(r.OptionIDs) > 0 && slices.Equal(key.OptionIDs, r.OptionIDs)
 }
 
-func (s *Service) SubmitLearnerExam(examID, attemptID string) error {
+func (*trainingService) SubmitLearnerExam(s *Scope, examID, attemptID string) error {
 	return s.withLearnerAttempt(
 		examID,
 		attemptID,
-		func(tx *Service, exam *model.Exam, attempt *model.ExamAttempt, now time.Time) error {
+		func(tx *Scope, exam *model.Exam, attempt *model.ExamAttempt, now time.Time) error {
 			if attempt.Status == enums.ExamAttemptStatusSubmitted {
 				return nil
 			}
@@ -196,11 +201,11 @@ func (s *Service) SubmitLearnerExam(examID, attemptID string) error {
 	)
 }
 
-func (s *Service) withLearnerAttempt(
+func (s *Scope) withLearnerAttempt(
 	examID, attemptID string,
-	fn func(*Service, *model.Exam, *model.ExamAttempt, time.Time) error,
+	fn func(*Scope, *model.Exam, *model.ExamAttempt, time.Time) error,
 ) error {
-	return s.Tx(func(tx *Service) error {
+	return s.Tx(func(tx *Scope) error {
 		e := tx.Q.Exam
 		exam, err := tx.learnerExams().Where(e.ID.Eq(examID)).First()
 		if err != nil {
@@ -221,7 +226,7 @@ func (s *Service) withLearnerAttempt(
 	})
 }
 
-func (s *Service) settleExpiredExam(
+func (s *Scope) settleExpiredExam(
 	exam *model.Exam,
 	attempt *model.ExamAttempt,
 	now time.Time,
@@ -233,7 +238,7 @@ func (s *Service) settleExpiredExam(
 }
 
 // The caller holds the attempt lock. Saving, submitting and timeouts share it.
-func (s *Service) gradeLearnerExam(
+func (s *Scope) gradeLearnerExam(
 	exam *model.Exam,
 	attempt *model.ExamAttempt,
 	submittedAt time.Time,

@@ -8,7 +8,7 @@ import (
 	"learnify/server/internal/pkg/httpx"
 )
 
-func (s *Service) PaperCategories() (dto.PaperCategoryOverview, error) {
+func (*trainingService) PaperCategories(s *Scope) (dto.PaperCategoryOverview, error) {
 	c, p := s.Q.PaperCategory, s.Q.Paper
 	result := dto.PaperCategoryOverview{Categories: []dto.PaperCategory{}}
 	categories, err := c.Order(c.ID).Find()
@@ -43,7 +43,7 @@ func (s *Service) PaperCategories() (dto.PaperCategoryOverview, error) {
 	return result, nil
 }
 
-func (s *Service) SavePaperCategory(id uint64, name string) error {
+func (*trainingService) SavePaperCategory(s *Scope, id uint64, name string) error {
 	name = strings.TrimSpace(name)
 	if name == "" {
 		return invalid("请输入分类名称")
@@ -68,7 +68,7 @@ func (s *Service) SavePaperCategory(id uint64, name string) error {
 }
 
 // Assignment and deletion lock the same category until their transaction commits.
-func (s *Service) lockPaperCategory(id uint64) error {
+func (s *Scope) lockPaperCategory(id uint64) error {
 	c := s.Q.PaperCategory
 	_, err := c.Clauses(lock).Where(c.ID.Eq(id)).First()
 	if missing(err) {
@@ -77,8 +77,8 @@ func (s *Service) lockPaperCategory(id uint64) error {
 	return err
 }
 
-func (s *Service) DeletePaperCategory(id uint64) error {
-	return s.Tx(func(tx *Service) error {
+func (*trainingService) DeletePaperCategory(s *Scope, id uint64) error {
+	return s.Tx(func(tx *Scope) error {
 		if err := tx.lockPaperCategory(id); err != nil {
 			return err
 		}
@@ -95,15 +95,15 @@ func (s *Service) DeletePaperCategory(id uint64) error {
 	})
 }
 
-func (s *Service) SetPaperCategory(paperID, categoryID uint64) error {
-	return s.SetPaperCategories([]uint64{paperID}, categoryID)
+func (*trainingService) SetPaperCategory(s *Scope, paperID, categoryID uint64) error {
+	return TrainingService.SetPaperCategories(s, []uint64{paperID}, categoryID)
 }
 
-func (s *Service) SetPaperCategories(paperIDs []uint64, categoryID uint64) error {
+func (*trainingService) SetPaperCategories(s *Scope, paperIDs []uint64, categoryID uint64) error {
 	if len(paperIDs) == 0 || len(paperIDs) > 100 {
 		return invalid("请选择 1 至 100 份试卷")
 	}
-	return s.Tx(func(tx *Service) error {
+	return s.Tx(func(tx *Scope) error {
 		p := tx.Q.Paper
 		assignment := p.CategoryID.Null()
 		if categoryID != 0 {

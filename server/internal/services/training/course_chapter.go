@@ -12,7 +12,7 @@ import (
 
 // A pending edit has its own preview ID. Only chapters from this exact editing
 // session may supply an ID, and publication restores the original IDs.
-func (s *Service) saveCourseChapters(
+func (s *Scope) saveCourseChapters(
 	courseID uint64,
 	pending, hasDraft bool,
 	nodes []dto.CourseLessonInput,

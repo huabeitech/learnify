@@ -18,7 +18,7 @@ import (
 const homeLimit = 5
 const homePracticeGroup dto.LearnerTaskGroup = "home"
 
-func (s *Service) HomeSchedule() (dto.HomeSchedule, error) {
+func (*trainingService) HomeSchedule(s *Scope) (dto.HomeSchedule, error) {
 	now := time.Now()
 	out := dto.HomeSchedule{ServerNow: now, Tasks: []dto.HomeTask{}}
 	add := func(t dto.HomeTask) {
@@ -97,7 +97,7 @@ func (s *Service) HomeSchedule() (dto.HomeSchedule, error) {
 			},
 		)
 	}
-	practices, err := s.LearnerPractices(
+	practices, err := TrainingService.LearnerPractices(s,
 		dto.PageQuery{Page: 1, PageSize: homeLimit},
 		homePracticeGroup,
 	)
@@ -178,7 +178,7 @@ func taskPriority(t dto.HomeTask) int {
 	}
 }
 
-func (s *Service) requiredTasks() ([]dto.HomeTask, int, error) {
+func (s *Scope) requiredTasks() ([]dto.HomeTask, int, error) {
 	a, m, c, e := s.Q.CourseAssignment, s.Q.CourseAssignmentMember, s.Q.Course, s.Q.CourseEnrollment
 	type candidate struct {
 		ID           uint64
@@ -252,7 +252,7 @@ func (s *Service) requiredTasks() ([]dto.HomeTask, int, error) {
 	return tasks, pending, nil
 }
 
-func (s *Service) HomeCourses() (dto.HomeCourses, error) {
+func (*trainingService) HomeCourses(s *Scope) (dto.HomeCourses, error) {
 	page := dto.PageQuery{Page: 1, PageSize: 4}
 	rows, err := s.learningList("mine", "", 0, page, true, "", "")
 	mine := len(rows.Items) > 0

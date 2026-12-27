@@ -399,7 +399,7 @@ func commitQuestions(tx *gorm.DB, t *model.AITask, data json.RawMessage) error {
 	if err != nil {
 		return aitask.ErrConflict
 	}
-	a := New(tx, t.CreatedBy).Q.AITask
+	a := NewScope(tx, t.CreatedBy).Q.AITask
 	_, err = a.Where(a.ID.Eq(t.ID)).UpdateSimple(a.Result.Value(jsonText(out)))
 	return err
 }
@@ -408,7 +408,7 @@ func projectQuestions(db *gorm.DB, t *model.AITask, o aitask.Outcome) (time.Time
 	if t.Status.Active() {
 		return t.Deadline, nil
 	}
-	s := New(db, t.CreatedBy)
+	s := NewScope(db, t.CreatedBy)
 	g := s.Q.QuestionGeneration
 	row, err := g.Clauses(lock).Where(g.ActiveTaskID.Eq(t.ID), g.CreatedBy.Eq(t.CreatedBy)).First()
 	if err != nil {

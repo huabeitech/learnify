@@ -15,7 +15,7 @@ import (
 	"learnify/server/internal/tenant"
 )
 
-func (s *Service) scormLesson(
+func (s *Scope) scormLesson(
 	id, ch uint64,
 ) (*model.Course, *model.CourseEnrollment, *model.CourseChapter, error) {
 	course, _, err := s.learningCourse("learning", id)
@@ -34,9 +34,14 @@ func (s *Service) scormLesson(
 	}
 	return course, row, lesson, s.checkSequence(id, ch, course)
 }
-func (s *Service) LaunchScorm(id, ch, pkg uint64, item, origin string) (dto.ScormLaunch, error) {
+
+func (*trainingService) LaunchScorm(
+	s *Scope,
+	id, ch, pkg uint64,
+	item, origin string,
+) (dto.ScormLaunch, error) {
 	var out dto.ScormLaunch
-	err := s.Tx(func(tx *Service) error {
+	err := s.Tx(func(tx *Scope) error {
 		var priorSeconds int64
 		var saved *model.CourseScormProgress
 		if id != 0 {
@@ -66,7 +71,7 @@ func (s *Service) LaunchScorm(id, ch, pkg uint64, item, origin string) (dto.Scor
 				item = saved.ItemID
 			}
 		}
-		row, file, e := tx.ScormFile(pkg)
+		row, file, e := TrainingService.ScormFile(tx, pkg)
 		if e != nil {
 			return e
 		}
@@ -136,7 +141,11 @@ func (s *Service) LaunchScorm(id, ch, pkg uint64, item, origin string) (dto.Scor
 	return out, err
 }
 
-func (s *Service) SaveScorm(id, ch uint64, in dto.ScormSave) (dto.StudyResult, error) {
+func (*trainingService) SaveScorm(
+	s *Scope,
+	id, ch uint64,
+	in dto.ScormSave,
+) (dto.StudyResult, error) {
 	var out dto.StudyResult
 	sess, ok := scorm.Lookup(in.Session)
 	if !ok || sess.Review || sess.Enrollment != id || sess.Chapter != ch || sess.User != s.User ||
@@ -147,7 +156,7 @@ func (s *Service) SaveScorm(id, ch uint64, in dto.ScormSave) (dto.StudyResult, e
 	if err != nil {
 		return out, invalid(err.Error())
 	}
-	err = s.Tx(func(tx *Service) error {
+	err = s.Tx(func(tx *Scope) error {
 		course, enrollment, lesson, e := tx.scormLesson(id, ch)
 		if e != nil {
 			return e

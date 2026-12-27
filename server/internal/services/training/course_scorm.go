@@ -22,7 +22,7 @@ import (
 	"learnify/server/internal/tenant"
 )
 
-func (s *Service) UploadScorm(h *multipart.FileHeader) (dto.ScormPackage, error) {
+func (*trainingService) UploadScorm(s *Scope, h *multipart.FileHeader) (dto.ScormPackage, error) {
 	var out dto.ScormPackage
 	if !strings.EqualFold(filepath.Ext(h.Filename), ".zip") || h.Size <= 0 ||
 		h.Size > config.Scorm().MaxUploadMB<<20 {
@@ -36,7 +36,7 @@ func (s *Service) UploadScorm(h *multipart.FileHeader) (dto.ScormPackage, error)
 	return s.storeScorm(h.Filename, r, h.Size, nil, 0)
 }
 
-func (s *Service) storeScorm(
+func (s *Scope) storeScorm(
 	name string,
 	r io.Reader,
 	size int64,
@@ -69,7 +69,7 @@ func (s *Service) storeScorm(
 		CreatedBy:   s.User,
 		UpdatedBy:   s.User,
 	}
-	err = s.Tx(func(tx *Service) error {
+	err = s.Tx(func(tx *Scope) error {
 		if e := tx.Q.Attachment.Create(file); e != nil {
 			return e
 		}
@@ -92,7 +92,10 @@ func (s *Service) storeScorm(
 	return out, err
 }
 
-func (s *Service) ScormFile(id uint64) (*model.CourseScormPackage, *model.Attachment, error) {
+func (*trainingService) ScormFile(
+	s *Scope,
+	id uint64,
+) (*model.CourseScormPackage, *model.Attachment, error) {
 	p, a := s.Q.CourseScormPackage, s.Q.Attachment
 	row, e := p.Where(p.ID.Eq(id)).First()
 	if e != nil {
@@ -101,14 +104,14 @@ func (s *Service) ScormFile(id uint64) (*model.CourseScormPackage, *model.Attach
 	f, e := a.Where(a.ID.Eq(row.AttachmentID)).First()
 	return row, f, e
 }
-func (s *Service) ScormInfo(id uint64, retry bool) (dto.ScormPackage, error) {
+func (*trainingService) ScormInfo(s *Scope, id uint64, retry bool) (dto.ScormPackage, error) {
 	if retry {
 		p := s.Q.CourseScormPackage
 		if _, e := p.Where(p.ID.Eq(id), p.Status.Eq("failed")).UpdateSimple(p.Status.Value("pending"), p.Error.Value("")); e != nil {
 			return dto.ScormPackage{}, e
 		}
 	}
-	row, file, err := s.ScormFile(id)
+	row, file, err := TrainingService.ScormFile(s, id)
 	if err != nil {
 		return dto.ScormPackage{}, err
 	}
@@ -126,8 +129,8 @@ func CleanupScorm(ctx context.Context, db *gorm.DB) error {
 		return err
 	}
 	for _, row := range rows {
-		s := New(tenant.DB(db, tenant.WithOrganization(ctx, row.OrganizationID)), "")
-		err = s.Tx(func(tx *Service) error {
+		s := NewScope(tenant.DB(db, tenant.WithOrganization(ctx, row.OrganizationID)), "")
+		err = s.Tx(func(tx *Scope) error {
 			p, l, a := tx.Q.CourseScormPackage, tx.Q.CourseChapter, tx.Q.Attachment
 			r, e := p.Clauses(lock).Where(p.ID.Eq(row.ID), p.Status.In("ready", "failed")).First()
 			if missing(e) {

@@ -54,7 +54,10 @@ type CertificateOptions struct {
 	People       []Option `json:"people"`
 }
 
-func (s *Service) CertificateOptions(people bool) (out CertificateOptions, err error) {
+func (*trainingService) CertificateOptions(
+	s *Scope,
+	people bool,
+) (out CertificateOptions, err error) {
 	o := s.Q.Organization
 	org, err := o.Where(o.ID.Eq(tenant.ID(s.DB))).First()
 	if err != nil {
@@ -147,7 +150,11 @@ func (s *Service) CertificateOptions(people bool) (out CertificateOptions, err e
 	return out, nil
 }
 
-func (s *Service) Certificates(p dto.PageQuery, k string) (dto.PageResult[Certificate], error) {
+func (*trainingService) Certificates(
+	s *Scope,
+	p dto.PageQuery,
+	k string,
+) (dto.PageResult[Certificate], error) {
 	var out dto.PageResult[Certificate]
 	c, r, i := s.Q.Certificate, s.Q.CertificateRule, s.Q.CertificateIssue
 	q := c.Where(c.Name.Like("%" + k + "%"))
@@ -262,11 +269,11 @@ func (in Certificate) validate() error {
 	}
 	return nil
 }
-func (s *Service) SaveCertificate(in Certificate) (uint64, error) {
+func (*trainingService) SaveCertificate(s *Scope, in Certificate) (uint64, error) {
 	if err := in.validate(); err != nil {
 		return 0, err
 	}
-	err := s.Tx(func(tx *Service) error {
+	err := s.Tx(func(tx *Scope) error {
 		if err := tx.lockOrganizationTreeWrites(); err != nil {
 			return err
 		}
@@ -311,7 +318,7 @@ func (s *Service) SaveCertificate(in Certificate) (uint64, error) {
 	})
 	return in.ID, err
 }
-func (s *Service) validateSource(key, body string) error {
+func (s *Scope) validateSource(key, body string) error {
 	kind, id, _ := strings.Cut(key, ":")
 	switch kind {
 	case "course":
@@ -344,8 +351,8 @@ func (s *Service) validateSource(key, body string) error {
 	}
 	return nil
 }
-func (s *Service) DeleteCertificate(id uint64) error {
-	return s.Tx(func(tx *Service) error {
+func (*trainingService) DeleteCertificate(s *Scope, id uint64) error {
+	return s.Tx(func(tx *Scope) error {
 		c, r, i := tx.Q.Certificate, tx.Q.CertificateRule, tx.Q.CertificateIssue
 		if _, err := c.Clauses(lock).Where(c.ID.Eq(id)).First(); err != nil {
 			return err

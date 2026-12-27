@@ -23,7 +23,7 @@ func learnerExamSummary(exam *model.Exam, now time.Time) dto.LearnerExam {
 	}
 }
 
-func (s *Service) learnerExams() repositories.IExamDo {
+func (s *Scope) learnerExams() repositories.IExamDo {
 	e, p := s.Q.Exam, s.Q.ExamParticipant
 	member := p.Where(
 		p.OrganizationID.EqCol(e.OrganizationID),
@@ -33,11 +33,15 @@ func (s *Service) learnerExams() repositories.IExamDo {
 	return e.Where(e.PublishedAt.IsNotNull(), e.Enabled.Is(true), gen.Exists(member))
 }
 
-func (s *Service) LearnerExams(page dto.PageQuery) (dto.PageResult[dto.LearnerExam], error) {
-	return s.LearnerExamList(page, "")
+func (*trainingService) LearnerExams(
+	s *Scope,
+	page dto.PageQuery,
+) (dto.PageResult[dto.LearnerExam], error) {
+	return TrainingService.LearnerExamList(s, page, "")
 }
 
-func (s *Service) LearnerExamList(
+func (*trainingService) LearnerExamList(
+	s *Scope,
 	page dto.PageQuery,
 	group dto.LearnerTaskGroup,
 ) (dto.PageResult[dto.LearnerExam], error) {
@@ -68,9 +72,9 @@ func (s *Service) LearnerExamList(
 	return out, nil
 }
 
-func (s *Service) LearnerExam(id string) (dto.LearnerExamDetail, error) {
+func (*trainingService) LearnerExam(s *Scope, id string) (dto.LearnerExamDetail, error) {
 	var out dto.LearnerExamDetail
-	err := s.Tx(func(tx *Service) error {
+	err := s.Tx(func(tx *Scope) error {
 		e, a := tx.Q.Exam, tx.Q.ExamAttempt
 		exam, err := tx.learnerExams().Where(e.ID.Eq(id)).First()
 		if err != nil {
@@ -147,11 +151,11 @@ func (s *Service) LearnerExam(id string) (dto.LearnerExamDetail, error) {
 	return out, err
 }
 
-func (s *Service) StartLearnerExam(id string, number int) error {
+func (*trainingService) StartLearnerExam(s *Scope, id string, number int) error {
 	if number < 1 {
 		return invalid("考试次数序号无效")
 	}
-	return s.Tx(func(tx *Service) error {
+	return s.Tx(func(tx *Scope) error {
 		e, p, a := tx.Q.Exam, tx.Q.ExamParticipant, tx.Q.ExamAttempt
 		exam, err := e.Where(e.Enabled.Is(true), e.PublishedAt.IsNotNull()).
 			Clauses(clause.Locking{Strength: "SHARE"}).
@@ -209,14 +213,14 @@ func (s *Service) StartLearnerExam(id string, number int) error {
 	})
 }
 
-func (s *Service) lockLearnerAttempt(examID, attemptID string) (*model.ExamAttempt, error) {
+func (s *Scope) lockLearnerAttempt(examID, attemptID string) (*model.ExamAttempt, error) {
 	a := s.Q.ExamAttempt
 	return a.Clauses(lock).
 		Where(a.ID.Eq(attemptID), a.ExamID.Eq(examID), a.UserID.Eq(s.User)).
 		First()
 }
 
-func (s *Service) visibleExamPaper(
+func (s *Scope) visibleExamPaper(
 	a *model.ExamAttempt,
 	policy *dto.ExamIntegrity,
 	now time.Time,
@@ -242,7 +246,7 @@ func (s *Service) visibleExamPaper(
 	return paper, nil
 }
 
-func (s *Service) forcedAnswerCounts(rows []*model.ExamAttempt) (map[string]int64, error) {
+func (s *Scope) forcedAnswerCounts(rows []*model.ExamAttempt) (map[string]int64, error) {
 	var ids []string
 	for _, row := range rows {
 		if row.SubmitType != nil && *row.SubmitType == enums.ExamSubmitTypeForced {
@@ -271,7 +275,7 @@ func (s *Service) forcedAnswerCounts(rows []*model.ExamAttempt) (map[string]int6
 	return out, nil
 }
 
-func (s *Service) learnerExamPaper(attempt *model.ExamAttempt) (*dto.LearnerExamPaper, error) {
+func (s *Scope) learnerExamPaper(attempt *model.ExamAttempt) (*dto.LearnerExamPaper, error) {
 	q := s.Q.ExamPaperItem
 	items, err := q.Where(q.ExamPaperID.Eq(attempt.ExamPaperID)).Order(q.Position).Find()
 	if err != nil {
@@ -309,7 +313,10 @@ func (s *Service) learnerExamPaper(attempt *model.ExamAttempt) (*dto.LearnerExam
 var errExamPaper = errors.New("invalid frozen exam paper")
 
 // Read only the learner's own finalized attempt after the entire exam closes.
-func (s *Service) LearnerExamResults(examID, attemptID string) (dto.LearnerExamResults, error) {
+func (*trainingService) LearnerExamResults(
+	s *Scope,
+	examID, attemptID string,
+) (dto.LearnerExamResults, error) {
 	results := dto.LearnerExamResults{
 		Blanks: []dto.LearnerBlankResult{},
 		Essays: []dto.LearnerEssayResult{},
@@ -361,12 +368,15 @@ func (s *Service) LearnerExamResults(examID, attemptID string) (dto.LearnerExamR
 }
 
 // Retains the existing fill-in feedback response shape for older clients.
-func (s *Service) LearnerBlankResults(examID, attemptID string) ([]dto.LearnerBlankResult, error) {
-	results, err := s.LearnerExamResults(examID, attemptID)
+func (*trainingService) LearnerBlankResults(
+	s *Scope,
+	examID, attemptID string,
+) ([]dto.LearnerBlankResult, error) {
+	results, err := TrainingService.LearnerExamResults(s, examID, attemptID)
 	return results.Blanks, err
 }
 
-func (s *Service) releasedExamItems(examID, attemptID string) ([]*model.ExamPaperItem, error) {
+func (s *Scope) releasedExamItems(examID, attemptID string) ([]*model.ExamPaperItem, error) {
 	e, a, q := s.Q.Exam, s.Q.ExamAttempt, s.Q.ExamPaperItem
 	if _, err := s.learnerExams().Where(e.ID.Eq(examID), e.EndAt.Lte(time.Now())).First(); err != nil {
 		return nil, err

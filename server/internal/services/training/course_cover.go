@@ -56,7 +56,7 @@ func courseCoverLocation(v model.CourseContent) *storage.Location {
 	}
 	return &storage.Location{Provider: v.CoverStorageType, ObjectKey: v.CoverObjectKey}
 }
-func (s *Service) OpenCourseCover(id string) (io.ReadCloser, error) {
+func (*trainingService) OpenCourseCover(s *Scope, id string) (io.ReadCloser, error) {
 	if uuid.Validate(id) != nil {
 		return nil, httpx.NewError(httpx.CodeNotFound, "封面不存在")
 	}
@@ -84,7 +84,7 @@ func (s *Service) OpenCourseCover(id string) (io.ReadCloser, error) {
 	return loc.Open(s.DB.Statement.Context)
 }
 
-func (s *Service) prepareDraftOverview(
+func (s *Scope) prepareDraftOverview(
 	content *model.CourseContent,
 	in dto.CourseDraftInput,
 	coverData []byte,

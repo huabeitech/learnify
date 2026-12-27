@@ -38,15 +38,21 @@ func TestQuestionKnowledgePoints(t *testing.T) {
 		return row.ID
 	}
 	organizationID := org("owner")
-	scoped := func(id uint64, user string) *Service {
-		return New(tenant.DB(db, tenant.WithOrganization(context.Background(), id)), user)
+	scoped := func(id uint64, user string) *Scope {
+		return NewScope(tenant.DB(db, tenant.WithOrganization(context.Background(), id)), user)
 	}
 	author := scoped(organizationID, "author")
 	editor := scoped(organizationID, "editor")
 	foreign := scoped(org("foreign"), "other")
-	add := func(s *Service, name string, parent *uint64) uint64 {
+	add := func(s *Scope, name string, parent *uint64) uint64 {
 		t.Helper()
-		check(s.SaveKnowledgePoint(0, dto.KnowledgePointInput{Name: name, ParentID: parent}))
+		check(
+			TrainingService.SaveKnowledgePoint(
+				s,
+				0,
+				dto.KnowledgePointInput{Name: name, ParentID: parent},
+			),
+		)
 		q := s.Q.KnowledgePoint
 		row, err := q.Where(q.Name.Eq(name)).First()
 		check(err)
@@ -63,13 +69,13 @@ func TestQuestionKnowledgePoints(t *testing.T) {
 	child := add(author, "多因素认证", &root)
 	other := add(foreign, "其他组织", nil)
 
-	if err := author.SaveKnowledgePoint(0, dto.KnowledgePointInput{Name: " 账号安全 "}); err == nil {
+	if err := TrainingService.SaveKnowledgePoint(author, 0, dto.KnowledgePointInput{Name: " 账号安全 "}); err == nil {
 		t.Fatal("accepted duplicate root name")
 	}
-	if err := author.SaveKnowledgePoint(root, dto.KnowledgePointInput{UpdatedAt: version(root), Name: "账号安全", ParentID: &child}); err == nil {
+	if err := TrainingService.SaveKnowledgePoint(author, root, dto.KnowledgePointInput{UpdatedAt: version(root), Name: "账号安全", ParentID: &child}); err == nil {
 		t.Fatal("accepted a cycle")
 	}
-	if err := author.DeleteKnowledgePoint(root); err == nil {
+	if err := TrainingService.DeleteKnowledgePoint(author, root); err == nil {
 		t.Fatal("deleted a parent")
 	}
 
@@ -80,28 +86,28 @@ func TestQuestionKnowledgePoints(t *testing.T) {
 		}, Options: []dto.Choice{{Content: questioncontent.FromText("上报"), ClientID: 1}, {Content: questioncontent.FromText("批准")}},
 		KnowledgePointIDs: []uint64{child, other},
 	}
-	if err := author.SaveQuestions([]dto.Question{question}); err == nil {
+	if err := TrainingService.SaveQuestions(author, []dto.Question{question}); err == nil {
 		t.Fatal("accepted a point from another tenant")
 	}
-	rows, err := author.Questions()
+	rows, err := TrainingService.Questions(author)
 	check(err)
 	if len(rows) != 0 {
 		t.Fatal("invalid classification left a partially created question")
 	}
 
 	question.KnowledgePointIDs = []uint64{child, root, child}
-	check(author.SaveQuestions([]dto.Question{question}))
-	rows, err = author.FilterQuestions(qkind.QuestionKindSingleChoice, root)
+	check(TrainingService.SaveQuestions(author, []dto.Question{question}))
+	rows, err = TrainingService.FilterQuestions(author, qkind.QuestionKindSingleChoice, root)
 	check(err)
 	if len(rows) != 1 || !slices.Equal(rows[0].KnowledgePointIDs, []uint64{root, child}) {
 		t.Fatalf("unexpected subtree result: %+v", rows)
 	}
-	if err := author.DeleteKnowledgePoint(child); err == nil {
+	if err := TrainingService.DeleteKnowledgePoint(author, child); err == nil {
 		t.Fatal("deleted a referenced point")
 	}
 	question = rows[0]
 	question.KnowledgePointIDs = []uint64{child}
-	check(editor.SaveQuestions([]dto.Question{question}))
+	check(TrainingService.SaveQuestions(editor, []dto.Question{question}))
 	q := editor.Q.QuestionKnowledgePoint
 	link, err := q.Where(q.QuestionID.Eq(question.ID)).First()
 	check(err)
@@ -109,7 +115,7 @@ func TestQuestionKnowledgePoints(t *testing.T) {
 		!link.CreatedAt.Equal(link.UpdatedAt) {
 		t.Fatalf("retained link audit was modified: %+v", link)
 	}
-	rows, err = author.FilterQuestions("", root)
+	rows, err = TrainingService.FilterQuestions(author, "", root)
 	check(err)
 	if len(rows) != 1 || !slices.Equal(rows[0].KnowledgePointIDs, []uint64{child}) {
 		t.Fatalf("parent filter did not include descendant: %+v", rows)
@@ -117,17 +123,17 @@ func TestQuestionKnowledgePoints(t *testing.T) {
 
 	before := version(child)
 	check(
-		editor.SaveKnowledgePoint(
+		TrainingService.SaveKnowledgePoint(editor,
 			child,
 			dto.KnowledgePointInput{UpdatedAt: before, Name: "登录验证", SortOrder: ptr(int32(2))},
 		),
 	)
-	if err := author.SaveKnowledgePoint(child, dto.KnowledgePointInput{
+	if err := TrainingService.SaveKnowledgePoint(author, child, dto.KnowledgePointInput{
 		UpdatedAt: before, Name: "多因素认证", ParentID: &root, Description: ptr("旧页面修改"),
 	}); err == nil {
 		t.Fatal("stale edit overwrote a renamed and moved knowledge point")
 	}
-	points, err := author.KnowledgePoints()
+	points, err := TrainingService.KnowledgePoints(author)
 	check(err)
 	if len(points) != 2 || points[1].ID != child || points[1].Name != "登录验证" ||
 		points[1].ParentID != nil ||
@@ -137,25 +143,37 @@ func TestQuestionKnowledgePoints(t *testing.T) {
 	}
 	question = rows[0]
 	question.KnowledgePointIDs = nil
-	check(editor.SaveQuestions([]dto.Question{question}))
-	rows, err = author.Questions()
+	check(TrainingService.SaveQuestions(editor, []dto.Question{question}))
+	rows, err = TrainingService.Questions(author)
 	check(err)
 	if len(rows) != 1 || !slices.Equal(rows[0].KnowledgePointIDs, []uint64{child}) {
 		t.Fatalf("legacy save lost classification: %+v", rows)
 	}
 	question = rows[0]
 	question.KnowledgePointIDs = []uint64{}
-	check(editor.SaveQuestions([]dto.Question{question}))
-	check(author.DeleteKnowledgePoint(child))
+	check(TrainingService.SaveQuestions(editor, []dto.Question{question}))
+	check(TrainingService.DeleteKnowledgePoint(author, child))
 
 	third := add(author, "台账", nil)
 	fourth := add(author, "回访", nil)
-	check(editor.SaveKnowledgePoint(third, dto.KnowledgePointInput{
+	check(TrainingService.SaveKnowledgePoint(editor, third, dto.KnowledgePointInput{
 		UpdatedAt: version(third), Name: "台账", Description: ptr("  登记与留档  "),
 	}))
-	check(editor.MoveKnowledgePoint(fourth, dto.TreeMove{TargetID: root, Placement: "before"}))
-	check(editor.MoveKnowledgePoint(third, dto.TreeMove{TargetID: root, Placement: "inside"}))
-	points, err = author.KnowledgePoints()
+	check(
+		TrainingService.MoveKnowledgePoint(
+			editor,
+			fourth,
+			dto.TreeMove{TargetID: root, Placement: "before"},
+		),
+	)
+	check(
+		TrainingService.MoveKnowledgePoint(
+			editor,
+			third,
+			dto.TreeMove{TargetID: root, Placement: "inside"},
+		),
+	)
+	points, err = TrainingService.KnowledgePoints(author)
 	check(err)
 	var rootIDs []uint64
 	var moved dto.KnowledgePoint
@@ -174,21 +192,27 @@ func TestQuestionKnowledgePoints(t *testing.T) {
 		moved.UpdatedBy != "editor" {
 		t.Fatalf("unexpected order or metadata after moves: %+v", points)
 	}
-	if err := editor.MoveKnowledgePoint(root, dto.TreeMove{TargetID: third, Placement: "inside"}); err == nil {
+	if err := TrainingService.MoveKnowledgePoint(editor, root, dto.TreeMove{TargetID: third, Placement: "inside"}); err == nil {
 		t.Fatal("dragging a parent into its descendant succeeded")
 	}
-	if err := editor.MoveKnowledgePoint(third, dto.TreeMove{TargetID: other, Placement: "after"}); err == nil {
+	if err := TrainingService.MoveKnowledgePoint(editor, third, dto.TreeMove{TargetID: other, Placement: "after"}); err == nil {
 		t.Fatal("dragging to another tenant succeeded")
 	}
 	add(author, "台账", nil)
-	if err := editor.MoveKnowledgePoint(third, dto.TreeMove{TargetID: root, Placement: "after"}); err == nil {
+	if err := TrainingService.MoveKnowledgePoint(editor, third, dto.TreeMove{TargetID: root, Placement: "after"}); err == nil {
 		t.Fatal("dragging into a duplicate sibling name succeeded")
 	}
-	check(editor.SaveKnowledgePoint(third, dto.KnowledgePointInput{
+	check(TrainingService.SaveKnowledgePoint(editor, third, dto.KnowledgePointInput{
 		UpdatedAt: moved.UpdatedAt, Name: "台账明细", ParentID: &root,
 	}))
-	check(editor.MoveKnowledgePoint(third, dto.TreeMove{TargetID: root, Placement: "after"}))
-	points, err = author.KnowledgePoints()
+	check(
+		TrainingService.MoveKnowledgePoint(
+			editor,
+			third,
+			dto.TreeMove{TargetID: root, Placement: "after"},
+		),
+	)
+	points, err = TrainingService.KnowledgePoints(author)
 	check(err)
 	if points[2].ID != third || points[2].ParentID != nil || points[2].Description != "登记与留档" {
 		t.Fatalf("unexpected promotion after move: %+v", points)

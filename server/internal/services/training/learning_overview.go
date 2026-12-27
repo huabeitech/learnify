@@ -11,7 +11,7 @@ import (
 )
 
 // Split a credited heartbeat at local midnight, in the same transaction as chapter progress.
-func (s *Service) addDailyStudy(now time.Time, seconds int64) error {
+func (s *Scope) addDailyStudy(now time.Time, seconds int64) error {
 	midnight := time.Date(now.Year(), now.Month(), now.Day(), 0, 0, 0, 0, now.Location())
 	today := min(seconds, int64(now.Sub(midnight)/time.Second))
 	rows := []*model.DailyStudy{}
@@ -40,7 +40,7 @@ func (s *Service) addDailyStudy(now time.Time, seconds int64) error {
 	}).Create(&rows).Error
 }
 
-func (s *Service) LearningOverview() (dto.LearningOverview, error) {
+func (*trainingService) LearningOverview(s *Scope) (dto.LearningOverview, error) {
 	var out dto.LearningOverview
 	now := time.Now()
 	e, p := s.Q.CourseEnrollment, s.Q.CourseChapterProgress

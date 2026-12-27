@@ -56,9 +56,9 @@ func coursePublishIssue(detail dto.CourseDetail) string {
 	return ""
 }
 
-func (s *Service) PublishCourse(id uint64, updated time.Time) error {
+func (*trainingService) PublishCourse(s *Scope, id uint64, updated time.Time) error {
 	var previous, current model.CourseContent
-	err := s.Tx(func(tx *Service) error {
+	err := s.Tx(func(tx *Scope) error {
 		c := tx.Q.Course
 		row, err := tx.lockCourseEdit(id, updated)
 		if err != nil {
@@ -111,7 +111,7 @@ func (s *Service) PublishCourse(id uint64, updated time.Time) error {
 	return err
 }
 
-func (s *Service) publishCourseChapters(id uint64, requiresExam bool) error {
+func (s *Scope) publishCourseChapters(id uint64, requiresExam bool) error {
 	l := s.Q.CourseChapter
 	old, err := l.Select(l.ID, l.AttachmentID).Where(l.CourseID.Eq(id), l.IsDraft.Is(false)).Find()
 	if err != nil {
@@ -133,15 +133,15 @@ func (s *Service) publishCourseChapters(id uint64, requiresExam bool) error {
 	return s.refreshProgress(id, old, requiresExam)
 }
 
-func (s *Service) clearCourseDraft(id uint64) error {
+func (s *Scope) clearCourseDraft(id uint64) error {
 	d := s.Q.CourseDraft
 	_, err := d.Where(d.CourseID.Eq(id)).Delete()
 	return err
 }
 
-func (s *Service) DiscardCourseDraft(id uint64, updated time.Time) error {
+func (*trainingService) DiscardCourseDraft(s *Scope, id uint64, updated time.Time) error {
 	var previous, current model.CourseContent
-	err := s.Tx(func(tx *Service) error {
+	err := s.Tx(func(tx *Scope) error {
 		c, l := tx.Q.Course, tx.Q.CourseChapter
 		row, err := tx.lockCourseEdit(id, updated)
 		if err != nil {

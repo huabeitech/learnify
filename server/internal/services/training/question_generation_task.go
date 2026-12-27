@@ -64,7 +64,7 @@ type StudioRequest struct {
 	Chapters []uint64 `json:"chapters"`
 }
 
-func (s *Service) chapterSource(id uint64) (studioSource, error) {
+func (s *Scope) chapterSource(id uint64) (studioSource, error) {
 	q := s.Q.CourseChapter
 	c := s.Q.Course
 	row, e := q.Join(c, c.ID.EqCol(q.CourseID), c.OrganizationID.EqCol(q.OrganizationID)).
@@ -87,7 +87,11 @@ func (s *Service) chapterSource(id uint64) (studioSource, error) {
 	return studioSource{Name: row.Title, Text: body}, nil
 }
 
-func (s *Service) GenerateQuestions(req StudioRequest, files []Material) (uint64, error) {
+func (*trainingService) GenerateQuestions(
+	s *Scope,
+	req StudioRequest,
+	files []Material,
+) (uint64, error) {
 	req.Prompt = strings.TrimSpace(req.Prompt)
 	if uuid.Validate(req.Key) != nil || len(req.Chapters)+len(files) > maxMaterials ||
 		utf8.RuneCountInString(req.Prompt) > 8000 ||
@@ -125,7 +129,7 @@ func (s *Service) GenerateQuestions(req StudioRequest, files []Material) (uint64
 		return 0, e
 	}
 	var id uint64
-	e = s.Tx(func(tx *Service) error {
+	e = s.Tx(func(tx *Scope) error {
 		row, err := tx.prepareStudio(&in)
 		if err != nil {
 			return err
@@ -235,7 +239,7 @@ func (req StudioRequest) checkLimits() error {
 	return nil
 }
 
-func (s *Service) prepareStudio(in *studioInput) (*model.QuestionGeneration, error) {
+func (s *Scope) prepareStudio(in *studioInput) (*model.QuestionGeneration, error) {
 	row := &model.QuestionGeneration{Title: "新试卷", CreatedBy: s.User, Sources: "[]"}
 	if in.ID != 0 {
 		var err error
@@ -303,7 +307,7 @@ func sourceLength(sources []studioSource) int {
 	return size
 }
 
-func (s *Service) discardSources(sources []studioSource) error {
+func (s *Scope) discardSources(sources []studioSource) error {
 	for _, src := range sources {
 		if src.Attachment != 0 {
 			if err := s.discardMaterial(src.Attachment); err != nil {
@@ -314,7 +318,7 @@ func (s *Service) discardSources(sources []studioSource) error {
 	return nil
 }
 
-func (s *Service) CancelQuestions(id uint64) error {
+func (*trainingService) CancelQuestions(s *Scope, id uint64) error {
 	row, err := s.studioRow(id, false)
 	if err != nil {
 		return err

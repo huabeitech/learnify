@@ -28,10 +28,10 @@ import (
 
 type examTestSetup struct {
 	db                                        *gorm.DB
-	svc                                       *training.Service
+	svc                                       *training.Scope
 	input                                     dto.ExamInput
 	token, peerToken, otherToken, graderToken string
-	grader                                    *training.Service
+	grader                                    *training.Scope
 	call                                      func(method, path, token, body string, code int, data any)
 }
 
@@ -62,7 +62,7 @@ func newExamTestSetup(t *testing.T) examTestSetup {
 	login, err := services.UserService.Login(ctx, username, password, dto.RequestMeta{})
 	check(err)
 	scoped := tenant.DB(db, tenant.WithOrganization(ctx, org.ID))
-	svc := training.New(scoped, login.User.ID)
+	svc := training.NewScope(scoped, login.User.ID)
 	svc.ExamWindow = "63802c71-900e-4e43-8101-790e2b395c83"
 	u := svc.Q.User
 	owner, err := u.Where(u.ID.Eq(login.User.ID)).First()
@@ -84,7 +84,7 @@ func newExamTestSetup(t *testing.T) examTestSetup {
 	other, err := services.UserService.Login(ctx, otherUsername, password, dto.RequestMeta{})
 	check(err)
 
-	check(svc.SaveQuestions([]dto.Question{{
+	check(training.TrainingService.SaveQuestions(svc, []dto.Question{{
 		Kind: qkind.QuestionKindSingleChoice, Stem: questioncontent.FromText("发布时题干"), Explanation: questioncontent.FromText("私有解析"),
 		AnswerKey: dto.AnswerKey{
 			OptionIDs: []uint64{1},
@@ -132,7 +132,7 @@ func newExamTestSetup(t *testing.T) examTestSetup {
 
 	return examTestSetup{
 		graderToken: graded.AccessToken,
-		grader:      training.New(scoped, grader.ID),
+		grader:      training.NewScope(scoped, grader.ID),
 		db:          db,
 		svc:         svc,
 		input:       input,
@@ -153,10 +153,10 @@ func TestLearnerExamAPI(t *testing.T) {
 		}
 	}
 	const list = "/api/v1/org/exams"
-	draft, err := svc.SaveExam("", input)
+	draft, err := training.TrainingService.SaveExam(svc, "", input)
 	check(err)
 	input.Publish = true
-	id, err := svc.SaveExam("", input)
+	id, err := training.TrainingService.SaveExam(svc, "", input)
 	check(err)
 	token, path := setup.token, list+"/"+id
 	call(http.MethodGet, list, "", "", httpx.CodeUnauthorized, nil)

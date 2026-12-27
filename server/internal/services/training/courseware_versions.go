@@ -15,7 +15,7 @@ type workingDraft struct {
 	content cw.Content
 }
 
-func (s *Service) workingDraft(id uint64) (*workingDraft, error) {
+func (s *Scope) workingDraft(id uint64) (*workingDraft, error) {
 	q := s.Q.CoursewareTurn
 	row, err := q.Select(q.ID, q.Revision).
 		Where(q.CoursewareID.Eq(id), q.Content.Neq("")).Order(q.ID.Desc()).First()
@@ -36,7 +36,7 @@ func (s *Service) workingDraft(id uint64) (*workingDraft, error) {
 	return &d, nil
 }
 
-func (s *Service) chatSource(row *model.Courseware, selected *int) (*cw.Content, int, error) {
+func (s *Scope) chatSource(row *model.Courseware, selected *int) (*cw.Content, int, error) {
 	if selected == nil || *selected == 0 {
 		d, err := s.workingDraft(row.ID)
 		if err != nil {
@@ -57,7 +57,7 @@ func (s *Service) chatSource(row *model.Courseware, selected *int) (*cw.Content,
 		return nil, 0, conflict("预览版本已变化，请刷新后重试")
 	}
 	if base != row.Revision {
-		c, err := s.Snapshot(row.ID, base)
+		c, err := TrainingService.Snapshot(s, row.ID, base)
 		return c, base, err
 	}
 	var c cw.Content
@@ -67,9 +67,14 @@ func (s *Service) chatSource(row *model.Courseware, selected *int) (*cw.Content,
 	return &c, base, nil
 }
 
-func (s *Service) PreviewCourseware(id uint64, revision int, draftID uint64) (string, error) {
+func (*trainingService) PreviewCourseware(
+	s *Scope,
+	id uint64,
+	revision int,
+	draftID uint64,
+) (string, error) {
 	if draftID == 0 {
-		c, e := s.Snapshot(id, revision)
+		c, e := TrainingService.Snapshot(s, id, revision)
 		if e != nil {
 			return "", e
 		}
@@ -88,7 +93,7 @@ func (s *Service) PreviewCourseware(id uint64, revision int, draftID uint64) (st
 	return cw.Preview(d.content)
 }
 
-func (s *Service) applyCoursewareResult(row *model.Courseware, in cw.Input, u cw.Update) error {
+func (s *Scope) applyCoursewareResult(row *model.Courseware, in cw.Input, u cw.Update) error {
 	row.Status, row.Progress, row.Activity = "ready", 100, "已回复"
 	turn := cw.Turn{
 		Prompt:     in.Instruction,
@@ -109,7 +114,7 @@ func (s *Service) applyCoursewareResult(row *model.Courseware, in cw.Input, u cw
 		if row.Revision != in.Revision {
 			return conflict("版本已变化")
 		}
-		src, err := s.Snapshot(row.ID, u.Restore)
+		src, err := TrainingService.Snapshot(s, row.ID, u.Restore)
 		if err != nil && !missing(err) {
 			return err
 		}

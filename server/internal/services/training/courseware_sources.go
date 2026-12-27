@@ -12,7 +12,7 @@ type CoursewareSource struct {
 	AttachmentID uint64 `json:"-"`
 }
 
-func (s *Service) coursewareSources(id uint64) ([]CoursewareSource, error) {
+func (s *Scope) coursewareSources(id uint64) ([]CoursewareSource, error) {
 	a := s.Q.CoursewareAsset
 	assets, e := a.Where(a.CoursewareID.Eq(id)).Order(a.ID).Find()
 	if e != nil {
@@ -34,7 +34,7 @@ func (s *Service) coursewareSources(id uint64) ([]CoursewareSource, error) {
 }
 
 // Return removed private inputs to the staged-file cleaner after commit.
-func (s *Service) discardCoursewareSources(id uint64, keep []uint64) error {
+func (s *Scope) discardCoursewareSources(id uint64, keep []uint64) error {
 	a := s.Q.CoursewareAsset
 	query := a.Where(a.CoursewareID.Eq(id))
 	if len(keep) > 0 {
@@ -53,7 +53,7 @@ func (s *Service) discardCoursewareSources(id uint64, keep []uint64) error {
 	return e
 }
 
-func (s *Service) retainedSources(
+func (s *Scope) retainedSources(
 	id uint64,
 	keep []uint64,
 ) ([]CoursewareSource, *model.Courseware, error) {

@@ -29,8 +29,8 @@ func CleanupQuestionStudios(ctx context.Context, db *gorm.DB) error {
 		return e
 	}
 	for _, r := range rows {
-		s := New(tenant.DB(db, tenant.WithOrganization(ctx, r.OrganizationID)), "")
-		if e = s.Tx(func(tx *Service) error {
+		s := NewScope(tenant.DB(db, tenant.WithOrganization(ctx, r.OrganizationID)), "")
+		if e = s.Tx(func(tx *Scope) error {
 			a, b, c := tx.Q.QuestionGeneration, tx.Q.QuestionGenerationTurn, tx.Q.QuestionGenerationItem
 			row, err := a.Clauses(lock).Where(a.ID.Eq(r.ID), a.ExpiresAt.Lte(time.Now()), a.CleanedAt.IsNull(), a.ActiveTaskID.IsNull()).First()
 			if missing(err) {

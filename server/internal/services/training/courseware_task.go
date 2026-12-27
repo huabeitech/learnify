@@ -23,7 +23,8 @@ var CoursewareKey = agentapi.ProjectSkill("courseware")
 
 const coursewareReady = "ready"
 
-func (s *Service) StartCourseware(
+func (*trainingService) StartCourseware(
+	s *Scope,
 	id uint64, keep []uint64,
 	prompt string,
 	files []Material,
@@ -82,7 +83,7 @@ func (s *Service) StartCourseware(
 	if e != nil {
 		return 0, e
 	}
-	e = s.Tx(func(tx *Service) error {
+	e = s.Tx(func(tx *Scope) error {
 		if e := aitask.Create(tx.DB, task, workspaceBytes()); e != nil {
 			return e
 		}
@@ -148,7 +149,7 @@ func (s *Service) StartCourseware(
 	return id, e
 }
 
-func (s *Service) attachSource(id, space uint64, index int, f Material, staged uint64) error {
+func (s *Scope) attachSource(id, space uint64, index int, f Material, staged uint64) error {
 	aid, e := aitask.AcceptInput(s.DB, s.User, f.Name, f.Data, staged)
 	if e != nil {
 		return e
@@ -160,7 +161,7 @@ func (s *Service) attachSource(id, space uint64, index int, f Material, staged u
 }
 
 func workspaceBytes() int64 { return int64(config.Current().Agent.Limits().WorkspaceMiB) << 20 }
-func (s *Service) generationTask(in cw.Input, key, salt string) (*model.AITask, error) {
+func (s *Scope) generationTask(in cw.Input, key, salt string) (*model.AITask, error) {
 	if uuid.Validate(key) != nil {
 		return nil, invalid("请求编号无效")
 	}
@@ -215,7 +216,7 @@ func commitCourseware(db *gorm.DB, t *model.AITask, data json.RawMessage) error 
 		len(batch.Activity) > 300 {
 		return aitask.ErrConflict
 	}
-	s := New(db, t.CreatedBy)
+	s := NewScope(db, t.CreatedBy)
 	q := s.Q.Courseware
 	result, err := q.Where(q.AITaskID.Eq(t.ID), q.CreatedBy.Eq(t.CreatedBy), q.Status.Eq("running")).
 		UpdateSimple(q.Activity.Value(batch.Activity), q.Progress.Value(batch.Progress))
@@ -257,7 +258,7 @@ func interruptedDraft(t *model.AITask) (cw.Input, cw.Update, bool) {
 }
 
 func projectCourseware(db *gorm.DB, t *model.AITask, o aitask.Outcome) (time.Time, error) {
-	s := New(db, t.CreatedBy)
+	s := NewScope(db, t.CreatedBy)
 	q := s.Q.Courseware
 	row, e := q.Clauses(lock).Where(q.AITaskID.Eq(t.ID), q.CreatedBy.Eq(t.CreatedBy)).First()
 	if e != nil {

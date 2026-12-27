@@ -13,20 +13,24 @@ import (
 	qkind "learnify/shared/question/enums"
 )
 
-func (s *Service) PracticeDetail(id uint64, learner bool) (dto.PracticeDetail, error) {
+func (*trainingService) PracticeDetail(
+	s *Scope,
+	id uint64,
+	learner bool,
+) (dto.PracticeDetail, error) {
 	if learner {
 		return s.learnerPracticeDetail(id, false)
 	}
 	return s.practiceDetail(id, false, false)
 }
 
-func (s *Service) StudyPractice(id uint64) (dto.PracticeDetail, error) {
+func (*trainingService) StudyPractice(s *Scope, id uint64) (dto.PracticeDetail, error) {
 	return s.learnerPracticeDetail(id, true)
 }
 
-func (s *Service) learnerPracticeDetail(id uint64, study bool) (dto.PracticeDetail, error) {
+func (s *Scope) learnerPracticeDetail(id uint64, study bool) (dto.PracticeDetail, error) {
 	var detail dto.PracticeDetail
-	err := s.Tx(func(tx *Service) error {
+	err := s.Tx(func(tx *Scope) error {
 		p, g := tx.Q.Practice, tx.Q.PracticeProgress
 		// Read the round number, answers and history under the same locks used
 		// by restart and submission, in the same order.
@@ -44,7 +48,7 @@ func (s *Service) learnerPracticeDetail(id uint64, study bool) (dto.PracticeDeta
 	return detail, err
 }
 
-func (s *Service) practiceDetail(id uint64, learner, study bool) (dto.PracticeDetail, error) {
+func (s *Scope) practiceDetail(id uint64, learner, study bool) (dto.PracticeDetail, error) {
 	p, a, it, q := s.Q.Practice, s.Q.PracticeAudience, s.Q.PracticeItem, s.Q.Question
 	detail := dto.PracticeDetail{Items: []dto.PracticeQuestion{}}
 	var row *model.Practice
@@ -175,8 +179,8 @@ func (s *Service) practiceDetail(id uint64, learner, study bool) (dto.PracticeDe
 	return detail, nil
 }
 
-func (s *Service) StartPractice(id uint64) error {
-	return s.Tx(func(tx *Service) error {
+func (*trainingService) StartPractice(s *Scope, id uint64) error {
+	return s.Tx(func(tx *Scope) error {
 		p := tx.Q.Practice
 		if _, err := p.Clauses(clause.Locking{Strength: "SHARE"}).Where(p.ID.Eq(id)).First(); err != nil {
 			return err
@@ -193,8 +197,8 @@ func (s *Service) StartPractice(id uint64) error {
 	})
 }
 
-func (s *Service) SubmitPractice(id uint64, in dto.PracticeSubmission) error {
-	return s.Tx(func(tx *Service) error {
+func (*trainingService) SubmitPractice(s *Scope, id uint64, in dto.PracticeSubmission) error {
+	return s.Tx(func(tx *Scope) error {
 		p := tx.Q.Practice
 		if _, err := p.Clauses(clause.Locking{Strength: "SHARE"}).Where(p.ID.Eq(id)).First(); err != nil {
 			return err

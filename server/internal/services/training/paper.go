@@ -22,7 +22,7 @@ const (
 	paperQuestionsWithAnswers
 )
 
-func (s *Service) visiblePapers(keyword string) repositories.IPaperDo {
+func (s *Scope) visiblePapers(keyword string) repositories.IPaperDo {
 	q := s.Q
 	material, version := q.Paper, q.PaperVersion
 	current := version.Where(
@@ -35,11 +35,16 @@ func (s *Service) visiblePapers(keyword string) repositories.IPaperDo {
 	return material.Where(gen.Exists(current))
 }
 
-func (s *Service) Papers(page dto.PageQuery, keyword string) (dto.PageResult[dto.Material], error) {
-	return s.PagePapers(page, keyword, nil)
+func (*trainingService) Papers(
+	s *Scope,
+	page dto.PageQuery,
+	keyword string,
+) (dto.PageResult[dto.Material], error) {
+	return TrainingService.PagePapers(s, page, keyword, nil)
 }
 
-func (s *Service) PagePapers(
+func (*trainingService) PagePapers(
+	s *Scope,
 	page dto.PageQuery,
 	keyword string,
 	categoryID *uint64,
@@ -63,7 +68,7 @@ func (s *Service) PagePapers(
 	return dto.NewPageResult(items, total), err
 }
 
-func (s *Service) Paper(id uint64, includeAnswers bool) (dto.Material, error) {
+func (*trainingService) Paper(s *Scope, id uint64, includeAnswers bool) (dto.Material, error) {
 	paper := s.Q.Paper
 	row, err := paper.Where(paper.ID.Eq(id), paper.PublishedVersionID.IsNotNull()).First()
 	if err != nil {
@@ -80,7 +85,7 @@ func (s *Service) Paper(id uint64, includeAnswers bool) (dto.Material, error) {
 	return items[0], nil
 }
 
-func (s *Service) renderPapers(
+func (s *Scope) renderPapers(
 	rows []*model.Paper,
 	level paperDetailLevel,
 ) ([]dto.Material, error) {
@@ -154,11 +159,11 @@ func (s *Service) renderPapers(
 	return out, nil
 }
 
-func (s *Service) SavePaper(in dto.Material) error {
-	return s.Tx(func(tx *Service) error { return tx.writePaper(in, nil) })
+func (*trainingService) SavePaper(s *Scope, in dto.Material) error {
+	return s.Tx(func(tx *Scope) error { return tx.writePaper(in, nil) })
 }
 
-func (s *Service) writePaper(in dto.Material, savedID *uint64) error {
+func (s *Scope) writePaper(in dto.Material, savedID *uint64) error {
 	if strings.TrimSpace(in.Name) == "" || len(in.Items) == 0 || len(in.Items) > 1000 {
 		return invalid("请填写名称并选取 1 至 1000 项内容")
 	}

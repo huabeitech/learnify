@@ -8,7 +8,7 @@ import (
 	"learnify/server/internal/tenant"
 )
 
-func (s *Service) replaceQuestionKnowledgePoints(questionID string, ids []uint64) error {
+func (s *Scope) replaceQuestionKnowledgePoints(questionID string, ids []uint64) error {
 	selected := make(map[uint64]bool, len(ids))
 	for _, id := range ids {
 		selected[id] = true
@@ -55,7 +55,7 @@ func (s *Service) replaceQuestionKnowledgePoints(questionID string, ids []uint64
 	return q.CreateInBatches(added, 500)
 }
 
-func (s *Service) questionKnowledgePointIDs(questionIDs []string) (map[string][]uint64, error) {
+func (s *Scope) questionKnowledgePointIDs(questionIDs []string) (map[string][]uint64, error) {
 	q := s.Q.QuestionKnowledgePoint
 	rows, err := q.Where(q.QuestionID.In(questionIDs...)).Find()
 	if err != nil {
@@ -71,7 +71,7 @@ func (s *Service) questionKnowledgePointIDs(questionIDs []string) (map[string][]
 	return out, nil
 }
 
-func (s *Service) knowledgePointSubtree(id uint64) (map[uint64]bool, error) {
+func (s *Scope) knowledgePointSubtree(id uint64) (map[uint64]bool, error) {
 	q := s.Q.KnowledgePoint
 	rows, err := q.Find()
 	if err != nil {

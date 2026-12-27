@@ -2,6 +2,7 @@ package training
 
 import (
 	"errors"
+	tr "learnify/server/internal/services/training"
 	"net/http"
 	"strconv"
 	"time"
@@ -40,9 +41,14 @@ func Exams(c *gin.Context) error {
 	}
 	user, _ := middleware.CurrentUser(c)
 	publishedOnly := !constant.HasPermission(user.IsOrgAdmin, user.Permissions, "exam:manage")
-	rows, err := newTrainingService(
-		c,
-	).Exams(page, query.Get("keyword"), phase, enabled, publishedOnly)
+	rows, err := tr.TrainingService.Exams(
+		trainingScope(c),
+		page,
+		query.Get("keyword"),
+		phase,
+		enabled,
+		publishedOnly,
+	)
 	if err != nil {
 		return err
 	}
@@ -54,7 +60,7 @@ func Exam(c *gin.Context) error {
 	if err != nil {
 		return err
 	}
-	value, err := newTrainingService(c).Exam(id)
+	value, err := tr.TrainingService.Exam(trainingScope(c), id)
 	if err != nil {
 		return err
 	}
@@ -76,7 +82,7 @@ func SaveExam(c *gin.Context) error {
 	if err := params.ReadJSON(c, &in); err != nil {
 		return err
 	}
-	id, err = newTrainingService(c).SaveExam(id, in)
+	id, err = tr.TrainingService.SaveExam(trainingScope(c), id, in)
 	if err != nil {
 		var pg *pgconn.PgError
 		if errors.As(err, &pg) && pg.Code == "40001" {
@@ -101,7 +107,7 @@ func SetExamEnabled(c *gin.Context) error {
 	if in.Enabled == nil {
 		return httpx.NewError(httpx.CodeInvalidParam, "请填写启用状态")
 	}
-	if err := newTrainingService(c).SetExamEnabled(id, *in.Enabled); err != nil {
+	if err := tr.TrainingService.SetExamEnabled(trainingScope(c), id, *in.Enabled); err != nil {
 		return err
 	}
 	return httpx.WriteJSON(c, nil)
@@ -112,7 +118,7 @@ func ExamAudienceCount(c *gin.Context) error {
 	if err := params.ReadJSON(c, &in); err != nil {
 		return err
 	}
-	count, err := newTrainingService(c).ExamAudienceCount(in)
+	count, err := tr.TrainingService.ExamAudienceCount(trainingScope(c), in)
 	if err != nil {
 		return err
 	}
@@ -124,7 +130,7 @@ func CheckExamRule(c *gin.Context) error {
 	if err := params.ReadJSON(c, &in); err != nil {
 		return err
 	}
-	value, err := newTrainingService(c).CheckExamRule(in)
+	value, err := tr.TrainingService.CheckExamRule(trainingScope(c), in)
 	if err != nil {
 		return err
 	}
@@ -136,7 +142,7 @@ func ExamPaperOption(c *gin.Context) error {
 	if err != nil || id == 0 {
 		return httpx.NewError(httpx.CodeInvalidParam, "试卷 ID 无效")
 	}
-	value, err := newTrainingService(c).ExamPaperOption(id)
+	value, err := tr.TrainingService.ExamPaperOption(trainingScope(c), id)
 	if err != nil {
 		return err
 	}
@@ -158,9 +164,13 @@ func ExamRoster(c *gin.Context) error {
 	if err != nil {
 		return err
 	}
-	result, err := newTrainingService(
-		c,
-	).ExamRoster(id, page, query.Get("keyword"), query.Get("status"))
+	result, err := tr.TrainingService.ExamRoster(
+		trainingScope(c),
+		id,
+		page,
+		query.Get("keyword"),
+		query.Get("status"),
+	)
 	if err != nil {
 		return err
 	}
@@ -172,7 +182,7 @@ func ExamAttempt(c *gin.Context) error {
 	if err != nil {
 		return err
 	}
-	value, err := newTrainingService(c).ExamAttemptDetail(id, attemptID)
+	value, err := tr.TrainingService.ExamAttemptDetail(trainingScope(c), id, attemptID)
 	if err != nil {
 		return err
 	}
@@ -192,7 +202,7 @@ func SaveExamReview(c *gin.Context) error {
 	if err := params.ReadJSON(c, &in); err != nil {
 		return err
 	}
-	if err := newTrainingService(c).SaveExamReview(id, attemptID, in); err != nil {
+	if err := tr.TrainingService.SaveExamReview(trainingScope(c), id, attemptID, in); err != nil {
 		return err
 	}
 	return httpx.WriteJSON(c, nil)
@@ -204,7 +214,7 @@ func ExamPeople(c *gin.Context) error {
 	if err != nil {
 		return err
 	}
-	result, err := newTrainingService(c).ExamPeople(page, query.Get("keyword"))
+	result, err := tr.TrainingService.ExamPeople(trainingScope(c), page, query.Get("keyword"))
 	if err != nil {
 		return err
 	}
@@ -216,7 +226,7 @@ func FinalPapers(c *gin.Context) error {
 	if err != nil {
 		return err
 	}
-	result, err := newTrainingService(c).FinalPapers(page)
+	result, err := tr.TrainingService.FinalPapers(trainingScope(c), page)
 	if err != nil {
 		return err
 	}
@@ -228,7 +238,7 @@ func ExamPaperOptions(c *gin.Context) error {
 	if err != nil {
 		return err
 	}
-	result, err := newTrainingService(c).ExamPaperOptions(page, query.Get("keyword"))
+	result, err := tr.TrainingService.ExamPaperOptions(trainingScope(c), page, query.Get("keyword"))
 	if err != nil {
 		return err
 	}
@@ -300,7 +310,7 @@ func ManagedExamRecords(c *gin.Context) error {
 	if !f.From.IsZero() && !f.Until.IsZero() && !f.From.Before(f.Until) {
 		return httpx.NewError(httpx.CodeInvalidParam, "开考日期范围无效")
 	}
-	result, err := newTrainingService(c).ManagedExamRecords(page, f)
+	result, err := tr.TrainingService.ManagedExamRecords(trainingScope(c), page, f)
 	if err != nil {
 		return err
 	}

@@ -4,13 +4,14 @@ import (
 	"learnify/server/internal/pkg/dto"
 	"learnify/server/internal/pkg/httpx"
 	"learnify/server/internal/pkg/httpx/params"
+	tr "learnify/server/internal/services/training"
 	"strings"
 
 	"github.com/gin-gonic/gin"
 )
 
 func LearningCategories(c *gin.Context) error {
-	items, err := newTrainingService(c).LearningCategories()
+	items, err := tr.TrainingService.LearningCategories(trainingScope(c))
 	if err != nil {
 		return err
 	}
@@ -27,9 +28,15 @@ func LearningList(c *gin.Context) error {
 	if err != nil {
 		return err
 	}
-	result, err := newTrainingService(
-		c,
-	).LearningList(c.Query("group"), strings.TrimSpace(c.Query("keyword")), categoryID, page, c.Query("state"), c.Query("kind"))
+	result, err := tr.TrainingService.LearningList(
+		trainingScope(c),
+		c.Query("group"),
+		strings.TrimSpace(c.Query("keyword")),
+		categoryID,
+		page,
+		c.Query("state"),
+		c.Query("kind"),
+	)
 	if err != nil {
 		return err
 	}
@@ -39,7 +46,7 @@ func LearningList(c *gin.Context) error {
 func LearningDetail(scope string) func(c *gin.Context) error {
 	return func(c *gin.Context) error {
 		id, _ := httpx.GetPathUint64(c, "id")
-		result, err := newTrainingService(c).LearningDetail(scope, id)
+		result, err := tr.TrainingService.LearningDetail(trainingScope(c), scope, id)
 		if err != nil {
 			return err
 		}
@@ -53,7 +60,7 @@ func RecordCourseView(scope string) func(c *gin.Context) error {
 		if err != nil || id == 0 {
 			return httpx.NewError(httpx.CodeInvalidParam, "课程参数无效")
 		}
-		count, err := newTrainingService(c).RecordCourseView(scope, id)
+		count, err := tr.TrainingService.RecordCourseView(trainingScope(c), scope, id)
 		if err != nil {
 			return err
 		}
@@ -64,7 +71,7 @@ func RecordCourseView(scope string) func(c *gin.Context) error {
 func LearningCover(scope string) func(c *gin.Context) error {
 	return func(c *gin.Context) error {
 		id, _ := httpx.GetPathUint64(c, "id")
-		file, err := newTrainingService(c).LearningCover(scope, id)
+		file, err := tr.TrainingService.LearningCover(trainingScope(c), scope, id)
 		if err != nil {
 			return err
 		}
@@ -92,7 +99,7 @@ func LearningPDF(c *gin.Context) error {
 	if err != nil {
 		return err
 	}
-	file, err := newTrainingService(c).LearningPDF(id, chapter)
+	file, err := tr.TrainingService.LearningPDF(trainingScope(c), id, chapter)
 	if err != nil {
 		return err
 	}
@@ -101,7 +108,7 @@ func LearningPDF(c *gin.Context) error {
 
 func JoinCourse(c *gin.Context) error {
 	id, _ := httpx.GetPathUint64(c, "id")
-	result, err := newTrainingService(c).JoinCourse(id)
+	result, err := tr.TrainingService.JoinCourse(trainingScope(c), id)
 	if err != nil {
 		return err
 	}
@@ -109,7 +116,7 @@ func JoinCourse(c *gin.Context) error {
 }
 
 func HomeSchedule(c *gin.Context) error {
-	data, err := newTrainingService(c).HomeSchedule()
+	data, err := tr.TrainingService.HomeSchedule(trainingScope(c))
 	if err != nil {
 		return err
 	}
@@ -117,7 +124,7 @@ func HomeSchedule(c *gin.Context) error {
 }
 
 func HomeCourses(c *gin.Context) error {
-	data, err := newTrainingService(c).HomeCourses()
+	data, err := tr.TrainingService.HomeCourses(trainingScope(c))
 	if err != nil {
 		return err
 	}
@@ -129,7 +136,7 @@ func OpenChapter(c *gin.Context) error {
 	if err != nil {
 		return err
 	}
-	if err := newTrainingService(c).OpenChapter(id, chapter); err != nil {
+	if err := tr.TrainingService.OpenChapter(trainingScope(c), id, chapter); err != nil {
 		return err
 	}
 	return httpx.WriteJSON(c, nil)
@@ -144,7 +151,7 @@ func SaveReadingPosition(c *gin.Context) error {
 	if err := params.ReadJSON(c, &in); err != nil {
 		return err
 	}
-	if err := newTrainingService(c).SaveReadingPosition(id, chapter, in); err != nil {
+	if err := tr.TrainingService.SaveReadingPosition(trainingScope(c), id, chapter, in); err != nil {
 		return err
 	}
 	return httpx.WriteJSON(c, nil)
@@ -159,7 +166,7 @@ func StudyChapter(c *gin.Context) error {
 	if err = params.ReadJSON(c, &in); err != nil {
 		return err
 	}
-	result, err := newTrainingService(c).StudyChapter(id, ch, in)
+	result, err := tr.TrainingService.StudyChapter(trainingScope(c), id, ch, in)
 	if err != nil {
 		return err
 	}
@@ -170,7 +177,7 @@ func EnrollmentDetail(c *gin.Context) error {
 	if err != nil {
 		return err
 	}
-	result, err := newTrainingService(c).EnrollmentDetail(id)
+	result, err := tr.TrainingService.EnrollmentDetail(trainingScope(c), id)
 	if err != nil {
 		return err
 	}
@@ -178,7 +185,7 @@ func EnrollmentDetail(c *gin.Context) error {
 }
 
 func LearningOverview(c *gin.Context) error {
-	data, err := newTrainingService(c).LearningOverview()
+	data, err := tr.TrainingService.LearningOverview(trainingScope(c))
 	if err != nil {
 		return err
 	}

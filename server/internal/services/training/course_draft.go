@@ -132,7 +132,8 @@ func prepareCourseDraft(
 	return coverData, nil
 }
 
-func (s *Service) SaveCourseDraft(
+func (*trainingService) SaveCourseDraft(
+	s *Scope,
 	courseID uint64,
 	in dto.CourseDraftInput,
 	uploads map[string]CoursePDFUpload,
@@ -146,7 +147,7 @@ func (s *Service) SaveCourseDraft(
 	var newCover *storage.Location
 	var obsolete, content model.CourseContent
 	var stored []*model.Attachment
-	err = s.Tx(func(tx *Service) error {
+	err = s.Tx(func(tx *Scope) error {
 		var categoryID *uint64
 		if in.CategoryID != nil && *in.CategoryID != 0 {
 			if err := tx.lockCourseCategory(*in.CategoryID); err != nil {
@@ -219,7 +220,7 @@ func (s *Service) SaveCourseDraft(
 	return saved, err
 }
 
-func (s *Service) saveCourseContent(
+func (s *Scope) saveCourseContent(
 	row *model.Course,
 	content model.CourseContent,
 	categoryID *uint64,
@@ -251,7 +252,7 @@ func (s *Service) saveCourseContent(
 	return err
 }
 
-func (s *Service) courseContentFields(content model.CourseContent) []field.AssignExpr {
+func (s *Scope) courseContentFields(content model.CourseContent) []field.AssignExpr {
 	c := s.Q.Course
 	return []field.AssignExpr{
 		finalExamField(c.FinalExamID, content.FinalExamID),
@@ -268,7 +269,7 @@ func (s *Service) courseContentFields(content model.CourseContent) []field.Assig
 	}
 }
 
-func (s *Service) lockCourseEdit(id uint64, updated time.Time) (*model.Course, error) {
+func (s *Scope) lockCourseEdit(id uint64, updated time.Time) (*model.Course, error) {
 	c := s.Q.Course
 	row, err := c.Clauses(lock).Where(c.ID.Eq(id)).First()
 	if err != nil {
@@ -280,7 +281,7 @@ func (s *Service) lockCourseEdit(id uint64, updated time.Time) (*model.Course, e
 	return row, nil
 }
 
-func (s *Service) pendingCourseDraft(row *model.Course) (*model.CourseDraft, error) {
+func (s *Scope) pendingCourseDraft(row *model.Course) (*model.CourseDraft, error) {
 	if row.Status == model.CourseStatusDraft {
 		return nil, nil
 	}
@@ -292,9 +293,9 @@ func (s *Service) pendingCourseDraft(row *model.Course) (*model.CourseDraft, err
 	return draft, err
 }
 
-func (s *Service) EditableCourse(id uint64) (dto.SavedCourseDraft, error) {
+func (*trainingService) EditableCourse(s *Scope, id uint64) (dto.SavedCourseDraft, error) {
 	var out dto.SavedCourseDraft
-	err := s.Tx(func(tx *Service) error {
+	err := s.Tx(func(tx *Scope) error {
 		var err error
 		out, err = tx.editableCourse(id)
 		return err
@@ -302,7 +303,7 @@ func (s *Service) EditableCourse(id uint64) (dto.SavedCourseDraft, error) {
 	return out, err
 }
 
-func (s *Service) editableCourse(id uint64) (dto.SavedCourseDraft, error) {
+func (s *Scope) editableCourse(id uint64) (dto.SavedCourseDraft, error) {
 	var out dto.SavedCourseDraft
 	c := s.Q.Course
 	row, err := c.Clauses(clause.Locking{Strength: "SHARE"}).Where(c.ID.Eq(id)).First()

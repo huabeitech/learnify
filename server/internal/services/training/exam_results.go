@@ -23,7 +23,8 @@ func examAttemptSummary(row *model.ExamAttempt) dto.ExamAttemptSummary {
 	}
 }
 
-func (s *Service) ExamRoster(
+func (*trainingService) ExamRoster(
+	s *Scope,
 	id string,
 	page dto.PageQuery,
 	keyword, status string,
@@ -139,7 +140,10 @@ func (s *Service) ExamRoster(
 	return out, nil
 }
 
-func (s *Service) ExamAttemptDetail(id, attemptID string) (dto.ExamAttemptDetail, error) {
+func (*trainingService) ExamAttemptDetail(
+	s *Scope,
+	id, attemptID string,
+) (dto.ExamAttemptDetail, error) {
 	e, a, p, m := s.Q.Exam, s.Q.ExamAttempt, s.Q.ExamPaper, s.Q.ExamParticipant
 	exam, err := e.Where(e.ID.Eq(id), e.PublishedAt.IsNotNull()).First()
 	if err != nil {
@@ -223,7 +227,8 @@ func (s *Service) ExamAttemptDetail(id, attemptID string) (dto.ExamAttemptDetail
 	return out, nil
 }
 
-func (s *Service) ManagedExamRecords(
+func (*trainingService) ManagedExamRecords(
+	s *Scope,
 	page dto.PageQuery,
 	f dto.ExamRecordFilter,
 ) (dto.PageResult[dto.ManagedExamRecord], error) {
@@ -321,7 +326,7 @@ func (s *Service) ManagedExamRecords(
 
 // Match the exact request, including the standard, answer and points. Identical
 // responses can reuse a task, so the reference item ID alone is insufficient.
-func (s *Service) gradingStages(
+func (s *Scope) gradingStages(
 	id string,
 	items []*model.ExamPaperItem,
 	sources map[uint64]*model.ExamSourceQuestion,

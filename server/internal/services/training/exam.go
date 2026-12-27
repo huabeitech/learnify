@@ -35,7 +35,8 @@ func examSummary(exam *model.Exam, now time.Time) dto.ExamSummary {
 		Enabled: exam.Enabled != nil && *exam.Enabled}
 }
 
-func (s *Service) Exams(
+func (*trainingService) Exams(
+	s *Scope,
 	page dto.PageQuery,
 	keyword string,
 	phase dto.ExamPhase,
@@ -107,7 +108,7 @@ func (s *Service) Exams(
 	return dto.NewPageResult(items, total), nil
 }
 
-func (s *Service) examCounts(ids []string) (map[string]*dto.ExamCounts, error) {
+func (s *Scope) examCounts(ids []string) (map[string]*dto.ExamCounts, error) {
 	counts := make(map[string]*dto.ExamCounts, len(ids))
 	if len(ids) == 0 {
 		return counts, nil
@@ -148,7 +149,7 @@ func (s *Service) examCounts(ids []string) (map[string]*dto.ExamCounts, error) {
 	return counts, nil
 }
 
-func (s *Service) Exam(id string) (dto.ExamDetail, error) {
+func (*trainingService) Exam(s *Scope, id string) (dto.ExamDetail, error) {
 	e, a, r := s.Q.Exam, s.Q.ExamAudience, s.Q.ExamRule
 	exam, err := e.Where(e.ID.Eq(id), e.CourseID.IsNull()).First()
 	if err != nil {
@@ -183,7 +184,7 @@ func (s *Service) Exam(id string) (dto.ExamDetail, error) {
 	return out, nil
 }
 
-func (s *Service) SaveExam(id string, in dto.ExamInput) (string, error) {
+func (*trainingService) SaveExam(s *Scope, id string, in dto.ExamInput) (string, error) {
 	in.Title = strings.TrimSpace(in.Title)
 	if utf8.RuneCountInString(in.Title) > 200 || utf8.RuneCountInString(in.Description) > 5000 {
 		return "", invalid("考试名称或说明超出长度限制")
@@ -205,7 +206,7 @@ func (s *Service) SaveExam(id string, in dto.ExamInput) (string, error) {
 	}
 	in.Rule.Config = config
 	run := func(db *gorm.DB) error {
-		tx := New(db, s.User)
+		tx := NewScope(db, s.User)
 		e, r, a := tx.Q.Exam, tx.Q.ExamRule, tx.Q.ExamAudience
 		exam := &model.Exam{UpdatedBy: s.User, CreatedBy: s.User}
 		if id != "" {
@@ -335,7 +336,7 @@ func (s *Service) SaveExam(id string, in dto.ExamInput) (string, error) {
 	return id, err
 }
 
-func (s *Service) validateExamDraftReferences(rule dto.ExamRuleInput) error {
+func (s *Scope) validateExamDraftReferences(rule dto.ExamRuleInput) error {
 	if rule.Config.PaperID != 0 {
 		paper, err := s.examPaperVersion(rule.Config.PaperID)
 		if err != nil {
@@ -366,8 +367,8 @@ func (s *Service) validateExamDraftReferences(rule dto.ExamRuleInput) error {
 	return err
 }
 
-func (s *Service) SetExamEnabled(id string, enabled bool) error {
-	return s.Tx(func(tx *Service) error {
+func (*trainingService) SetExamEnabled(s *Scope, id string, enabled bool) error {
+	return s.Tx(func(tx *Scope) error {
 		e := tx.Q.Exam
 		exam, err := e.Clauses(lock).Where(e.ID.Eq(id), e.CourseID.IsNull()).First()
 		if err != nil {

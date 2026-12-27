@@ -16,11 +16,15 @@ import (
 
 // The same attempt lock serializes submission, draft edits and final grading.
 // A stale grader cannot overwrite an intervening save, even on another question.
-func (s *Service) SaveExamReview(examID, attemptID string, in dto.ExamReviewInput) error {
+func (*trainingService) SaveExamReview(
+	s *Scope,
+	examID, attemptID string,
+	in dto.ExamReviewInput,
+) error {
 	if in.Revision < 0 {
 		return invalid("阅卷修订号无效")
 	}
-	return s.Tx(func(tx *Service) error {
+	return s.Tx(func(tx *Scope) error {
 		a, e, q := tx.Q.ExamAttempt, tx.Q.Exam, tx.Q.ExamPaperItem
 		exam, err := e.Where(e.ID.Eq(examID), e.PublishedAt.IsNotNull()).First()
 		if err != nil {
@@ -97,7 +101,7 @@ func (s *Service) SaveExamReview(examID, attemptID string, in dto.ExamReviewInpu
 	})
 }
 
-func (s *Service) applyExamReviewEdits(
+func (s *Scope) applyExamReviewEdits(
 	rows []*model.ExamPaperItem,
 	edits []dto.ExamReviewItem,
 ) error {
@@ -149,7 +153,7 @@ func equalPoints(left, right *int) bool {
 
 // Serialize standard changes per source. An attempt's revision protects both
 // the selected item and any draft that another reviewer has open.
-func (s *Service) regradeStandard(examID, attemptID string, in dto.ExamReviewInput) error {
+func (s *Scope) regradeStandard(examID, attemptID string, in dto.ExamReviewInput) error {
 	text := strings.TrimSpace(in.Standard)
 	if text == "" || len(text) > 12000 || strings.ContainsRune(text, 0) {
 		return invalid("请填写有效的评分标准（最多 12000 字节）")

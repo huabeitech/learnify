@@ -16,13 +16,13 @@ import (
 )
 
 func QuestionStudios(c *gin.Context) error {
-	s := newPaperImportService(c)
+	s := paperImportScope(c)
 	if c.Request.Method == "GET" {
 		page, e := params.NewQueryParams(c).Page()
 		if e != nil {
 			return e
 		}
-		data, e := s.Studios(page)
+		data, e := tr.TrainingService.Studios(s, page)
 		if e != nil {
 			return e
 		}
@@ -36,7 +36,7 @@ func QuestionStudios(c *gin.Context) error {
 	if json.Unmarshal([]byte(c.PostForm("message")), &req) != nil {
 		return httpx.NewError(httpx.CodeInvalidParam, "请检查出题要求")
 	}
-	id, e := s.GenerateQuestions(req, files)
+	id, e := tr.TrainingService.GenerateQuestions(s, req, files)
 	if e != nil {
 		return e
 	}
@@ -51,13 +51,13 @@ func QuestionStudio(c *gin.Context) error {
 	if c.Request.Method == "GET" && c.Query("activity") != "" {
 		return streamActivity(c, id, true)
 	}
-	s := newPaperImportService(c)
+	s := paperImportScope(c)
 	if c.Request.Method == "GET" {
 		rev, e := strconv.Atoi(c.DefaultQuery("revision", "0"))
 		if e != nil || rev < 0 {
 			return httpx.NewError(httpx.CodeInvalidParam, "版本无效")
 		}
-		v, e := s.Studio(id, rev)
+		v, e := tr.TrainingService.Studio(s, id, rev)
 		if e != nil {
 			return e
 		}
@@ -74,7 +74,7 @@ func QuestionStudio(c *gin.Context) error {
 		}{v, preview, questions})
 	}
 	if path.Base(c.FullPath()) == "cancel" {
-		if e = s.CancelQuestions(id); e != nil {
+		if e = tr.TrainingService.CancelQuestions(s, id); e != nil {
 			return e
 		}
 		return httpx.WriteJSON(c, nil)
@@ -84,7 +84,7 @@ func QuestionStudio(c *gin.Context) error {
 	if c.ShouldBindJSON(&action) != nil {
 		return httpx.NewError(httpx.CodeInvalidParam, "请检查操作内容")
 	}
-	if e = s.StudioAction(id, path.Base(c.FullPath()), action); e != nil {
+	if e = tr.TrainingService.StudioAction(s, id, path.Base(c.FullPath()), action); e != nil {
 		return e
 	}
 	return httpx.WriteJSON(c, nil)

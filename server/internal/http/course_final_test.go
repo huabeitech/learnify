@@ -33,7 +33,7 @@ func testCourseFinal(t *testing.T, mode string) {
 	essay := mode == "manual" || mode == "ai-essay"
 	if essay {
 		check(
-			s.SaveQuestions(
+			tr.TrainingService.SaveQuestions(s,
 				[]dto.Question{
 					{
 						Kind:      qkind.QuestionKindEssay,
@@ -48,7 +48,7 @@ func testCourseFinal(t *testing.T, mode string) {
 	question, err := questions.First()
 	check(err)
 	check(
-		s.SavePaper(
+		tr.TrainingService.SavePaper(s,
 			dto.Material{
 				NamedItem: dto.NamedItem{Name: "结业试卷"},
 				Items:     []dto.MaterialItem{{QuestionID: question.ID, Points: 100}},
@@ -56,7 +56,7 @@ func testCourseFinal(t *testing.T, mode string) {
 		),
 	)
 	page := dto.PageQuery{Page: 1, PageSize: 10}
-	papers, err := s.FinalPapers(page)
+	papers, err := tr.TrainingService.FinalPapers(s, page)
 	check(err)
 	paper := papers.Items[0]
 	cfg := &dto.FinalExamConfig{
@@ -77,14 +77,14 @@ func testCourseFinal(t *testing.T, mode string) {
 			{Kind: enums.LessonKindText, Title: "第一章", Content: "正文"},
 		},
 	}
-	draft, err := s.SaveCourseDraft(0, in, nil, nil)
+	draft, err := tr.TrainingService.SaveCourseDraft(s, 0, in, nil, nil)
 	check(err)
 	id := draft.CourseID
 	if *draft.FinalExamConfig != *cfg {
 		t.Fatal(draft.FinalExamConfig)
 	}
-	check(s.PublishCourse(id, draft.UpdatedAt))
-	certID, err := s.SaveCertificate(
+	check(tr.TrainingService.PublishCourse(s, id, draft.UpdatedAt))
+	certID, err := tr.TrainingService.SaveCertificate(s,
 		tr.Certificate{
 			Name:    "入职证明",
 			Enabled: true,
@@ -100,7 +100,7 @@ func testCourseFinal(t *testing.T, mode string) {
 		},
 	)
 	check(err)
-	_, err = s.SaveCertificateRules(
+	_, err = tr.TrainingService.SaveCertificateRules(s,
 		0,
 		tr.CertificateRuleInput{
 			CertificateID: certID,
@@ -118,7 +118,12 @@ func testCourseFinal(t *testing.T, mode string) {
 		}
 	}
 	assertIssues(0)
-	detail := func() dto.LearningDetail { t.Helper(); d, err := s.LearningDetail("library", id); check(err); return d }
+	detail := func() dto.LearningDetail {
+		t.Helper()
+		d, err := tr.TrainingService.LearningDetail(s, "library", id)
+		check(err)
+		return d
+	}
 	d := detail()
 	exam := d.FinalExam.ID
 	f.call(
@@ -138,36 +143,41 @@ func testCourseFinal(t *testing.T, mode string) {
 		httpx.CodeNotFound,
 		nil,
 	)
-	if err = s.StartLearnerExam(exam, 1); err == nil {
+	if err = tr.TrainingService.StartLearnerExam(s, exam, 1); err == nil {
 		t.Fatal("opened without enrollment")
 	}
-	enrollment, err := s.JoinCourse(id)
+	enrollment, err := tr.TrainingService.JoinCourse(s, id)
 	check(err)
-	if err = s.StartLearnerExam(exam, 1); err == nil {
+	if err = tr.TrainingService.StartLearnerExam(s, exam, 1); err == nil {
 		t.Fatal("opened before chapters were complete")
 	}
 	chapter := d.Lessons[0].ID
-	check(s.OpenChapter(enrollment, chapter))
-	r, err := s.StudyChapter(enrollment, chapter, dto.StudyInput{Complete: true})
+	check(tr.TrainingService.OpenChapter(s, enrollment, chapter))
+	r, err := tr.TrainingService.StudyChapter(
+		s,
+		enrollment,
+		chapter,
+		dto.StudyInput{Complete: true},
+	)
 	check(err)
 	if r.CourseCompleted || detail().Progress != 100 || detail().FinalExam.State != "pending" {
 		t.Fatal("premature graduation")
 	}
 	s.ExamWindow = "ab01a070-0001-4001-baaa-123456789012"
 	save := func() {
-		current, err := s.EditableCourse(id)
+		current, err := tr.TrainingService.EditableCourse(s, id)
 		check(err)
 		in.BaseUpdatedAt = current.UpdatedAt
 		in.Lessons[0].ID = current.Lessons[0].ID
-		draft, err = s.SaveCourseDraft(id, in, nil, nil)
+		draft, err = tr.TrainingService.SaveCourseDraft(s, id, in, nil, nil)
 		check(err)
 	}
-	check(s.SetCourseListed(id, false))
-	if err = s.StartLearnerExam(exam, 1); err == nil {
+	check(tr.TrainingService.SetCourseListed(s, id, false))
+	if err = tr.TrainingService.StartLearnerExam(s, exam, 1); err == nil {
 		t.Fatal("unlisted course accepted a new attempt")
 	}
-	check(s.SetCourseListed(id, true))
-	_, err = s.AssignCourse(0, dto.AssignmentInput{
+	check(tr.TrainingService.SetCourseListed(s, id, true))
+	_, err = tr.TrainingService.AssignCourse(s, 0, dto.AssignmentInput{
 		AssignmentFields: dto.AssignmentFields{Title: "必修培训"},
 		CourseID:         id,
 		Audience:         dto.ExamAudience{Audience: dto.Audience{All: true}},
@@ -175,7 +185,7 @@ func testCourseFinal(t *testing.T, mode string) {
 	check(err)
 	checkHome := func(state string) {
 		t.Helper()
-		home, err := s.HomeSchedule()
+		home, err := tr.TrainingService.HomeSchedule(s)
 		check(err)
 		if state == "" {
 			if len(home.Tasks) != 0 {
@@ -189,64 +199,64 @@ func testCourseFinal(t *testing.T, mode string) {
 		}
 	}
 	checkHome("pending")
-	check(s.StartLearnerExam(exam, 1))
-	check(s.StartLearnerExam(exam, 1))
+	check(tr.TrainingService.StartLearnerExam(s, exam, 1))
+	check(tr.TrainingService.StartLearnerExam(s, exam, 1))
 	if n, err := s.Q.ExamParticipant.Count(); err != nil || n != 1 {
 		t.Fatal(n, err)
 	}
-	if list, err := s.LearnerExams(page); err != nil || list.Total != 0 {
+	if list, err := tr.TrainingService.LearnerExams(s, page); err != nil || list.Total != 0 {
 		t.Fatal(list, err)
 	}
 	cfg.PassScore = 60
 	save()
-	if err = s.PublishCourse(id, draft.UpdatedAt); err == nil {
+	if err = tr.TrainingService.PublishCourse(s, id, draft.UpdatedAt); err == nil {
 		t.Fatal("replaced an active exam")
 	}
-	check(s.DiscardCourseDraft(id, draft.UpdatedAt))
+	check(tr.TrainingService.DiscardCourseDraft(s, id, draft.UpdatedAt))
 	if n, err := s.Q.Exam.Count(); err != nil || n != 1 {
 		t.Fatal("leaked draft", n, err)
 	}
 	checkHome("in_progress")
-	first, err := s.LearnerExam(exam)
+	first, err := tr.TrainingService.LearnerExam(s, exam)
 	check(err)
 	if mode == "timeout" {
 		a := s.Q.ExamAttempt
 		_, err = a.Where(a.ID.Eq(first.Active.ID)).
 			UpdateSimple(a.DeadlineAt.Value(time.Now().Add(-time.Second)))
 		check(err)
-		_, err = s.LearnerExam(exam)
+		_, err = tr.TrainingService.LearnerExam(s, exam)
 		check(err)
 		checkHome("exhausted")
 		// An earlier course without attempts left must not consume a slot
 		// before the per-source limit is applied.
 		for i := 1; i <= 5; i++ {
 			other := f.courseDraft(t, fmt.Sprintf("必修课程 %d", i))
-			check(s.PublishCourse(other.CourseID, other.UpdatedAt))
-			_, err := s.AssignCourse(0, dto.AssignmentInput{
+			check(tr.TrainingService.PublishCourse(s, other.CourseID, other.UpdatedAt))
+			_, err := tr.TrainingService.AssignCourse(s, 0, dto.AssignmentInput{
 				AssignmentFields: dto.AssignmentFields{Title: fmt.Sprintf("必修培训 %d", i)},
 				CourseID:         other.CourseID,
 				Audience:         dto.ExamAudience{Audience: dto.Audience{All: true}},
 			})
 			check(err)
 		}
-		home, err := s.HomeSchedule()
+		home, err := tr.TrainingService.HomeSchedule(s)
 		check(err)
 		if len(home.Tasks) != 5 || home.Tasks[4].Title != "必修课程 5" {
 			t.Fatalf("unexpected schedule: %+v", home.Tasks)
 		}
 		if d := detail(); d.CompletedAt != nil || d.FinalExam.State != "exhausted" ||
-			s.StartLearnerExam(exam, 2) == nil {
+			tr.TrainingService.StartLearnerExam(s, exam, 2) == nil {
 			t.Fatal(d)
 		}
 		return
 	}
-	check(s.SubmitLearnerExam(exam, first.Active.ID))
+	check(tr.TrainingService.SubmitLearnerExam(s, exam, first.Active.ID))
 	checkHome("failed")
 	if d := detail(); d.CompletedAt != nil || d.FinalExam.State != "failed" {
 		t.Fatal(d)
 	}
-	check(s.StartLearnerExam(exam, 2))
-	second, err := s.LearnerExam(exam)
+	check(tr.TrainingService.StartLearnerExam(s, exam, 2))
+	second, err := tr.TrainingService.LearnerExam(s, exam)
 	check(err)
 	item := second.Active.Items[0]
 	var answer dto.Answer
@@ -256,17 +266,17 @@ func testCourseFinal(t *testing.T, mode string) {
 	} else {
 		answer.OptionIDs = []uint64{item.Options[0].ID}
 	}
-	_, err = s.SaveLearnerExamAnswer(
+	_, err = tr.TrainingService.SaveLearnerExamAnswer(s,
 		exam,
 		second.Active.ID,
 		item.ID,
 		dto.LearnerExamAnswer{Answer: &answer},
 	)
 	check(err)
-	check(s.SubmitLearnerExam(exam, second.Active.ID))
+	check(tr.TrainingService.SubmitLearnerExam(s, exam, second.Active.ID))
 	if essay {
 		if cfg.AIGrading {
-			attempt, err := f.grader.ExamAttemptDetail(exam, second.Active.ID)
+			attempt, err := tr.TrainingService.ExamAttemptDetail(f.grader, exam, second.Active.ID)
 			check(err)
 			if attempt.GradingState != "running" || attempt.Items[0].ReviewReason != "" {
 				t.Fatal("expected asynchronous review", attempt)
@@ -277,14 +287,14 @@ func testCourseFinal(t *testing.T, mode string) {
 		}
 		checkHome("grading")
 		if d := detail(); d.CompletedAt != nil || d.FinalExam.State != "grading" ||
-			s.StartLearnerExam(exam, 3) == nil {
+			tr.TrainingService.StartLearnerExam(s, exam, 3) == nil {
 			t.Fatal(d)
 		}
 		save()
-		if err = s.PublishCourse(id, draft.UpdatedAt); err == nil {
+		if err = tr.TrainingService.PublishCourse(s, id, draft.UpdatedAt); err == nil {
 			t.Fatal("replaced exam pending review")
 		}
-		check(s.DiscardCourseDraft(id, draft.UpdatedAt))
+		check(tr.TrainingService.DiscardCourseDraft(s, id, draft.UpdatedAt))
 		if cfg.AIGrading {
 			worker := startGradingWorker(t, f)
 			const standard = `{"rubric":"说明正确"}`
@@ -294,7 +304,7 @@ func testCourseFinal(t *testing.T, mode string) {
 		} else {
 			points := 100
 			check(
-				f.grader.SaveExamReview(
+				tr.TrainingService.SaveExamReview(f.grader,
 					exam,
 					second.Active.ID,
 					dto.ExamReviewInput{
@@ -313,17 +323,17 @@ func testCourseFinal(t *testing.T, mode string) {
 	if done.CompletedAt == nil || done.FinalExam.State != "passed" || *done.FinalExam.Score != 100 {
 		t.Fatal(done)
 	}
-	if err = s.StartLearnerExam(exam, 3); err == nil {
+	if err = tr.TrainingService.StartLearnerExam(s, exam, 3); err == nil {
 		t.Fatal("exam reopened after passing")
 	}
-	records, err := s.ExamRecords(page, "", "", "course")
+	records, err := tr.TrainingService.ExamRecords(s, page, "", "", "course")
 	check(err)
 	if len(records.Items) != 2 || *records.Items[0].Score != 100 ||
 		!records.Items[0].SubmittedAt.Equal(*done.CompletedAt) {
 		t.Fatal(records)
 	}
 	save()
-	check(s.PublishCourse(id, draft.UpdatedAt))
+	check(tr.TrainingService.PublishCourse(s, id, draft.UpdatedAt))
 	if d := detail(); d.CompletedAt == nil || !d.CompletedAt.Equal(*done.CompletedAt) ||
 		d.FinalExam == nil ||
 		d.FinalExam.ID != exam {
@@ -337,15 +347,20 @@ func testCourseFinal(t *testing.T, mode string) {
 		dto.CourseLessonInput{Kind: enums.LessonKindText, Title: "新增章节", Content: "补充内容"},
 	)
 	save()
-	check(s.PublishCourse(id, draft.UpdatedAt))
+	check(tr.TrainingService.PublishCourse(s, id, draft.UpdatedAt))
 	more := detail()
 	if more.CompletedAt != nil || more.Progress != 50 {
 		t.Fatal("new chapter did not reopen learning")
 	}
 	extra := more.Lessons[1].ID
 	in.Lessons[1].ID = extra
-	check(s.OpenChapter(enrollment, extra))
-	result, err := s.StudyChapter(enrollment, extra, dto.StudyInput{Complete: true})
+	check(tr.TrainingService.OpenChapter(s, enrollment, extra))
+	result, err := tr.TrainingService.StudyChapter(
+		s,
+		enrollment,
+		extra,
+		dto.StudyInput{Complete: true},
+	)
 	check(err)
 	assertIssues(1)
 	if !result.CourseCompleted || detail().FinalExam.State != "passed" {
@@ -353,10 +368,10 @@ func testCourseFinal(t *testing.T, mode string) {
 	}
 	cfg.MaxAttempts = 1
 	save()
-	check(s.DiscardCourseDraft(id, draft.UpdatedAt))
+	check(tr.TrainingService.DiscardCourseDraft(s, id, draft.UpdatedAt))
 	in.FinalExamConfig = nil
 	save()
-	check(s.PublishCourse(id, draft.UpdatedAt))
+	check(tr.TrainingService.PublishCourse(s, id, draft.UpdatedAt))
 	if d := detail(); d.CompletedAt == nil || d.FinalExam != nil {
 		t.Fatal(d)
 	}

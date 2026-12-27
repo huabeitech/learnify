@@ -28,7 +28,8 @@ import (
 
 func importExpiry() time.Time { return time.Now().AddDate(0, 0, 30) }
 
-func (s *Service) SubmitPaperImport(
+func (*trainingService) SubmitPaperImport(
+	s *Scope,
 	key string,
 	files ...paperimport.File,
 ) (uint64, error) {
@@ -98,7 +99,7 @@ func (s *Service) SubmitPaperImport(
 	}
 
 	var id uint64
-	err = s.Tx(func(tx *Service) error {
+	err = s.Tx(func(tx *Scope) error {
 		quota := int64(config.Current().Agent.Limits().WorkspaceMiB) << 20
 		if err := aitask.Create(tx.DB, &task, quota); err != nil {
 			return submissionError(err)
@@ -181,7 +182,8 @@ func summary(r *model.PaperImport, materials []dto.PaperMaterial) dto.PaperImpor
 	}
 }
 
-func (s *Service) PaperImports(
+func (*trainingService) PaperImports(
+	s *Scope,
 	page dto.PageQuery,
 	keyword, status string,
 	id uint64,
@@ -224,7 +226,7 @@ func (s *Service) PaperImports(
 	for i, r := range rows {
 		ids[i] = r.ID
 	}
-	materials, err := s.ImportMaterials(ids...)
+	materials, err := TrainingService.ImportMaterials(s, ids...)
 	if err != nil {
 		return dto.PageResult[dto.PaperImportSummary]{}, err
 	}
@@ -238,7 +240,7 @@ func (s *Service) PaperImports(
 	return dto.NewPageResult(out, total), nil
 }
 
-func (s *Service) ownedImport(id uint64, forUpdate bool) (*model.PaperImport, error) {
+func (s *Scope) ownedImport(id uint64, forUpdate bool) (*model.PaperImport, error) {
 	q := s.Q.PaperImport
 	query := q.Where(q.ID.Eq(id), q.CreatedBy.Eq(s.User))
 	if forUpdate {
@@ -254,14 +256,14 @@ func available(r *model.PaperImport) error {
 	return nil
 }
 
-func (s *Service) PaperImport(id uint64) (dto.PaperImportDetail, error) {
+func (*trainingService) PaperImport(s *Scope, id uint64) (dto.PaperImportDetail, error) {
 	var d dto.PaperImportDetail
-	err := s.Tx(func(tx *Service) error {
+	err := s.Tx(func(tx *Scope) error {
 		r, e := tx.ownedImport(id, true)
 		if e != nil {
 			return e
 		}
-		materials, e := tx.ImportMaterials(id)
+		materials, e := TrainingService.ImportMaterials(tx, id)
 		if e != nil {
 			return e
 		}
@@ -290,7 +292,7 @@ func (s *Service) PaperImport(id uint64) (dto.PaperImportDetail, error) {
 	return d, err
 }
 
-func (s *Service) PaperImportFile(id uint64, key string) (paperimport.File, error) {
+func (*trainingService) PaperImportFile(s *Scope, id uint64, key string) (paperimport.File, error) {
 	r, e := s.ownedImport(id, false)
 	if e != nil {
 		return paperimport.File{}, e
@@ -313,7 +315,7 @@ func (s *Service) PaperImportFile(id uint64, key string) (paperimport.File, erro
 	return s.importFile(src.FileID)
 }
 
-func (s *Service) importFile(id uint64) (paperimport.File, error) {
+func (s *Scope) importFile(id uint64) (paperimport.File, error) {
 	q := s.Q.Attachment
 	a, e := q.Where(q.ID.Eq(id)).First()
 	if e != nil {
@@ -329,8 +331,8 @@ func (s *Service) importFile(id uint64) (paperimport.File, error) {
 	return paperimport.File{Name: a.Name, Data: data}, e
 }
 
-func (s *Service) RetryPaperImport(id uint64, ignoreUnreadable bool) error {
-	return s.Tx(func(tx *Service) error {
+func (*trainingService) RetryPaperImport(s *Scope, id uint64, ignoreUnreadable bool) error {
+	return s.Tx(func(tx *Scope) error {
 		r, task, err := tx.lockImportAndTask(id)
 		if err != nil {
 			return err
@@ -417,14 +419,15 @@ func checkImportRevision(r *model.PaperImport, revision int) error {
 	return nil
 }
 
-func (s *Service) SavePaperImport(
+func (*trainingService) SavePaperImport(
+	s *Scope,
 	id uint64,
 	rev int,
 	d dto.PaperImportDraft,
 	order []string,
 ) (dto.PaperImportDetail, error) {
 	var out dto.PaperImportDetail
-	err := s.Tx(func(tx *Service) error {
+	err := s.Tx(func(tx *Scope) error {
 		r, _, err := tx.lockImportAndTask(id)
 		if err != nil {
 			return err
@@ -467,16 +470,16 @@ func (s *Service) SavePaperImport(
 		if err = aitask.Retain(tx.DB, r.AITaskID, expires); err != nil {
 			return err
 		}
-		out, err = tx.PaperImport(id)
+		out, err = TrainingService.PaperImport(tx, id)
 		return err
 	})
 	return out, err
 }
 
-func (s *Service) PublishPaperImport(id uint64, rev int) (uint64, error) {
+func (*trainingService) PublishPaperImport(s *Scope, id uint64, rev int) (uint64, error) {
 	var paperID uint64
 	var released bool
-	err := s.Tx(func(tx *Service) error {
+	err := s.Tx(func(tx *Scope) error {
 		r, _, err := tx.lockImportAndTask(id)
 		if err != nil {
 			return err

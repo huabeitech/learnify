@@ -11,7 +11,7 @@ import (
 
 // Keep the original documents for authoring and publication. The agent and
 // the paper outline use the same positional text representation as generated items.
-func (s *Service) editStudioQuestion(d *StudioDraft, index int, q dto.Question, points int) error {
+func (s *Scope) editStudioQuestion(d *StudioDraft, index int, q dto.Question, points int) error {
 	prev := d.Items[index]
 	if q.ID != "" || !q.UpdatedAt.IsZero() {
 		return invalid("仅可编辑当前草稿")

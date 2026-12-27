@@ -67,7 +67,8 @@ func issueView(x *model.CertificateIssue, now time.Time) (Issue, error) {
 
 type IssueQuery struct{ Rule, Certificate, Keyword, Status, Source, Department, From, To, Expiry string }
 
-func (s *Service) Issues(
+func (*trainingService) Issues(
+	s *Scope,
 	page dto.PageQuery,
 	f IssueQuery,
 	mine bool,
@@ -206,7 +207,11 @@ type Verification struct {
 	Status string `json:"status"`
 }
 
-func (s *Service) VerifyCertificate(token string, public, manager bool) (Verification, error) {
+func (*trainingService) VerifyCertificate(
+	s *Scope,
+	token string,
+	public, manager bool,
+) (Verification, error) {
 	var out Verification
 	i, c := s.Q.CertificateIssue, s.Q.Certificate
 	q := i.Where(i.Token.Eq(token), i.CreatedAt.Lte(time.Now()))

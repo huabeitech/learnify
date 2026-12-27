@@ -1,6 +1,7 @@
 package training
 
 import (
+	tr "learnify/server/internal/services/training"
 	"net/http"
 	"strings"
 
@@ -17,9 +18,12 @@ func CourseAssignments(c *gin.Context) error {
 	if err != nil {
 		return err
 	}
-	result, err := newTrainingService(
-		c,
-	).Assignments(page, strings.TrimSpace(q.Get("keyword")), q.Get("status"))
+	result, err := tr.TrainingService.Assignments(
+		trainingScope(c),
+		page,
+		strings.TrimSpace(q.Get("keyword")),
+		q.Get("status"),
+	)
 	if err != nil {
 		return err
 	}
@@ -36,7 +40,7 @@ func AssignmentMembers(c *gin.Context) error {
 	if err != nil {
 		return err
 	}
-	result, err := newTrainingService(c).AssignmentMembers(
+	result, err := tr.TrainingService.AssignmentMembers(trainingScope(c),
 		id, page, strings.TrimSpace(q.Get("keyword")), strings.TrimSpace(q.Get("department")),
 		q.Get("state"), q.Get("timing"),
 	)
@@ -63,7 +67,7 @@ func PreviewAssignment(c *gin.Context) error {
 	if err := q.ReadFilters(params.Filter("id", &id, params.PositiveUint64("任务无效"))); err != nil {
 		return err
 	}
-	result, err := newTrainingService(c).PreviewAssignment(id, in)
+	result, err := tr.TrainingService.PreviewAssignment(trainingScope(c), id, in)
 	if err != nil {
 		return err
 	}
@@ -83,7 +87,7 @@ func AssignCourse(c *gin.Context) error {
 	if err := params.ReadJSON(c, &in); err != nil {
 		return err
 	}
-	result, err := newTrainingService(c).AssignCourse(id, in)
+	result, err := tr.TrainingService.AssignCourse(trainingScope(c), id, in)
 	if err != nil {
 		return err
 	}
@@ -99,7 +103,7 @@ func UpdateAssignment(c *gin.Context) error {
 	if err = params.ReadJSON(c, &in); err != nil {
 		return err
 	}
-	if err = newTrainingService(c).UpdateAssignment(id, in); err != nil {
+	if err = tr.TrainingService.UpdateAssignment(trainingScope(c), id, in); err != nil {
 		return err
 	}
 	return httpx.WriteJSON(c, nil)
@@ -110,7 +114,7 @@ func RevokeAssignment(c *gin.Context) error {
 	if err != nil {
 		return err
 	}
-	if err = newTrainingService(c).RevokeAssignment(id); err != nil {
+	if err = tr.TrainingService.RevokeAssignment(trainingScope(c), id); err != nil {
 		return err
 	}
 	return httpx.WriteJSON(c, nil)
@@ -125,7 +129,7 @@ func RemoveAssignmentMember(c *gin.Context) error {
 	if err != nil {
 		return err
 	}
-	if err = newTrainingService(c).RemoveAssignmentMember(id, member); err != nil {
+	if err = tr.TrainingService.RemoveAssignmentMember(trainingScope(c), id, member); err != nil {
 		return err
 	}
 	return httpx.WriteJSON(c, nil)

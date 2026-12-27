@@ -1,6 +1,8 @@
 package training
 
 import (
+	tr "learnify/server/internal/services/training"
+
 	"github.com/gin-gonic/gin"
 
 	"learnify/server/internal/pkg/dto"
@@ -22,9 +24,13 @@ func ExamRecords(c *gin.Context) error {
 		return httpx.NewError(httpx.CodeInvalidParam, "考试记录状态无效")
 	}
 	c.Header("Cache-Control", "no-store")
-	result, err := newTrainingService(
-		c,
-	).ExamRecords(page, c.Query("keyword"), status, c.Query("source"))
+	result, err := tr.TrainingService.ExamRecords(
+		trainingScope(c),
+		page,
+		c.Query("keyword"),
+		status,
+		c.Query("source"),
+	)
 	if err != nil {
 		return err
 	}
@@ -42,7 +48,7 @@ func LearnerExams(c *gin.Context) error {
 		return err
 	}
 	c.Header("Cache-Control", "no-store")
-	rows, err := newTrainingService(c).LearnerExamList(page, group)
+	rows, err := tr.TrainingService.LearnerExamList(trainingScope(c), page, group)
 	if err != nil {
 		return err
 	}
@@ -55,7 +61,7 @@ func LearnerExam(c *gin.Context) error {
 		return err
 	}
 	c.Header("Cache-Control", "no-store")
-	result, err := newTrainingService(c).LearnerExam(id)
+	result, err := tr.TrainingService.LearnerExam(trainingScope(c), id)
 	if err != nil {
 		return err
 	}
@@ -72,12 +78,12 @@ func LearnerExamResults(blanksOnly bool) func(*gin.Context) error {
 		if err != nil {
 			return err
 		}
-		svc := newTrainingService(c)
+		scope := trainingScope(c)
 		var result any
 		if blanksOnly {
-			result, err = svc.LearnerBlankResults(id, attemptID)
+			result, err = tr.TrainingService.LearnerBlankResults(scope, id, attemptID)
 		} else {
-			result, err = svc.LearnerExamResults(id, attemptID)
+			result, err = tr.TrainingService.LearnerExamResults(scope, id, attemptID)
 		}
 		if err != nil {
 			return err
@@ -99,7 +105,7 @@ func StartLearnerExam(c *gin.Context) error {
 	if err := params.ReadJSON(c, &in); err != nil {
 		return err
 	}
-	if err := newTrainingService(c).StartLearnerExam(id, in.AttemptNo); err != nil {
+	if err := tr.TrainingService.StartLearnerExam(trainingScope(c), id, in.AttemptNo); err != nil {
 		return err
 	}
 	return httpx.WriteJSON(c, nil)
@@ -114,7 +120,7 @@ func SaveLearnerExamCurrentQuestion(c *gin.Context) error {
 	if err := params.ReadJSON(c, &in); err != nil {
 		return err
 	}
-	if err := newTrainingService(c).SaveLearnerExamCurrentQuestion(id, attemptID, in.CurrentPaperItemID); err != nil {
+	if err := tr.TrainingService.SaveLearnerExamCurrentQuestion(trainingScope(c), id, attemptID, in.CurrentPaperItemID); err != nil {
 		return err
 	}
 	return httpx.WriteJSON(c, nil)
@@ -133,7 +139,13 @@ func SaveLearnerExamAnswer(c *gin.Context) error {
 	if err := params.ReadJSON(c, &in); err != nil {
 		return err
 	}
-	result, err := newTrainingService(c).SaveLearnerExamAnswer(id, attemptID, itemID, in)
+	result, err := tr.TrainingService.SaveLearnerExamAnswer(
+		trainingScope(c),
+		id,
+		attemptID,
+		itemID,
+		in,
+	)
 	if err != nil {
 		return err
 	}
@@ -145,7 +157,7 @@ func SubmitLearnerExam(c *gin.Context) error {
 	if err != nil {
 		return err
 	}
-	if err := newTrainingService(c).SubmitLearnerExam(id, attemptID); err != nil {
+	if err := tr.TrainingService.SubmitLearnerExam(trainingScope(c), id, attemptID); err != nil {
 		return err
 	}
 	return httpx.WriteJSON(c, nil)

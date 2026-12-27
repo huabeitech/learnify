@@ -41,8 +41,8 @@ func TestCourseDraftCoverIsolation(t *testing.T) {
 			Storage: config.StorageConfig{Local: config.LocalStorageConfig{Dir: t.TempDir()}},
 		},
 	)
-	scoped := func(org uint64) *Service {
-		return New(tenant.DB(db, tenant.WithOrganization(context.Background(), org)), "author")
+	scoped := func(org uint64) *Scope {
+		return NewScope(tenant.DB(db, tenant.WithOrganization(context.Background(), org)), "author")
 	}
 	author := scoped(1)
 	var cover bytes.Buffer
@@ -58,27 +58,27 @@ func TestCourseDraftCoverIsolation(t *testing.T) {
 	for _, summary := range []string{"", "  \n  ", strings.Repeat("课", 201)} {
 		bad := in
 		bad.Summary = summary
-		if _, err := author.SaveCourseDraft(0, bad, nil, nil); err == nil {
+		if _, err := TrainingService.SaveCourseDraft(author, 0, bad, nil, nil); err == nil {
 			t.Fatalf("accepted invalid summary %q", summary)
 		}
 	}
-	first, err := author.SaveCourseDraft(0, in, nil, cover.Bytes())
+	first, err := TrainingService.SaveCourseDraft(author, 0, in, nil, cover.Bytes())
 	check(err)
 	// Publication independently validates saved content.
 	v := author.Q.Course
 	_, err = v.Where(v.ID.Eq(first.CourseID)).UpdateSimple(v.Summary.Value(""))
 	check(err)
-	incomplete, err := author.EditableCourse(first.CourseID)
+	incomplete, err := TrainingService.EditableCourse(author, first.CourseID)
 	check(err)
 	if incomplete.PublishIssue != "请输入课程摘要" ||
-		author.PublishCourse(first.CourseID, incomplete.UpdatedAt) == nil {
+		TrainingService.PublishCourse(author, first.CourseID, incomplete.UpdatedAt) == nil {
 		t.Fatal("incomplete draft published without a summary")
 	}
 	in.BaseUpdatedAt = incomplete.UpdatedAt
-	first, err = author.SaveCourseDraft(first.CourseID, in, nil, nil)
+	first, err = TrainingService.SaveCourseDraft(author, first.CourseID, in, nil, nil)
 	check(err)
-	check(author.PublishCourse(first.CourseID, first.UpdatedAt))
-	base, err := author.EditableCourse(first.CourseID)
+	check(TrainingService.PublishCourse(author, first.CourseID, first.UpdatedAt))
+	base, err := TrainingService.EditableCourse(author, first.CourseID)
 	check(err)
 	in.BaseUpdatedAt = base.UpdatedAt
 	longIntroduction := "<p><strong>" + strings.Repeat("课程介绍", 1200) + "</strong>&amp;</p>"
@@ -87,7 +87,7 @@ func TestCourseDraftCoverIsolation(t *testing.T) {
 		in.Lessons,
 		dto.CourseLessonInput{Title: "第二节", Kind: enums.LessonKindText, Content: "<p>正文</p>"},
 	)
-	next, err := author.SaveCourseDraft(first.CourseID, in, nil, cover.Bytes())
+	next, err := TrainingService.SaveCourseDraft(author, first.CourseID, in, nil, cover.Bytes())
 	check(err)
 	if next.Introduction != longIntroduction {
 		t.Fatal("long introduction did not round-trip")
@@ -95,7 +95,7 @@ func TestCourseDraftCoverIsolation(t *testing.T) {
 	if next.CoverURL == first.CoverURL || next.LessonCount != 2 {
 		t.Fatal("draft must have its own cover and both content chapters")
 	}
-	page, err := author.Courses(dto.PageQuery{Page: 1, PageSize: 10}, "", "", nil)
+	page, err := TrainingService.Courses(author, dto.PageQuery{Page: 1, PageSize: 10}, "", "", nil)
 	check(err)
 	if len(page.Items) != 1 || page.Items[0].LessonCount != 1 ||
 		page.Items[0].CoverURL != first.CoverURL {
@@ -117,7 +117,7 @@ func TestCourseDraftCoverIsolation(t *testing.T) {
 
 	in.RemoveCover = true
 	in.Introduction = nil
-	removed, err := author.SaveCourseDraft(first.CourseID, in, nil, nil)
+	removed, err := TrainingService.SaveCourseDraft(author, first.CourseID, in, nil, nil)
 	check(err)
 	if removed.CoverURL != "" ||
 		removed.Introduction != next.Introduction ||
@@ -130,17 +130,20 @@ func TestCourseDraftCoverIsolation(t *testing.T) {
 		t.Fatal("unreferenced draft image still exists")
 	}
 	id := strings.TrimPrefix(first.CoverURL, courseCoverPath)
-	f, err := author.OpenCourseCover(id)
+	f, err := TrainingService.OpenCourseCover(author, id)
 	check(err)
 	check(f.Close())
-	if _, err := scoped(2).OpenCourseCover(id); !errors.Is(err, gorm.ErrRecordNotFound) {
+	if _, err := TrainingService.OpenCourseCover(scoped(2), id); !errors.Is(
+		err,
+		gorm.ErrRecordNotFound,
+	) {
 		t.Fatal("cross tenant cover", err)
 	}
-	check(author.PublishCourse(first.CourseID, removed.UpdatedAt))
-	if _, err := author.OpenCourseCover(id); !missing(err) {
+	check(TrainingService.PublishCourse(author, first.CourseID, removed.UpdatedAt))
+	if _, err := TrainingService.OpenCourseCover(author, id); !missing(err) {
 		t.Fatal("obsolete cover accessible", err)
 	}
-	detail, err := author.Course(first.CourseID)
+	detail, err := TrainingService.Course(author, first.CourseID)
 	check(err)
 	if detail.CoverURL != "" || detail.Introduction != longIntroduction {
 		t.Fatal("incorrect published content")
@@ -182,8 +185,8 @@ func TestCoursePDFAccessAndReplacement(t *testing.T) {
 			Storage: config.StorageConfig{Local: config.LocalStorageConfig{Dir: t.TempDir()}},
 		},
 	)
-	scoped := func(id uint64) *Service {
-		return New(tenant.DB(db, tenant.WithOrganization(t.Context(), id)), "author")
+	scoped := func(id uint64) *Scope {
+		return NewScope(tenant.DB(db, tenant.WithOrganization(t.Context(), id)), "author")
 	}
 	course := dto.CourseDraftInput{
 		Title:   "PDF",
@@ -194,7 +197,7 @@ func TestCoursePDFAccessAndReplacement(t *testing.T) {
 		},
 	}
 	author := scoped(1)
-	first, err := author.SaveCourseDraft(
+	first, err := TrainingService.SaveCourseDraft(author,
 		0,
 		course,
 		map[string]CoursePDFUpload{"pdf-1": {Name: "第一版.pdf", Data: []byte("%PDF-1.4\n%%EOF")}},
@@ -203,7 +206,7 @@ func TestCoursePDFAccessAndReplacement(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err = author.PublishCourse(first.CourseID, first.UpdatedAt); err != nil {
+	if err = TrainingService.PublishCourse(author, first.CourseID, first.UpdatedAt); err != nil {
 		t.Fatal(err)
 	}
 	old := first.Lessons[0]
@@ -211,27 +214,27 @@ func TestCoursePDFAccessAndReplacement(t *testing.T) {
 	if err = author.DB.Create(&user).Error; err != nil {
 		t.Fatal(err)
 	}
-	learner := New(author.DB, user.ID)
-	enrollment, err := learner.JoinCourse(first.CourseID)
+	learner := NewScope(author.DB, user.ID)
+	enrollment, err := TrainingService.JoinCourse(learner, first.CourseID)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err = learner.LearningPDF(enrollment, old.ID); err != nil {
+	if _, err = TrainingService.LearningPDF(learner, enrollment, old.ID); err != nil {
 		t.Fatal(err)
 	}
 	must := mustSucceed(t)
 	textChapter := first.Lessons[1].ID
 	pos := dto.ReadingPosition{AttachmentID: *old.AttachmentID, Page: 1}
-	must(learner.SaveReadingPosition(enrollment, old.ID, pos))
-	legacy, err := learner.LearningDetail("learning", enrollment)
+	must(TrainingService.SaveReadingPosition(learner, enrollment, old.ID, pos))
+	legacy, err := TrainingService.LearningDetail(learner, "learning", enrollment)
 	must(err)
 	if legacy.LastChapterID != old.ID {
 		t.Fatal("expected previous document for enrollment without chapter history")
 	}
-	must(learner.OpenChapter(enrollment, textChapter))
+	must(TrainingService.OpenChapter(learner, enrollment, textChapter))
 	pos.Page, pos.Offset = 2, .5
-	must(learner.SaveReadingPosition(enrollment, old.ID, pos))
-	detail, err := learner.LearningDetail("learning", enrollment)
+	must(TrainingService.SaveReadingPosition(learner, enrollment, old.ID, pos))
+	detail, err := TrainingService.LearningDetail(learner, "learning", enrollment)
 	must(err)
 	if detail.LastChapterID != textChapter || detail.Lessons[0].Position == nil ||
 		*detail.Lessons[0].Position != pos {
@@ -241,16 +244,16 @@ func TestCoursePDFAccessAndReplacement(t *testing.T) {
 	course.Lessons = course.Lessons[:1]
 	course.Lessons[0].UploadKey = ""
 	course.Lessons[0].AttachmentID = *old.AttachmentID
-	if _, err = scoped(2).SaveCourseDraft(0, course, nil, nil); err == nil {
+	if _, err = TrainingService.SaveCourseDraft(scoped(2), 0, course, nil, nil); err == nil {
 		t.Fatal("another tenant referenced the PDF")
 	}
-	base, err := author.EditableCourse(first.CourseID)
+	base, err := TrainingService.EditableCourse(author, first.CourseID)
 	if err != nil {
 		t.Fatal(err)
 	}
 	course.BaseUpdatedAt = base.UpdatedAt
 	course.Lessons[0].ID = old.ID
-	next, err := author.SaveCourseDraft(first.CourseID, course, nil, nil)
+	next, err := TrainingService.SaveCourseDraft(author, first.CourseID, course, nil, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -261,7 +264,7 @@ func TestCoursePDFAccessAndReplacement(t *testing.T) {
 	course.BaseUpdatedAt = next.UpdatedAt
 	course.Lessons[0].UploadKey = "pdf-2"
 	course.Lessons[0].AttachmentID = 0
-	next, err = author.SaveCourseDraft(
+	next, err = TrainingService.SaveCourseDraft(author,
 		first.CourseID,
 		course,
 		map[string]CoursePDFUpload{"pdf-2": {Name: "第二版.pdf", Data: []byte("%PDF-1.5\n%%EOF")}},
@@ -270,58 +273,67 @@ func TestCoursePDFAccessAndReplacement(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := learner.OpenChapter(enrollment, next.Lessons[0].ID); !missing(err) {
+	if err := TrainingService.OpenChapter(learner, enrollment, next.Lessons[0].ID); !missing(err) {
 		t.Fatal("learner opened a draft chapter", err)
 	}
-	if _, err = learner.LearningPDF(enrollment, next.Lessons[0].ID); !missing(err) {
+	if _, err = TrainingService.LearningPDF(learner, enrollment, next.Lessons[0].ID); !missing(
+		err,
+	) {
 		t.Fatal("learner downloaded a draft PDF", err)
 	}
-	if file, err := learner.LearningPDF(enrollment, old.ID); err != nil || file.Name != "第一版.pdf" {
+	if file, err := TrainingService.LearningPDF(learner, enrollment, old.ID); err != nil ||
+		file.Name != "第一版.pdf" {
 		t.Fatal("draft changed the visible PDF", err)
 	}
-	if err = author.SetCourseListed(first.CourseID, false); err != nil {
+	if err = TrainingService.SetCourseListed(author, first.CourseID, false); err != nil {
 		t.Fatal(err)
 	}
-	if err := learner.OpenChapter(enrollment, old.ID); err == nil {
+	if err := TrainingService.OpenChapter(learner, enrollment, old.ID); err == nil {
 		t.Fatal("learner opened an unlisted chapter")
 	}
-	if _, err = learner.LearningPDF(enrollment, old.ID); err == nil {
+	if _, err = TrainingService.LearningPDF(learner, enrollment, old.ID); err == nil {
 		t.Fatal("downloaded an unlisted PDF")
 	}
-	next, err = author.EditableCourse(first.CourseID)
+	next, err = TrainingService.EditableCourse(author, first.CourseID)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err = author.PublishCourse(first.CourseID, next.UpdatedAt); err != nil {
+	if err = TrainingService.PublishCourse(author, first.CourseID, next.UpdatedAt); err != nil {
 		t.Fatal(err)
 	}
-	if _, err = learner.JoinCourse(first.CourseID); err == nil {
+	if _, err = TrainingService.JoinCourse(learner, first.CourseID); err == nil {
 		t.Fatal("publishing a revision listed the course")
 	}
-	must(author.SetCourseListed(first.CourseID, true))
-	detail, err = learner.LearningDetail("learning", enrollment)
+	must(TrainingService.SetCourseListed(author, first.CourseID, true))
+	detail, err = TrainingService.LearningDetail(learner, "learning", enrollment)
 	must(err)
 	if detail.LastChapterID != 0 || detail.Lessons[0].Position != nil {
 		t.Fatal("deleted chapter or replaced attachment was restored")
 	}
-	must(author.SetCourseListed(first.CourseID, false))
-	file, err := author.CoursePDF(old.ID)
+	must(TrainingService.SetCourseListed(author, first.CourseID, false))
+	file, err := TrainingService.CoursePDF(author, old.ID)
 	if err != nil || file.Name != "第二版.pdf" {
 		t.Fatal("PDF replacement lost", err)
 	}
-	if _, err = scoped(2).CoursePDF(old.ID); err == nil {
+	if _, err = TrainingService.CoursePDF(scoped(2), old.ID); err == nil {
 		t.Fatal("another tenant downloaded the PDF")
 	}
 	for status, want := range map[string]int64{"unlisted": 1, "draft": 0} {
-		page, err := author.Courses(dto.PageQuery{Page: 1, PageSize: 10}, "", status, nil)
+		page, err := TrainingService.Courses(
+			author,
+			dto.PageQuery{Page: 1, PageSize: 10},
+			"",
+			status,
+			nil,
+		)
 		if err != nil || page.Total != want {
 			t.Fatalf("filter %s: %+v %v", status, page, err)
 		}
 	}
-	if err = author.DeleteCourse(first.CourseID); err != nil {
+	if err = TrainingService.DeleteCourse(author, first.CourseID); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := author.CoursePDF(old.ID); !missing(err) {
+	if _, err := TrainingService.CoursePDF(author, old.ID); !missing(err) {
 		t.Fatalf("deleted course PDF accessible: %v", err)
 	}
 

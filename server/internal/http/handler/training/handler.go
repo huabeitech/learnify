@@ -17,12 +17,12 @@ import (
 	qkind "learnify/shared/question/enums"
 )
 
-func newTrainingService(c *gin.Context) *tr.Service {
+func trainingScope(c *gin.Context) *tr.Scope {
 	user, _ := middleware.CurrentUser(c)
 	db := tenant.DB(sqls.DB(), c.Request.Context())
-	svc := tr.New(db, user.ID)
-	svc.ExamWindow = c.GetHeader("X-Exam-Window")
-	return svc
+	scope := tr.NewScope(db, user.ID)
+	scope.ExamWindow = c.GetHeader("X-Exam-Window")
+	return scope
 }
 
 func Departments(c *gin.Context) error {
@@ -30,7 +30,11 @@ func Departments(c *gin.Context) error {
 	if err != nil {
 		return err
 	}
-	departments, err := newTrainingService(c).PageDepartments(page, c.Query("keyword"))
+	departments, err := tr.TrainingService.PageDepartments(
+		trainingScope(c),
+		page,
+		c.Query("keyword"),
+	)
 	if err != nil {
 		return err
 	}
@@ -38,15 +42,15 @@ func Departments(c *gin.Context) error {
 }
 
 func DepartmentTree(c *gin.Context) error {
-	svc := newTrainingService(c)
+	scope := trainingScope(c)
 	if c.Query("summary") == "true" {
-		overview, err := svc.DepartmentOverview()
+		overview, err := tr.TrainingService.DepartmentOverview(scope)
 		if err != nil {
 			return err
 		}
 		return httpx.WriteJSON(c, overview)
 	}
-	departments, err := svc.Departments()
+	departments, err := tr.TrainingService.Departments(scope)
 	if err != nil {
 		return err
 	}
@@ -59,7 +63,7 @@ func RenameDepartment(c *gin.Context) error {
 		return err
 	}
 	departmentID, _ := httpx.GetPathUint64(c, "id")
-	if err := newTrainingService(c).RenameDepartment(departmentID, in.Name); err != nil {
+	if err := tr.TrainingService.RenameDepartment(trainingScope(c), departmentID, in.Name); err != nil {
 		return err
 	}
 	return httpx.WriteJSON(c, nil)
@@ -71,7 +75,7 @@ func MoveDepartment(c *gin.Context) error {
 		return err
 	}
 	departmentID, _ := httpx.GetPathUint64(c, "id")
-	if err := newTrainingService(c).MoveDepartment(departmentID, in); err != nil {
+	if err := tr.TrainingService.MoveDepartment(trainingScope(c), departmentID, in); err != nil {
 		return err
 	}
 	return httpx.WriteJSON(c, nil)
@@ -82,7 +86,7 @@ func NewDepartment(c *gin.Context) error {
 	if err := params.ReadJSON(c, &in); err != nil {
 		return err
 	}
-	if err := newTrainingService(c).AddDepartment(in.Name, in.ParentID); err != nil {
+	if err := tr.TrainingService.AddDepartment(trainingScope(c), in.Name, in.ParentID); err != nil {
 		return err
 	}
 	return httpx.WriteHTTPStatusJSON(c, http.StatusCreated, nil)
@@ -100,9 +104,13 @@ func Questions(c *gin.Context) error {
 	if err != nil {
 		return err
 	}
-	questions, err := newTrainingService(
-		c,
-	).PageQuestions(page, qkind.QuestionKind(query.Get("kind")), pointID, query.Get("keyword"))
+	questions, err := tr.TrainingService.PageQuestions(
+		trainingScope(c),
+		page,
+		qkind.QuestionKind(query.Get("kind")),
+		pointID,
+		query.Get("keyword"),
+	)
 	if err != nil {
 		return err
 	}
@@ -119,7 +127,7 @@ func SaveQuestions(c *gin.Context) error {
 	if err := params.ReadJSON(c, &in); err != nil {
 		return err
 	}
-	if err := newTrainingService(c).SaveQuestions(in); err != nil {
+	if err := tr.TrainingService.SaveQuestions(trainingScope(c), in); err != nil {
 		return err
 	}
 	return httpx.WriteHTTPStatusJSON(c, http.StatusCreated, nil)
@@ -141,7 +149,12 @@ func Papers(c *gin.Context) error {
 		}
 		categoryID = &id
 	}
-	papers, err := newTrainingService(c).PagePapers(page, c.Query("keyword"), categoryID)
+	papers, err := tr.TrainingService.PagePapers(
+		trainingScope(c),
+		page,
+		c.Query("keyword"),
+		categoryID,
+	)
 	if err != nil {
 		return err
 	}
@@ -158,7 +171,7 @@ func Paper(c *gin.Context) error {
 	if paperID == 0 {
 		return httpx.NewError(httpx.CodeInvalidParam, "试卷 ID 无效")
 	}
-	paper, err := newTrainingService(c).Paper(paperID, false)
+	paper, err := tr.TrainingService.Paper(trainingScope(c), paperID, false)
 	if err != nil {
 		return err
 	}
@@ -190,7 +203,7 @@ func PaperPDF(c *gin.Context) error {
 			return httpx.NewError(httpx.CodeInvalidParam, "是否包含答案须为 true 或 false")
 		}
 	}
-	paper, err := newTrainingService(c).Paper(paperID, includeAnswers)
+	paper, err := tr.TrainingService.Paper(trainingScope(c), paperID, includeAnswers)
 	if err != nil {
 		return err
 	}
@@ -217,14 +230,14 @@ func SavePaper(c *gin.Context) error {
 	if err := params.ReadJSON(c, &in); err != nil {
 		return err
 	}
-	if err := newTrainingService(c).SavePaper(in); err != nil {
+	if err := tr.TrainingService.SavePaper(trainingScope(c), in); err != nil {
 		return err
 	}
 	return httpx.WriteHTTPStatusJSON(c, http.StatusCreated, nil)
 }
 
 func KnowledgePoints(c *gin.Context) error {
-	points, err := newTrainingService(c).KnowledgePoints()
+	points, err := tr.TrainingService.KnowledgePoints(trainingScope(c))
 	if err != nil {
 		return err
 	}
@@ -236,7 +249,7 @@ func CreateKnowledgePoint(c *gin.Context) error {
 	if err := params.ReadJSON(c, &in); err != nil {
 		return err
 	}
-	if err := newTrainingService(c).SaveKnowledgePoint(0, in); err != nil {
+	if err := tr.TrainingService.SaveKnowledgePoint(trainingScope(c), 0, in); err != nil {
 		return err
 	}
 	return httpx.WriteHTTPStatusJSON(c, http.StatusCreated, nil)
@@ -251,7 +264,7 @@ func UpdateKnowledgePoint(c *gin.Context) error {
 	if err := params.ReadJSON(c, &in); err != nil {
 		return err
 	}
-	if err := newTrainingService(c).SaveKnowledgePoint(pointID, in); err != nil {
+	if err := tr.TrainingService.SaveKnowledgePoint(trainingScope(c), pointID, in); err != nil {
 		return err
 	}
 	return httpx.WriteJSON(c, nil)
@@ -262,7 +275,7 @@ func DeleteKnowledgePoint(c *gin.Context) error {
 	if pointID == 0 {
 		return httpx.NewError(httpx.CodeInvalidParam, "知识点 ID 无效")
 	}
-	if err := newTrainingService(c).DeleteKnowledgePoint(pointID); err != nil {
+	if err := tr.TrainingService.DeleteKnowledgePoint(trainingScope(c), pointID); err != nil {
 		return err
 	}
 	return httpx.WriteJSON(c, nil)
@@ -277,7 +290,7 @@ func MoveKnowledgePoint(c *gin.Context) error {
 	if err := params.ReadJSON(c, &in); err != nil {
 		return err
 	}
-	if err := newTrainingService(c).MoveKnowledgePoint(pointID, in); err != nil {
+	if err := tr.TrainingService.MoveKnowledgePoint(trainingScope(c), pointID, in); err != nil {
 		return err
 	}
 	return httpx.WriteJSON(c, nil)

@@ -9,11 +9,11 @@ import (
 	"learnify/server/internal/model"
 )
 
-func (s *Service) RestartPractice(id uint64, expectedRound int) error {
+func (*trainingService) RestartPractice(s *Scope, id uint64, expectedRound int) error {
 	if expectedRound < 1 {
 		return invalid("练习轮次无效")
 	}
-	return s.Tx(func(tx *Service) error {
+	return s.Tx(func(tx *Scope) error {
 		p, g := tx.Q.Practice, tx.Q.PracticeProgress
 		if _, err := p.Clauses(clause.Locking{Strength: "SHARE"}).Where(p.ID.Eq(id)).First(); err != nil {
 			return err
@@ -60,7 +60,7 @@ func (s *Service) RestartPractice(id uint64, expectedRound int) error {
 	})
 }
 
-func (s *Service) completePracticeRound(
+func (s *Scope) completePracticeRound(
 	practice *model.Practice,
 	progress *model.PracticeProgress,
 	now time.Time,
@@ -73,7 +73,7 @@ func (s *Service) completePracticeRound(
 	return err
 }
 
-func (s *Service) rememberFirstPracticeCompletion(
+func (s *Scope) rememberFirstPracticeCompletion(
 	practice *model.Practice,
 	progress *model.PracticeProgress,
 	at time.Time,

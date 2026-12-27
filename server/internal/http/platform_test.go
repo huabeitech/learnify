@@ -803,28 +803,32 @@ func TestPlatformAuthenticationAndTenantManagement(t *testing.T) {
 	})
 
 	papersPath := "/api/v1/org/training/papers"
-	paperService := training.New(
+	paperService := training.NewScope(
 		tenant.DB(db, tenant.WithOrganization(ctx, org.ID)),
 		tenantLogin.User.ID,
 	)
 
-	if err := paperService.SaveQuestions([]dto.Question{{
+	if err := training.TrainingService.SaveQuestions(paperService, []dto.Question{{
 		Kind: qkind.QuestionKindSingleChoice, Stem: questioncontent.FromText("请选择正确选项"), Explanation: questioncontent.FromText("参考材料"),
 		AnswerKey: dto.AnswerKey{OptionIDs: []uint64{1}}, Options: []dto.Choice{{Content: questioncontent.FromText("选项甲"), ClientID: 1}, {Content: questioncontent.FromText("选项乙")}},
 	}}); err != nil {
 		t.Fatal(err)
 	}
-	questions, err := paperService.Questions()
+	questions, err := training.TrainingService.Questions(paperService)
 	if err != nil || len(questions) != 1 {
 		t.Fatalf("question fixture: %+v, %v", questions, err)
 	}
-	if err := paperService.SavePaper(dto.Material{
+	if err := training.TrainingService.SavePaper(paperService, dto.Material{
 		NamedItem: dto.NamedItem{Name: "培训试卷"},
 		Items:     []dto.MaterialItem{{QuestionID: questions[0].ID, Points: 10}},
 	}); err != nil {
 		t.Fatal(err)
 	}
-	papers, err := paperService.Papers(dto.PageQuery{Page: 1, PageSize: 10}, "")
+	papers, err := training.TrainingService.Papers(
+		paperService,
+		dto.PageQuery{Page: 1, PageSize: 10},
+		"",
+	)
 	if err != nil || len(papers.Items) != 1 {
 		t.Fatalf("paper fixture: %+v, %v", papers, err)
 	}
@@ -953,21 +957,21 @@ func TestPlatformAuthenticationAndTenantManagement(t *testing.T) {
 			t.Fatal("paper filters ignored")
 		}
 		call("GET", papersPath+"?categoryId=-1", token, "", 400, httpx.CodeInvalidParam)
-		foreign := training.New(
+		foreign := training.NewScope(
 			tenant.DB(db, tenant.WithOrganization(ctx, org.ID+100)),
 			tenantLogin.User.ID,
 		)
-		if err := foreign.SavePaperCategory(0, "力学"); err != nil {
+		if err := training.TrainingService.SavePaperCategory(foreign, 0, "力学"); err != nil {
 			t.Fatal(err)
 		}
-		other, err := foreign.PaperCategories()
+		other, err := training.TrainingService.PaperCategories(foreign)
 		if err != nil || other.Total != 0 || len(other.Categories) != 1 {
 			t.Fatalf("foreign overview: %+v %v", other, err)
 		}
-		if err := paperService.SetPaperCategory(paper.ID, other.Categories[0].ID); err == nil {
+		if err := training.TrainingService.SetPaperCategory(paperService, paper.ID, other.Categories[0].ID); err == nil {
 			t.Fatal("accepted foreign category")
 		}
-		if err := foreign.SetPaperCategory(paper.ID, 0); err == nil {
+		if err := training.TrainingService.SetPaperCategory(foreign, paper.ID, 0); err == nil {
 			t.Fatal("updated foreign paper")
 		}
 		call("PUT", movePath, token, `{"categoryId":0}`, 200, httpx.CodeOK)

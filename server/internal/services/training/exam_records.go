@@ -9,7 +9,8 @@ import (
 	"learnify/server/internal/repositories"
 )
 
-func (s *Service) ExamRecords(
+func (*trainingService) ExamRecords(
+	s *Scope,
 	page dto.PageQuery,
 	keyword, status, source string,
 ) (dto.PageResult[dto.LearnerExamRecord], error) {

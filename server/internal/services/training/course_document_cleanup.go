@@ -35,9 +35,9 @@ func CleanupCourseDocuments(ctx context.Context, db *gorm.DB) error {
 	}
 	for _, file := range files {
 		scoped := tenant.DB(db, tenant.WithOrganization(ctx, file.OrganizationID))
-		s := New(scoped, file.CreatedBy)
+		s := NewScope(scoped, file.CreatedBy)
 		var staged []*model.AIWorkspaceFile
-		e = s.Tx(func(tx *Service) error {
+		e = s.Tx(func(tx *Scope) error {
 			source, e := tx.courseSource(file.ID, true)
 			if missing(e) {
 				return nil

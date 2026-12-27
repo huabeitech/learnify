@@ -1,6 +1,7 @@
 package training
 
 import (
+	tr "learnify/server/internal/services/training"
 	"strings"
 	"time"
 
@@ -42,7 +43,7 @@ func CourseEnrollments(c *gin.Context) error {
 		!filter.CompletedFrom.Before(filter.CompletedUntil) {
 		return httpx.NewError(httpx.CodeInvalidParam, "完成日期范围无效")
 	}
-	result, err := newTrainingService(c).CourseEnrollments(page, filter)
+	result, err := tr.TrainingService.CourseEnrollments(trainingScope(c), page, filter)
 	if err != nil {
 		return err
 	}

@@ -3,15 +3,17 @@ package http
 import (
 	"encoding/json"
 	"fmt"
-	"strings"
-	"testing"
-	"time"
-
 	"learnify/server/internal/model"
 	"learnify/server/internal/pkg/dto"
 	"learnify/server/internal/pkg/enums"
 	"learnify/server/internal/pkg/httpx"
+	tr "learnify/server/internal/services/training"
+	"strings"
+	"testing"
+	"time"
+
 	questioncontent "learnify/shared/question/content"
+
 	qkind "learnify/shared/question/enums"
 )
 
@@ -32,7 +34,7 @@ func TestMixedExamReview(t *testing.T) {
 		AnswerKey:    dto.AnswerKey{Reference: doc("示范")},
 		GradingNotes: doc("内部给分标准"),
 	}
-	must(svc.SaveQuestions([]dto.Question{essay, essay}))
+	must(tr.TrainingService.SaveQuestions(svc, []dto.Question{essay, essay}))
 	exam.Rule.Config.Groups = append(
 		exam.Rule.Config.Groups,
 		dto.ExamRuleGroup{
@@ -44,11 +46,11 @@ func TestMixedExamReview(t *testing.T) {
 	)
 	exam.Title = "混合卷"
 	exam.Publish = true
-	id, err := svc.SaveExam("", exam)
+	id, err := tr.TrainingService.SaveExam(svc, "", exam)
 	must(err)
 	base := "/api/v1/org/exams/" + id
 	call("POST", base+"/start", token, `{"attemptNo":1}`, httpx.CodeOK, nil)
-	detail, err := svc.LearnerExam(id)
+	detail, err := tr.TrainingService.LearnerExam(svc, id)
 	must(err)
 	active := detail.Active
 	if active == nil || len(active.Items) != 3 {
@@ -166,7 +168,7 @@ func TestMixedExamReview(t *testing.T) {
 	)
 	call("PUT", review, setup.graderToken, score(0, 0, false, essays[0].ID), httpx.CodeOK, nil)
 	call("PUT", review, setup.graderToken, score(0, 6, true, essays[0].ID), httpx.CodeConflict, nil)
-	saved, err := setup.grader.ExamAttemptDetail(id, active.ID)
+	saved, err := tr.TrainingService.ExamAttemptDetail(setup.grader, id, active.ID)
 	must(err)
 	if !saved.PendingReview || saved.ReviewRevision != 1 || saved.Score != nil {
 		t.Fatalf("unexpected draft review: %+v", saved)
@@ -179,7 +181,7 @@ func TestMixedExamReview(t *testing.T) {
 	}
 	call("PUT", review, setup.graderToken, score(1, 6, true, essays[0].ID), httpx.CodeOK, nil)
 	call("PUT", review, setup.graderToken, score(2, 9, true, essays[0].ID), httpx.CodeConflict, nil)
-	detail, err = svc.LearnerExam(id)
+	detail, err = tr.TrainingService.LearnerExam(svc, id)
 	must(err)
 	if detail.Attempts[0].Score != nil || detail.Attempts[0].PendingReview {
 		t.Fatalf("score released too soon: %+v", detail.Attempts[0])
@@ -188,7 +190,7 @@ func TestMixedExamReview(t *testing.T) {
 	// Time out a new attempt with an essay answer. The first completed attempt must
 	// remain visible independently of the second attempt's grading progress.
 	call("POST", base+"/start", token, `{"attemptNo":2}`, httpx.CodeOK, nil)
-	second, err := svc.LearnerExam(id)
+	second, err := tr.TrainingService.LearnerExam(svc, id)
 	must(err)
 	var secondEssayID uint64
 	for _, row := range second.Active.Items {
@@ -211,7 +213,7 @@ func TestMixedExamReview(t *testing.T) {
 	must(err)
 	_, err = e.Where(e.ID.Eq(id)).UpdateSimple(e.EndAt.Value(closed))
 	must(err)
-	detail, err = svc.LearnerExam(id)
+	detail, err = tr.TrainingService.LearnerExam(svc, id)
 	must(err)
 	if len(detail.Attempts) != 2 || !detail.Attempts[0].PendingReview ||
 		detail.Attempts[0].Score != nil ||
@@ -273,7 +275,7 @@ func TestMixedExamReview(t *testing.T) {
 	call("PUT", secondDetailPath+"/review", peer, finalScore, httpx.CodeForbidden, nil)
 	grant("exam:grade")
 	call("PUT", secondDetailPath+"/review", peer, finalScore, httpx.CodeOK, nil)
-	attemptDetail, err := svc.ExamAttemptDetail(id, second.Active.ID)
+	attemptDetail, err := tr.TrainingService.ExamAttemptDetail(svc, id, second.Active.ID)
 	must(err)
 	if attemptDetail.ReviewedBy == nil || *attemptDetail.ReviewedBy != reviewer.ID ||
 		attemptDetail.ReviewedAt == nil ||

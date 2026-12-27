@@ -13,7 +13,8 @@ import (
 	"learnify/server/internal/repositories"
 )
 
-func (s *Service) PracticeRecords(
+func (*trainingService) PracticeRecords(
+	s *Scope,
 	page dto.PageQuery,
 	keyword string,
 	status dto.PracticeRecordStatus,
@@ -23,13 +24,13 @@ func (s *Service) PracticeRecords(
 	// aggregates from one snapshot so a concurrent restart cannot mix two rounds.
 	err := s.DB.Transaction(func(tx *gorm.DB) error {
 		var err error
-		result, err = New(tx, s.User).practiceRecords(page, strings.TrimSpace(keyword), status)
+		result, err = NewScope(tx, s.User).practiceRecords(page, strings.TrimSpace(keyword), status)
 		return err
 	}, &sql.TxOptions{Isolation: sql.LevelRepeatableRead, ReadOnly: true})
 	return result, err
 }
 
-func (s *Service) practiceRecords(
+func (s *Scope) practiceRecords(
 	page dto.PageQuery,
 	keyword string,
 	status dto.PracticeRecordStatus,

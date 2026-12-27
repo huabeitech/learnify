@@ -1,6 +1,7 @@
 package training
 
 import (
+	tr "learnify/server/internal/services/training"
 	"net/http"
 	"net/url"
 	"strings"
@@ -30,7 +31,7 @@ func UploadScorm(c *gin.Context) error {
 	if e != nil {
 		return httpx.NewError(httpx.CodeInvalidParam, "请选择符合大小限制的 ZIP 文件")
 	}
-	out, e := newTrainingService(c).UploadScorm(h)
+	out, e := tr.TrainingService.UploadScorm(trainingScope(c), h)
 	if e != nil {
 		return e
 	}
@@ -41,15 +42,15 @@ func ScormPackage(c *gin.Context) error {
 	if e != nil || id == 0 {
 		return httpx.NewError(httpx.CodeInvalidParam, "课件参数无效")
 	}
-	s := newTrainingService(c)
+	s := trainingScope(c)
 	if strings.HasSuffix(c.FullPath(), "/source") {
-		_, file, e := s.ScormFile(id)
+		_, file, e := tr.TrainingService.ScormFile(s, id)
 		if e != nil {
 			return e
 		}
 		return streamCourseFile(c, file)
 	}
-	out, e := s.ScormInfo(id, c.Request.Method == "POST")
+	out, e := tr.TrainingService.ScormInfo(s, id, c.Request.Method == "POST")
 	if e != nil {
 		return e
 	}
@@ -85,7 +86,14 @@ func LaunchScorm(c *gin.Context) error {
 			return httpx.NewError(httpx.CodeInvalidParam, "课件参数无效")
 		}
 	}
-	out, e := newTrainingService(c).LaunchScorm(id, ch, in.Package, in.Item, in.Origin)
+	out, e := tr.TrainingService.LaunchScorm(
+		trainingScope(c),
+		id,
+		ch,
+		in.Package,
+		in.Item,
+		in.Origin,
+	)
 	if e != nil {
 		return e
 	}
@@ -101,7 +109,7 @@ func SaveScorm(c *gin.Context) error {
 	if e = params.ReadJSON(c, &in); e != nil {
 		return e
 	}
-	out, e := newTrainingService(c).SaveScorm(id, ch, in)
+	out, e := tr.TrainingService.SaveScorm(trainingScope(c), id, ch, in)
 	if e != nil {
 		return e
 	}

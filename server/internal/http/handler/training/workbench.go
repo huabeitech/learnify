@@ -1,6 +1,8 @@
 package training
 
 import (
+	tr "learnify/server/internal/services/training"
+
 	"github.com/gin-gonic/gin"
 
 	"learnify/server/internal/http/middleware"
@@ -10,7 +12,7 @@ import (
 
 func Workbench(c *gin.Context) error {
 	user, _ := middleware.CurrentUser(c)
-	result, err := newTrainingService(c).Workbench(func(code string) bool {
+	result, err := tr.TrainingService.Workbench(trainingScope(c), func(code string) bool {
 		return constant.HasPermission(user.IsOrgAdmin, user.Permissions, code)
 	})
 	if err != nil {

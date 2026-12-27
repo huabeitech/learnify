@@ -7,7 +7,10 @@ import (
 	"learnify/shared/paperimport"
 )
 
-func (s *Service) ImportMaterials(ids ...uint64) (map[uint64][]dto.PaperMaterial, error) {
+func (*trainingService) ImportMaterials(
+	s *Scope,
+	ids ...uint64,
+) (map[uint64][]dto.PaperMaterial, error) {
 	if len(ids) == 0 {
 		return nil, nil
 	}

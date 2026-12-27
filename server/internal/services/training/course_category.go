@@ -11,7 +11,7 @@ import (
 	"learnify/server/internal/pkg/httpx"
 )
 
-func (s *Service) CourseCategories() (dto.CourseCategoryOverview, error) {
+func (*trainingService) CourseCategories(s *Scope) (dto.CourseCategoryOverview, error) {
 	q, c := s.Q.CourseCategory, s.Q.Course
 	result := dto.CourseCategoryOverview{Categories: []dto.CourseCategory{}}
 	categories, err := q.Order(q.SortOrder, q.ID).Find()
@@ -44,7 +44,7 @@ func (s *Service) CourseCategories() (dto.CourseCategoryOverview, error) {
 	return result, nil
 }
 
-func (s *Service) SaveCourseCategory(id uint64, name string) error {
+func (*trainingService) SaveCourseCategory(s *Scope, id uint64, name string) error {
 	name = strings.TrimSpace(name)
 	switch name {
 	case "":
@@ -52,7 +52,7 @@ func (s *Service) SaveCourseCategory(id uint64, name string) error {
 	case "全部课程", "未分类":
 		return invalid("该名称已由系统使用")
 	}
-	return s.Tx(func(tx *Service) error {
+	return s.Tx(func(tx *Scope) error {
 		if err := tx.lockOrganizationTreeWrites(); err != nil {
 			return err
 		}
@@ -90,7 +90,7 @@ func courseCategoryNotFound() error {
 	return httpx.NewError(httpx.CodeNotFound, "课程分类不存在")
 }
 
-func (s *Service) lockCourseCategory(id uint64) error {
+func (s *Scope) lockCourseCategory(id uint64) error {
 	q := s.Q.CourseCategory
 	_, err := q.Clauses(lock).Where(q.ID.Eq(id)).First()
 	if missing(err) {
@@ -99,8 +99,8 @@ func (s *Service) lockCourseCategory(id uint64) error {
 	return err
 }
 
-func (s *Service) DeleteCourseCategory(id uint64) error {
-	return s.Tx(func(tx *Service) error {
+func (*trainingService) DeleteCourseCategory(s *Scope, id uint64) error {
+	return s.Tx(func(tx *Scope) error {
 		if err := tx.lockOrganizationTreeWrites(); err != nil {
 			return err
 		}
@@ -120,12 +120,12 @@ func (s *Service) DeleteCourseCategory(id uint64) error {
 	})
 }
 
-func (s *Service) MoveCourseCategory(id uint64, in dto.TreeMove) error {
+func (*trainingService) MoveCourseCategory(s *Scope, id uint64, in dto.TreeMove) error {
 	if in.TargetID == 0 || in.TargetID == id ||
 		(in.Placement != "before" && in.Placement != "after") {
 		return invalid("课程分类排序位置无效")
 	}
-	return s.Tx(func(tx *Service) error {
+	return s.Tx(func(tx *Scope) error {
 		if err := tx.lockOrganizationTreeWrites(); err != nil {
 			return err
 		}
@@ -164,12 +164,13 @@ func (s *Service) MoveCourseCategory(id uint64, in dto.TreeMove) error {
 	})
 }
 
-func (s *Service) SetCourseCategory(
+func (*trainingService) SetCourseCategory(
+	s *Scope,
 	courseID, categoryID uint64,
 	updated time.Time,
 ) (time.Time, error) {
 	var row model.Course
-	err := s.Tx(func(tx *Service) error {
+	err := s.Tx(func(tx *Scope) error {
 		c := tx.Q.Course
 		value := c.CategoryID.Null()
 		if categoryID != 0 {

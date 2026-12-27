@@ -5,6 +5,10 @@ import (
 	"encoding/json"
 	"image"
 	"image/png"
+	"learnify/server/internal/config"
+	tr "learnify/server/internal/services/training"
+	"learnify/shared/agentapi"
+	"learnify/shared/paperimport"
 	"strconv"
 	"testing"
 	"time"
@@ -12,9 +16,6 @@ import (
 	"github.com/gin-gonic/gin"
 	"github.com/google/uuid"
 
-	"learnify/server/internal/config"
-	"learnify/shared/agentapi"
-	"learnify/shared/paperimport"
 	content "learnify/shared/question/content"
 )
 
@@ -40,12 +41,12 @@ func TestPaperImportLifecycle(t *testing.T) {
 	}
 	api.call("POST", "/workers/register", "", w, 200, nil)
 	file := paperimport.File{Name: paperimport.PastedName, Data: []byte("1. 请简述水循环。")}
-	if _, err := svc.SubmitPaperImport(uuid.NewString(), file); err == nil {
+	if _, err := tr.TrainingService.SubmitPaperImport(svc, uuid.NewString(), file); err == nil {
 		t.Fatal("accepted worker without the Skill")
 	}
 	w.Agents = []agentapi.Key{paperimport.Key}
 	api.call("POST", "/workers/register", "", w, 200, nil)
-	id, err := svc.SubmitPaperImport(uuid.NewString(), file)
+	id, err := tr.TrainingService.SubmitPaperImport(svc, uuid.NewString(), file)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -128,7 +129,7 @@ func TestPaperImportLifecycle(t *testing.T) {
 		t.Fatal(cp)
 	}
 	api.call("POST", "/finish", uuid.NewString(), agentapi.Finish{Status: "succeeded"}, 200, nil)
-	d, err := svc.PaperImport(id)
+	d, err := tr.TrainingService.PaperImport(svc, id)
 	if err != nil || d.Status != "review" || d.Revision != 1 || d.ItemCount != 1 {
 		t.Fatalf("review: %+v %v", d, err)
 	}
@@ -136,7 +137,7 @@ func TestPaperImportLifecycle(t *testing.T) {
 		d.Draft.Items[0].Question.AnswerKey.Reference != "" {
 		t.Fatal("expected UUID and unresolved conflicting answers")
 	}
-	paperID, err := svc.PublishPaperImport(id, d.Revision)
+	paperID, err := tr.TrainingService.PublishPaperImport(svc, id, d.Revision)
 	if err != nil || paperID == 0 {
 		t.Fatalf("publish: %v", err)
 	}

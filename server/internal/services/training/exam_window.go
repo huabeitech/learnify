@@ -47,7 +47,8 @@ func examWatermark(name, code string) string {
 }
 
 // Window changes, answer writes and all submission paths serialize on the attempt.
-func (s *Service) SyncExamWindow(
+func (*trainingService) SyncExamWindow(
+	s *Scope,
 	id, attemptID string,
 	in dto.ExamWindowRequest,
 ) (dto.ExamWindowState, error) {
@@ -60,7 +61,7 @@ func (s *Service) SyncExamWindow(
 	default:
 		return out, invalid("无效的窗口操作")
 	}
-	err := s.Tx(func(tx *Service) error {
+	err := s.Tx(func(tx *Scope) error {
 		e, a := tx.Q.Exam, tx.Q.ExamAttempt
 		exam, err := tx.learnerExams().Where(e.ID.Eq(id)).First()
 		if err != nil {
@@ -130,7 +131,7 @@ func (s *Service) SyncExamWindow(
 
 // A hide without a matching return is incomplete. A return can also arrive first
 // after an offline interval. The event ID and window generation make retries safe.
-func (s *Service) recordAbsence(
+func (s *Scope) recordAbsence(
 	exam *model.Exam,
 	row *model.ExamAttempt,
 	r dto.SwitchPolicy,

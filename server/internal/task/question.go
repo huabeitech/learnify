@@ -95,7 +95,7 @@ func saveQuestion(db *gorm.DB, user, options string, row Row) error {
 		}
 		q.KnowledgePointIDs = ids
 	}
-	return training.New(db, user).ImportQuestion(q)
+	return training.TrainingService.ImportQuestion(training.NewScope(db, user), q)
 }
 
 func importChoices(q *dto.Question, v []string) error {

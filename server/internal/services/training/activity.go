@@ -28,7 +28,12 @@ type ActivityFeed struct {
 
 // Resolve through the business object on every read, including reconnects.
 // Never return raw audit records (tool names may be supplied by workers).
-func (s *Service) Activity(id uint64, questions bool, task, after uint64) (ActivityFeed, error) {
+func (*trainingService) Activity(
+	s *Scope,
+	id uint64,
+	questions bool,
+	task, after uint64,
+) (ActivityFeed, error) {
 	var f ActivityFeed
 	if questions {
 		row, e := s.studioRow(id, false)

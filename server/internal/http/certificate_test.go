@@ -26,7 +26,7 @@ func TestCertificateScopeAndRevocation(t *testing.T) {
 			Style:  "blue",
 		},
 	}
-	id, err := f.svc.SaveCertificate(c)
+	id, err := tr.TrainingService.SaveCertificate(f.svc, c)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -38,7 +38,7 @@ func TestCertificateScopeAndRevocation(t *testing.T) {
 		Confirm: true,
 	}
 	for n := 0; n < 2; n++ {
-		list, err := f.svc.Award(id, in)
+		list, err := tr.TrainingService.Award(f.svc, id, in)
 		if err != nil || len(list) != 1 || (list[0].Skip != "") != (n == 1) {
 			t.Fatalf("issue %v %v", list, err)
 		}
@@ -58,7 +58,7 @@ func TestCertificateScopeAndRevocation(t *testing.T) {
 	c.Public = true
 	c.ID = id
 	c.Design.Title = "新标题"
-	if _, err = f.svc.SaveCertificate(c); err != nil {
+	if _, err = tr.TrainingService.SaveCertificate(f.svc, c); err != nil {
 		t.Fatal(err)
 	}
 	var v tr.Verification
@@ -76,7 +76,7 @@ func TestCertificateScopeAndRevocation(t *testing.T) {
 	if page.Items[0].Proof.Title != "结业证书" {
 		t.Fatal("snapshot changed")
 	}
-	if f.svc.DeleteCertificate(id) == nil {
+	if tr.TrainingService.DeleteCertificate(f.svc, id) == nil {
 		t.Fatal("deleted issued certificate")
 	}
 }
@@ -90,7 +90,7 @@ func TestCertificateHistoryAndExpiry(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	draft, err := s.SaveCourseDraft(
+	draft, err := tr.TrainingService.SaveCourseDraft(s,
 		0,
 		dto.CourseDraftInput{
 			Title:   "安全",
@@ -103,14 +103,14 @@ func TestCertificateHistoryAndExpiry(t *testing.T) {
 		nil,
 	)
 	check(err)
-	check(s.PublishCourse(draft.CourseID, draft.UpdatedAt))
-	enrollment, err := s.JoinCourse(draft.CourseID)
+	check(tr.TrainingService.PublishCourse(s, draft.CourseID, draft.UpdatedAt))
+	enrollment, err := tr.TrainingService.JoinCourse(s, draft.CourseID)
 	check(err)
-	detail, err := s.LearningDetail("library", draft.CourseID)
+	detail, err := tr.TrainingService.LearningDetail(s, "library", draft.CourseID)
 	check(err)
 	chapter := detail.Lessons[0].ID
-	check(s.OpenChapter(enrollment, chapter))
-	_, err = s.StudyChapter(enrollment, chapter, dto.StudyInput{Complete: true})
+	check(tr.TrainingService.OpenChapter(s, enrollment, chapter))
+	_, err = tr.TrainingService.StudyChapter(s, enrollment, chapter, dto.StudyInput{Complete: true})
 	check(err)
 	source := fmt.Sprint("course:", draft.CourseID)
 	c := tr.Certificate{
@@ -127,38 +127,38 @@ func TestCertificateHistoryAndExpiry(t *testing.T) {
 			Style:    "gold",
 		},
 	}
-	id, err := s.SaveCertificate(c)
+	id, err := tr.TrainingService.SaveCertificate(s, c)
 	check(err)
 	cfg := tr.CertificateRuleInput{CertificateID: id, Sources: []string{source}, Enabled: true}
-	rules, err := s.SaveCertificateRules(0, cfg)
+	rules, err := tr.TrainingService.SaveCertificateRules(s, 0, cfg)
 	check(err)
-	if _, err = s.SaveCertificateRules(0, cfg); err == nil {
+	if _, err = tr.TrainingService.SaveCertificateRules(s, 0, cfg); err == nil {
 		t.Fatal("duplicate rule")
 	}
 	in := tr.AwardInput{RuleID: &rules[0]}
-	preview, err := s.Award(id, in)
+	preview, err := tr.TrainingService.Award(s, id, in)
 	check(err)
 	if len(preview) != 1 || preview[0].Skip != "" {
 		t.Fatal(preview)
 	}
 	page := dto.PageQuery{Page: 1, PageSize: 10}
-	list, err := s.Certificates(page, "")
+	list, err := tr.TrainingService.Certificates(s, page, "")
 	check(err)
 	if len(list.Items) != 1 || list.Items[0].Count != 0 {
 		t.Fatal("unexpected retroactive issue")
 	}
 	in.Confirm = true
 	in.Users = []string{s.User}
-	_, err = s.Award(id, in)
+	_, err = tr.TrainingService.Award(s, id, in)
 	check(err)
-	_, err = s.Award(id, in)
+	_, err = tr.TrainingService.Award(s, id, in)
 	check(err)
-	list, err = s.Certificates(page, "")
+	list, err = tr.TrainingService.Certificates(s, page, "")
 	check(err)
 	if list.Items[0].Count != 1 {
 		t.Fatal(list)
 	}
-	results, err := s.Issues(
+	results, err := tr.TrainingService.Issues(s,
 		page,
 		tr.IssueQuery{Certificate: fmt.Sprint(id), Status: "即将到期"},
 		false,
@@ -169,13 +169,18 @@ func TestCertificateHistoryAndExpiry(t *testing.T) {
 		t.Fatal(results)
 	}
 
-	check(s.DeleteCertificateRule(rules[0]))
-	results, err = s.Issues(page, tr.IssueQuery{Rule: fmt.Sprint(rules[0])}, false)
+	check(tr.TrainingService.DeleteCertificateRule(s, rules[0]))
+	results, err = tr.TrainingService.Issues(
+		s,
+		page,
+		tr.IssueQuery{Rule: fmt.Sprint(rules[0])},
+		false,
+	)
 	check(err)
 	if results.Total != 1 {
 		t.Fatal("removing a rule must retain issue history")
 	}
-	if _, err = s.Award(id, in); err == nil {
+	if _, err = tr.TrainingService.Award(s, id, in); err == nil {
 		t.Fatal("deleted rule allowed backfill")
 	}
 }
@@ -189,7 +194,7 @@ func TestIndependentCertificateRules(t *testing.T) {
 		}
 	}
 	f.input.Publish = true
-	exam, err := s.SaveExam("", f.input)
+	exam, err := tr.TrainingService.SaveExam(s, "", f.input)
 	check(err)
 	source := "exam:" + exam
 	def := tr.Certificate{
@@ -204,7 +209,7 @@ func TestIndependentCertificateRules(t *testing.T) {
 			Style:  "blue",
 		},
 	}
-	id, err := s.SaveCertificate(def)
+	id, err := tr.TrainingService.SaveCertificate(s, def)
 	check(err)
 	def.ID = id
 	path := "/api/v1/org/certificate-rules"
@@ -216,13 +221,13 @@ func TestIndependentCertificateRules(t *testing.T) {
 		Sources:       []string{source, source},
 		Enabled:       true,
 	}
-	if _, err = s.SaveCertificateRules(0, cfg); err == nil {
+	if _, err = tr.TrainingService.SaveCertificateRules(s, 0, cfg); err == nil {
 		t.Fatal("duplicated batch must roll back")
 	}
 	cfg.Sources = []string{source}
-	ids, err := s.SaveCertificateRules(0, cfg)
+	ids, err := tr.TrainingService.SaveCertificateRules(s, 0, cfg)
 	check(err)
-	if s.DeleteCertificate(id) == nil {
+	if tr.TrainingService.DeleteCertificate(s, id) == nil {
 		t.Fatal("deleted a certificate in use")
 	}
 	route := fmt.Sprintf("%s/%d", path, ids[0])
@@ -235,7 +240,7 @@ func TestIndependentCertificateRules(t *testing.T) {
 	first := list.Items[0].EffectiveAt
 	def.Enabled = false
 	def.Design.Title = "新版证书"
-	_, err = s.SaveCertificate(def)
+	_, err = tr.TrainingService.SaveCertificate(s, def)
 	check(err)
 	f.call("GET", path, f.token, "", 0, &list)
 	row := list.Items[0]
@@ -243,21 +248,21 @@ func TestIndependentCertificateRules(t *testing.T) {
 		t.Fatal("certificate edit modified rule", row)
 	}
 	def.Enabled = true
-	_, err = s.SaveCertificate(def)
+	_, err = tr.TrainingService.SaveCertificate(s, def)
 	check(err)
 	body := fmt.Sprintf(`{"certificateId":%d,"sources":[%q],"enabled":false}`, id, source)
 	f.call("PUT", route, f.token, body, 0, nil)
-	if _, err = s.Award(id, tr.AwardInput{RuleID: &ids[0]}); err == nil {
+	if _, err = tr.TrainingService.Award(s, id, tr.AwardInput{RuleID: &ids[0]}); err == nil {
 		t.Fatal("disabled rule allowed backfill")
 	}
-	_, err = s.SaveCertificateRules(ids[0], cfg)
+	_, err = tr.TrainingService.SaveCertificateRules(s, ids[0], cfg)
 	check(err)
 	f.call("GET", path+"?source="+source, f.token, "", 0, &list)
 	if list.Total != 1 || !list.Items[0].EffectiveAt.After(first) {
 		t.Fatal("rule did not restart")
 	}
 	f.call("DELETE", route, f.token, "", 0, nil)
-	check(s.DeleteCertificate(id))
+	check(tr.TrainingService.DeleteCertificate(s, id))
 }
 
 func TestCertificatePageSnapshots(t *testing.T) {
@@ -305,13 +310,13 @@ func TestCertificatePageSnapshots(t *testing.T) {
 		{Kind: "qr", X: 1100, W: 100, H: 100, Opacity: 1},
 	} {
 		*e = bad
-		if _, err := f.svc.SaveCertificate(c); err == nil {
+		if _, err := tr.TrainingService.SaveCertificate(f.svc, c); err == nil {
 			t.Fatal("invalid element accepted")
 		}
 	}
 	*e = text
 	e.Value = "【课程名称】"
-	id, err := f.svc.SaveCertificate(c)
+	id, err := tr.TrainingService.SaveCertificate(f.svc, c)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -322,19 +327,19 @@ func TestCertificatePageSnapshots(t *testing.T) {
 		Note:    "验收",
 		Confirm: true,
 	}
-	list, err := f.svc.Award(id, in)
+	list, err := tr.TrainingService.Award(f.svc, id, in)
 	if err == nil && (len(list) == 0 || list[0].Skip == "") {
 		t.Fatal("page 2 course requirement ignored")
 	}
 	e.Value = "签发时的附页"
-	if _, err = f.svc.SaveCertificate(c); err != nil {
+	if _, err = tr.TrainingService.SaveCertificate(f.svc, c); err != nil {
 		t.Fatal(err)
 	}
-	if _, err = f.svc.Award(id, in); err != nil {
+	if _, err = tr.TrainingService.Award(f.svc, id, in); err != nil {
 		t.Fatal(err)
 	}
 	e.Value = "更新后的附页"
-	if _, err = f.svc.SaveCertificate(c); err != nil {
+	if _, err = tr.TrainingService.SaveCertificate(f.svc, c); err != nil {
 		t.Fatal(err)
 	}
 	var page dto.PageResult[tr.Issue]

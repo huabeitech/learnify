@@ -36,9 +36,13 @@ func Courses(c *gin.Context) error {
 		}
 		categoryID = &id
 	}
-	courses, err := newTrainingService(
-		c,
-	).Courses(page, c.Query("keyword"), c.Query("status"), categoryID)
+	courses, err := tr.TrainingService.Courses(
+		trainingScope(c),
+		page,
+		c.Query("keyword"),
+		c.Query("status"),
+		categoryID,
+	)
 	if err != nil {
 		return err
 	}
@@ -50,7 +54,7 @@ func Course(c *gin.Context) error {
 	if courseID == 0 {
 		return httpx.NewError(httpx.CodeInvalidParam, "课程 ID 无效")
 	}
-	course, err := newTrainingService(c).Course(courseID)
+	course, err := tr.TrainingService.Course(trainingScope(c), courseID)
 	if err != nil {
 		return err
 	}
@@ -62,7 +66,7 @@ func DeleteCourse(c *gin.Context) error {
 	if err != nil || id == 0 {
 		return httpx.NewError(httpx.CodeInvalidParam, "课程 ID 无效")
 	}
-	if err = newTrainingService(c).DeleteCourse(id); err != nil {
+	if err = tr.TrainingService.DeleteCourse(trainingScope(c), id); err != nil {
 		return err
 	}
 	return httpx.WriteJSON(c, nil)
@@ -73,14 +77,14 @@ func CreateCourse(c *gin.Context) error {
 }
 
 func PublishCourse(c *gin.Context) error {
-	return applyCourseDraft(c, newTrainingService(c).PublishCourse)
+	return applyCourseDraft(c, tr.TrainingService.PublishCourse)
 }
 
 func DiscardCourseDraft(c *gin.Context) error {
-	return applyCourseDraft(c, newTrainingService(c).DiscardCourseDraft)
+	return applyCourseDraft(c, tr.TrainingService.DiscardCourseDraft)
 }
 
-func applyCourseDraft(c *gin.Context, apply func(uint64, time.Time) error) error {
+func applyCourseDraft(c *gin.Context, apply func(*tr.Scope, uint64, time.Time) error) error {
 	id, err := httpx.GetPathUint64(c, "id")
 	if err != nil || id == 0 {
 		return httpx.NewError(httpx.CodeInvalidParam, "课程 ID 无效")
@@ -91,7 +95,7 @@ func applyCourseDraft(c *gin.Context, apply func(uint64, time.Time) error) error
 	if err := params.ReadJSON(c, &in); err != nil {
 		return err
 	}
-	if err := apply(id, in.UpdatedAt); err != nil {
+	if err := apply(trainingScope(c), id, in.UpdatedAt); err != nil {
 		return err
 	}
 	return httpx.WriteJSON(c, nil)
@@ -102,7 +106,7 @@ func EditableCourse(c *gin.Context) error {
 	if err != nil || id == 0 {
 		return httpx.NewError(httpx.CodeInvalidParam, "课程 ID 无效")
 	}
-	draft, err := newTrainingService(c).EditableCourse(id)
+	draft, err := tr.TrainingService.EditableCourse(trainingScope(c), id)
 	if err != nil {
 		return err
 	}
@@ -118,14 +122,14 @@ func SaveCourseDraft(c *gin.Context) error {
 }
 
 func saveCourseDraft(c *gin.Context, courseID uint64, status int) error {
-	svc := newTrainingService(c)
+	scope := trainingScope(c)
 	request := c.Request
 	if mediaType, _, _ := mime.ParseMediaType(request.Header.Get("Content-Type")); mediaType != "multipart/form-data" {
 		var in dto.CourseDraftInput
 		if err := params.ReadJSON(c, (*courseDraftJSON)(&in)); err != nil {
 			return err
 		}
-		saved, err := svc.SaveCourseDraft(courseID, in, nil, nil)
+		saved, err := tr.TrainingService.SaveCourseDraft(scope, courseID, in, nil, nil)
 		if err != nil {
 			return err
 		}
@@ -177,7 +181,7 @@ func saveCourseDraft(c *gin.Context, courseID uint64, status int) error {
 		}
 		uploads[key] = tr.CoursePDFUpload{Name: files[0].Filename, Data: data}
 	}
-	saved, err := svc.SaveCourseDraft(courseID, draft, uploads, cover)
+	saved, err := tr.TrainingService.SaveCourseDraft(scope, courseID, draft, uploads, cover)
 	if err != nil {
 		return err
 	}
@@ -193,7 +197,7 @@ func (draft *courseDraftJSON) UnmarshalJSON(data []byte) error {
 }
 
 func CourseCover(c *gin.Context) error {
-	file, err := newTrainingService(c).OpenCourseCover(c.Param("id"))
+	file, err := tr.TrainingService.OpenCourseCover(trainingScope(c), c.Param("id"))
 	if err != nil {
 		return err
 	}
@@ -208,7 +212,7 @@ func CoursePDF(c *gin.Context) error {
 	if lessonID == 0 {
 		return httpx.NewError(httpx.CodeInvalidParam, "章节 ID 无效")
 	}
-	file, err := newTrainingService(c).CoursePDF(lessonID)
+	file, err := tr.TrainingService.CoursePDF(trainingScope(c), lessonID)
 	if err != nil {
 		return err
 	}
@@ -250,7 +254,7 @@ func SetCourseListed(c *gin.Context) error {
 		return httpx.NewError(httpx.CodeInvalidParam, "请指定上架状态")
 	}
 	id, _ := httpx.GetPathUint64(c, "id")
-	if err := newTrainingService(c).SetCourseListed(id, *in.Listed); err != nil {
+	if err := tr.TrainingService.SetCourseListed(trainingScope(c), id, *in.Listed); err != nil {
 		return err
 	}
 	return httpx.WriteJSON(c, nil)
@@ -271,7 +275,7 @@ func UploadCourseDocument(c *gin.Context) error {
 	if e != nil {
 		return e
 	}
-	state, e := newTrainingService(c).UploadCourseDocument(h.Filename, data)
+	state, e := tr.TrainingService.UploadCourseDocument(trainingScope(c), h.Filename, data)
 	if e != nil {
 		return e
 	}
@@ -285,7 +289,7 @@ func courseDocumentState(c *gin.Context, retry bool) error {
 	if e != nil || id == 0 {
 		return httpx.NewError(httpx.CodeInvalidParam, "文档 ID 无效")
 	}
-	state, e := newTrainingService(c).CourseDocument(id, retry)
+	state, e := tr.TrainingService.CourseDocument(trainingScope(c), id, retry)
 	if e != nil {
 		return e
 	}
@@ -299,7 +303,7 @@ func courseDocumentFile(c *gin.Context, original bool) error {
 	if e != nil || id == 0 {
 		return httpx.NewError(httpx.CodeInvalidParam, "文档 ID 无效")
 	}
-	file, e := newTrainingService(c).CourseDocumentFile(id, original)
+	file, e := tr.TrainingService.CourseDocumentFile(trainingScope(c), id, original)
 	if e != nil {
 		return e
 	}

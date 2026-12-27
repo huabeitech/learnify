@@ -40,7 +40,7 @@ type achievement struct {
 	at                    time.Time
 }
 
-func (s *Service) issue(
+func (s *Scope) issue(
 	c *model.Certificate,
 	a achievement,
 	note, actor string,
@@ -197,7 +197,7 @@ func (s *Service) issue(
 	)
 }
 
-func (s *Service) awardAutomatic(a achievement) error {
+func (s *Scope) awardAutomatic(a achievement) error {
 	r, c := s.Q.CertificateRule, s.Q.Certificate
 	rule, err := r.Where(r.Source.Eq(a.source), r.Enabled.Is(true)).First()
 	if missing(err) {
@@ -228,7 +228,7 @@ func (s *Service) awardAutomatic(a achievement) error {
 	_, err = s.issue(row, a, "系统自动颁发", "", true, &rule.ID)
 	return err
 }
-func (s *Service) courseAward(id uint64) error {
+func (s *Scope) courseAward(id uint64) error {
 	e := s.Q.CourseEnrollment
 	row, err := e.Where(e.ID.Eq(id)).First()
 	if err != nil || row.CompletedAt == nil {
@@ -243,7 +243,7 @@ func (s *Service) courseAward(id uint64) error {
 		},
 	)
 }
-func (s *Service) gradedAward(exam *model.Exam, attempt *model.ExamAttempt) error {
+func (s *Scope) gradedAward(exam *model.Exam, attempt *model.ExamAttempt) error {
 	if attempt.Passed == nil || !*attempt.Passed || attempt.SubmittedAt == nil {
 		i := s.Q.CertificateIssue
 		_, err := i.Where(i.AttemptID.Eq(attempt.ID), i.RevokedAt.IsNull()).
@@ -266,7 +266,7 @@ func (s *Service) gradedAward(exam *model.Exam, attempt *model.ExamAttempt) erro
 	}
 	return s.courseAward(row.ID)
 }
-func (s *Service) candidates(source string, in AwardInput) ([]achievement, error) {
+func (s *Scope) candidates(source string, in AwardInput) ([]achievement, error) {
 	var entries []achievement
 	if len(in.Users) > 2000 || len(in.Note) > 1500 {
 		return nil, invalid("请缩小发放范围或缩短说明")
@@ -310,9 +310,9 @@ func (s *Service) candidates(source string, in AwardInput) ([]achievement, error
 	}
 	return entries, nil
 }
-func (s *Service) Award(id uint64, in AwardInput) ([]Candidate, error) {
+func (*trainingService) Award(s *Scope, id uint64, in AwardInput) ([]Candidate, error) {
 	out := []Candidate{}
-	err := s.Tx(func(tx *Service) error {
+	err := s.Tx(func(tx *Scope) error {
 		c := tx.Q.Certificate
 		row, err := c.Clauses(lock).Where(c.ID.Eq(id), c.Enabled.Is(true)).First()
 		if err != nil {
@@ -356,7 +356,7 @@ func (s *Service) Award(id uint64, in AwardInput) ([]Candidate, error) {
 	})
 	return out, err
 }
-func (s *Service) RevokeCertificate(id uint64, reason string) error {
+func (*trainingService) RevokeCertificate(s *Scope, id uint64, reason string) error {
 	if !requiredText(reason, 500) {
 		return invalid("请填写撤销原因（最多 500 字）")
 	}

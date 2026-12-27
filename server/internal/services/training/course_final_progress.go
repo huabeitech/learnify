@@ -10,7 +10,7 @@ import (
 )
 
 // Aggregate exam attempts for the page, keeping grades from superseded papers out of current results.
-func (s *Service) attachFinals(ids []uint64, totals map[uint64]dto.LearningProgress) error {
+func (s *Scope) attachFinals(ids []uint64, totals map[uint64]dto.LearningProgress) error {
 	e, c, x, a := s.Q.CourseEnrollment, s.Q.Course, s.Q.Exam, s.Q.ExamAttempt
 	credited := a.As("credited")
 	var rows []struct {
@@ -92,7 +92,7 @@ func lockedFinal(x *model.Exam) *dto.FinalExam {
 
 // Only the first start creates a participant. The course lock serializes
 // publication with admission. The participant lock serializes duplicate starts.
-func (s *Service) admitFinal(exam *model.Exam) error {
+func (s *Scope) admitFinal(exam *model.Exam) error {
 	c, e, p := s.Q.Course, s.Q.CourseEnrollment, s.Q.ExamParticipant
 	if _, err := c.Clauses(clause.Locking{Strength: "SHARE"}).Where(c.ID.Eq(*exam.CourseID), c.FinalExamID.Eq(exam.ID), c.Status.Eq(model.CourseStatusListed)).First(); err != nil {
 		return err
@@ -137,13 +137,13 @@ func (s *Service) admitFinal(exam *model.Exam) error {
 
 // Called in the same transaction as automatic, manual and AI scoring.
 // The learner gets credit for the submission time, not the grader's turnaround.
-func (s *Service) creditFinal(exam *model.Exam, attempt *model.ExamAttempt) error {
+func (s *Scope) creditFinal(exam *model.Exam, attempt *model.ExamAttempt) error {
 	if err := s.recordCourseCredit(exam, attempt); err != nil {
 		return err
 	}
 	return s.gradedAward(exam, attempt)
 }
-func (s *Service) recordCourseCredit(exam *model.Exam, attempt *model.ExamAttempt) error {
+func (s *Scope) recordCourseCredit(exam *model.Exam, attempt *model.ExamAttempt) error {
 	if exam.CourseID == nil || attempt.Passed == nil || !*attempt.Passed ||
 		attempt.SubmittedAt == nil {
 		return nil

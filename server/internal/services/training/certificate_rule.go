@@ -28,7 +28,8 @@ type CertificateRuleView struct {
 	EffectiveAt        time.Time `json:"effectiveAt"`
 }
 
-func (s *Service) CertificateRules(
+func (*trainingService) CertificateRules(
+	s *Scope,
 	page dto.PageQuery,
 	f RuleFilter,
 ) (dto.PageResult[CertificateRuleView], error) {
@@ -59,7 +60,7 @@ func (s *Service) CertificateRules(
 	default:
 		return out, invalid("规则状态无效")
 	}
-	options, err := s.CertificateOptions(false)
+	options, err := TrainingService.CertificateOptions(s, false)
 	if err != nil {
 		return out, err
 	}
@@ -126,13 +127,17 @@ func (s *Service) CertificateRules(
 }
 
 // Sources are immutable after creation. A batch creates independent rules atomically.
-func (s *Service) SaveCertificateRules(id uint64, in CertificateRuleInput) ([]uint64, error) {
+func (*trainingService) SaveCertificateRules(
+	s *Scope,
+	id uint64,
+	in CertificateRuleInput,
+) ([]uint64, error) {
 	if in.CertificateID == 0 || len(in.Sources) == 0 || len(in.Sources) > 100 ||
 		id != 0 && len(in.Sources) != 1 {
 		return nil, invalid("请选择证书和发放来源，单批最多 100 项")
 	}
 	var ids []uint64
-	err := s.Tx(func(tx *Service) error {
+	err := s.Tx(func(tx *Scope) error {
 		if err := tx.lockOrganizationTreeWrites(); err != nil {
 			return err
 		}
@@ -204,7 +209,7 @@ func (s *Service) SaveCertificateRules(id uint64, in CertificateRuleInput) ([]ui
 	}
 	return ids, nil
 }
-func (s *Service) DeleteCertificateRule(id uint64) error {
+func (*trainingService) DeleteCertificateRule(s *Scope, id uint64) error {
 	r := s.Q.CertificateRule
 	res, err := r.Where(r.ID.Eq(id)).Delete()
 	if err == nil && res.RowsAffected == 0 {
