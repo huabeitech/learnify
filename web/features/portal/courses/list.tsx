@@ -55,7 +55,7 @@ type Item = Progress &
 const defaultPageSize = 12
 const gridClass = "grid gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4"
 const cardClass =
-  "min-w-0 overflow-hidden rounded-md border border-(--learner-border) bg-card"
+  "min-w-0 overflow-hidden rounded-md border border-(--learner-border)/60 bg-muted/70"
 const compactNumber = new Intl.NumberFormat("zh-CN", {
   notation: "compact",
   useGrouping: true,
@@ -160,7 +160,7 @@ function CourseCard({ row, library }: { row: Item; library: boolean }) {
       ) : (
         <CourseProgress row={row} />
       )}
-      <div className="mt-1 flex items-center justify-between gap-1 border-t border-(--learner-border) pt-3 text-[13px] leading-5 text-muted-foreground">
+      <div className="mt-2 flex items-center justify-between gap-1 text-[13px] leading-5 text-muted-foreground">
         <div className="flex min-w-0 flex-wrap items-center gap-x-2.5 gap-y-1 [&_svg]:size-3.5 [&_svg]:shrink-0 [&>span]:inline-flex [&>span]:items-center [&>span]:gap-1">
           {library && (
             <span>
@@ -201,7 +201,7 @@ function CourseCard({ row, library }: { row: Item; library: boolean }) {
         cardClass,
         "row-span-4 grid grid-rows-subgrid",
         available &&
-          "group transition-colors focus-within:ring-2 focus-within:ring-ring hover:border-ring/60 motion-reduce:transition-none"
+          "group transition-[background-color,border-color,box-shadow] focus-within:ring-2 focus-within:ring-ring hover:border-(--learner-accent)/35 hover:bg-card hover:shadow-sm motion-reduce:transition-none"
       )}
     >
       {available ? (
@@ -243,9 +243,7 @@ function CourseGridLoading({
           <div className="grid gap-3 p-4">
             <Skeleton className="h-5 w-3/4" />
             <Skeleton className={library ? "h-10" : "h-8"} />
-            <div className="border-t pt-3">
-              <Skeleton className="h-5 w-2/3" />
-            </div>
+            <Skeleton className="mt-1 h-5 w-2/3" />
           </div>
         </div>
       ))}
