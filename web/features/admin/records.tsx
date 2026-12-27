@@ -141,7 +141,15 @@ export function Directory({
     col("name", "组织名称", (o) => o.name, 184),
     col("code", "组织编码", (o) => o.code),
     col("admins", "管理员", (o) => o.admins?.join("、") || "—"),
-    col("users", "用户", (o) => o.users, 82),
+    col("planName", "套餐", (o) => o.planName || "—"),
+    col("serviceStatus", "服务状态", (o) => o.serviceStatus || "—"),
+    col("serviceEnd", "服务到期", (o) => o.serviceEnd || "永久有效", 126),
+    col(
+      "users",
+      "成员",
+      (o) => (o.memberLimit > 0 ? o.users + " / " + o.memberLimit : o.users),
+      102
+    ),
     col("courses", "课程", (o) => o.courses, 82),
     col("exams", "考试", (o) => o.exams, 82),
     {
@@ -325,13 +333,14 @@ export function Directory({
     </div>
   )
 }
+import { Billing } from "./billing"
 export function Unit({ id, ...props }: Actions & { id: string }) {
   const {
     data: o,
     error,
     reload,
   } = useResource<Org>("organizations/" + id + "?v=" + props.revision, admin)
-  const [logs, setLogs] = useState(false)
+  const [logs, setLogs] = useState(0)
   if (!o) return error ? <ReadError error={error} retry={reload} /> : "加载中…"
   return (
     <div className="flex h-full min-w-0 flex-col gap-3 md:gap-4">
@@ -385,12 +394,12 @@ export function Unit({ id, ...props }: Actions & { id: string }) {
           </dl>
         </div>
         <div className="workspace-section-tabs mt-3 flex">
-          {["组织用户", "操作记录"].map((v, i) => (
+          {["组织用户", "操作记录", "服务与权益"].map((v, i) => (
             <Button
               key={v}
               variant="ghost"
-              aria-pressed={logs === !!i}
-              onClick={() => setLogs(!!i)}
+              aria-pressed={logs === i}
+              onClick={() => setLogs(i)}
             >
               {v}
             </Button>
@@ -398,7 +407,9 @@ export function Unit({ id, ...props }: Actions & { id: string }) {
         </div>
       </div>
       <div className="min-h-[400px] flex-1">
-        {logs ? (
+        {logs === 2 ? (
+          <Billing id={id} />
+        ) : logs ? (
           <Audit orgId={id} revision={props.revision} />
         ) : (
           <Directory orgId={id} {...props} />

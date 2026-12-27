@@ -75,7 +75,7 @@ func CreateOrganization(c *gin.Context) error {
 		c.Request.Context(),
 		input.Code,
 		input.Name,
-		input.Admin,
+		input.Admin, input.PlanID,
 	)
 	var id uint64
 	if value != nil {

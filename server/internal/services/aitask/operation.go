@@ -52,9 +52,14 @@ func (r *Runtime) Reserve(id string, c agentapi.Reserve) (agentapi.Receipt, erro
 	if c.Tool != "" {
 		kind = model.AIReserveTool
 	}
-	return r.apply(id, kind, c, func(tx *gorm.DB, _ *model.AITask, _ *agentapi.Receipt) error {
-		return r.reserveCall(tx, c)
-	})
+	return r.apply(
+		id,
+		kind,
+		c,
+		func(tx *gorm.DB, _ *model.AITask, receipt *agentapi.Receipt) error {
+			return r.reserveCall(tx, id, c, receipt)
+		},
+	)
 }
 
 func (r *Runtime) ReportUsage(id string, c agentapi.Usage) (agentapi.Receipt, error) {

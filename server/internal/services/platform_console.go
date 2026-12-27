@@ -2,6 +2,8 @@ package services
 
 import (
 	"context"
+	"encoding/json"
+	"learnify/server/internal/services/entitlement"
 	"strings"
 
 	"learnify/server/internal/model"
@@ -85,6 +87,31 @@ func (s *platformService) OrganizationStats(
 		byID[id] = &items[i]
 	}
 	q := repositories.Use(sqls.DB())
+	ent := q.OrganizationEntitlement
+	rows, err := ent.WithContext(ctx).Where(ent.OrganizationID.In(ids...)).Find()
+	if err != nil {
+		return err
+	}
+	for _, row := range rows {
+		var p entitlement.Service
+		if err := json.Unmarshal([]byte(row.Policy), &p); err != nil {
+			return err
+		}
+		item := byID[row.OrganizationID]
+		item.PlanName = p.Name
+		item.MemberLimit = p.Members
+		item.ServiceEnd = p.End
+		switch {
+		case p.Start > entitlement.Today():
+			item.ServiceStatus = "未生效"
+		case !p.Active():
+			item.ServiceStatus = "已到期"
+		case p.Trial:
+			item.ServiceStatus = "试用中"
+		default:
+			item.ServiceStatus = "服务中"
+		}
+	}
 	u, c, e, r, ur := q.User, q.Course, q.Exam, q.Role, q.UserRole
 	type count struct {
 		OrganizationID uint64

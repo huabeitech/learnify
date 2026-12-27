@@ -18,8 +18,11 @@ import { admin, adminAvatarSrc, write, type Person } from "./api"
 import { Directory, Unit, Audit } from "./records"
 import { Editor, type Edit } from "./editor"
 
+import { Plans, Stats } from "./billing"
 const home = { href: "/admin", title: "运营概览" }
 const sections = [
+  { href: "/admin/plans", title: "套餐管理" },
+  { href: "/admin/token-stats", title: "AI 用量" },
   { href: "/admin/organizations", title: "组织管理" },
   { href: "/admin/users", title: "用户管理" },
   { href: "/admin/administrators", title: "平台管理员" },
@@ -168,6 +171,10 @@ function Content({ path }: { path: string }) {
         <Profile user={user} edit={props.edit} />
       ) : path === "/admin/logs" ? (
         <Audit revision={props.revision} />
+      ) : path === "/admin/plans" ? (
+        <Plans />
+      ) : path === "/admin/token-stats" ? (
+        <Stats />
       ) : id ? (
         <Unit {...props} id={id} />
       ) : title(path) ? (

@@ -1,6 +1,8 @@
 package middleware
 
 import (
+	"learnify/server/internal/pkg/sqls"
+	"learnify/server/internal/services/entitlement"
 	"strings"
 
 	"learnify/server/internal/model"
@@ -50,6 +52,18 @@ func authenticateType(c *gin.Context, userType enums.UserType) {
 		return
 	}
 	if userType == enums.UserTypeUser {
+		// Existing attempts retain their original exam deadline, but new attempts are blocked.
+		path := c.FullPath()
+		allowed := path == "/api/v1/org/auth/me" || path == "/api/v1/org/auth/logout" ||
+			path == "/api/v1/org/auth/password" ||
+			path == "/api/v1/org/billing" ||
+			strings.HasPrefix(path, "/api/v1/org/exams/:id/attempts/:attemptId/")
+		if !allowed {
+			if e := entitlement.Check(sqls.DB().WithContext(c.Request.Context()), *user.OrganizationID, ""); e != nil {
+				httpx.Abort(c, httpx.NewError(httpx.CodeForbidden, "服务未生效或已到期，请联系管理员"))
+				return
+			}
+		}
 		ctx := tenant.WithOrganization(c.Request.Context(), *user.OrganizationID)
 		c.Request = c.Request.WithContext(ctx)
 	}

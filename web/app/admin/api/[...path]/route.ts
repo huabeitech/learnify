@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server"
 
 const cookie = "__Host-learnify-admin"
 const routes = [
+  /^(plans|token-stats|organizations\/\d+\/(billing|reconcile))$/,
   /^auth\/(login|logout|me|password|profile|avatar(?:\/[a-f0-9-]+)?)$/,
   /^(logs|users|overview|organization-options)$/,
   /^administrators(?:\/[a-f0-9-]+(?:\/(reset-password|status))?)?$/,

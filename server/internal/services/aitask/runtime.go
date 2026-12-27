@@ -4,6 +4,7 @@ package aitask
 import (
 	"encoding/json"
 	"errors"
+	"learnify/server/internal/services/entitlement"
 	"strconv"
 	"time"
 
@@ -100,6 +101,11 @@ func create(tx *gorm.DB, t *model.AITask, quota int64, inputs []uint64) error {
 		t.CreatedBy == "" ||
 		quota < 0 {
 		return ErrConflict
+	}
+	if f := entitlement.Feature(t.TaskKey()); f != "" {
+		if err := entitlement.Preflight(tx, tenant.ID(tx), f); err != nil {
+			return err
+		}
 	}
 	if t.RequiredCapabilities == "" {
 		t.RequiredCapabilities = "[]"

@@ -45,6 +45,7 @@ var (
 	CoursewareTurn            *coursewareTurn
 	DailyStudy                *dailyStudy
 	Department                *department
+	EntitlementChange         *entitlementChange
 	Exam                      *exam
 	ExamAttempt               *examAttempt
 	ExamAudience              *examAudience
@@ -62,6 +63,7 @@ var (
 	LoginSession              *loginSession
 	Migration                 *migration
 	Organization              *organization
+	OrganizationEntitlement   *organizationEntitlement
 	OrganizationLoginProvider *organizationLoginProvider
 	Paper                     *paper
 	PaperCategory             *paperCategory
@@ -71,6 +73,7 @@ var (
 	PaperItem                 *paperItem
 	PaperVersion              *paperVersion
 	Permission                *permission
+	Plan                      *plan
 	PlatformOperationLog      *platformOperationLog
 	Practice                  *practice
 	PracticeAnswer            *practiceAnswer
@@ -88,6 +91,8 @@ var (
 	QuestionOption            *questionOption
 	Role                      *role
 	RolePermission            *rolePermission
+	TokenGrant                *tokenGrant
+	TokenUsage                *tokenUsage
 	User                      *user
 	UserExternalIdentity      *userExternalIdentity
 	UserRole                  *userRole
@@ -123,6 +128,7 @@ func SetDefault(db *gorm.DB, opts ...gen.DOOption) {
 	CoursewareTurn = &Q.CoursewareTurn
 	DailyStudy = &Q.DailyStudy
 	Department = &Q.Department
+	EntitlementChange = &Q.EntitlementChange
 	Exam = &Q.Exam
 	ExamAttempt = &Q.ExamAttempt
 	ExamAudience = &Q.ExamAudience
@@ -140,6 +146,7 @@ func SetDefault(db *gorm.DB, opts ...gen.DOOption) {
 	LoginSession = &Q.LoginSession
 	Migration = &Q.Migration
 	Organization = &Q.Organization
+	OrganizationEntitlement = &Q.OrganizationEntitlement
 	OrganizationLoginProvider = &Q.OrganizationLoginProvider
 	Paper = &Q.Paper
 	PaperCategory = &Q.PaperCategory
@@ -149,6 +156,7 @@ func SetDefault(db *gorm.DB, opts ...gen.DOOption) {
 	PaperItem = &Q.PaperItem
 	PaperVersion = &Q.PaperVersion
 	Permission = &Q.Permission
+	Plan = &Q.Plan
 	PlatformOperationLog = &Q.PlatformOperationLog
 	Practice = &Q.Practice
 	PracticeAnswer = &Q.PracticeAnswer
@@ -166,6 +174,8 @@ func SetDefault(db *gorm.DB, opts ...gen.DOOption) {
 	QuestionOption = &Q.QuestionOption
 	Role = &Q.Role
 	RolePermission = &Q.RolePermission
+	TokenGrant = &Q.TokenGrant
+	TokenUsage = &Q.TokenUsage
 	User = &Q.User
 	UserExternalIdentity = &Q.UserExternalIdentity
 	UserRole = &Q.UserRole
@@ -202,6 +212,7 @@ func Use(db *gorm.DB, opts ...gen.DOOption) *Query {
 		CoursewareTurn:            newCoursewareTurn(db, opts...),
 		DailyStudy:                newDailyStudy(db, opts...),
 		Department:                newDepartment(db, opts...),
+		EntitlementChange:         newEntitlementChange(db, opts...),
 		Exam:                      newExam(db, opts...),
 		ExamAttempt:               newExamAttempt(db, opts...),
 		ExamAudience:              newExamAudience(db, opts...),
@@ -219,6 +230,7 @@ func Use(db *gorm.DB, opts ...gen.DOOption) *Query {
 		LoginSession:              newLoginSession(db, opts...),
 		Migration:                 newMigration(db, opts...),
 		Organization:              newOrganization(db, opts...),
+		OrganizationEntitlement:   newOrganizationEntitlement(db, opts...),
 		OrganizationLoginProvider: newOrganizationLoginProvider(db, opts...),
 		Paper:                     newPaper(db, opts...),
 		PaperCategory:             newPaperCategory(db, opts...),
@@ -228,6 +240,7 @@ func Use(db *gorm.DB, opts ...gen.DOOption) *Query {
 		PaperItem:                 newPaperItem(db, opts...),
 		PaperVersion:              newPaperVersion(db, opts...),
 		Permission:                newPermission(db, opts...),
+		Plan:                      newPlan(db, opts...),
 		PlatformOperationLog:      newPlatformOperationLog(db, opts...),
 		Practice:                  newPractice(db, opts...),
 		PracticeAnswer:            newPracticeAnswer(db, opts...),
@@ -245,6 +258,8 @@ func Use(db *gorm.DB, opts ...gen.DOOption) *Query {
 		QuestionOption:            newQuestionOption(db, opts...),
 		Role:                      newRole(db, opts...),
 		RolePermission:            newRolePermission(db, opts...),
+		TokenGrant:                newTokenGrant(db, opts...),
+		TokenUsage:                newTokenUsage(db, opts...),
 		User:                      newUser(db, opts...),
 		UserExternalIdentity:      newUserExternalIdentity(db, opts...),
 		UserRole:                  newUserRole(db, opts...),
@@ -282,6 +297,7 @@ type Query struct {
 	CoursewareTurn            coursewareTurn
 	DailyStudy                dailyStudy
 	Department                department
+	EntitlementChange         entitlementChange
 	Exam                      exam
 	ExamAttempt               examAttempt
 	ExamAudience              examAudience
@@ -299,6 +315,7 @@ type Query struct {
 	LoginSession              loginSession
 	Migration                 migration
 	Organization              organization
+	OrganizationEntitlement   organizationEntitlement
 	OrganizationLoginProvider organizationLoginProvider
 	Paper                     paper
 	PaperCategory             paperCategory
@@ -308,6 +325,7 @@ type Query struct {
 	PaperItem                 paperItem
 	PaperVersion              paperVersion
 	Permission                permission
+	Plan                      plan
 	PlatformOperationLog      platformOperationLog
 	Practice                  practice
 	PracticeAnswer            practiceAnswer
@@ -325,6 +343,8 @@ type Query struct {
 	QuestionOption            questionOption
 	Role                      role
 	RolePermission            rolePermission
+	TokenGrant                tokenGrant
+	TokenUsage                tokenUsage
 	User                      user
 	UserExternalIdentity      userExternalIdentity
 	UserRole                  userRole
@@ -365,6 +385,7 @@ func (q *Query) clone(db *gorm.DB) *Query {
 		CoursewareTurn:            q.CoursewareTurn.clone(db),
 		DailyStudy:                q.DailyStudy.clone(db),
 		Department:                q.Department.clone(db),
+		EntitlementChange:         q.EntitlementChange.clone(db),
 		Exam:                      q.Exam.clone(db),
 		ExamAttempt:               q.ExamAttempt.clone(db),
 		ExamAudience:              q.ExamAudience.clone(db),
@@ -382,6 +403,7 @@ func (q *Query) clone(db *gorm.DB) *Query {
 		LoginSession:              q.LoginSession.clone(db),
 		Migration:                 q.Migration.clone(db),
 		Organization:              q.Organization.clone(db),
+		OrganizationEntitlement:   q.OrganizationEntitlement.clone(db),
 		OrganizationLoginProvider: q.OrganizationLoginProvider.clone(db),
 		Paper:                     q.Paper.clone(db),
 		PaperCategory:             q.PaperCategory.clone(db),
@@ -391,6 +413,7 @@ func (q *Query) clone(db *gorm.DB) *Query {
 		PaperItem:                 q.PaperItem.clone(db),
 		PaperVersion:              q.PaperVersion.clone(db),
 		Permission:                q.Permission.clone(db),
+		Plan:                      q.Plan.clone(db),
 		PlatformOperationLog:      q.PlatformOperationLog.clone(db),
 		Practice:                  q.Practice.clone(db),
 		PracticeAnswer:            q.PracticeAnswer.clone(db),
@@ -408,6 +431,8 @@ func (q *Query) clone(db *gorm.DB) *Query {
 		QuestionOption:            q.QuestionOption.clone(db),
 		Role:                      q.Role.clone(db),
 		RolePermission:            q.RolePermission.clone(db),
+		TokenGrant:                q.TokenGrant.clone(db),
+		TokenUsage:                q.TokenUsage.clone(db),
 		User:                      q.User.clone(db),
 		UserExternalIdentity:      q.UserExternalIdentity.clone(db),
 		UserRole:                  q.UserRole.clone(db),
@@ -453,6 +478,7 @@ func (q *Query) ReplaceDB(db *gorm.DB) *Query {
 		CoursewareTurn:            q.CoursewareTurn.replaceDB(db),
 		DailyStudy:                q.DailyStudy.replaceDB(db),
 		Department:                q.Department.replaceDB(db),
+		EntitlementChange:         q.EntitlementChange.replaceDB(db),
 		Exam:                      q.Exam.replaceDB(db),
 		ExamAttempt:               q.ExamAttempt.replaceDB(db),
 		ExamAudience:              q.ExamAudience.replaceDB(db),
@@ -470,6 +496,7 @@ func (q *Query) ReplaceDB(db *gorm.DB) *Query {
 		LoginSession:              q.LoginSession.replaceDB(db),
 		Migration:                 q.Migration.replaceDB(db),
 		Organization:              q.Organization.replaceDB(db),
+		OrganizationEntitlement:   q.OrganizationEntitlement.replaceDB(db),
 		OrganizationLoginProvider: q.OrganizationLoginProvider.replaceDB(db),
 		Paper:                     q.Paper.replaceDB(db),
 		PaperCategory:             q.PaperCategory.replaceDB(db),
@@ -479,6 +506,7 @@ func (q *Query) ReplaceDB(db *gorm.DB) *Query {
 		PaperItem:                 q.PaperItem.replaceDB(db),
 		PaperVersion:              q.PaperVersion.replaceDB(db),
 		Permission:                q.Permission.replaceDB(db),
+		Plan:                      q.Plan.replaceDB(db),
 		PlatformOperationLog:      q.PlatformOperationLog.replaceDB(db),
 		Practice:                  q.Practice.replaceDB(db),
 		PracticeAnswer:            q.PracticeAnswer.replaceDB(db),
@@ -496,6 +524,8 @@ func (q *Query) ReplaceDB(db *gorm.DB) *Query {
 		QuestionOption:            q.QuestionOption.replaceDB(db),
 		Role:                      q.Role.replaceDB(db),
 		RolePermission:            q.RolePermission.replaceDB(db),
+		TokenGrant:                q.TokenGrant.replaceDB(db),
+		TokenUsage:                q.TokenUsage.replaceDB(db),
 		User:                      q.User.replaceDB(db),
 		UserExternalIdentity:      q.UserExternalIdentity.replaceDB(db),
 		UserRole:                  q.UserRole.replaceDB(db),
@@ -531,6 +561,7 @@ type queryCtx struct {
 	CoursewareTurn            ICoursewareTurnDo
 	DailyStudy                IDailyStudyDo
 	Department                IDepartmentDo
+	EntitlementChange         IEntitlementChangeDo
 	Exam                      IExamDo
 	ExamAttempt               IExamAttemptDo
 	ExamAudience              IExamAudienceDo
@@ -548,6 +579,7 @@ type queryCtx struct {
 	LoginSession              ILoginSessionDo
 	Migration                 IMigrationDo
 	Organization              IOrganizationDo
+	OrganizationEntitlement   IOrganizationEntitlementDo
 	OrganizationLoginProvider IOrganizationLoginProviderDo
 	Paper                     IPaperDo
 	PaperCategory             IPaperCategoryDo
@@ -557,6 +589,7 @@ type queryCtx struct {
 	PaperItem                 IPaperItemDo
 	PaperVersion              IPaperVersionDo
 	Permission                IPermissionDo
+	Plan                      IPlanDo
 	PlatformOperationLog      IPlatformOperationLogDo
 	Practice                  IPracticeDo
 	PracticeAnswer            IPracticeAnswerDo
@@ -574,6 +607,8 @@ type queryCtx struct {
 	QuestionOption            IQuestionOptionDo
 	Role                      IRoleDo
 	RolePermission            IRolePermissionDo
+	TokenGrant                ITokenGrantDo
+	TokenUsage                ITokenUsageDo
 	User                      IUserDo
 	UserExternalIdentity      IUserExternalIdentityDo
 	UserRole                  IUserRoleDo
@@ -609,6 +644,7 @@ func (q *Query) WithContext(ctx context.Context) *queryCtx {
 		CoursewareTurn:            q.CoursewareTurn.WithContext(ctx),
 		DailyStudy:                q.DailyStudy.WithContext(ctx),
 		Department:                q.Department.WithContext(ctx),
+		EntitlementChange:         q.EntitlementChange.WithContext(ctx),
 		Exam:                      q.Exam.WithContext(ctx),
 		ExamAttempt:               q.ExamAttempt.WithContext(ctx),
 		ExamAudience:              q.ExamAudience.WithContext(ctx),
@@ -626,6 +662,7 @@ func (q *Query) WithContext(ctx context.Context) *queryCtx {
 		LoginSession:              q.LoginSession.WithContext(ctx),
 		Migration:                 q.Migration.WithContext(ctx),
 		Organization:              q.Organization.WithContext(ctx),
+		OrganizationEntitlement:   q.OrganizationEntitlement.WithContext(ctx),
 		OrganizationLoginProvider: q.OrganizationLoginProvider.WithContext(ctx),
 		Paper:                     q.Paper.WithContext(ctx),
 		PaperCategory:             q.PaperCategory.WithContext(ctx),
@@ -635,6 +672,7 @@ func (q *Query) WithContext(ctx context.Context) *queryCtx {
 		PaperItem:                 q.PaperItem.WithContext(ctx),
 		PaperVersion:              q.PaperVersion.WithContext(ctx),
 		Permission:                q.Permission.WithContext(ctx),
+		Plan:                      q.Plan.WithContext(ctx),
 		PlatformOperationLog:      q.PlatformOperationLog.WithContext(ctx),
 		Practice:                  q.Practice.WithContext(ctx),
 		PracticeAnswer:            q.PracticeAnswer.WithContext(ctx),
@@ -652,6 +690,8 @@ func (q *Query) WithContext(ctx context.Context) *queryCtx {
 		QuestionOption:            q.QuestionOption.WithContext(ctx),
 		Role:                      q.Role.WithContext(ctx),
 		RolePermission:            q.RolePermission.WithContext(ctx),
+		TokenGrant:                q.TokenGrant.WithContext(ctx),
+		TokenUsage:                q.TokenUsage.WithContext(ctx),
 		User:                      q.User.WithContext(ctx),
 		UserExternalIdentity:      q.UserExternalIdentity.WithContext(ctx),
 		UserRole:                  q.UserRole.WithContext(ctx),

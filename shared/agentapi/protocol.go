@@ -71,8 +71,10 @@ type Finish struct {
 }
 
 type Reserve struct {
-	Model string `json:"model,omitempty"`
-	Tool  string `json:"tool,omitempty"`
+	OutputLimit int64  `json:"outputLimit,omitempty"`
+	Budget      int64  `json:"budget,omitempty"`
+	Model       string `json:"model,omitempty"`
+	Tool        string `json:"tool,omitempty"`
 }
 
 type Usage struct {
@@ -82,8 +84,9 @@ type Usage struct {
 }
 
 type Receipt struct {
-	Revision int    `json:"revision,omitempty"`
-	Asset    string `json:"asset,omitempty"`
+	OutputLimit int64  `json:"outputLimit,omitempty"`
+	Revision    int    `json:"revision,omitempty"`
+	Asset       string `json:"asset,omitempty"`
 }
 
 // One usage report per model reservation, including retries after a lost reply.

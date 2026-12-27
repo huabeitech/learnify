@@ -13,6 +13,7 @@ import (
 	"learnify/server/internal/config"
 	"learnify/server/internal/model"
 	"learnify/server/internal/pkg/dto"
+	"learnify/server/internal/pkg/httpx"
 	"learnify/server/internal/services/aitask"
 	"learnify/shared/agentapi"
 	qkind "learnify/shared/question/enums"
@@ -154,6 +155,12 @@ func (g *gradeQuestion) run(skill gradeSkill, candidate *gradeResult) (*gradeRes
 	switch {
 	case missing(err):
 		if err = g.enqueue(t, skill, ref); err != nil {
+			var denied *httpx.CodeError
+			if errors.As(err, &denied) &&
+				(denied.Code == httpx.CodeForbidden || denied.Code == httpx.CodeInvalidParam) {
+				item.ReviewReason = denied.Message + "，请人工评阅"
+				return nil, nil
+			}
 			return nil, err
 		}
 	case err != nil:
