@@ -1,5 +1,5 @@
-import { useId, type ComponentProps, type ReactNode } from "react"
-import { Search } from "lucide-react"
+import { useId, useRef, type ComponentProps, type ReactNode } from "react"
+import { Search, CircleX } from "lucide-react"
 import { Input } from "@/components/ui/input"
 import { ListPagination } from "@/components/list-pagination"
 import { Badge } from "@/components/ui/badge"
@@ -17,6 +17,7 @@ export function LearnerSection({
   title,
   unboxed = false,
   heading: Heading = "h2",
+  headerClassName,
   tabs,
   actions,
   filters,
@@ -25,6 +26,7 @@ export function LearnerSection({
   title: string
   unboxed?: boolean
   heading?: "h1" | "h2"
+  headerClassName?: string
   tabs?: ReactNode
   actions?: ReactNode
   filters?: ReactNode
@@ -42,7 +44,8 @@ export function LearnerSection({
           unboxed
             ? "mb-3 rounded-[10px] bg-card px-3.5 md:mb-4 md:px-5"
             : "border-b border-(--list-line) px-3.5 md:px-5",
-          filters && "max-md:flex-col max-md:items-stretch"
+          filters && "max-md:flex-col max-md:items-stretch",
+          headerClassName
         )}
       >
         <Heading
@@ -65,6 +68,7 @@ export function LearnerSection({
 }
 
 export function LearnerFilters({
+  mobileSearchBar = false,
   searchLabel,
   keyword,
   onSearch,
@@ -74,6 +78,7 @@ export function LearnerFilters({
   value,
   onFilter,
 }: {
+  mobileSearchBar?: boolean
   searchLabel: string
   keyword: string
   onSearch: (value: string) => void
@@ -83,6 +88,7 @@ export function LearnerFilters({
   value: string
   onFilter: (value: string) => void
 }) {
+  const input = useRef<HTMLInputElement>(null)
   return (
     <form
       onSubmit={(event) => {
@@ -98,6 +104,7 @@ export function LearnerFilters({
           className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground"
         />
         <Input
+          ref={input}
           aria-label={searchLabel}
           placeholder={searchLabel}
           type="search"
@@ -105,6 +112,19 @@ export function LearnerFilters({
           onChange={(e) => onSearch(e.target.value)}
           className="h-9 pl-9 text-base md:h-[34px] md:text-[13px]"
         />
+        {mobileSearchBar && keyword && (
+          <button
+            type="button"
+            aria-label="清空关键词"
+            className="absolute top-1/2 right-0 grid size-11 -translate-y-1/2 place-items-center rounded-full text-muted-foreground md:hidden"
+            onClick={() => {
+              input.current?.focus()
+              onSearch("")
+            }}
+          >
+            <CircleX className="size-4 fill-muted-foreground stroke-muted" />
+          </button>
+        )}
       </div>
       {(choices.length > 1 || value) && (
         <Select

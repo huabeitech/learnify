@@ -13,6 +13,7 @@ import { dueLabel, overdue } from "@/features/courses/assignment"
 import type { CourseStats, Progress } from "@/features/courses/api"
 import {
   ArrowRight,
+  ChevronRight,
   BookOpen,
   CalendarDays,
   CheckCircle2,
@@ -58,6 +59,7 @@ type Item = Progress &
 const defaultPageSize = 12
 const gridClass =
   "grid gap-3 md:gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4"
+const mobileCoverHeight = "max-sm:h-[clamp(110px,calc(20vw+44px),135px)]"
 const cardClass = "min-w-0 overflow-hidden rounded-[10px] bg-card"
 const compactNumber = new Intl.NumberFormat("zh-CN", {
   notation: "compact",
@@ -68,12 +70,18 @@ const compactNumber = new Intl.NumberFormat("zh-CN", {
 function CourseCounts({ row }: { row: Item }) {
   return (
     <>
-      <span title={`${row.viewCount} 次查看`}>
+      <span
+        className={row.viewCount ? "inline-flex" : "hidden md:inline-flex"}
+        title={`${row.viewCount} 次查看`}
+      >
         <Eye aria-hidden />
         <span aria-hidden>{compactNumber.format(row.viewCount)}</span>
         <span className="sr-only">{row.viewCount} 次查看</span>
       </span>
-      <span title={`${row.learnerCount} 人报名`}>
+      <span
+        className={row.learnerCount ? "inline-flex" : "hidden md:inline-flex"}
+        title={`${row.learnerCount} 人报名`}
+      >
         <UsersRound aria-hidden />
         <span aria-hidden>{compactNumber.format(row.learnerCount)}</span>
         <span className="sr-only">{row.learnerCount} 人报名</span>
@@ -97,6 +105,7 @@ function CourseProgress({ row }: { row: Item }) {
     <div
       className={cn(
         "grid gap-2 text-[13px] leading-5 tabular-nums",
+        !row.startedAt && !progress && "max-md:[&_[role=progressbar]]:hidden",
         !row.listed && "grayscale"
       )}
     >
@@ -106,7 +115,12 @@ function CourseProgress({ row }: { row: Item }) {
             ? `已学 ${row.completedChapterCount ?? 0} / ${row.lessonCount} 章`
             : studyStatus(row)}
         </span>
-        <span className="font-medium text-(--learner-accent)">
+        <span
+          className={cn(
+            "font-medium text-(--learner-accent)",
+            !row.startedAt && !progress && "max-md:hidden"
+          )}
+        >
           {Math.floor(progress)}%
         </span>
       </div>
@@ -120,7 +134,8 @@ function CourseCard({ row, library }: { row: Item; library: boolean }) {
   const available = library || row.listed
   const late = !row.completedAt && overdue(row.deadlineAt)
   const coverClass = cn(
-    "aspect-[2/1] w-full rounded-none max-sm:h-[clamp(128px,34vw,150px)]",
+    "aspect-[2/1] w-full rounded-none",
+    row.coverUrl ? "max-sm:h-[clamp(128px,34vw,150px)]" : mobileCoverHeight,
     !available && "opacity-65 grayscale"
   )
   const content = (
@@ -148,7 +163,7 @@ function CourseCard({ row, library }: { row: Item; library: boolean }) {
       <h3
         title={row.title}
         className={cn(
-          "line-clamp-2 self-start text-[15px] leading-[22px] font-medium wrap-anywhere",
+          "line-clamp-2 self-start text-[15px] leading-[22px] font-medium wrap-anywhere max-md:font-semibold",
           available
             ? "group-hover:text-(--learner-accent)"
             : "text-muted-foreground"
@@ -167,15 +182,15 @@ function CourseCard({ row, library }: { row: Item; library: boolean }) {
         <CourseProgress row={row} />
       )}
       <div className="mt-1 flex items-center justify-between gap-1 text-xs leading-5 text-muted-foreground">
-        <div className="flex min-w-0 flex-wrap items-center gap-x-2.5 gap-y-1 [&_svg]:size-3.5 [&_svg]:shrink-0 [&>span]:inline-flex [&>span]:items-center [&>span]:gap-1">
+        <div className="flex min-w-0 flex-wrap items-center gap-x-2.5 gap-y-1 max-md:gap-x-3.5 [&_svg]:size-3.5 [&_svg]:shrink-0 [&>span]:items-center [&>span]:gap-1">
           {library && (
-            <span>
+            <span className="inline-flex">
               <BookOpen aria-hidden />
               {row.standalone ? "互动课件" : row.lessonCount + " 节"}
             </span>
           )}
           {!library && row.required ? (
-            <span className={late ? "text-destructive" : undefined}>
+            <span className={cn("inline-flex", late && "text-destructive")}>
               <CalendarDays aria-hidden />
               {late && "已逾期 · "}
               {dueLabel(row.deadlineAt, row.completedAt)}
@@ -184,17 +199,25 @@ function CourseCard({ row, library }: { row: Item; library: boolean }) {
             <CourseCounts row={row} />
           )}
           {!library && row.startedAt && (
-            <span className="min-w-0">
+            <span
+              className={cn(
+                "min-w-0",
+                row.studySeconds ? "inline-flex" : "hidden md:inline-flex"
+              )}
+            >
               <Clock3 aria-hidden />
               已学习 {duration(row.studySeconds)}
             </span>
           )}
         </div>
         {available && (
-          <ArrowRight
-            aria-hidden
-            className="size-4 shrink-0 group-hover:text-(--learner-accent)"
-          />
+          <>
+            <ArrowRight
+              aria-hidden
+              className="size-4 shrink-0 group-hover:text-(--learner-accent) max-md:hidden"
+            />
+            <ChevronRight aria-hidden className="size-4 shrink-0 md:hidden" />
+          </>
         )}
       </div>
     </>
@@ -245,7 +268,12 @@ function CourseGridLoading({
     >
       {Array.from({ length: defaultPageSize }, (_, i) => (
         <div key={i} aria-hidden className={cardClass}>
-          <Skeleton className="aspect-[2/1] w-full rounded-none" />
+          <Skeleton
+            className={cn(
+              "aspect-[2/1] w-full rounded-none",
+              mobileCoverHeight
+            )}
+          />
           <div className="grid gap-3 p-4">
             <Skeleton className="h-5 w-3/4" />
             <Skeleton className={library ? "h-10" : "h-8"} />
@@ -398,6 +426,7 @@ function CourseNavigation({
   return (
     <LearnerSection
       unboxed
+      headerClassName="course-toolbar"
       heading="h1"
       title="课程"
       tabs={
@@ -421,6 +450,7 @@ function CourseNavigation({
       filters={
         library ? (
           <LearnerFilters
+            mobileSearchBar
             searchLabel="搜索课程"
             keyword={keyword}
             onSearch={(value) =>
@@ -438,7 +468,7 @@ function CourseNavigation({
             }
           />
         ) : (
-          <div className="grid grid-cols-2 gap-2 pt-1 pb-2.5 md:py-0">
+          <div className="course-filters grid grid-cols-2 gap-2 pt-1 pb-2.5 md:py-0">
             <CourseFilter
               label="课程类型"
               options={[
@@ -448,12 +478,18 @@ function CourseNavigation({
               ]}
               value={kind}
               onChange={(value) => changeFilter("kind", value)}
-              className="min-h-9 w-full text-[13px] leading-5 md:min-h-[34px] md:w-34"
+              className={cn(
+                "min-h-9 w-full text-[13px] leading-5 md:min-h-[34px] md:w-34",
+                kind && "max-md:text-(--learner-accent)"
+              )}
             />
             <LearningStateSelect
               value={state}
               onChange={(value) => changeFilter("state", value)}
-              className="min-h-9 w-full text-[13px] leading-5 md:min-h-[34px] md:w-34"
+              className={cn(
+                "min-h-9 w-full text-[13px] leading-5 md:min-h-[34px] md:w-34",
+                state && "max-md:text-(--learner-accent)"
+              )}
             />
           </div>
         )
