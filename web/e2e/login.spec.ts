@@ -8,21 +8,38 @@ test.beforeEach(async ({ page }) => {
 test("热更新通道无响应时，访客从根路径仍能打开登录表单", async ({ page }) => {
   await page.goto("/")
   await expect(page).toHaveURL("/login")
-  await expect(page.getByRole("button", { name: "登录", exact: true })).toBeVisible()
+  await expect(
+    page.getByRole("button", { name: "登录", exact: true })
+  ).toBeVisible()
 })
 
-test("热更新通道无响应时，已登录管理员从根路径直接进入后台", async ({ page }) => {
+test("热更新通道无响应时，已登录管理员从根路径直接进入后台", async ({
+  page,
+}) => {
   await page.addInitScript(() =>
     localStorage.setItem("learnify.access-token", "test")
   )
-  await page.route("**/org/**", (route) =>
-    route.fulfill({ json: { code: 0, data: [] } })
+  await page.route("**/org/training/workbench", (route) =>
+    route.fulfill({
+      json: {
+        code: 0,
+        data: { totals: {}, courses: [], schedule: [], events: [] },
+      },
+    })
+  )
+  await page.route("**/org/training/scorm-options", (route) =>
+    route.fulfill({ json: { code: 0, data: { enabled: false } } })
   )
   await page.route("**/org/auth/me", (route) =>
     route.fulfill({
       json: {
         code: 0,
-        data: { id: "1", displayName: "管理员", isOrgAdmin: true, permissions: [] },
+        data: {
+          id: "1",
+          displayName: "管理员",
+          isOrgAdmin: true,
+          permissions: [],
+        },
       },
     })
   )
