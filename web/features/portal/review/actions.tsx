@@ -43,9 +43,11 @@ export async function changeReview(
 export function FavoriteButton({
   item,
   onChange,
+  variant = "ghost",
 }: {
   item: { itemId: number; favorite?: boolean; unavailable?: boolean }
   onChange: (favorite: boolean) => void
+  variant?: "ghost" | "link"
 }) {
   const [busy, setBusy] = useState(false)
   async function save(value: boolean, undo = false) {
@@ -79,19 +81,25 @@ export function FavoriteButton({
   }
   return (
     <Button
-      variant="ghost"
-      className="h-11 px-2"
+      variant={variant}
+      className={
+        variant === "link"
+          ? "h-11 px-0 text-xs font-normal text-(--learner-accent) md:h-auto"
+          : "h-11 px-2"
+      }
       aria-pressed={!!item.favorite}
       disabled={busy}
       onClick={() => void save(!item.favorite)}
     >
-      <Star
-        className={
-          item.favorite
-            ? "fill-amber-400 text-amber-500"
-            : "text-muted-foreground"
-        }
-      />
+      {variant === "ghost" && (
+        <Star
+          className={
+            item.favorite
+              ? "fill-amber-400 text-amber-500"
+              : "text-muted-foreground"
+          }
+        />
+      )}
       {busy
         ? "保存中…"
         : item.unavailable

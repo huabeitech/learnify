@@ -3,7 +3,7 @@ import Link from "next/link"
 import { learnerDate } from "../learner-date"
 import { useState, useEffect, Suspense } from "react"
 import { useSearchParams, useRouter } from "next/navigation"
-import { BookOpen, ChevronRight, Play } from "lucide-react"
+import { BookOpen, Play } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { QuestionHTML } from "@/components/question-html"
 import { EmptyState } from "@/components/empty-state"
@@ -212,26 +212,27 @@ function Collection({ favorites }: { favorites: boolean }) {
                   className="flex items-center justify-between py-3 text-sm text-muted-foreground"
                 >
                   试题已失效
-                  <FavoriteButton item={item} onChange={reload} />
+                  <FavoriteButton
+                    item={item}
+                    onChange={reload}
+                    variant="link"
+                  />
                 </li>
               ) : (
-                <li
-                  className="flex min-w-0 flex-col gap-1 py-3 lg:flex-row lg:items-center lg:gap-4 lg:py-4"
-                  key={item.id}
-                >
-                  <div className="min-w-0 grow">
-                    <div className="flex items-start gap-2 text-[15px] leading-6 wrap-anywhere">
-                      <span className="shrink-0 rounded-sm bg-(--learner-tint) px-2 text-xs leading-6 text-(--learner-accent)">
-                        {QuestionKindLabels[item.kind]}题
-                      </span>
-                      <div
-                        className="min-w-0 cursor-pointer hover:text-(--learner-accent)"
-                        onClick={() => select(item)}
-                      >
-                        <QuestionHTML html={item.stem} />
-                      </div>
+                <li className="min-w-0 py-3.5 md:py-4" key={item.id}>
+                  <div className="flex items-start gap-2 text-[15px] leading-6 wrap-anywhere">
+                    <span className="shrink-0 rounded-sm bg-(--learner-tint) px-2 text-xs leading-6 text-(--learner-accent)">
+                      {QuestionKindLabels[item.kind]}题
+                    </span>
+                    <div
+                      className="min-w-0 cursor-pointer hover:text-(--learner-accent)"
+                      onClick={() => select(item)}
+                    >
+                      <QuestionHTML html={item.stem} />
                     </div>
-                    <div className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted-foreground">
+                  </div>
+                  <div className="mt-2 flex flex-wrap items-center gap-x-4 text-xs leading-5">
+                    <div className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-0.5 text-muted-foreground">
                       <span className="flex min-w-0 items-center gap-1 wrap-anywhere">
                         <BookOpen className="size-3.5 shrink-0" />
                         {item.title}
@@ -267,17 +268,20 @@ function Collection({ favorites }: { favorites: boolean }) {
                         <span>仅可回看</span>
                       ) : null}
                     </div>
-                  </div>
-                  <div className="flex shrink-0 items-center justify-end">
-                    <FavoriteButton item={item} onChange={reload} />
-                    <Button
-                      variant="ghost"
-                      className="h-11 px-2 text-(--learner-accent)"
-                      onClick={() => select(item)}
-                    >
-                      {item.submitted ? "查看解析" : "查看试题"}
-                      <ChevronRight />
-                    </Button>
+                    <div className="flex shrink-0 items-center gap-3 md:border-l md:pl-4">
+                      <FavoriteButton
+                        item={item}
+                        onChange={reload}
+                        variant="link"
+                      />
+                      <Button
+                        variant="link"
+                        className="h-11 px-0 text-xs font-normal text-(--learner-accent) md:h-auto"
+                        onClick={() => select(item)}
+                      >
+                        {item.submitted ? "查看解析" : "查看试题"}
+                      </Button>
+                    </div>
                   </div>
                 </li>
               )
