@@ -1,12 +1,14 @@
 "use client"
 
-import { Building2, ChevronRight } from "lucide-react"
+import { Building2, ChevronDown, ChevronRight } from "lucide-react"
 import Link from "next/link"
-import { useEffect } from "react"
+import { useEffect, useId, useState } from "react"
 import { useAccount } from "@/components/account-provider"
 import { EmptyState } from "@/components/empty-state"
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar"
 import { Button } from "@/components/ui/button"
+import { Skeleton } from "@/components/ui/skeleton"
+import { learningStats, useLearningOverview } from "../use-learning-overview"
 import { toast } from "@/components/ui/toast"
 import { DefaultCourseCover } from "../courses/default-cover"
 import { CourseCover } from "@/features/courses/media"
@@ -193,6 +195,28 @@ function Courses({ items, mine }: CourseGroup) {
   )
 }
 
+function HomeStats() {
+  const { data, error, reload } = useLearningOverview()
+  if (error) return <PortalTaskError error={error} retry={reload} />
+  if (!data)
+    return <Skeleton className="my-4 h-32" aria-label="正在加载学习概览" />
+  return (
+    <dl className="grid grid-cols-2 gap-x-3 gap-y-5 py-5">
+      {learningStats(data).map(({ label, value, unit }) => (
+        <div key={label} className="flex min-w-0 flex-col gap-1">
+          <dt className="text-[13px] text-muted-foreground">{label}</dt>
+          <dd className="order-first flex flex-wrap items-baseline gap-x-1 text-xs text-muted-foreground">
+            <strong className="text-[22px] leading-tight font-semibold wrap-anywhere text-foreground tabular-nums">
+              {value.toLocaleString("zh-CN")}
+            </strong>
+            {unit}
+          </dd>
+        </div>
+      ))}
+    </dl>
+  )
+}
+
 function HomeAccount({
   profile,
   avatar,
@@ -200,32 +224,66 @@ function HomeAccount({
   profile: CurrentUser
   avatar?: string
 }) {
+  const [expanded, setExpanded] = useState(false)
+  const overviewId = useId()
   const name = profile.displayName.trim() || profile.username
   return (
     <aside
       aria-label="当前账号"
       className="learner-panel min-w-0 overflow-hidden @min-[48rem]/portal:col-start-2"
     >
-      <div className="flex items-center gap-3 bg-(--learner-tint) p-4 @min-[48rem]/portal:px-5 @min-[48rem]/portal:py-6">
-        <Avatar className="size-12">
+      <div className="flex items-center gap-3 px-3.5 py-3 @min-[48rem]/portal:p-5">
+        <Avatar className="size-11 @min-[48rem]/portal:size-14">
           <AvatarImage src={avatar} alt="" />
-          <AvatarFallback className="bg-card font-semibold text-(--learner-accent)">
+          <AvatarFallback className="bg-(--learner-tint) font-semibold text-(--learner-accent)">
             {Array.from(name).slice(0, 2).join("")}
           </AvatarFallback>
         </Avatar>
-        <p className="min-w-0 text-base font-semibold wrap-anywhere">{name}</p>
+        <div className="min-w-0 flex-1">
+          <p className="text-base font-semibold wrap-anywhere @min-[48rem]/portal:text-lg">
+            {name}
+          </p>
+          <p className="mt-0.5 flex items-start gap-1 text-[13px] leading-5 text-muted-foreground">
+            <Building2 className="mt-0.5 size-4 shrink-0" aria-hidden="true" />
+            <span className="sr-only">当前组织</span>
+            <span className="min-w-0 wrap-anywhere">
+              {profile.organizationName?.trim() || "未提供组织名称"}
+            </span>
+          </p>
+        </div>
+        <button
+          type="button"
+          aria-label="学习概览"
+          aria-expanded={expanded}
+          aria-controls={overviewId}
+          onClick={() => setExpanded(!expanded)}
+          className="flex min-h-11 min-w-11 shrink-0 items-center justify-center gap-1 rounded-md text-[13px] font-medium text-(--learner-accent) focus-visible:ring-2 focus-visible:ring-ring @min-[48rem]/portal:hidden"
+        >
+          概览
+          <ChevronDown
+            aria-hidden="true"
+            className={expanded ? "size-4 rotate-180" : "size-4"}
+          />
+        </button>
       </div>
-      <div className="flex items-start gap-3 border-t border-(--list-line) p-4 @min-[48rem]/portal:p-5">
-        <Building2
-          className="mt-0.5 size-4 shrink-0 text-muted-foreground"
-          aria-hidden="true"
-        />
-        <dl className="min-w-0 space-y-1">
-          <dt className="text-xs text-muted-foreground">当前组织</dt>
-          <dd className="text-sm font-medium wrap-anywhere">
-            {profile.organizationName?.trim() || "未提供组织名称"}
-          </dd>
-        </dl>
+      <div
+        id={overviewId}
+        data-expanded={expanded}
+        className="hidden data-[expanded=true]:block @min-[48rem]/portal:block"
+      >
+        <div className="mx-3.5 border-y border-(--list-line) @min-[48rem]/portal:mx-5">
+          <HomeStats />
+        </div>
+        <Link
+          href="/learn/user"
+          className="flex min-h-12 items-center justify-between px-3.5 text-sm font-medium hover:bg-(--list-hover) focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset @min-[48rem]/portal:px-5"
+        >
+          个人中心
+          <ChevronRight
+            className="size-4 text-muted-foreground"
+            aria-hidden="true"
+          />
+        </Link>
       </div>
     </aside>
   )
