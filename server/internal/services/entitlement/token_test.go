@@ -49,7 +49,7 @@ func TestQuotaSettlement(t *testing.T) {
 			&model.OrganizationEntitlement{OrganizationID: 1, Version: 1, Policy: JSON(p)},
 		).Error,
 	)
-	expires := time.Now().Add(time.Hour)
+	expires := time.Now().UTC().Add(time.Hour)
 	must(
 		db.Create(
 			&model.TokenGrant{OrganizationID: 1, Key: "gift:1", Amount: 20, End: &expires},

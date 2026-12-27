@@ -25,6 +25,25 @@ type planDTO struct {
 func Plans(c *gin.Context) error {
 	db := sqls.DB().WithContext(c.Request.Context())
 	if c.Request.Method == "GET" {
+		var total int64
+		q := params.NewQueryParams(c)
+		page, err := q.PageWithDefault(10)
+		if err != nil {
+			return err
+		}
+		if c.Query("page") != "" {
+			db = db.Model(&model.Plan{})
+			if kw := strings.TrimSpace(q.Get("keyword")); kw != "" {
+				db = db.Where("(code ILIKE ? OR policy->>'name' ILIKE ?)", "%"+kw+"%", "%"+kw+"%")
+			}
+			if st := q.Get("status"); st != "" {
+				db = db.Where("policy->>'enabled' = ?", st)
+			}
+			if err := db.Count(&total).Error; err != nil {
+				return err
+			}
+			db = db.Offset(page.Offset()).Limit(page.PageSize)
+		}
 		var rows []model.Plan
 		if e := db.Order("id").Find(&rows).Error; e != nil {
 			return e
@@ -36,6 +55,9 @@ func Plans(c *gin.Context) error {
 				return e
 			}
 			out = append(out, p)
+		}
+		if c.Query("page") != "" {
+			return httpx.WriteJSON(c, gin.H{"items": out, "total": total})
 		}
 		return httpx.WriteJSON(c, out)
 	}
@@ -114,6 +136,7 @@ func Billing(c *gin.Context) error {
 				if !d.After(time.Now()) {
 					return b.Invalid("有效期不正确")
 				}
+				d = d.UTC()
 				g.End = &d
 			}
 			if e = tx.Create(&g).Error; e != nil {
@@ -228,16 +251,33 @@ func summary(c *gin.Context, id uint64) error {
 	return httpx.WriteJSON(c, out)
 }
 func TokenStats(c *gin.Context) error {
-	rows := []map[string]any{}
-	e := sqls.DB().
-		WithContext(c.Request.Context()).
-		Raw(`SELECT o.name, u.feature,count(*) calls,sum(input) AS input,sum(output) AS output,count(*) filter(where not settled) AS pending FROM token_usage u JOIN organization o ON o.id=u.organization_id WHERE u.created_at>=now()-interval '30 days' GROUP BY o.id,u.feature ORDER BY sum(input+output) DESC`).
-		Scan(&rows).
-		Error
-	if e != nil {
-		return e
+	q := params.NewQueryParams(c)
+	page, err := q.PageWithDefault(10)
+	if err != nil {
+		return err
 	}
-	return httpx.WriteJSON(c, rows)
+	db := sqls.DB().WithContext(c.Request.Context())
+	grouped := db.Table("token_usage AS u").
+		Joins("JOIN organization o ON o.id=u.organization_id").
+		Where("u.created_at >= now()-interval '30 days'")
+	if kw := strings.TrimSpace(q.Get("keyword")); kw != "" {
+		grouped = grouped.Where("(o.name ILIKE ? OR o.code ILIKE ?)", "%"+kw+"%", "%"+kw+"%")
+	}
+	if f := q.Get("feature"); f != "" {
+		grouped = grouped.Where("u.feature=?", f)
+	}
+	grouped = grouped.Select("o.id,o.name,u.feature,count(*) calls,sum(input) AS input,sum(output) AS output,count(*) filter(where not settled) AS pending").
+		Group("o.id,u.feature")
+	var total int64
+	result := db.Table("(?) AS usage", grouped)
+	if err = result.Count(&total).Error; err != nil {
+		return err
+	}
+	rows := []map[string]any{}
+	if err = result.Order("input+output DESC,id,feature").Offset(page.Offset()).Limit(page.PageSize).Find(&rows).Error; err != nil {
+		return err
+	}
+	return httpx.WriteJSON(c, gin.H{"items": rows, "total": total})
 }
 
 // Reconcile only abandoned reservations. The same lock as live settlement

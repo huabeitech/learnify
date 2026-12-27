@@ -5,7 +5,11 @@ import { z } from "zod"
 import { zodResolver } from "@hookform/resolvers/zod"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
-import { useResource } from "@/hooks/use-dashboard-paged-list"
+import { DashboardListPage } from "@/components/dashboard/list/dashboard-list-page"
+import {
+  useDashboardPagedList,
+  useResource,
+} from "@/hooks/use-dashboard-paged-list"
 import { admin, write, date } from "./api"
 import { toast } from "@/components/ui/toast"
 
@@ -364,76 +368,172 @@ function Editor({
     </form>
   )
 }
-export function Plans() {
-  const r = useResource<Plan[]>("plans", admin)
-  const [editing, edit] = useState<Plan>()
-  if (!r.data) return <Failure {...r} />
+function Filters({
+  stats = false,
+  apply,
+}: {
+  stats?: boolean
+  apply: (s: string) => void
+}) {
   return (
-    <section className="workspace-panel workspace-form">
-      <div className="flex items-center justify-between">
-        <h2 className="font-semibold">
-          {editing ? (editing.id ? "编辑套餐" : "新增套餐") : "套餐列表"}
-        </h2>
-        {!editing && (
-          <Button onClick={() => edit({ ...initial, id: 0, version: 0 })}>
-            新增套餐
-          </Button>
+    <form
+      className="flex flex-wrap items-center gap-2"
+      onSubmit={(e) => {
+        e.preventDefault()
+        const data = new FormData(e.currentTarget)
+        const q = new URLSearchParams()
+        data.forEach((v, k) => {
+          if (String(v).trim()) q.set(k, String(v).trim())
+        })
+        apply(q.toString())
+      }}
+      onReset={() => apply("")}
+    >
+      <Input
+        name="keyword"
+        type="search"
+        className="w-full sm:w-52"
+        aria-label={stats ? "组织名称或编码" : "套餐名称或编码"}
+        placeholder={stats ? "组织名称、编码" : "套餐名称、编码"}
+      />
+      <select
+        className="h-8 rounded-sm border border-input bg-background px-2"
+        aria-label={stats ? "功能" : "状态"}
+        name={stats ? "feature" : "status"}
+      >
+        {stats ? (
+          <>
+            <option value="">全部功能</option>
+            {Object.entries(names)
+              .filter(([k]) => k !== "scorm")
+              .map(([k, v]) => (
+                <option value={k} key={k}>
+                  {v}
+                </option>
+              ))}
+          </>
+        ) : (
+          <>
+            <option value="">全部状态</option>
+            <option value="true">已启用</option>
+            <option value="false">已停用</option>
+          </>
         )}
-      </div>
-      {editing ? (
+      </select>
+      <Button type="submit">查询</Button>
+      <Button type="reset" variant="outline">
+        重置
+      </Button>
+    </form>
+  )
+}
+export function Plans() {
+  const [filters, set] = useState("")
+  const list = useDashboardPagedList<Plan>("plans?" + filters, 10, admin)
+  const [editing, edit] = useState<Plan>()
+  if (editing)
+    return (
+      <section className="workspace-panel workspace-form">
+        <h2 className="font-semibold">
+          {editing.id ? "编辑套餐" : "新增套餐"}
+        </h2>
         <Editor
-          plans={r.data}
+          plans={list.rows}
           plan={editing}
           cancel={() => edit(undefined)}
           done={() => {
             edit(undefined)
-            r.reload()
+            list.reload()
           }}
         />
-      ) : (
-        r.data.map((p) => (
-          <div
-            key={p.id}
-            className="mt-4 flex flex-wrap items-center gap-4 border-t pt-4"
-          >
-            <div className="mr-auto grid gap-1">
-              <strong>
-                {p.name} · {p.enabled ? "启用" : "停用"}
-              </strong>
-              <p className="text-muted-foreground">
-                {p.features.map((k) => names[k]).join("、") || "基础功能"}
-              </p>
+      </section>
+    )
+  return (
+    <DashboardListPage<Plan>
+      list={list}
+      rowKey={(p) => p.id}
+      emptyText={filters ? "没有匹配的套餐" : "暂无套餐"}
+      filters={
+        <Filters
+          apply={(v) => {
+            set(v)
+            list.setPage(1)
+            list.reload()
+          }}
+        />
+      }
+      actions={
+        <Button onClick={() => edit({ ...initial, id: 0, version: 0 })}>
+          新增套餐
+        </Button>
+      }
+      columns={[
+        {
+          key: "name",
+          label: "套餐名称",
+          render: (p) => <span className="font-medium">{p.name}</span>,
+        },
+        { key: "code", label: "套餐编码", render: (p) => p.code },
+        { key: "members", label: "成员上限", render: (p) => fmt(p.members) },
+        {
+          key: "storage",
+          label: "存储空间",
+          render: (p) =>
+            p.storageMB === -1 ? "不限" : fmt(p.storageMB) + " MB",
+        },
+        {
+          key: "tokens",
+          label: "Token 额度",
+          render: (p) =>
+            p.mode === "unlimited"
+              ? "不限"
+              : fmt(p.tokens) + (p.mode === "monthly" ? " / 月" : " · 一次性"),
+        },
+        {
+          key: "features",
+          label: "增值功能",
+          render: (p) => (
+            <div className="max-w-72 min-w-44 whitespace-normal">
+              {p.features.map((k) => names[k]).join("、") || "无"}
             </div>
-            <span>{fmt(p.members)} 人</span>
-            <span>{fmt(p.storageMB)} MB</span>
-            <span>
-              {p.mode === "unlimited" ? "不限" : fmt(p.tokens)} Token
-              {p.mode === "monthly" ? "/月" : ""}
-            </span>
-            <Button variant="outline" onClick={() => edit(p)}>
-              编辑
-            </Button>
-            <Button
-              variant="outline"
-              onClick={() =>
-                edit({
-                  ...p,
-                  id: 0,
-                  version: 0,
-                  code: "",
-                  name: p.name + "副本",
-                })
-              }
-            >
-              复制
-            </Button>
-          </div>
-        ))
-      )}
-    </section>
+          ),
+        },
+        {
+          key: "status",
+          label: "状态",
+          render: (p) => (p.enabled ? "已启用" : "已停用"),
+        },
+        {
+          key: "actions",
+          label: "操作",
+          render: (p) => (
+            <div className="flex gap-1">
+              <Button variant="ghost" size="sm" onClick={() => edit(p)}>
+                编辑
+              </Button>
+              <Button
+                variant="ghost"
+                size="sm"
+                onClick={() =>
+                  edit({
+                    ...p,
+                    id: 0,
+                    version: 0,
+                    code: "",
+                    name: p.name + "副本",
+                  })
+                }
+              >
+                复制
+              </Button>
+            </div>
+          ),
+        },
+      ]}
+    />
   )
 }
-function Usage({ rows, stats = false }: { rows: Row[]; stats?: boolean }) {
+function Usage({ rows }: { rows: Row[] }) {
   if (!rows?.length)
     return <p className="py-4 text-muted-foreground">暂无模型调用记录</p>
   return (
@@ -441,19 +541,16 @@ function Usage({ rows, stats = false }: { rows: Row[]; stats?: boolean }) {
       <table className="w-full text-left whitespace-nowrap">
         <thead>
           <tr>
-            {(stats
-              ? ["组织", "功能", "调用次数", "输入", "输出", "未结算"]
-              : [
-                  "调用时间",
-                  "功能",
-                  "任务",
-                  "输入",
-                  "输出",
-                  "状态",
-                  "模型",
-                  "发起账号 ID",
-                ]
-            ).map((v) => (
+            {[
+              "调用时间",
+              "功能",
+              "任务",
+              "输入",
+              "输出",
+              "状态",
+              "模型",
+              "发起账号 ID",
+            ].map((v) => (
               <th className="p-2" key={v}>
                 {v}
               </th>
@@ -461,16 +558,17 @@ function Usage({ rows, stats = false }: { rows: Row[]; stats?: boolean }) {
           </tr>
         </thead>
         <tbody>
-          {rows.map((r, i) => (
-            <tr className="border-t" key={i}>
+          {rows.map((r) => (
+            <tr key={r.id} className="border-t">
               {[
-                stats ? r.name : date(r.created_at),
+                date(r.created_at),
                 names[r.feature] || r.feature,
-                stats ? r.calls : r.task_id,
+                r.task_id,
                 fmt(r.input),
                 fmt(r.output),
-                stats ? r.pending : r.settled ? "已结算" : "预占中",
-                ...(stats ? [] : [r.model, r.actor]),
+                r.settled ? "已结算" : "预占中",
+                r.model,
+                r.actor,
               ].map((v, j) => (
                 <td key={j} className="p-2">
                   {v}
@@ -484,12 +582,46 @@ function Usage({ rows, stats = false }: { rows: Row[]; stats?: boolean }) {
   )
 }
 export function Stats() {
-  const r = useResource<Row[]>("token-stats", admin)
+  const [filters, set] = useState("")
+  const list = useDashboardPagedList<Row>("token-stats?" + filters, 10, admin)
   return (
-    <section className="workspace-panel workspace-form">
-      <h2 className="mb-4 font-semibold">近 30 天模型调用</h2>
-      {r.data ? <Usage rows={r.data} stats /> : <Failure {...r} />}
-    </section>
+    <DashboardListPage<Row>
+      list={list}
+      rowKey={(r) => r.id + "-" + r.feature}
+      emptyText={filters ? "没有匹配的调用记录" : "近 30 天暂无模型调用"}
+      filters={
+        <Filters
+          stats
+          apply={(v) => {
+            set(v)
+            list.setPage(1)
+            list.reload()
+          }}
+        />
+      }
+      actions={<span className="text-muted-foreground">近 30 天</span>}
+      columns={[
+        { key: "org", label: "组织名称", render: (r) => r.name },
+        {
+          key: "feature",
+          label: "AI 功能",
+          render: (r) => names[r.feature] || r.feature,
+        },
+        { key: "calls", label: "调用次数", render: (r) => fmt(r.calls) },
+        { key: "input", label: "输入 Token", render: (r) => fmt(r.input) },
+        { key: "output", label: "输出 Token", render: (r) => fmt(r.output) },
+        {
+          key: "total",
+          label: "合计 Token",
+          render: (r) => (
+            <span className="font-medium">
+              {fmt(Number(r.input) + Number(r.output))}
+            </span>
+          ),
+        },
+        { key: "pending", label: "未结算", render: (r) => fmt(r.pending) },
+      ]}
+    />
   )
 }
 function Overview({ data: d }: { data: Summary }) {

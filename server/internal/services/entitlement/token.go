@@ -43,7 +43,7 @@ func Period(p Service, now time.Time) (string, *time.Time) {
 	if boundary(a, n).After(now) {
 		n--
 	}
-	end := boundary(a, n+1)
+	end := boundary(a, n+1).UTC()
 	return "month:" + boundary(a, n).Format(time.DateOnly), &end
 }
 func Grants(db *gorm.DB, id uint64, p Service) ([]model.TokenGrant, error) {
@@ -56,7 +56,7 @@ func Grants(db *gorm.DB, id uint64, p Service) ([]model.TokenGrant, error) {
 		}
 	}
 	var rows []model.TokenGrant
-	e := db.Where("organization_id=? AND (key=? OR key LIKE 'gift:%') AND (\"end\" is null OR \"end\">?)", id, key, now).
+	e := db.Where("organization_id=? AND (key=? OR key LIKE 'gift:%') AND (\"end\" is null OR \"end\">?)", id, key, now.UTC()).
 		Order("\"end\" ASC NULLS LAST,id").
 		Find(&rows).
 		Error

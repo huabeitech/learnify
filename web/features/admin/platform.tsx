@@ -106,7 +106,8 @@ function Workspace({ path, children }: { path: string; children: ReactNode }) {
         sidebar={
           <AppSidebar
             home={home}
-            sections={[{ title: "平台管理", items: sections }]}
+            sections={[]}
+            items={sections}
             pathname={unit.test(path) ? "/admin/organizations" : path}
           />
         }
