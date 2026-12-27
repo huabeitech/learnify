@@ -68,6 +68,7 @@ export function LearnerSection({
 }
 
 export function LearnerFilters({
+  children,
   mobileSearchBar = false,
   searchLabel,
   keyword,
@@ -78,6 +79,7 @@ export function LearnerFilters({
   value,
   onFilter,
 }: {
+  children?: ReactNode
   mobileSearchBar?: boolean
   searchLabel: string
   keyword: string
@@ -162,6 +164,7 @@ export function LearnerFilters({
           </SelectContent>
         </Select>
       )}
+      {children}
     </form>
   )
 }

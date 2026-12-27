@@ -160,8 +160,13 @@ function LearnerRecordList({ exam }: { exam: boolean }) {
     <LearnerSection
       heading="h1"
       title={kind + "记录"}
+      headerClassName="@container/records max-md:flex-row max-md:items-center"
       filters={
-        <div className="flex flex-wrap items-center gap-x-2 max-md:flex-col max-md:items-stretch">
+        <div
+          className={
+            exam ? "record-filters record-filters-exam" : "record-filters"
+          }
+        >
           <LearnerFilters
             searchLabel={`搜索${kind}名称`}
             keyword={draft}
@@ -176,20 +181,23 @@ function LearnerRecordList({ exam }: { exam: boolean }) {
             onFilter={(value) =>
               replaceFilters({ status: value === "all" ? "" : value, page: "" })
             }
-          />
-          {exam && (
-            <CourseFilter
-              label="考试来源"
-              className="min-h-9 text-[13px] leading-5 max-md:mb-2.5 max-md:w-full md:min-h-[34px]"
-              options={[
-                { value: "", label: "全部来源" },
-                { value: "course", label: "课程考核" },
-                { value: "exam", label: "普通考试" },
-              ]}
-              value={source}
-              onChange={(value) => replaceFilters({ source: value, page: "" })}
-            />
-          )}
+          >
+            {exam && (
+              <CourseFilter
+                label="考试来源"
+                className="min-h-[34px] text-[13px] leading-5"
+                options={[
+                  { value: "", label: "全部来源" },
+                  { value: "course", label: "课程考核" },
+                  { value: "exam", label: "普通考试" },
+                ]}
+                value={source}
+                onChange={(value) =>
+                  replaceFilters({ source: value, page: "" })
+                }
+              />
+            )}
+          </LearnerFilters>
         </div>
       }
     >

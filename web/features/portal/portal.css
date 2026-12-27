@@ -248,9 +248,11 @@ html:has(.portal-header) {
   opacity: 1;
 }
 
+.record-filters input[type="search"],
 .course-toolbar input[type="search"] {
   height: 34px;
 }
+.record-filters [data-slot="select-trigger"],
 .course-toolbar [data-slot="select-trigger"] {
   min-height: 34px;
 }
@@ -259,14 +261,13 @@ html:has(.portal-header) {
   .course-toolbar {
     flex-direction: column;
     align-items: stretch;
-    gap: 6px;
+    gap: 4px;
     padding: 0 12px 8px;
   }
   .course-toolbar nav {
     display: grid;
     grid-template-columns: repeat(2, minmax(0, 1fr));
     gap: 8px;
-    border-bottom: 1px solid var(--list-line);
   }
   .course-toolbar nav a {
     justify-content: center;
@@ -308,5 +309,50 @@ html:has(.portal-header) {
       width: 26rem;
       padding: 0;
     }
+  }
+}
+
+.record-filters form {
+  width: 26rem;
+  padding: 0;
+}
+.record-filters-exam form {
+  width: 33.5rem;
+}
+
+@container records (width < 41rem) {
+  .record-filters {
+    width: 100%;
+    padding-bottom: 8px;
+  }
+  .record-filters form {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 7rem;
+    width: 100%;
+  }
+  .record-filters input::placeholder {
+    font-size: 14px;
+  }
+  .record-filters [data-slot="select-trigger"] {
+    width: 100%;
+    max-width: none;
+  }
+  .record-filters-exam form {
+    grid-template-columns: minmax(0, 1fr) 8rem 7rem;
+  }
+}
+
+@container records (width < 30rem) {
+  .record-filters input[type="search"] {
+    padding-inline: 30px 6px;
+  }
+  .record-filters form > div > svg {
+    left: 8px;
+  }
+  .record-filters-exam form {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .record-filters-exam form > :first-child {
+    grid-column: 1 / -1;
   }
 }

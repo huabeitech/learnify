@@ -121,7 +121,7 @@ function TaskGroup<T extends TaskIdentity>({
         <div
           role="status"
           aria-label={`正在加载${title}`}
-          className="flex min-h-24 items-center justify-between gap-4 px-4 md:min-h-20 md:px-5"
+          className="flex min-h-20 items-center justify-between gap-4 px-4 md:px-5"
         >
           <div className="grid flex-1 gap-2">
             <Skeleton className="h-4 w-1/3" />
@@ -269,18 +269,18 @@ export function LearnerTaskRow({
   actionType?: "entry" | "primary" | "history"
 }) {
   return (
-    <div className="relative -mx-3.5 grid min-h-24 grid-cols-[minmax(0,1fr)_auto] items-start gap-x-2 gap-y-1.5 px-3.5 py-3 hover:bg-(--list-hover) md:-mx-5 md:min-h-20 md:grid-cols-[7.75rem_minmax(0,1fr)_auto_auto] md:items-center md:gap-x-[22px] md:px-5 md:py-3">
-      <div className="col-start-1 row-start-3 self-end text-xs text-(--learner-muted) md:row-span-2 md:row-start-1 md:self-center md:pr-3">
-        <span className="md:block md:text-sm">{date}</span>
+    <div className="relative -mx-3.5 grid min-h-20 grid-cols-[minmax(0,1fr)_auto] items-start gap-x-2 gap-y-1 px-3.5 py-2.5 hover:bg-(--list-hover) md:-mx-5 md:px-5 @2xl/list:grid-cols-[7.75rem_minmax(0,1fr)_auto_auto] @2xl/list:items-center @2xl/list:gap-x-[22px] @2xl/list:py-3">
+      <div className="col-start-1 row-start-3 self-end text-xs text-(--learner-muted) @2xl/list:row-span-2 @2xl/list:row-start-1 @2xl/list:self-center @2xl/list:pr-3">
+        <span className="@2xl/list:block @2xl/list:text-sm">{date}</span>
         {time && (
-          <span className="ml-1.5 md:mt-1 md:ml-0 md:block md:text-[13px]">
+          <span className="ml-1.5 @2xl/list:mt-1 @2xl/list:ml-0 @2xl/list:block @2xl/list:text-[13px]">
             {time}
           </span>
         )}
       </div>
-      <div className="col-start-1 row-span-2 row-start-1 flex min-w-0 flex-col gap-1.5 md:col-start-2 md:gap-2 @min-[54rem]/list:grid @min-[54rem]/list:grid-cols-[minmax(0,1fr)_minmax(13rem,42%)] @min-[54rem]/list:items-center">
+      <div className="col-start-1 row-span-2 row-start-1 flex min-w-0 flex-col gap-1 @2xl/list:col-start-2 @2xl/list:gap-2 @min-[54rem]/list:grid @min-[54rem]/list:grid-cols-[minmax(0,1fr)_minmax(13rem,42%)] @min-[54rem]/list:items-center">
         <h3 className="text-[15px] font-medium wrap-anywhere">{title}</h3>
-        <div className="flex min-w-0 flex-wrap items-center gap-x-5 gap-y-1.5 text-[13px] text-(--learner-muted) max-md:flex-col max-md:items-start @min-[54rem]/list:flex-col @min-[54rem]/list:items-start">
+        <div className="flex min-w-0 flex-wrap items-center gap-x-5 gap-y-1 text-[13px] text-(--learner-muted) @max-2xl/list:flex-col @max-2xl/list:items-start @min-[54rem]/list:flex-col @min-[54rem]/list:items-start">
           {meta}
           {progress && (
             <progress
@@ -295,7 +295,7 @@ export function LearnerTaskRow({
       {status && (
         <LearnerStatus
           tone={tone}
-          className="col-start-2 row-start-1 justify-self-end md:col-start-3 md:row-span-2"
+          className="col-start-2 row-start-1 justify-self-end @2xl/list:col-start-3 @2xl/list:row-span-2"
         >
           {status}
         </LearnerStatus>
@@ -318,7 +318,7 @@ export function LearnerTaskRow({
             />
           }
           aria-label={`${action} · ${title}`}
-          className="col-start-2 row-span-2 row-start-2 h-8 min-w-22 self-end px-3 text-[13px] leading-5 after:absolute after:inset-0 md:col-start-4 md:row-start-1 md:h-[34px] md:w-26 md:self-center"
+          className="col-start-2 row-span-2 row-start-2 h-8 min-w-22 self-end px-3 text-[13px] leading-5 after:absolute after:inset-0 @2xl/list:col-start-4 @2xl/list:row-start-1 @2xl/list:w-26 @2xl/list:self-center md:@2xl/list:h-[34px]"
         >
           {action}
         </Button>
