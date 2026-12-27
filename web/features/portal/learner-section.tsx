@@ -182,13 +182,23 @@ export function LearnerStatus({
 
 export function LearnerPagination({
   label,
+  unboxed = false,
+  showSinglePage = false,
   ...props
-}: ComponentProps<typeof ListPagination> & { label: string }) {
-  if (props.total <= props.pageSize) return null
+}: ComponentProps<typeof ListPagination> & {
+  label: string
+  unboxed?: boolean
+  showSinglePage?: boolean
+}) {
+  if (!props.total || (!showSinglePage && props.total <= props.pageSize))
+    return null
   return (
     <footer
       aria-label={label + "分页"}
-      className="mx-4 border-t py-4 md:mx-6 max-[375px]:[&_[data-slot=select-trigger]]:w-full max-md:[&_button]:min-h-11"
+      className={cn(
+        "max-[375px]:[&_[data-slot=select-trigger]]:w-full max-md:[&_button]:min-h-11",
+        unboxed ? "mt-6" : "mx-4 border-t py-4 md:mx-6"
+      )}
     >
       <ListPagination {...props} />
     </footer>

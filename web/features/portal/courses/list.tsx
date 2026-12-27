@@ -9,7 +9,7 @@ import {
   duration,
 } from "@/features/courses/LearningProgress"
 import { dueLabel, overdue } from "@/features/courses/assignment"
-import type { Progress } from "@/features/courses/api"
+import type { CourseStats, Progress } from "@/features/courses/api"
 import {
   ArrowRight,
   BookOpen,
@@ -26,21 +26,17 @@ import {
   LearnerFilters,
   LearnerStatus,
 } from "../learner-section"
+import { Skeleton } from "@/components/ui/skeleton"
 import { Button } from "@/components/ui/button"
 import { cn } from "@/lib/utils"
 import { EmptyState } from "@/components/empty-state"
 
-import type { CourseStats } from "@/features/courses/api"
 import { CourseCover } from "@/features/courses/media"
 import {
   useDashboardPagedList,
   useResource,
 } from "@/hooks/use-dashboard-paged-list"
-import {
-  PortalTaskAccess,
-  PortalTaskError,
-  PortalTaskLoading,
-} from "../task-access"
+import { PortalTaskAccess, PortalTaskError } from "../task-access"
 
 type Item = Progress &
   CourseStats & {
@@ -50,29 +46,86 @@ type Item = Progress &
     required: boolean
     library?: boolean
     deadlineAt?: string
-    standalone?: boolean
     lessonCount: number
     coverUrl?: string
     summary?: string
   }
 
+const defaultPageSize = 12
+const gridClass = "grid gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4"
+const cardClass =
+  "min-w-0 overflow-hidden rounded-[12px] border border-(--learner-border) bg-card shadow-xs"
+const compactNumber = new Intl.NumberFormat("zh-CN", {
+  notation: "compact",
+  useGrouping: true,
+  maximumFractionDigits: 1,
+})
+
+function CourseCounts({ row }: { row: Item }) {
+  return (
+    <>
+      <span title={`${row.viewCount} 次查看`}>
+        <Eye aria-hidden />
+        <span aria-hidden>{compactNumber.format(row.viewCount)}</span>
+        <span className="sr-only">{row.viewCount} 次查看</span>
+      </span>
+      <span title={`${row.learnerCount} 人报名`}>
+        <UsersRound aria-hidden />
+        <span aria-hidden>{compactNumber.format(row.learnerCount)}</span>
+        <span className="sr-only">{row.learnerCount} 人报名</span>
+      </span>
+    </>
+  )
+}
+
+function CourseProgress({ row }: { row: Item }) {
+  const progress = row.progress ?? 0
+  const studying =
+    row.startedAt &&
+    !row.completedAt &&
+    (!row.finalExam || row.finalExam.state === "locked")
+  return (
+    <div
+      className={cn(
+        "grid gap-2 text-[13px] leading-5 tabular-nums",
+        !row.listed && "grayscale"
+      )}
+    >
+      <div className="flex items-baseline justify-between gap-2">
+        <span
+          className={row.completedAt ? "text-success" : "text-muted-foreground"}
+        >
+          {studying && !row.standalone
+            ? `已学 ${row.completedChapterCount ?? 0} / ${row.lessonCount} 章`
+            : studyStatus(row)}
+        </span>
+        <span
+          className={cn(
+            "font-semibold",
+            row.completedAt ? "text-success" : "text-primary"
+          )}
+        >
+          {Math.floor(progress)}%
+        </span>
+      </div>
+      <ProgressMeter value={progress} complete={!!row.completedAt} />
+    </div>
+  )
+}
+
 function CourseCard({ row, library }: { row: Item; library: boolean }) {
   const href = `/learn/courses/${library || row.library ? "library" : "learning"}/${row.id}`
   const available = library || row.listed
   const late = !row.completedAt && overdue(row.deadlineAt)
-  const progress = row.progress ?? 0
-  return (
-    <li
-      className={cn(
-        "group relative flex min-w-0 flex-col overflow-hidden rounded-[12px] border border-(--learner-border) bg-card shadow-xs transition duration-200 motion-reduce:transition-none",
-        available &&
-          "focus-within:ring-2 focus-within:ring-ring hover:border-primary/25 hover:shadow-md motion-safe:hover:-translate-y-0.5"
-      )}
-    >
-      <div className="relative">
+  const content = (
+    <>
+      <div className="relative -mx-4 mb-1">
         <CourseCover
           source={row.coverUrl}
-          className="aspect-[2/1] w-full rounded-none"
+          className={cn(
+            "aspect-[2/1] w-full rounded-none",
+            !available && "opacity-65 grayscale"
+          )}
         />
         {!library && (row.required || !row.listed) && (
           <div className="absolute top-2.5 left-2.5 flex gap-1.5">
@@ -85,105 +138,115 @@ function CourseCard({ row, library }: { row: Item; library: boolean }) {
           </div>
         )}
       </div>
-      <div className="flex flex-1 flex-col gap-2.5 p-4">
-        <h3 className="text-base leading-6 font-semibold wrap-anywhere">
-          {available ? (
-            <Link
-              className="group-hover:text-primary after:absolute after:inset-0 after:z-10 focus-visible:outline-none"
-              href={href}
-              target={library ? "_blank" : undefined}
-              rel={library ? "noopener noreferrer" : undefined}
-              aria-label={library ? undefined : `查看课程 · ${row.title}`}
-            >
-              {row.title}
-            </Link>
-          ) : (
-            row.title
-          )}
-        </h3>
-        {library ? (
-          row.summary && (
-            <p className="line-clamp-2 text-sm wrap-anywhere whitespace-pre-line text-muted-foreground">
-              {row.summary}
-            </p>
-          )
-        ) : (
-          <div className="mt-auto grid gap-2 text-[13px] tabular-nums">
-            <div className="flex flex-wrap items-baseline gap-x-2 gap-y-1">
-              <span
-                className={cn(
-                  "font-medium",
-                  row.completedAt
-                    ? "text-success"
-                    : row.startedAt && "text-primary"
-                )}
-              >
-                {studyStatus(row)}
-              </span>
-              <span className="text-muted-foreground">
-                {row.standalone
-                  ? "课件进度"
-                  : `${row.finalExam ? "章节进度 " : ""}${row.completedChapterCount ?? 0}/${row.lessonCount} 章`}
-              </span>
-              <span
-                className={cn(
-                  "ml-auto font-semibold",
-                  row.completedAt ? "text-success" : "text-primary"
-                )}
-              >
-                {Math.floor(progress)}%
-              </span>
-            </div>
-            <ProgressMeter value={progress} complete={!!row.completedAt} />
-          </div>
+      <h3
+        title={row.title}
+        className={cn(
+          "line-clamp-2 self-start text-base leading-6 font-semibold wrap-anywhere",
+          available ? "group-hover:text-primary" : "text-muted-foreground"
         )}
-        <div
-          className={cn(
-            "flex items-center justify-between gap-2 border-t border-(--learner-border) pt-3 text-[13px] leading-5 text-muted-foreground",
-            library ? "mt-auto" : "sm:min-h-[57px]"
-          )}
+      >
+        {row.title}
+      </h3>
+      {library ? (
+        <p
+          title={row.summary}
+          className="line-clamp-2 self-start text-sm leading-5 wrap-anywhere whitespace-pre-line text-muted-foreground"
         >
-          <div className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1 wrap-anywhere [&_span]:inline-flex [&_span]:items-center [&_span]:gap-1 [&_svg]:size-3.5 [&_svg]:shrink-0">
-            {library && (
-              <span>
-                <BookOpen aria-hidden />
-                {row.standalone ? "互动课件" : row.lessonCount + " 节"}
-              </span>
-            )}
-            {!library && row.required ? (
-              <span className={late ? "text-destructive" : undefined}>
-                <CalendarDays aria-hidden />
-                {late && "已逾期 · "}
-                {dueLabel(row.deadlineAt, row.completedAt)}
-              </span>
-            ) : (
-              <>
-                <span>
-                  <Eye aria-hidden />
-                  {row.viewCount} 次查看
-                </span>
-                <span>
-                  <UsersRound aria-hidden />
-                  {row.learnerCount} 人报名
-                </span>
-              </>
-            )}
-            {!library && row.startedAt && (
-              <span className="w-full">
-                <Clock3 aria-hidden />
-                已学习 {duration(row.studySeconds)}
-              </span>
-            )}
-          </div>
-          {available && (
-            <ArrowRight
-              aria-hidden
-              className="size-4 shrink-0 group-hover:text-primary"
-            />
+          {row.summary}
+        </p>
+      ) : (
+        <CourseProgress row={row} />
+      )}
+      <div className="mt-1 flex items-center justify-between gap-1 border-t border-(--learner-border) pt-3 text-[13px] leading-5 text-muted-foreground">
+        <div className="flex min-w-0 flex-wrap items-center gap-x-2.5 gap-y-1 [&_svg]:size-3.5 [&_svg]:shrink-0 [&>span]:inline-flex [&>span]:items-center [&>span]:gap-1">
+          {library && (
+            <span>
+              <BookOpen aria-hidden />
+              {row.standalone ? "互动课件" : row.lessonCount + " 节"}
+            </span>
+          )}
+          {!library && row.required ? (
+            <span className={late ? "text-destructive" : undefined}>
+              <CalendarDays aria-hidden />
+              {late && "已逾期 · "}
+              {dueLabel(row.deadlineAt, row.completedAt)}
+            </span>
+          ) : (
+            <CourseCounts row={row} />
+          )}
+          {!library && row.startedAt && (
+            <span className="w-full">
+              <Clock3 aria-hidden />
+              已学习 {duration(row.studySeconds)}
+            </span>
           )}
         </div>
+        {available && (
+          <ArrowRight
+            aria-hidden
+            className="size-4 shrink-0 group-hover:text-primary"
+          />
+        )}
       </div>
+    </>
+  )
+  const bodyClass =
+    "row-span-4 grid min-w-0 grid-rows-subgrid gap-y-2 px-4 pb-4"
+  return (
+    <li
+      className={cn(
+        cardClass,
+        "row-span-4 grid grid-rows-subgrid",
+        available &&
+          "group transition duration-200 focus-within:ring-2 focus-within:ring-ring hover:border-primary/25 hover:shadow-md motion-safe:hover:-translate-y-0.5 motion-reduce:transition-none"
+      )}
+    >
+      {available ? (
+        <Link
+          href={href}
+          target={library ? "_blank" : undefined}
+          rel={library ? "noopener noreferrer" : undefined}
+          className={cn(bodyClass, "focus-visible:outline-none")}
+          aria-label={library ? undefined : `查看课程 · ${row.title}`}
+        >
+          {content}
+        </Link>
+      ) : (
+        <div className={bodyClass}>{content}</div>
+      )}
     </li>
+  )
+}
+
+function CourseGridLoading({
+  label,
+  library,
+}: {
+  label: string
+  library: boolean
+}) {
+  return (
+    <div
+      role="status"
+      aria-label={`正在加载${label}`}
+      className={cn(
+        gridClass,
+        "motion-reduce:[&_[data-slot=skeleton]]:animate-none"
+      )}
+    >
+      {Array.from({ length: defaultPageSize }, (_, i) => (
+        <div key={i} aria-hidden className={cardClass}>
+          <Skeleton className="aspect-[2/1] w-full rounded-none" />
+          <div className="grid gap-3 p-4">
+            <Skeleton className="h-5 w-3/4" />
+            <Skeleton className={library ? "h-10" : "h-8"} />
+            <div className="border-t pt-3">
+              <Skeleton className="h-5 w-2/3" />
+            </div>
+          </div>
+        </div>
+      ))}
+    </div>
   )
 }
 
@@ -201,7 +264,8 @@ function Group({
   keyword?: string
 }) {
   const paging = useDashboardPagedList<Item>(
-    `/courses?group=${group}&state=${state}&kind=${kind}&keyword=${encodeURIComponent(keyword)}${categoryId ? "&categoryId=" + encodeURIComponent(categoryId) : ""}`
+    `/courses?group=${group}&state=${state}&kind=${kind}&keyword=${encodeURIComponent(keyword)}${categoryId ? "&categoryId=" + encodeURIComponent(categoryId) : ""}`,
+    defaultPageSize
   )
   useLearningRefresh(paging.reload, "/courses")
   const library = group === "library"
@@ -211,7 +275,7 @@ function Group({
       {paging.error ? (
         <PortalTaskError error={paging.error} retry={paging.reload} />
       ) : paging.loading ? (
-        <PortalTaskLoading label={title} />
+        <CourseGridLoading label={title} library={library} />
       ) : !paging.rows.length ? (
         <EmptyState
           text={
@@ -241,7 +305,7 @@ function Group({
           }
         />
       ) : (
-        <ul className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
+        <ul className={gridClass}>
           {paging.rows.map((row) => (
             <CourseCard
               key={(row.library ? "library" : "learning") + row.id}
@@ -252,6 +316,9 @@ function Group({
         </ul>
       )}
       <LearnerPagination
+        unboxed
+        showSinglePage
+        pageSizeOptions={[10, defaultPageSize, 20, 50, 100]}
         label={title}
         page={paging.page}
         total={paging.total}
