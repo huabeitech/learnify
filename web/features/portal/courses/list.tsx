@@ -422,7 +422,7 @@ function CourseNavigation({
     })),
   ]
   const tabClass =
-    "flex min-h-11 md:min-h-12 items-center border-b-2 border-transparent text-sm md:text-[15px] font-medium text-muted-foreground hover:text-foreground aria-[current=page]:border-primary aria-[current=page]:font-semibold aria-[current=page]:text-(--learner-accent)"
+    "flex min-h-11 md:min-h-12 items-center text-sm md:text-[15px] font-medium text-muted-foreground hover:text-foreground aria-[current=page]:text-(--learner-accent)"
   return (
     <LearnerSection
       unboxed
