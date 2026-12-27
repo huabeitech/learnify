@@ -426,7 +426,7 @@ function CourseNavigation({
   return (
     <LearnerSection
       unboxed
-      headerClassName="course-toolbar md:@max-[40rem]/list:flex-col md:@max-[40rem]/list:items-start md:@max-[40rem]/list:pb-3"
+      headerClassName="course-toolbar"
       heading="h1"
       title="课程"
       tabs={
@@ -468,7 +468,7 @@ function CourseNavigation({
             }
           />
         ) : (
-          <div className="course-filters grid grid-cols-2 gap-2 pt-1 pb-2.5 md:py-0">
+          <div className="course-filters grid grid-cols-2 gap-2">
             <CourseFilter
               label="课程类型"
               options={[
@@ -479,16 +479,16 @@ function CourseNavigation({
               value={kind}
               onChange={(value) => changeFilter("kind", value)}
               className={cn(
-                "min-h-9 w-full text-[13px] leading-5 md:min-h-[34px] md:w-34",
-                kind && "max-md:text-(--learner-accent)"
+                "min-h-[34px] w-34 text-[13px] leading-5",
+                kind && "text-(--learner-accent)"
               )}
             />
             <LearningStateSelect
               value={state}
               onChange={(value) => changeFilter("state", value)}
               className={cn(
-                "min-h-9 w-full text-[13px] leading-5 md:min-h-[34px] md:w-34",
-                state && "max-md:text-(--learner-accent)"
+                "min-h-[34px] w-34 text-[13px] leading-5",
+                state && "text-(--learner-accent)"
               )}
             />
           </div>

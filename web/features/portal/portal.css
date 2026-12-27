@@ -248,63 +248,75 @@ html:has(.portal-header) {
   opacity: 1;
 }
 
-@media (width < 48rem) {
+@container list (width < 40rem) {
+  .course-toolbar {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 10px;
+    padding: 0 12px 12px;
+  }
+  .course-toolbar nav {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 8px;
+    border-bottom: 1px solid var(--list-line);
+  }
   .course-toolbar nav a {
     position: relative;
+    justify-content: center;
     border: 0;
     font-size: 15px;
   }
   .course-toolbar nav a[aria-current="page"]::after {
     content: "";
     position: absolute;
-    bottom: 0;
-    left: calc(50% - 12px);
-    width: 24px;
+    bottom: -1px;
+    width: 32px;
     height: 3px;
     border-radius: 2px;
     background: var(--primary);
   }
   .course-toolbar form {
-    padding-block: 10px 12px;
+    width: 100%;
+    flex-direction: row;
+    padding: 0;
   }
   .course-toolbar input[type="search"] {
-    height: 34px;
-    padding-right: 42px;
-    border-radius: 17px;
-    background: var(--muted);
-    border-color: transparent;
-    box-shadow: none;
+    height: 44px;
+    font-size: 16px;
 
     &::placeholder { font-size: 14px; }
-    &:focus { border-color: var(--primary); }
-    &::-webkit-search-cancel-button { appearance: none; }
   }
   .course-toolbar [data-slot="select-trigger"] {
-    justify-content: center;
-    border-color: transparent;
-    background: transparent;
+    min-height: 44px;
+    font-size: 14px;
   }
-  .course-toolbar [data-slot="select-value"] {
-    flex: 0 1 auto;
-    min-width: 0;
+  .course-toolbar form [data-slot="select-trigger"] {
+    width: 8rem;
+    max-width: 40%;
   }
-  .course-filters {
-    position: relative;
-    padding-block: 6px;
-    gap: 0;
-    color: var(--menu-text);
+  .course-filters [data-slot="select-trigger"] {
+    width: 100%;
+  }
+}
 
-    &::after {
-      content: "";
-      position: absolute;
-      left: 50%;
-      top: 20px;
-      height: 16px;
-      border-left: 1px solid var(--border);
+@media (width < 48rem) {
+  .course-toolbar input[type="search"] {
+    padding-right: 42px;
+    &::-webkit-search-cancel-button { appearance: none; }
+  }
+  @container list (width >= 40rem) {
+    .course-toolbar {
+      flex-direction: row;
+      align-items: center;
+      min-height: 52px;
     }
-    & [data-slot="select-trigger"] {
+    .course-toolbar form {
+      width: 26rem;
+      padding: 0;
+    }
+    .course-toolbar :is(input[type="search"], [data-slot="select-trigger"]) {
       min-height: 44px;
-      font-size: 14px;
     }
   }
 }
