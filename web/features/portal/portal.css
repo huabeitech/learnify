@@ -112,11 +112,11 @@ html:has(.portal-header) {
 }
 
 .portal-profile-tabs[data-slot="tabs-list"] {
-  height: 44px;
+  height: calc(var(--spacing) * 12);
   padding: 0;
 }
 .portal-profile-tabs [data-slot="tabs-trigger"] {
-  height: 44px;
+  height: calc(var(--spacing) * 12);
   border: 0;
   border-radius: 0;
 }

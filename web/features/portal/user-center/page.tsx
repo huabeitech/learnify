@@ -206,7 +206,7 @@ export function PortalUserCenterPage({
         <PortalUserHome key={profile.id ?? profile.username} />
       ) : (
         <section
-          className="min-h-80 min-w-0 rounded-md border bg-card px-4 py-2"
+          className="min-h-80 min-w-0 rounded-md border bg-card"
           aria-labelledby="portal-profile-heading"
         >
           <Tabs
@@ -224,7 +224,7 @@ export function PortalUserCenterPage({
             <h1 id="portal-profile-heading" className="sr-only">
               个人资料
             </h1>
-            <div className="border-b border-border">
+            <div className="border-b border-border px-4 md:px-5">
               <TabsList
                 variant="line"
                 aria-label="个人资料设置"
@@ -246,7 +246,7 @@ export function PortalUserCenterPage({
                 </TabsTrigger>
               </TabsList>
             </div>
-            <TabsContent value={section} className="pt-2">
+            <TabsContent value={section} className="px-4 pt-2 pb-2">
               {section === "profile" ? (
                 <PortalProfileForm
                   key={profile.id ?? profile.username}
