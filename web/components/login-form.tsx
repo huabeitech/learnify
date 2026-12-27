@@ -128,7 +128,7 @@ export function CredentialsForm({
                   htmlFor={admin ? "email" : "account"}
                   className="leading-5"
                 >
-                  {admin ? "管理员邮箱" : library ? "账号" : "用户名或邮箱"}
+                  {admin ? "管理员邮箱" : "账号"}
                 </FieldLabel>
                 <div className="relative">
                   {library && (
@@ -144,7 +144,7 @@ export function CredentialsForm({
                     autoComplete="username"
                     autoCapitalize="none"
                     spellCheck={false}
-                    placeholder={library && !admin ? "用户名或邮箱" : undefined}
+                    placeholder={admin ? undefined : "用户名或邮箱"}
                     className={cn(
                       "h-11 px-3 placeholder:text-sm",
                       library && "pl-10"
@@ -175,6 +175,7 @@ export function CredentialsForm({
                     autoComplete="current-password"
                     className={cn("h-11 pr-12 pl-3", library && "pl-10")}
                     required
+                    placeholder="请输入密码"
                   />
                   <Button
                     type="button"
