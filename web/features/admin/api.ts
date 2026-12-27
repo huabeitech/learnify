@@ -16,6 +16,10 @@ export type Person = {
   lastLoginAt?: string
 }
 export type Org = {
+  planName: string
+  memberLimit: number
+  serviceEnd: string
+  serviceStatus: string
   id: number
   name: string
   code: string

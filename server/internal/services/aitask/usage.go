@@ -2,6 +2,7 @@ package aitask
 
 import (
 	"errors"
+	"learnify/server/internal/services/entitlement"
 
 	"github.com/google/uuid"
 	"gorm.io/gorm"
@@ -27,7 +28,12 @@ func scriptReservations(tx *gorm.DB, id uint64) repositories.IAITaskEventDo {
 }
 
 // Reserve each call before the side effect, including retries. Limits span runs.
-func (r *Runtime) reserveCall(tx *gorm.DB, c agentapi.Reserve) error {
+func (r *Runtime) reserveCall(
+	tx *gorm.DB,
+	id string,
+	c agentapi.Reserve,
+	receipt *agentapi.Receipt,
+) error {
 	if (c.Tool == "") == (c.Model == "") || len(c.Tool) > maxToolName ||
 		len(c.Model) > maxModelName {
 		return ErrConflict
@@ -50,6 +56,12 @@ func (r *Runtime) reserveCall(tx *gorm.DB, c agentapi.Reserve) error {
 	}
 	run := q.Where(q.TaskID.Eq(r.Task.ID), q.Attempt.Eq(r.Task.Attempt))
 	if c.Model != "" {
+		if err := entitlement.Reserve(tx, &r.Task, id, c, receipt); err != nil {
+			if errors.Is(err, entitlement.ErrBudget) {
+				return ErrLimit
+			}
+			return err
+		}
 		if reserve := r.definition.ReserveModel; reserve != nil {
 			if err := reserve(tx, &r.Task); err != nil {
 				return err
@@ -99,6 +111,9 @@ func (r *Runtime) reportUsage(tx *gorm.DB, id string, c agentapi.Usage) error {
 	}
 	if e != nil {
 		return e
+	}
+	if err := entitlement.Settle(tx, r.Task.OrganizationID, c.Reservation, int64(c.Input), int64(c.Output)); err != nil {
+		return err
 	}
 	run := q.AITaskRun
 	_, e = run.Where(run.TaskID.Eq(r.Task.ID), run.Attempt.Eq(r.Task.Attempt)).

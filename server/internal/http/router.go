@@ -113,6 +113,18 @@ func NewRouter() http.Handler {
 			handle(admin.ResetAdministratorPassword),
 		)
 		adminProtected.PATCH("/administrators/:userID/status", handle(admin.AdministratorStatus))
+		adminProtected.POST("/organizations/:id/reconcile", handle(admin.Reconcile))
+		adminProtected.GET("/plans", handle(admin.Plans))
+		adminProtected.POST("/plans", handle(admin.Plans))
+		adminProtected.GET("/token-stats", handle(admin.TokenStats))
+		adminProtected.GET("/organizations/:id/billing", handle(admin.Billing))
+		adminProtected.POST("/organizations/:id/billing", handle(admin.Billing))
+		org.GET(
+			"/billing",
+			middleware.AuthenticateOrg,
+			middleware.RequireOrgAdmin,
+			handle(admin.Mine),
+		)
 		adminProtected.GET("/organizations", handle(admin.ListOrganizations))
 		adminProtected.POST("/organizations", handle(admin.CreateOrganization))
 		adminProtected.GET("/organizations/:id", handle(admin.Organization))

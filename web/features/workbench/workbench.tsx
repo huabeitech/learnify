@@ -344,6 +344,7 @@ function Dashboard({
       aria-label="工作台"
       className="@container grid gap-3 text-sm tabular-nums md:gap-4"
     >
+      {profile.isOrgAdmin && <MyService />}
       {counts.length > 0 && (
         <div
           className={cn(
@@ -556,9 +557,17 @@ function Dashboard({
     </section>
   )
 }
+import { MyService } from "@/features/admin/billing"
 export function Workbench() {
   const { profile } = useDashboardAccount()
   const result = useResource<Summary>("/training/workbench")
+  if (result.error && profile?.isOrgAdmin)
+    return (
+      <>
+        <MyService />
+        <ReadError error={result.error} retry={result.reload} />
+      </>
+    )
   if (result.error)
     return <ReadError error={result.error} retry={result.reload} />
   if (!profile || !result.data) return <Skeleton className="h-28 w-full" />

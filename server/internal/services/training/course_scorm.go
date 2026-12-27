@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"io"
+	"learnify/server/internal/services/entitlement"
 	"mime/multipart"
 	"path/filepath"
 	"strings"
@@ -24,6 +25,9 @@ import (
 
 func (*trainingService) UploadScorm(s *Scope, h *multipart.FileHeader) (dto.ScormPackage, error) {
 	var out dto.ScormPackage
+	if e := entitlement.Check(s.DB, tenant.ID(s.DB), "scorm"); e != nil {
+		return out, e
+	}
 	if !strings.EqualFold(filepath.Ext(h.Filename), ".zip") || h.Size <= 0 ||
 		h.Size > config.Scorm().MaxUploadMB<<20 {
 		return out, invalid("请选择大小符合限制的 ZIP 课件")
@@ -106,6 +110,9 @@ func (*trainingService) ScormFile(
 }
 func (*trainingService) ScormInfo(s *Scope, id uint64, retry bool) (dto.ScormPackage, error) {
 	if retry {
+		if e := entitlement.Check(s.DB, tenant.ID(s.DB), "scorm"); e != nil {
+			return dto.ScormPackage{}, e
+		}
 		p := s.Q.CourseScormPackage
 		if _, e := p.Where(p.ID.Eq(id), p.Status.Eq("failed")).UpdateSimple(p.Status.Value("pending"), p.Error.Value("")); e != nil {
 			return dto.ScormPackage{}, e

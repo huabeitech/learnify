@@ -1,3 +1,4 @@
+import { PlanPicker } from "./billing"
 import { AvatarEditor } from "@/components/avatar-editor"
 import { DashboardFields } from "@/components/dashboard-content"
 import { useEffect, useState, type FormEvent } from "react"
@@ -205,6 +206,7 @@ export function Editor({
           break
         case "create":
           await write("organizations", "POST", {
+            planId: Number(v.planId),
             name: v.name,
             code: v.code,
             admin: {
@@ -361,6 +363,7 @@ export function Editor({
         >
           {kind === "create" && (
             <>
+              <PlanPicker />
               <h3 className="font-semibold">组织信息</h3>
               <div className="grid gap-3 sm:grid-cols-2">
                 {field("name", "组织名称", true, "", "text", 128)}

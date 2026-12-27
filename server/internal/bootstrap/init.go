@@ -3,6 +3,7 @@ package bootstrap
 import (
 	"context"
 	"errors"
+	"learnify/server/internal/services/entitlement"
 	"log/slog"
 	"time"
 
@@ -59,6 +60,9 @@ func InitMigrations() error {
 			return err
 		}
 		if err := tx.AutoMigrate(model.Models...); err != nil {
+			return err
+		}
+		if err := entitlement.Init(tx); err != nil {
 			return err
 		}
 		// AutoMigrate creates the expanded check but cannot replace the old two-value check.

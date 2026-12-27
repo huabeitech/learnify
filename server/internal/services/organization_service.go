@@ -5,6 +5,7 @@ import (
 	"errors"
 	"learnify/server/internal/pkg/enums"
 	"learnify/server/internal/pkg/httpx"
+	"learnify/server/internal/services/entitlement"
 	"net/mail"
 	"regexp"
 	"strings"
@@ -33,7 +34,7 @@ type organizationService struct{}
 func (s *organizationService) Create(
 	ctx context.Context,
 	code, name string,
-	admin dto.CreateUserRequest,
+	admin dto.CreateUserRequest, plans ...uint64,
 ) (*model.Organization, error) {
 	if sqls.DB() == nil {
 		return nil, errors.New("database is not configured")
@@ -74,6 +75,13 @@ func (s *organizationService) Create(
 		q := repositories.Use(tx)
 		if err := q.Organization.Create(org); err != nil {
 			return err
+		}
+		var plan uint64
+		if len(plans) > 0 {
+			plan = plans[0]
+		}
+		if e := entitlement.Provision(tx, org.ID, plan); e != nil {
+			return e
 		}
 		q = repositories.Use(tenant.DB(tx, tenant.WithOrganization(ctx, org.ID)))
 		now := time.Now()

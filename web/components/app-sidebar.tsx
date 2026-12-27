@@ -7,6 +7,8 @@ import { cn } from "@/lib/utils"
 import Link from "next/link"
 import {
   Building2Icon,
+  PackageIcon,
+  ChartNoAxesCombinedIcon,
   UsersIcon,
   BookOpenIcon,
   PanelsTopLeftIcon,
@@ -44,6 +46,8 @@ import {
 
 const icons: Record<string, LucideIcon> = {
   运营概览: LayoutDashboardIcon,
+  套餐管理: PackageIcon,
+  "AI 用量": ChartNoAxesCombinedIcon,
   组织管理: Building2Icon,
   用户管理: UsersIcon,
   平台管理员: ShieldCheckIcon,
@@ -120,11 +124,13 @@ function NavigationItem({
 
 export function AppSidebar({
   home,
+  items = [],
   showLearnerLink = false,
   sections,
   pathname,
 }: {
   home: MenuItem
+  items?: MenuItem[]
   showLearnerLink?: boolean
   sections: { title: string; items: MenuItem[] }[]
   pathname: string
@@ -169,7 +175,13 @@ export function AppSidebar({
           className="space-y-[clamp(6px,3svh-12px,12px)]"
         >
           <SidebarMenu>
-            <NavigationItem item={home} active={pathname === home.href} />
+            {[home, ...items].map((item) => (
+              <NavigationItem
+                key={item.href}
+                item={item}
+                active={pathname === item.href}
+              />
+            ))}
           </SidebarMenu>
           {sections.map((section) => (
             <SidebarGroup key={section.title} className="p-0">

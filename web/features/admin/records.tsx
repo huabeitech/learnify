@@ -9,8 +9,8 @@ import {
 import { Input } from "@/components/ui/input"
 import { Button } from "@/components/ui/button"
 import { ReadError } from "@/components/dashboard/list/list-feedback"
-import { Switch } from "@/components/ui/switch"
-import { toast } from "@/components/ui/toast"
+import { col, EnabledSwitch } from "./grid"
+
 import {
   updateStatus,
   admin,
@@ -35,32 +35,14 @@ function StatusSwitch({
     "enabled" in target
       ? target.name + "的组织状态"
       : target.username + "的账号状态"
-  const [pending, setPending] = useState(false)
-  async function toggle(enabled: boolean) {
-    if (pending || disabled) return
-    setPending(true)
-    try {
-      await updateStatus(target, enabled)
-      reload()
-    } catch (error) {
-      toast.add({
-        type: "error",
-        title: error instanceof Error ? error.message : "状态更新失败",
-      })
-    } finally {
-      setPending(false)
-    }
-  }
   return (
-    <div className="flex items-center gap-2">
-      <Switch
-        aria-label={label}
-        checked={checked}
-        disabled={pending || disabled}
-        onCheckedChange={toggle}
-      />
-      <span>{checked ? "启用" : "停用"}</span>
-    </div>
+    <EnabledSwitch
+      checked={checked}
+      disabled={disabled}
+      label={label}
+      reload={reload}
+      update={(enabled) => updateStatus(target, enabled)}
+    />
   )
 }
 
@@ -74,24 +56,6 @@ function State({ enabled }: { enabled: boolean }) {
       {enabled ? "已启用" : "已停用"}
     </span>
   )
-}
-function col<T extends object>(
-  id: string,
-  header: string,
-  read: (item: T) => string | number,
-  size = 156
-): DataGridColumn<T> {
-  return {
-    id,
-    header,
-    accessorFn: read,
-    size,
-    cell: ({ row }) => (
-      <span className="truncate" title={String(read(row.original))}>
-        {read(row.original)}
-      </span>
-    ),
-  }
 }
 export function Directory({
   organizations,
@@ -141,7 +105,15 @@ export function Directory({
     col("name", "组织名称", (o) => o.name, 184),
     col("code", "组织编码", (o) => o.code),
     col("admins", "管理员", (o) => o.admins?.join("、") || "—"),
-    col("users", "用户", (o) => o.users, 82),
+    col("planName", "套餐", (o) => o.planName || "—"),
+    col("serviceStatus", "服务状态", (o) => o.serviceStatus || "—"),
+    col("serviceEnd", "服务到期", (o) => o.serviceEnd || "永久有效", 126),
+    col(
+      "users",
+      "成员",
+      (o) => (o.memberLimit > 0 ? o.users + " / " + o.memberLimit : o.users),
+      102
+    ),
     col("courses", "课程", (o) => o.courses, 82),
     col("exams", "考试", (o) => o.exams, 82),
     {
@@ -325,13 +297,14 @@ export function Directory({
     </div>
   )
 }
+import { Billing } from "./billing"
 export function Unit({ id, ...props }: Actions & { id: string }) {
   const {
     data: o,
     error,
     reload,
   } = useResource<Org>("organizations/" + id + "?v=" + props.revision, admin)
-  const [logs, setLogs] = useState(false)
+  const [logs, setLogs] = useState(0)
   if (!o) return error ? <ReadError error={error} retry={reload} /> : "加载中…"
   return (
     <div className="flex h-full min-w-0 flex-col gap-3 md:gap-4">
@@ -385,12 +358,12 @@ export function Unit({ id, ...props }: Actions & { id: string }) {
           </dl>
         </div>
         <div className="workspace-section-tabs mt-3 flex">
-          {["组织用户", "操作记录"].map((v, i) => (
+          {["组织用户", "操作记录", "服务与权益"].map((v, i) => (
             <Button
               key={v}
               variant="ghost"
-              aria-pressed={logs === !!i}
-              onClick={() => setLogs(!!i)}
+              aria-pressed={logs === i}
+              onClick={() => setLogs(i)}
             >
               {v}
             </Button>
@@ -398,7 +371,9 @@ export function Unit({ id, ...props }: Actions & { id: string }) {
         </div>
       </div>
       <div className="min-h-[400px] flex-1">
-        {logs ? (
+        {logs === 2 ? (
+          <Billing id={id} />
+        ) : logs ? (
           <Audit orgId={id} revision={props.revision} />
         ) : (
           <Directory orgId={id} {...props} />
