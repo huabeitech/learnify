@@ -18,7 +18,7 @@ import { Button } from "@/components/ui/button"
 import { FieldGroup, FieldLabel } from "@/components/ui/field"
 import { Input } from "@/components/ui/input"
 import { ValidatedField, ValidatedForm } from "@/components/validated-form"
-import { adminLoginSchema, loginSchema } from "@/features/login/schema"
+import { loginSchema } from "@/features/login/schema"
 import { canAccessDashboard } from "@/lib/dashboard-menu"
 import { resolveLoginRedirect } from "@/lib/login-redirect"
 import { cn } from "@/lib/utils"
@@ -111,24 +111,18 @@ export function CredentialsForm({
         <BrandLogo className="w-40" />
         <span className="sr-only">登录</span>
       </h1>
-      {admin && (
-        <h2 className="mb-5 text-center text-lg font-semibold">平台管理后台</h2>
-      )}
       <ValidatedForm
-        schema={admin ? adminLoginSchema : loginSchema}
+        schema={loginSchema}
         method="post"
         save={submit}
         className={cn("flex flex-col gap-3", admin && "admin-login")}
       >
         <FieldGroup>
-          <ValidatedField name={admin ? "email" : "account"}>
+          <ValidatedField name="account">
             {(input) => (
               <>
-                <FieldLabel
-                  htmlFor={admin ? "email" : "account"}
-                  className="leading-5"
-                >
-                  {admin ? "管理员邮箱" : "账号"}
+                <FieldLabel htmlFor="account" className="leading-5">
+                  账号
                 </FieldLabel>
                 <div className="relative">
                   {library && (
@@ -138,13 +132,13 @@ export function CredentialsForm({
                     />
                   )}
                   <Input
-                    id={admin ? "email" : "account"}
+                    id="account"
                     {...input}
-                    type={admin ? "email" : "text"}
+                    type="text"
                     autoComplete="username"
                     autoCapitalize="none"
                     spellCheck={false}
-                    placeholder={admin ? undefined : "用户名或邮箱"}
+                    placeholder="用户名或邮箱"
                     className={cn(
                       "h-11 px-3 placeholder:text-sm",
                       library && "pl-10"

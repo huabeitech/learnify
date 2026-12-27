@@ -200,14 +200,33 @@ func TestPlatformAuthenticationAndTenantManagement(t *testing.T) {
 	} {
 		call("POST", loginPath, "", body, 401, httpx.CodeUnauthorized)
 	}
+	const adminLoginPath = "/api/v1/admin/auth/login"
 	call(
 		"POST",
-		"/api/v1/admin/auth/login",
+		adminLoginPath,
 		"",
-		`{"account":"platform-root","password":"Platform-123!"}`,
+		`{"account":"platform-root","email":"platform-root@example.com","password":"Platform-123!"}`,
 		400,
 		httpx.CodeInvalidParam,
 	)
+	call("POST", adminLoginPath, "",
+		`{"account":"tenant-admin","password":"Tenant-123!"}`,
+		401, httpx.CodeUnauthorized)
+	for _, account := range []string{" platform-root ", " platform-root@example.com "} {
+		body := fmt.Sprintf(`{"account":"%s","password":"Platform-123!"}`, account)
+		data := call("POST", adminLoginPath, "", body, 200, httpx.CodeOK)
+		var result dto.LoginResponse
+		if err := json.Unmarshal(data, &result); err != nil ||
+			result.User.ID != root.User.ID || result.AccessToken == "" {
+			t.Fatalf(
+				"unexpected platform login for %q: user=%s err=%v",
+				account,
+				result.User.ID,
+				err,
+			)
+		}
+		call("POST", "/api/v1/admin/auth/logout", result.AccessToken, "", 200, httpx.CodeOK)
+	}
 	for _, account := range []string{" tenant-admin ", " operator@example.test "} {
 		body := fmt.Sprintf(`{"account":"%s","password":"Tenant-123!"}`, account)
 		data := call("POST", loginPath, "", body, 200, httpx.CodeOK)
@@ -1216,6 +1235,8 @@ func TestPlatformAuthenticationAndTenantManagement(t *testing.T) {
 		403,
 		httpx.CodeForbidden,
 	)
+	const renamedRootUsername = "new-root"
+	const renamedRootEmail = "new-root@example.test"
 	t.Run("platform administrator lifecycle", func(t *testing.T) {
 		const path = "/api/v1/admin/administrators"
 		const body = `{"username":"second","email":"second@example.test","displayName":"Second","password":"Second123"}`
@@ -1281,7 +1302,11 @@ func TestPlatformAuthenticationAndTenantManagement(t *testing.T) {
 			"PUT",
 			path+"/"+root.User.ID,
 			token,
-			`{"username":"new-root","displayName":"Root","email":"new-root@example.test"}`,
+			fmt.Sprintf(
+				`{"username":%q,"displayName":"Root","email":%q}`,
+				renamedRootUsername,
+				renamedRootEmail,
+			),
 			200,
 			0,
 		)
@@ -1425,6 +1450,20 @@ func TestPlatformAuthenticationAndTenantManagement(t *testing.T) {
 	}
 	call("POST", "/api/v1/admin/auth/logout", root.AccessToken, "", 200, 0)
 	call("GET", "/api/v1/admin/auth/me", root.AccessToken, "", 401, httpx.CodeUnauthorized)
+	for _, account := range []string{renamedRootUsername, renamedRootEmail} {
+		for range 4 {
+			if err := q.LoginCredentialLog.Create(&model.LoginCredentialLog{
+				Account: account,
+				UserID:  &root.User.ID,
+			}); err != nil {
+				t.Fatal(err)
+			}
+		}
+	}
+	for _, account := range []string{renamedRootUsername, renamedRootEmail} {
+		body := fmt.Sprintf(`{"account":%q,"password":%q}`, account, initial.Password)
+		call("POST", adminLoginPath, "", body, 429, httpx.CodeTooManyRequests)
+	}
 }
 
 func TestPlatformAdminWithTenantUsesEntryPermissions(t *testing.T) {

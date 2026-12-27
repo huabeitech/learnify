@@ -39,7 +39,7 @@ function AdminLogin({ layout }: { layout: "path" | "library" | "campus" }) {
     setPending(true)
     try {
       await write("auth/login", "POST", {
-        email: String(form.get("email")).trim(),
+        account: String(form.get("account")).trim(),
         password: form.get("password"),
       })
       const next = new URLSearchParams(location.search).get("next") || ""

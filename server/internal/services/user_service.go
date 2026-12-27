@@ -115,9 +115,20 @@ func (s *userService) loginWithAccount(
 	if byEmail {
 		match = q.User.Email.Eq(account)
 	}
+	user, err := q.User.Where(match).Where(entry...).First()
+	// Resolve a username first, even when it looks like an email address.
+	// Never retry another identity after a status or password failure.
+	if !byEmail && strings.Contains(account, "@") && errors.Is(err, gorm.ErrRecordNotFound) {
+		user, err = q.User.Where(q.User.Email.Eq(account)).Where(entry...).First()
+	}
 	if userType == enums.UserTypeAdmin {
 		l := q.LoginCredentialLog
-		failures, e := l.Where(l.Account.Eq(account), l.Success.Is(false), l.CreatedAt.Gt(time.Now().Add(-time.Minute))).
+		attempts := l.Where(l.Account.Eq(account))
+		// Username and email attempts share the same limit for a matched administrator.
+		if err == nil {
+			attempts = attempts.Or(l.UserID.Eq(user.ID))
+		}
+		failures, e := l.Where(attempts, l.Success.Is(false), l.CreatedAt.Gt(time.Now().Add(-time.Minute))).
 			Count()
 		if e != nil {
 			return dto.LoginResponse{}, e
@@ -125,13 +136,6 @@ func (s *userService) loginWithAccount(
 		if failures >= 8 {
 			return dto.LoginResponse{}, httpx.NewError(httpx.CodeTooManyRequests, "尝试次数过多，请一分钟后重试")
 		}
-	}
-	user, err := q.User.Where(match).Where(entry...).First()
-	// Resolve a username first, even when it looks like an email address.
-	// Never retry another identity after a status or password failure.
-	if !byEmail && userType == enums.UserTypeUser && strings.Contains(account, "@") &&
-		errors.Is(err, gorm.ErrRecordNotFound) {
-		user, err = q.User.Where(q.User.Email.Eq(account)).Where(entry...).First()
 	}
 	if err != nil {
 		s.logCredential(nil, account, false, constant.CredentialFailureInvalidCredentials, meta)

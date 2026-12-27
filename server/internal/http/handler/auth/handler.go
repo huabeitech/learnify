@@ -38,18 +38,18 @@ func login(c *gin.Context, userType enums.UserType) error {
 	email := strings.TrimSpace(request.Email)
 	var result dto.LoginResponse
 	var err error
-	if userType == enums.UserTypeUser && request.Account != "" {
+	if request.Account != "" {
 		if account == "" || utf8.RuneCountInString(account) > 128 || email != "" ||
 			request.Password == "" {
 			return httpx.NewError(httpx.CodeInvalidParam, "请输入用户名或邮箱和密码")
 		}
-		result, err = services.UserService.Login(
-			c.Request.Context(), account, request.Password, requestMeta(c),
+		result, err = services.UserService.LoginForType(
+			c.Request.Context(), account, request.Password, requestMeta(c), userType,
 		)
 	} else {
-		// Platform login and existing email-only clients never resolve a username.
+		// Existing email-only clients never resolve a username.
 		address, parseErr := mail.ParseAddress(email)
-		if request.Account != "" || parseErr != nil || address.Address != email || request.Password == "" {
+		if parseErr != nil || address.Address != email || request.Password == "" {
 			return httpx.NewError(httpx.CodeInvalidParam, "请输入有效的邮箱和密码")
 		}
 		result, err = services.UserService.LoginByEmailForType(
