@@ -57,7 +57,7 @@ func (r *Runtime) reserveCall(
 	run := q.Where(q.TaskID.Eq(r.Task.ID), q.Attempt.Eq(r.Task.Attempt))
 	if c.Model != "" {
 		if err := entitlement.Reserve(tx, &r.Task, id, c, receipt); err != nil {
-			if errors.Is(err, entitlement.ErrBudget) {
+			if errors.Is(err, entitlement.ErrReservationDenied) {
 				return ErrLimit
 			}
 			return err

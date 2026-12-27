@@ -12,6 +12,7 @@ import (
 
 	"learnify/server/internal/model"
 	"learnify/server/internal/repositories"
+	"learnify/server/internal/services/entitlement"
 	"learnify/shared/agentapi"
 )
 
@@ -90,7 +91,7 @@ func (r *Runtime) apply(
 		return receipt, ErrConflict
 	}
 	digest := fmt.Sprintf("%x", sha256.Sum256(body))
-	denied := false
+	var denied error
 	e = r.db.Transaction(func(tx *gorm.DB) error {
 		t, e := LockTask(tx, r.Task.ID, r.Task.CreatedBy)
 		if e != nil {
@@ -111,16 +112,30 @@ func (r *Runtime) apply(
 		if !errors.Is(e, gorm.ErrRecordNotFound) {
 			return e
 		}
+		// The worker acknowledges a rejected reservation with FinishFailed.
+		// The server has already finalized this attempt. Keep its quota reason.
+		if t.Status == model.AIFailed && t.ErrorCode == model.AIQuota {
+			if finish, ok := payload.(agentapi.Finish); ok &&
+				finish.Status == agentapi.FinishFailed {
+				return nil
+			}
+		}
 		if !active(t, r.Task.Attempt) {
 			return ErrLease
 		}
 		if r.definition.authorize(tx, t) != nil {
-			denied = true
+			denied = ErrForbidden
 			t.Status = model.AIFailed
 			t.ErrorCode = model.AIPermission
 			return transition(tx, r.definition, t, Outcome{Message: ErrForbidden.Error()})
 		}
 		if err := execute(tx, t, &receipt); err != nil {
+			if errors.Is(err, entitlement.ErrBudget) {
+				denied = ErrLimit
+				t.Status = model.AIFailed
+				t.ErrorCode = model.AIQuota
+				return transition(tx, r.definition, t, Outcome{Message: err.Error()})
+			}
 			return err
 		}
 		data, _ := json.Marshal(receipt)
@@ -135,8 +150,8 @@ func (r *Runtime) apply(
 			},
 		)
 	})
-	if e == nil && denied {
-		return receipt, ErrForbidden
+	if e == nil {
+		return receipt, denied
 	}
 	return receipt, e
 }

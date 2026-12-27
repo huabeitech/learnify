@@ -12,6 +12,7 @@ import (
 	"gorm.io/gorm/clause"
 )
 
+var ErrReservationDenied = errors.New("无法预留 AI Token")
 var ErrBudget = errors.New("组织 AI Token 额度不足")
 
 func Feature(k agentapi.Key) string {
@@ -103,25 +104,26 @@ func Reserve(
 	}
 	f := Feature(t.TaskKey())
 	if !p.Active() || f != "" && !slices.Contains(p.Features, f) {
-		return ErrBudget
+		return ErrReservationDenied
 	}
 	parts := []Part{}
 	if p.Mode != "unlimited" {
 		left := c.Budget
 		if left <= 0 || left > 1<<30 {
-			return ErrBudget
+			return ErrReservationDenied
 		}
 		gs, e := Grants(db, t.OrganizationID, p)
 		if e != nil {
 			return e
 		}
+		// A quota denial may commit the task failure. Check before placing any holds.
+		var available int64
+		for _, g := range gs {
+			available += max(0, g.Amount-g.Used-g.Held)
+		}
 		if c.OutputLimit > 0 {
 			if c.OutputLimit >= left {
-				return ErrBudget
-			}
-			var available int64
-			for _, g := range gs {
-				available += max(0, g.Amount-g.Used-g.Held)
+				return ErrReservationDenied
 			}
 			output := min(c.OutputLimit, available-(left-c.OutputLimit))
 			if output < min(256, c.OutputLimit) {
@@ -129,6 +131,9 @@ func Reserve(
 			}
 			receipt.OutputLimit = output
 			left = left - c.OutputLimit + output
+		}
+		if left > available {
+			return ErrBudget
 		}
 		for _, g := range gs {
 			n := min(left, g.Amount-g.Used-g.Held)
@@ -143,9 +148,6 @@ func Reserve(
 			if left == 0 {
 				break
 			}
-		}
-		if left != 0 {
-			return ErrBudget
 		}
 	}
 	return db.Create(

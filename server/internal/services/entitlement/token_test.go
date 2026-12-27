@@ -69,9 +69,20 @@ func TestQuotaSettlement(t *testing.T) {
 		})
 	}
 	must(reserve("a", 70))
-	if !errors.Is(reserve("b", 51), ErrBudget) {
-		t.Fatal("overbooked")
-	}
+	// Commit the denial as the task runtime does. It must leave all 50 tokens free.
+	must(db.Transaction(func(tx *gorm.DB) error {
+		err := Reserve(
+			tx,
+			&task,
+			"b",
+			agentapi.Reserve{Model: "demo", Budget: 51},
+			&agentapi.Receipt{},
+		)
+		if !errors.Is(err, ErrBudget) {
+			t.Fatal("overbooked", err)
+		}
+		return nil
+	}))
 	must(reserve("c", 50))
 	for range 2 {
 		must(db.Transaction(func(tx *gorm.DB) error { return Settle(tx, 1, "a", 20, 10) }))
@@ -85,7 +96,7 @@ func TestQuotaSettlement(t *testing.T) {
 	if !errors.Is(reserve("e", 1), ErrBudget) {
 		t.Fatal("exceeded quota")
 	}
-	if !errors.Is(reserve("legacy", 0), ErrBudget) {
+	if !errors.Is(reserve("legacy", 0), ErrReservationDenied) {
 		t.Fatal("legacy worker bypassed quota")
 	}
 }

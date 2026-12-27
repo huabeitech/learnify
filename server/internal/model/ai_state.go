@@ -21,6 +21,7 @@ type AIErrorCode string
 const (
 	AILimit      AIErrorCode = "limit"
 	AIPermission AIErrorCode = "permission"
+	AIQuota      AIErrorCode = "quota"
 	AIExecution  AIErrorCode = "execution"
 	AIExpired    AIErrorCode = "expired"
 )
