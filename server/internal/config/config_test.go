@@ -347,3 +347,17 @@ func TestCertificateImageEnvironment(t *testing.T) {
 		t.Fatal("image config", err)
 	}
 }
+func TestTrialMail(t *testing.T) {
+	t.Setenv("SMTP_HOST", "smtp.example.com")
+	t.Setenv("SMTP_PORT", "465")
+	t.Setenv("SMTP_USERNAME", "demo@example.com")
+	t.Setenv("SMTP_PASSWORD", "example")
+	t.Setenv("PUBLIC_WEB_URL", "https://learn.example.com")
+	cfg, e := Load("")
+	if e != nil || cfg.SMTP.Host != "smtp.example.com" || cfg.SMTP.Port != 465 ||
+		cfg.SMTP.Username != "demo@example.com" ||
+		cfg.SMTP.Password != "example" ||
+		cfg.PublicWebURL != "https://learn.example.com" {
+		t.Fatal("trial mail settings", e)
+	}
+}

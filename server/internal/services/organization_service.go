@@ -39,6 +39,21 @@ func (s *organizationService) Create(
 	if sqls.DB() == nil {
 		return nil, errors.New("database is not configured")
 	}
+	var plan uint64
+	if len(plans) > 0 {
+		plan = plans[0]
+	}
+	return provisionOrganization(ctx, sqls.DB(), code, name, admin, plan, false)
+}
+
+func provisionOrganization(
+	ctx context.Context,
+	db *gorm.DB,
+	code, name string,
+	admin dto.CreateUserRequest,
+	plan uint64,
+	pending bool,
+) (*model.Organization, error) {
 	code = strings.TrimSpace(code)
 	name = strings.TrimSpace(name)
 	admin.Username = strings.TrimSpace(admin.Username)
@@ -71,14 +86,10 @@ func (s *organizationService) Create(
 		return nil, err
 	}
 	org := &model.Organization{Code: code, Name: name, Enabled: true}
-	err = sqls.DB().WithContext(ctx).Transaction(func(tx *gorm.DB) error {
+	err = db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
 		q := repositories.Use(tx)
 		if err := q.Organization.Create(org); err != nil {
 			return err
-		}
-		var plan uint64
-		if len(plans) > 0 {
-			plan = plans[0]
 		}
 		if e := entitlement.Provision(tx, org.ID, plan); e != nil {
 			return e
@@ -86,7 +97,8 @@ func (s *organizationService) Create(
 		q = repositories.Use(tenant.DB(tx, tenant.WithOrganization(ctx, org.ID)))
 		now := time.Now()
 		user := &model.User{
-			Username: admin.Username, MustChangePassword: admin.MustChangePassword,
+			PendingActivation: pending,
+			Username:          admin.Username, MustChangePassword: admin.MustChangePassword,
 			DisplayName:       admin.DisplayName,
 			PasswordHash:      string(hash),
 			Status:            constant.UserStatusEnabled,

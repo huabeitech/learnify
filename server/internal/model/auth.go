@@ -19,6 +19,7 @@ type User struct {
 	Email              *string             `gorm:"type:varchar(128);uniqueIndex:uk_user_email"`                                                                                                                    // 用户邮箱
 	Phone              string              `gorm:"type:varchar(32);index:idx_user_phone"`                                                                                                                          // 手机号
 	DisplayName        string              `gorm:"type:varchar(128);not null;default:''"`                                                                                                                          // 显示名称
+	PendingActivation  bool                `gorm:"not null;default:false"`                                                                                                                                         // 等待设置登录密码
 	MustChangePassword bool                `gorm:"not null;default:false"`                                                                                                                                         // 登录后需修改密码
 	PasswordHash       string              `gorm:"type:varchar(255);not null"`                                                                                                                                     // 密码哈希
 	AvatarURL          string              `gorm:"type:varchar(512);not null;default:''"`                                                                                                                          // 头像地址

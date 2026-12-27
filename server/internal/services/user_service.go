@@ -837,6 +837,9 @@ func (s *userService) organizationEnabled(id uint64) bool {
 }
 
 func (s *userService) accountEnabled(user model.User) bool {
+	if user.PendingActivation {
+		return false
+	}
 	if user.Status != constant.UserStatusEnabled {
 		return false
 	}
