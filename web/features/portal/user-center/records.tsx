@@ -5,6 +5,7 @@ import Link from "next/link"
 import { useSearchParams } from "next/navigation"
 import { ArrowRight, CircleAlert, History, Search } from "lucide-react"
 
+import { cn } from "@/lib/utils"
 import { useAccount } from "@/components/account-provider"
 import type { PracticeRecord } from "@/api/practices"
 import { EmptyState } from "@/components/empty-state"
@@ -160,12 +161,13 @@ function LearnerRecordList({ exam }: { exam: boolean }) {
     <LearnerSection
       heading="h1"
       title={kind + "记录"}
-      headerClassName="@container/records max-md:flex-row max-md:items-center"
+      headerClassName="@container/records"
       filters={
         <div
-          className={
-            exam ? "record-filters record-filters-exam" : "record-filters"
-          }
+          className={cn(
+            "record-filters max-md:hidden",
+            exam && "record-filters-exam"
+          )}
         >
           <LearnerFilters
             searchLabel={`搜索${kind}名称`}

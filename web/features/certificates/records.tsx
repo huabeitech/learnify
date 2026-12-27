@@ -221,7 +221,7 @@ export function Records({ mine = false }: { mine?: boolean }) {
         title="我的证书"
         heading="h1"
         filters={
-          <div className="flex min-w-0 items-center gap-2 max-md:w-full max-md:flex-wrap max-md:pb-3 max-md:[&_[data-slot=select-trigger]]:max-w-none max-md:[&_[data-slot=select-trigger]]:flex-1 max-md:[&>form]:contents max-md:[&>form>div]:basis-full">
+          <div className="hidden min-w-0 items-center gap-2 md:flex">
             <LearnerFilters
               searchLabel="搜索证书名称或编号"
               keyword={filters.keyword ?? ""}
@@ -235,7 +235,7 @@ export function Records({ mine = false }: { mine?: boolean }) {
               onFilter={(value) => update("status", value)}
             />
             {filtered && (
-              <Button variant="ghost" className="max-md:h-11" onClick={reset}>
+              <Button variant="ghost" onClick={reset}>
                 重置
               </Button>
             )}

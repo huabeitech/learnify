@@ -141,7 +141,7 @@ function Collection({ favorites }: { favorites: boolean }) {
             ))}
           </div>
         )}
-        <div className="flex flex-wrap items-center justify-between gap-x-3 border-b md:py-3 max-md:[&>form]:w-full">
+        <div className="hidden flex-wrap items-center justify-between gap-x-3 border-b py-3 md:flex">
           <LearnerFilters
             searchLabel="搜索题干"
             keyword={input}
@@ -161,7 +161,7 @@ function Collection({ favorites }: { favorites: boolean }) {
             }
           />
           {data && (
-            <span className="hidden text-sm text-muted-foreground md:inline">
+            <span className="text-sm text-muted-foreground">
               共 {data.total} 道题
             </span>
           )}
