@@ -124,10 +124,10 @@ function ExamOverview({
   }
 
   return (
-    <div className="flex flex-col gap-4 pt-2 md:pt-3">
+    <div className="flex flex-col gap-3 md:gap-4 md:pt-3">
       <header className="flex flex-col gap-2 pb-1">
         <div className="flex min-h-11 flex-wrap items-center gap-x-3 gap-y-1">
-          <h1 className="text-2xl leading-8 font-semibold wrap-anywhere">
+          <h1 className="text-xl leading-8 font-semibold wrap-anywhere md:text-2xl">
             {exam.title}
           </h1>
           <Badge
@@ -147,11 +147,11 @@ function ExamOverview({
           </p>
         )}
       </header>
-      <dl className="grid min-h-[116px] grid-cols-2 divide-x divide-(--learner-control-border) rounded-md bg-(--learner-tint) py-5 md:py-[22px]">
+      <dl className="grid grid-cols-2 divide-x divide-(--learner-control-border) rounded-md bg-(--learner-tint) py-3 md:min-h-[116px] md:py-[22px]">
         {times.map(([label, { date, time }]) => (
           <div
             key={label}
-            className="flex min-w-0 flex-col gap-2 px-4 md:gap-3 md:px-7"
+            className="flex min-w-0 flex-col gap-2 px-3 md:gap-3 md:px-7"
           >
             <dt className="text-sm font-medium text-(--learner-accent)">
               {label}
@@ -165,17 +165,19 @@ function ExamOverview({
       </dl>
       <div
         className={cn(
-          "grid gap-4 md:gap-6",
+          "grid gap-3 md:gap-6",
           showStartPanel && "md:grid-cols-[minmax(0,5fr)_minmax(15rem,3fr)]"
         )}
       >
         <section
           className={cn(
-            "rounded-md border border-(--learner-border) bg-card p-4 md:px-6 md:py-5",
+            "rounded-md border border-(--learner-border) bg-card p-3 md:px-6 md:py-5",
             showStartPanel && "md:min-h-[225px]"
           )}
         >
-          <h2 className="mb-3 text-lg font-semibold md:mb-4">考试规则</h2>
+          <h2 className="mb-3 text-base font-semibold md:mb-4 md:text-lg">
+            考试规则
+          </h2>
           <dl
             className={cn(
               "grid grid-cols-2 gap-x-4 gap-y-1.5 md:gap-y-4",
@@ -185,7 +187,7 @@ function ExamOverview({
             {facts.map(([label, value]) => (
               <div key={label}>
                 <dt className="text-[13px] text-(--learner-muted)">{label}</dt>
-                <dd className="mt-1 text-lg font-semibold md:text-xl">
+                <dd className="mt-1 text-base font-semibold md:text-xl">
                   {value}
                 </dd>
               </div>
@@ -193,8 +195,8 @@ function ExamOverview({
           </dl>
         </section>
         {showStartPanel && (
-          <section className="flex flex-col gap-3 rounded-md border border-(--learner-border) bg-card p-4 md:px-6 md:py-5">
-            <h2 className="text-lg font-semibold">开考须知</h2>
+          <section className="flex flex-col gap-3 rounded-md border border-(--learner-border) bg-card p-3 md:px-6 md:py-5">
+            <h2 className="text-base font-semibold md:text-lg">开考须知</h2>
             <div className="flex flex-col gap-1 text-sm leading-6 text-(--learner-muted)">
               <p>开考后开始计时，离开页面仍会计时。</p>
               <p>到达个人时限或考试截止时间时自动交卷。</p>
@@ -206,13 +208,16 @@ function ExamOverview({
               )}
             </div>
             {exam.active ? (
-              <Button className="mt-auto h-11" onClick={resume}>
+              <Button
+                className="learner-submit mt-auto md:h-11"
+                onClick={resume}
+              >
                 继续考试{" "}
                 <ArrowRight data-icon="inline-end" aria-hidden="true" />
               </Button>
             ) : exam.nextAttempt > 0 ? (
               <Button
-                className="mt-auto h-11"
+                className="learner-submit mt-auto md:h-11"
                 onClick={() => {
                   setError("")
                   setConfirm(true)
@@ -224,7 +229,7 @@ function ExamOverview({
             ) : (
               <Button
                 variant="outline"
-                className="mt-auto h-11"
+                className="learner-submit mt-auto md:h-11"
                 onClick={reload}
               >
                 刷新状态
@@ -268,17 +273,17 @@ function ExamRecords({
   return (
     <section
       aria-labelledby="exam-attempts"
-      className="rounded-md border border-(--learner-border) bg-card px-4 md:px-6"
+      className="rounded-md border border-(--learner-border) bg-card px-3 md:px-6"
     >
       <div className="flex min-h-14 items-center justify-between gap-3 border-b border-(--learner-border)">
-        <h2 id="exam-attempts" className="text-lg font-semibold">
+        <h2 id="exam-attempts" className="text-base font-semibold md:text-lg">
           我的考试记录
         </h2>
         {(exam.phase === "open" ||
           exam.attempts.some((attempt) => attempt.pendingReview)) && (
           <Button
             variant="ghost"
-            className="h-11 text-(--learner-accent)"
+            className="learner-action text-(--learner-accent) md:h-11"
             onClick={reload}
           >
             刷新状态

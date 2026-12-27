@@ -208,9 +208,9 @@ export function AnsweringWorkspace(props: AnsweringWorkspaceProps) {
           action={submit}
         />
       )}
-      <div className="container mx-auto grid items-start gap-6 px-3 pt-4 md:px-4 lg:grid-cols-[minmax(0,1fr)_312px] lg:pt-[35px]">
+      <div className="container mx-auto grid items-start gap-6 px-3 pt-3 md:px-4 md:pt-4 lg:grid-cols-[minmax(0,1fr)_312px] lg:pt-[35px]">
         <section
-          className="relative flex min-w-0 flex-col gap-4 rounded-md border border-(--learner-border) bg-card px-[15px] pt-4 pb-5 md:gap-5 lg:px-[29px] lg:pt-3.5 lg:pb-8"
+          className="relative flex min-w-0 flex-col gap-3 rounded-md border border-(--learner-border) bg-card px-3 py-3 md:gap-5 md:px-[15px] md:pt-4 md:pb-5 lg:px-[29px] lg:pt-3.5 lg:pb-8"
           aria-label={studying ? "背题区域" : "答题区域"}
         >
           {exam && <Watermark />}
@@ -219,7 +219,7 @@ export function AnsweringWorkspace(props: AnsweringWorkspaceProps) {
               <div
                 ref={heading}
                 tabIndex={-1}
-                className="flex scroll-mt-6 flex-col gap-6 text-base leading-[1.65] font-normal"
+                className="flex scroll-mt-6 flex-col gap-4 text-base leading-[1.65] font-normal md:gap-6"
               >
                 <h2 className="flex flex-wrap items-center justify-between gap-2 text-sm font-medium">
                   <span className="text-(--learner-accent)">
@@ -385,7 +385,7 @@ export function AnsweringWorkspace(props: AnsweringWorkspaceProps) {
               <Separator className="bg-(--learner-border)" />
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <Button
-                  className="h-11 min-w-22 border-(--learner-control-border) text-(--learner-accent) md:min-w-28"
+                  className="learner-submit min-w-22 border-(--learner-control-border) text-(--learner-accent) md:h-11 md:min-w-28"
                   variant="outline"
                   disabled={navigationDisabled || index === 0}
                   onClick={() => select(items[index - 1].id)}
@@ -395,7 +395,7 @@ export function AnsweringWorkspace(props: AnsweringWorkspaceProps) {
                 <div className="ml-auto flex items-center gap-2">
                   {showAnswers && mode === "practice" && item.canRetry && (
                     <Button
-                      className="h-11"
+                      className="learner-submit md:h-11"
                       variant="outline"
                       disabled={busy}
                       onClick={() => {
@@ -415,7 +415,7 @@ export function AnsweringWorkspace(props: AnsweringWorkspaceProps) {
                     <Button
                       type="submit"
                       form={formId}
-                      className="h-11 min-w-26 md:min-w-31"
+                      className="learner-submit min-w-26 md:h-11 md:min-w-31"
                       disabled={busy}
                     >
                       {busy ? "正在提交…" : "提交答案"}
@@ -423,7 +423,7 @@ export function AnsweringWorkspace(props: AnsweringWorkspaceProps) {
                   ) : (
                     <Button
                       className={cn(
-                        "h-11 min-w-26 md:min-w-31",
+                        "learner-submit min-w-26 md:h-11 md:min-w-31",
                         exam &&
                           "border-(--learner-control-border) text-(--learner-accent)"
                       )}
@@ -454,7 +454,7 @@ export function AnsweringWorkspace(props: AnsweringWorkspaceProps) {
       </div>
       {items.length > 0 && (
         <Sheet open={cardOpen} onOpenChange={setCardOpen}>
-          <div className="fixed inset-x-0 bottom-0 z-20 border-t border-(--learner-border) bg-card pt-3.5 pb-[calc(1rem+env(safe-area-inset-bottom))] lg:hidden">
+          <div className="fixed inset-x-0 bottom-0 z-20 border-t border-(--learner-border) bg-card pt-2 pb-[calc(0.5rem+env(safe-area-inset-bottom))] md:pt-3.5 md:pb-[calc(1rem+env(safe-area-inset-bottom))] lg:hidden">
             <div className="container mx-auto flex min-h-12 items-center justify-between gap-3 px-3 md:px-4">
               <SheetTrigger
                 render={
@@ -503,7 +503,7 @@ export function AnsweringWorkspace(props: AnsweringWorkspaceProps) {
               <span>当前第 {index + 1} 题</span>
               <Button
                 variant="outline"
-                className="h-11 border-(--learner-control-border) px-5 text-(--learner-accent)"
+                className="learner-action border-(--learner-control-border) px-5 text-(--learner-accent) md:h-11"
                 onClick={() => setCardOpen(false)}
               >
                 返回答题
@@ -527,12 +527,12 @@ export function AnsweringHeader({
 }) {
   return (
     <header className="border-b border-(--learner-border) bg-card">
-      <div className="relative container mx-auto flex min-h-[87px] flex-wrap items-center justify-between gap-x-6 gap-y-2 px-3 py-3.5 max-lg:min-h-[124px] max-lg:items-start md:px-4">
+      <div className="relative container mx-auto flex min-h-[87px] flex-wrap items-center justify-between gap-x-6 gap-y-2 px-3 py-3.5 max-lg:items-start max-md:min-h-[108px] md:px-4 md:max-lg:min-h-[124px]">
         <div className="min-w-0 flex-1 max-lg:basis-full max-lg:[&_p]:mt-6">
           {detail}
         </div>
         {tool && (
-          <div className="max-lg:absolute max-lg:right-3 max-lg:bottom-5 md:max-lg:right-4">
+          <div className="max-lg:absolute max-lg:right-3 max-md:bottom-3 md:max-lg:right-4 md:max-lg:bottom-5">
             {tool}
           </div>
         )}

@@ -49,7 +49,7 @@ export function FinalExamAction({
   ) {
     return (
       <Button
-        className="h-11 md:h-9"
+        className="learner-submit h-9"
         variant={variant}
         nativeButton={false}
         render={<Link href="/learn/user/exam-records?source=course" />}
@@ -86,7 +86,7 @@ export function FinalExamAction({
   return (
     <>
       <Button
-        className="h-11 gap-2 md:h-9"
+        className="learner-submit h-9 gap-2"
         variant={variant}
         onClick={() => {
           setError("")
@@ -177,7 +177,11 @@ export function FinalExamRow({
       </div>
       <div className="flex flex-wrap items-center gap-3 max-md:ml-11">
         {exam.state !== "locked" && exam.state !== "passed" && (
-          <Button className="h-11 md:h-9" variant="ghost" onClick={review}>
+          <Button
+            className="learner-submit h-9"
+            variant="ghost"
+            onClick={review}
+          >
             复习课程
           </Button>
         )}

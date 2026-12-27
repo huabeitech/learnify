@@ -84,8 +84,8 @@ export function FavoriteButton({
       variant={variant}
       className={
         variant === "link"
-          ? "h-11 px-0 text-xs font-normal text-(--learner-accent) md:h-auto"
-          : "h-11 px-2"
+          ? "h-8 px-0 text-xs font-normal text-(--learner-accent) md:h-auto"
+          : "learner-action px-2 md:h-11"
       }
       aria-pressed={!!item.favorite}
       disabled={busy}
@@ -120,7 +120,7 @@ export function MasterButton({
   const [busy, setBusy] = useState(false)
   return (
     <Button
-      className="h-11"
+      className="learner-submit md:h-11"
       variant="outline"
       disabled={busy}
       onClick={async () => {

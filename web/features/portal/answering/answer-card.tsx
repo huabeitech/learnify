@@ -74,7 +74,7 @@ export function AnswerCard({
                 key={item.id}
                 variant="ghost"
                 className={cn(
-                  "h-11 w-full border border-(--learner-border) bg-card px-0 text-(--learner-muted) tabular-nums lg:h-9",
+                  "h-9 w-full border border-(--learner-border) bg-card px-0 text-(--learner-muted) tabular-nums md:h-11 lg:h-9",
                   done &&
                     "border-transparent bg-(--learner-tint) text-(--learner-accent)",
                   done &&

@@ -91,14 +91,14 @@ export function GuardedExam({
     )
   if (occupied != null)
     return (
-      <section className="mx-auto mt-[15vh] grid w-[calc(100%-2rem)] max-w-md gap-4 rounded-md border bg-card p-6">
+      <section className="mx-auto mt-[15vh] grid w-[calc(100%-2rem)] max-w-md gap-3 rounded-md border bg-card p-4 md:gap-4 md:p-6">
         <h1 className="text-lg font-semibold">本次考试正在其他窗口作答</h1>
         <p className="text-sm leading-6 text-muted-foreground">
           在此继续后，原窗口将无法作答或交卷。系统只恢复已保存的答案，计时和切屏记录保持不变。
         </p>
         <div className="flex flex-wrap justify-end gap-2">
           <Button
-            className="h-11"
+            className="learner-submit md:h-11"
             variant="outline"
             nativeButton={false}
             render={<Link href={"/learn" + path} />}
@@ -106,7 +106,7 @@ export function GuardedExam({
             取消
           </Button>
           <Button
-            className="h-11"
+            className="learner-submit md:h-11"
             onClick={() => {
               run({ version: occupied })
               setOccupied(undefined)

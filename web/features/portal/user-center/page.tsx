@@ -120,7 +120,7 @@ export function PortalUserCenterPage({
   const name = profile?.displayName.trim() || profile?.username || "用户"
 
   return (
-    <div className="grid items-start gap-4 xl:grid-cols-[232px_minmax(0,1fr)]">
+    <div className="grid items-start gap-3 md:gap-4 xl:grid-cols-[232px_minmax(0,1fr)]">
       <aside
         className="flex min-w-0 flex-col overflow-hidden rounded-md border bg-card"
         aria-label="个人中心侧边栏"
@@ -162,14 +162,14 @@ export function PortalUserCenterPage({
         </Card>
         <nav
           aria-label="个人中心"
-          className="portal-user-nav grid grid-cols-4 gap-1 p-1 min-[560px]:grid-cols-7 md:p-2.5 xl:grid-cols-1"
+          className="portal-user-nav grid grid-cols-4 gap-x-1 px-1 min-[560px]:grid-cols-7 md:gap-y-1 md:p-2.5 xl:grid-cols-1"
         >
           {pages.map(({ href, label, icon: Icon }) => (
             <Link
               key={href}
               href={href}
               aria-current={activeHref === href ? "page" : undefined}
-              className="flex min-h-11 min-w-11 items-center justify-center rounded-md px-0.5 text-center text-[13px] whitespace-nowrap min-[390px]:text-sm md:min-h-9 md:min-w-0 md:gap-2 md:px-1 lg:px-2 xl:justify-start xl:text-left"
+              className="flex min-h-11 min-w-11 items-center justify-center rounded-md px-0.5 text-center text-[13px] whitespace-nowrap max-md:border-y-[5px] max-md:border-transparent max-md:bg-clip-padding md:min-h-9 md:min-w-0 md:gap-2 md:px-1 md:text-sm lg:px-2 xl:justify-start xl:text-left"
             >
               <Icon
                 className="hidden size-4 shrink-0 lg:block"
@@ -224,7 +224,7 @@ export function PortalUserCenterPage({
             <h1 id="portal-profile-heading" className="sr-only">
               个人资料
             </h1>
-            <div className="border-b border-border px-4 md:px-5">
+            <div className="border-b border-border px-3 md:px-5">
               <TabsList
                 variant="line"
                 aria-label="个人资料设置"
@@ -246,7 +246,7 @@ export function PortalUserCenterPage({
                 </TabsTrigger>
               </TabsList>
             </div>
-            <TabsContent value={section} className="px-4 pt-2 pb-2">
+            <TabsContent value={section} className="px-3 py-2 md:px-4">
               {section === "profile" ? (
                 <PortalProfileForm
                   key={profile.id ?? profile.username}

@@ -1,7 +1,6 @@
 import type { ReactNode } from "react"
 import { cn } from "@/lib/utils"
 import { PortalHeader, PortalMobileNavigation } from "./header"
-import "./portal.css"
 
 export function PortalLayout({
   children,
@@ -19,7 +18,7 @@ export function PortalLayout({
       <div
         className={cn(
           "container mx-auto flex w-full flex-1 px-3 md:px-4",
-          variant === "tasks" ? "pt-2 pb-12 md:pt-3" : "py-3 md:py-4"
+          variant === "tasks" ? "pt-2 pb-12 md:pt-3" : "py-2.5 md:py-4"
         )}
       >
         <main

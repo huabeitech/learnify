@@ -31,7 +31,7 @@ export function ReviewSession() {
         <div className="container mx-auto flex min-h-14 flex-wrap items-center gap-3 px-3 md:px-4">
           <Button
             variant="ghost"
-            className="h-11"
+            className="learner-submit md:h-11"
             nativeButton={false}
             render={<Link href={back} />}
           >
@@ -115,7 +115,7 @@ function Round({ initial, back }: { initial: ReviewItem[]; back: string }) {
         </p>
         <div className="flex flex-wrap justify-center gap-2">
           <Button
-            className="h-11"
+            className="learner-submit md:h-11"
             variant="outline"
             nativeButton={false}
             render={<Link href={back} />}
@@ -123,7 +123,7 @@ function Round({ initial, back }: { initial: ReviewItem[]; back: string }) {
             返回列表
           </Button>
           <Button
-            className="h-11"
+            className="learner-submit md:h-11"
             variant="outline"
             nativeButton={false}
             render={<Link href="/learn/user/mistakes" />}
@@ -132,7 +132,7 @@ function Round({ initial, back }: { initial: ReviewItem[]; back: string }) {
           </Button>
           {!!wrong.length && (
             <Button
-              className="h-11"
+              className="learner-submit md:h-11"
               onClick={() => {
                 setRows(round(wrong))
                 select(wrong[0].itemId)
@@ -176,7 +176,10 @@ function Round({ initial, back }: { initial: ReviewItem[]; back: string }) {
             />
           )}
           {answered === rows.length && (
-            <Button className="ml-auto h-11" onClick={() => finish(true)}>
+            <Button
+              className="learner-submit ml-auto md:h-11"
+              onClick={() => finish(true)}
+            >
               查看结果
             </Button>
           )}

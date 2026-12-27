@@ -43,7 +43,7 @@ export function StudyTrend({
               <button
                 key={n}
                 type="button"
-                className="min-h-11 cursor-pointer rounded-md px-2 text-[13px] text-muted-foreground hover:bg-muted aria-pressed:bg-(--learner-tint) aria-pressed:font-medium aria-pressed:text-(--learner-accent) md:min-h-8 md:px-3"
+                className="min-h-[30px] cursor-pointer rounded-md px-2 text-[13px] text-muted-foreground hover:bg-muted aria-pressed:bg-(--learner-tint) aria-pressed:font-medium aria-pressed:text-(--learner-accent) md:min-h-8 md:px-3"
                 aria-pressed={range === n}
                 onClick={() => {
                   setRange(n)
@@ -57,7 +57,7 @@ export function StudyTrend({
         }
       >
         {total ? (
-          <div className="px-4 py-4 text-xs text-muted-foreground tabular-nums md:px-5">
+          <div className="p-3 text-xs text-muted-foreground tabular-nums md:px-5 md:py-4">
             <div className="mb-5 flex flex-wrap justify-between gap-2">
               <span>
                 {active ? active.day : "近 " + range + " 天"} 学习时长{" "}
@@ -140,7 +140,7 @@ export function StudyTrend({
             </div>
           </div>
         ) : (
-          <p className="px-3 py-5 text-center text-sm text-muted-foreground">
+          <p className="px-3 py-4 text-center text-[13px] text-muted-foreground md:py-5 md:text-sm">
             近 {range} 天暂无每日学习记录
             {studySeconds > 0 && !days.some((day) => day.seconds > 0) && (
               <span className="mt-2 block px-4 text-xs">

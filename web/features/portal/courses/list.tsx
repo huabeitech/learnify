@@ -53,7 +53,8 @@ type Item = Progress &
   }
 
 const defaultPageSize = 12
-const gridClass = "grid gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4"
+const gridClass =
+  "grid gap-3 md:gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4"
 const cardClass =
   "min-w-0 overflow-hidden rounded-md border border-(--learner-border)/60 bg-muted/70"
 const compactNumber = new Intl.NumberFormat("zh-CN", {
@@ -120,7 +121,7 @@ function CourseCard({ row, library }: { row: Item; library: boolean }) {
   const late = !row.completedAt && overdue(row.deadlineAt)
   const content = (
     <>
-      <div className="relative -mx-4 mb-1">
+      <div className="relative -mx-3 md:-mx-4 md:mb-1">
         <CourseCover
           source={row.coverUrl}
           className={cn(
@@ -142,7 +143,7 @@ function CourseCard({ row, library }: { row: Item; library: boolean }) {
       <h3
         title={row.title}
         className={cn(
-          "line-clamp-2 self-start text-[15px] leading-[22px] font-semibold wrap-anywhere",
+          "line-clamp-2 self-start text-sm leading-[22px] font-semibold wrap-anywhere md:text-[15px]",
           available
             ? "group-hover:text-(--learner-accent)"
             : "text-muted-foreground"
@@ -194,7 +195,7 @@ function CourseCard({ row, library }: { row: Item; library: boolean }) {
     </>
   )
   const bodyClass =
-    "row-span-4 grid min-w-0 grid-rows-subgrid gap-y-2 px-4 pb-4"
+    "row-span-4 grid min-w-0 grid-rows-subgrid gap-y-1.5 px-3 pb-3 md:gap-y-2 md:px-4 md:pb-4"
   return (
     <li
       className={cn(
@@ -273,7 +274,7 @@ function Group({
   const title = library ? "开放课程" : "我的课程"
   return (
     <>
-      <div className="p-4 md:px-5">
+      <div className="p-3 md:px-5 md:py-4">
         {paging.error ? (
           <PortalTaskError error={paging.error} retry={paging.reload} />
         ) : paging.loading ? (
@@ -389,7 +390,7 @@ function CourseNavigation({
     })),
   ]
   const tabClass =
-    "flex min-h-12 items-center border-b-2 border-transparent text-[15px] font-medium text-muted-foreground hover:text-foreground aria-[current=page]:border-primary aria-[current=page]:font-semibold aria-[current=page]:text-(--learner-accent)"
+    "flex min-h-11 md:min-h-12 items-center border-b-2 border-transparent text-sm md:text-[15px] font-medium text-muted-foreground hover:text-foreground aria-[current=page]:border-primary aria-[current=page]:font-semibold aria-[current=page]:text-(--learner-accent)"
   return (
     <LearnerSection
       heading="h1"
@@ -432,7 +433,7 @@ function CourseNavigation({
             }
           />
         ) : (
-          <div className="grid grid-cols-2 gap-2 pt-2 pb-3 md:py-0">
+          <div className="grid grid-cols-2 gap-2 pt-1 pb-2.5 md:py-0">
             <CourseFilter
               label="课程类型"
               options={[
@@ -442,19 +443,19 @@ function CourseNavigation({
               ]}
               value={kind}
               onChange={(value) => changeFilter("kind", value)}
-              className="min-h-11 w-full md:min-h-[34px] md:w-34 md:text-[13px]"
+              className="min-h-9 w-full text-[13px] leading-5 md:min-h-[34px] md:w-34"
             />
             <LearningStateSelect
               value={state}
               onChange={(value) => changeFilter("state", value)}
-              className="min-h-11 w-full md:min-h-[34px] md:w-34 md:text-[13px]"
+              className="min-h-9 w-full text-[13px] leading-5 md:min-h-[34px] md:w-34"
             />
           </div>
         )
       }
     >
       {library && categories.error && (
-        <div className="px-4 pt-4 md:px-5">
+        <div className="px-3 pt-3 md:px-5 md:pt-4">
           <PortalTaskError error={categories.error} retry={categories.reload} />
         </div>
       )}

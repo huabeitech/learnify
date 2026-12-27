@@ -12,6 +12,26 @@ html:has(.portal-header) {
   border-color: var(--border);
 }
 @media (width < 48rem) {
+  .learner-action,
+  .learner-submit {
+    position: relative;
+    height: 32px;
+    font-size: 13px;
+  }
+  .learner-submit {
+    height: 36px;
+    font-size: 14px;
+  }
+  /* Keep the hit area independent of the painted button. */
+  .learner-action::before,
+  .learner-submit::before {
+    content: "";
+    position: absolute;
+    inset-inline: -1px;
+    top: 50%;
+    height: 44px;
+    transform: translateY(-50%);
+  }
   html:has(.portal-mobile-nav) {
     --portal-nav-height: calc(56px + env(safe-area-inset-bottom));
     scroll-padding-bottom: var(--portal-nav-height);
@@ -99,16 +119,16 @@ html:has(.portal-header) {
 .portal-profile-form .portal-profile-submit:hover {
   background: color-mix(in oklab, var(--primary) 80%, transparent);
 }
-@media (max-width: 767px) {
+@media (width < 48rem) {
+  .portal-profile-tabs {
+    --profile-tab-height: 44px;
+  }
   .portal-profile-form {
-    margin: 16px 4px;
+    margin: 8px 0;
   }
   .portal-profile-form input {
     font-size: 16px;
-    min-height: 44px;
-  }
-  .portal-profile-form button {
-    min-height: 44px;
+    min-height: 36px;
   }
 }
 
@@ -125,11 +145,11 @@ html:has(.portal-header) {
 }
 
 .portal-profile-tabs[data-slot="tabs-list"] {
-  height: calc(var(--spacing) * 12);
+  height: var(--profile-tab-height, 48px);
   padding: 0;
 }
 .portal-profile-tabs [data-slot="tabs-trigger"] {
-  height: calc(var(--spacing) * 12);
+  height: var(--profile-tab-height, 48px);
   border: 0;
   border-radius: 0;
 }

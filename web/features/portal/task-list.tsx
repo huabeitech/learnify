@@ -128,7 +128,7 @@ function TaskGroup<T extends TaskIdentity>({
         </div>
       ) : (
         <ul
-          className="divide-y divide-(--list-line) px-4 md:px-5"
+          className="divide-y divide-(--list-line) px-3 md:px-5"
           aria-busy={list.loadingMore}
         >
           {list.rows.map((row) => (
@@ -139,7 +139,7 @@ function TaskGroup<T extends TaskIdentity>({
       {(list.hasMore || list.loadedMore) && !list.first.error && (
         <>
           <Separator className="bg-(--learner-border)" />
-          <div className="flex min-h-18 flex-wrap items-center justify-center gap-3 px-3.5 py-3">
+          <div className="flex min-h-14 flex-wrap items-center justify-center gap-3 px-3.5 py-3 md:min-h-18">
             {list.error && (
               <p role="alert" className="text-sm text-destructive">
                 {list.error}
@@ -151,7 +151,7 @@ function TaskGroup<T extends TaskIdentity>({
                 aria-disabled={list.loadingMore || undefined}
                 onClick={list.loadMore}
                 className={cn(
-                  "h-11 w-full border-(--learner-control-border) text-(--learner-accent) md:w-36",
+                  "learner-action w-full border-(--learner-control-border) text-(--learner-accent) md:h-11 md:w-36",
                   list.loadingMore &&
                     "bg-(--answer-feedback) text-(--learner-muted)"
                 )}
@@ -262,7 +262,7 @@ export function LearnerTaskRow({
   actionType?: "entry" | "continue" | "history"
 }) {
   return (
-    <div className="relative -mx-4 grid min-h-[118px] grid-cols-[minmax(0,1fr)_auto] items-start gap-x-2 gap-y-1 px-4 py-3 hover:bg-(--list-hover) md:-mx-5 md:min-h-20 md:grid-cols-[7.75rem_minmax(0,1fr)_auto_auto] md:items-center md:gap-x-[22px] md:px-5">
+    <div className="relative -mx-3 grid min-h-24 grid-cols-[minmax(0,1fr)_auto] items-start gap-x-2 gap-y-1 px-3 py-2.5 hover:bg-(--list-hover) md:-mx-5 md:min-h-20 md:grid-cols-[7.75rem_minmax(0,1fr)_auto_auto] md:items-center md:gap-x-[22px] md:px-5 md:py-3">
       <div className="col-start-1 row-start-3 self-end text-xs text-(--learner-muted) md:row-span-2 md:row-start-1 md:self-center md:border-r md:border-(--learner-border) md:pr-3">
         <span className="md:block md:text-sm md:font-medium md:text-foreground">
           {date}
@@ -274,7 +274,9 @@ export function LearnerTaskRow({
         )}
       </div>
       <div className="col-start-1 row-span-2 row-start-1 flex min-w-0 flex-col gap-1.5 md:col-start-2 md:gap-2">
-        <h3 className="text-[15px] font-semibold wrap-anywhere">{title}</h3>
+        <h3 className="text-[15px] font-semibold wrap-anywhere max-md:text-sm">
+          {title}
+        </h3>
         <div className="flex min-w-0 flex-wrap items-center gap-x-5 gap-y-1.5 text-[13px] text-(--learner-muted) max-md:flex-col max-md:items-start">
           {meta}
           {progress && (
@@ -306,7 +308,7 @@ export function LearnerTaskRow({
           }
           aria-label={`${action} · ${title}`}
           className={cn(
-            "col-start-2 row-span-2 row-start-2 h-11 min-w-24 self-end px-3 after:absolute after:inset-0 md:col-start-4 md:row-start-1 md:h-[34px] md:w-28 md:self-center md:text-[13px]",
+            "col-start-2 row-span-2 row-start-2 h-8 min-w-24 self-end px-3 text-[13px] leading-5 after:absolute after:inset-0 max-md:min-w-22 md:col-start-4 md:row-start-1 md:h-[34px] md:w-28 md:self-center",
             actionType === "entry" && learnerEntryClass
           )}
         >

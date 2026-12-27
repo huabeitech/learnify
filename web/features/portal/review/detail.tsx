@@ -49,7 +49,7 @@ export function ReviewDialog({
           {item.mistakes > 0 && (
             <>
               <Button
-                className="mr-auto h-11"
+                className="learner-submit mr-auto md:h-11"
                 variant="ghost"
                 onClick={() => setRemove(true)}
               >
@@ -59,12 +59,12 @@ export function ReviewDialog({
             </>
           )}
           {data?.canReview ? (
-            <Button className="h-11" onClick={start}>
+            <Button className="learner-submit md:h-11" onClick={start}>
               重练本题
             </Button>
           ) : data && !data.submitted ? (
             <Button
-              className="h-11"
+              className="learner-submit md:h-11"
               nativeButton={false}
               render={
                 <Link

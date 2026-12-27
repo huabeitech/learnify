@@ -44,7 +44,7 @@ export function LearnerSection({
           "flex flex-wrap items-center justify-between gap-x-2 md:min-h-12 md:gap-x-4",
           unboxed
             ? "mb-4 border-b border-(--learner-border) [&_button]:bg-card [&_input]:bg-card"
-            : "border-b px-4 md:px-5",
+            : "border-b px-3 md:px-5",
           filters && "max-md:flex-col max-md:items-stretch"
         )}
       >
@@ -53,7 +53,7 @@ export function LearnerSection({
           className={
             tabs
               ? "sr-only"
-              : "flex min-h-12 items-center gap-2 text-[15px] font-semibold before:h-3.5 before:w-0.75 before:rounded-sm before:bg-(--menu-marker)"
+              : "flex min-h-11 items-center gap-2 text-[15px] font-semibold before:h-3.5 before:w-0.75 before:rounded-sm before:bg-(--menu-marker) max-md:text-sm md:min-h-12"
           }
         >
           {title}
@@ -93,7 +93,7 @@ export function LearnerFilters({
         onSubmit?.()
       }}
       role="search"
-      className="flex min-w-0 gap-2 pt-2 pb-3 max-[375px]:flex-col md:w-104 md:py-0"
+      className="flex min-w-0 gap-2 pt-1 pb-2.5 max-[375px]:flex-col md:w-104 md:py-0"
     >
       <div className="relative min-w-0 flex-1">
         <Search
@@ -106,7 +106,7 @@ export function LearnerFilters({
           type="search"
           value={keyword}
           onChange={(e) => onSearch(e.target.value)}
-          className="h-11 pl-9 text-base md:h-[34px] md:text-[13px]"
+          className="h-9 pl-9 text-base md:h-[34px] md:text-[13px]"
         />
       </div>
       {(choices.length > 1 || value) && (
@@ -118,7 +118,7 @@ export function LearnerFilters({
         >
           <SelectTrigger
             aria-label={filterLabel}
-            className="min-h-11 w-30 max-w-2/5 max-[375px]:w-full max-[375px]:max-w-full md:min-h-[34px] md:w-34 md:text-[13px]"
+            className="min-h-9 w-30 max-w-2/5 text-[13px] leading-5 max-[375px]:w-full max-[375px]:max-w-full md:min-h-[34px] md:w-34"
           >
             <SelectValue className="min-w-0">
               <span className="truncate">
@@ -198,8 +198,8 @@ export function LearnerPagination({
     <footer
       aria-label={label + "分页"}
       className={cn(
-        "max-[375px]:[&_[data-slot=select-trigger]]:w-full max-md:[&_button]:min-h-11",
-        unboxed ? "mt-6" : "mx-4 py-4 md:mx-6",
+        "max-[375px]:[&_[data-slot=select-trigger]]:w-full max-md:[&_button]:h-8 max-md:[&_button]:text-[13px] max-md:[&>div]:text-[13px]",
+        unboxed ? "mt-3 md:mt-6" : "mx-3 py-3 md:mx-6 md:py-4",
         !unboxed && !hideDivider && "border-t"
       )}
     >

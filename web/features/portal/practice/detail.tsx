@@ -302,7 +302,7 @@ function PracticeSession({
           <Button
             variant="outline"
             size="lg"
-            className="h-11 gap-2 border-(--learner-control-border) bg-(--learner-tint) px-3 font-semibold text-(--learner-accent) hover:bg-(--learner-tint)/70 hover:text-(--learner-accent) aria-expanded:bg-(--learner-tint)/70 aria-expanded:text-(--learner-accent) lg:h-9"
+            className="learner-submit gap-2 border-(--learner-control-border) bg-(--learner-tint) px-3 font-semibold text-(--learner-accent) hover:bg-(--learner-tint)/70 hover:text-(--learner-accent) aria-expanded:bg-(--learner-tint)/70 aria-expanded:text-(--learner-accent) md:h-11 lg:h-9"
           />
         }
       >
@@ -313,7 +313,7 @@ function PracticeSession({
         <DropdownMenuGroup>
           {canSwitchMode && (
             <DropdownMenuItem
-              className="min-h-11 gap-2 px-2 md:min-h-8"
+              className="learner-action gap-2 px-2 md:min-h-8"
               onClick={() => openMode(mode === "study" ? "answer" : "study")}
             >
               <BookOpen aria-hidden="true" />
@@ -326,7 +326,7 @@ function PracticeSession({
           {canRestart && (
             <DropdownMenuItem
               variant={detail.completed ? "default" : "destructive"}
-              className="min-h-11 gap-2 px-2 md:min-h-8"
+              className="learner-action gap-2 px-2 md:min-h-8"
               onClick={() => setRestartOpen(true)}
             >
               <RotateCcw aria-hidden="true" />
@@ -345,16 +345,16 @@ function PracticeSession({
           <header className="border-b border-(--learner-border) bg-card">
             <Link
               href="/learn"
-              className="container mx-auto flex h-[71px] items-center gap-2 px-3 font-semibold md:px-4"
+              className="container mx-auto flex h-14 items-center gap-2 px-3 font-semibold md:h-[71px] md:px-4"
             >
               <BrandLogo />
             </Link>
           </header>
-          <div className="container mx-auto flex flex-col items-start gap-4 px-3 pt-7 md:px-4">
+          <div className="container mx-auto flex flex-col items-start gap-3 px-3 pt-3 md:gap-4 md:px-4 md:pt-7">
             <Button
               variant="ghost"
               nativeButton={false}
-              className="h-11 px-0 text-(--learner-accent)"
+              className="h-8 px-0 text-(--learner-accent) md:h-11"
               render={<Link href="/learn/practice" />}
             >
               <ArrowLeft data-icon="inline-start" aria-hidden="true" />{" "}
@@ -377,11 +377,11 @@ function PracticeSession({
             >
               <h2
                 id="practice-mode-heading"
-                className="border-b border-(--learner-border) px-5 py-4 text-lg font-semibold"
+                className="border-b border-(--learner-border) px-3 py-3 text-base font-semibold md:px-5 md:py-4 md:text-lg"
               >
                 选择练习模式
               </h2>
-              <div className="divide-y divide-(--learner-border) px-5">
+              <div className="divide-y divide-(--learner-border) px-3 md:px-5">
                 {(
                   [
                     ["答题模式", "逐题作答，提交后查看答案和解析。", "answer"],
@@ -390,7 +390,7 @@ function PracticeSession({
                 ).map(([label, description, nextMode]) => (
                   <div
                     key={nextMode}
-                    className="flex min-h-[106px] flex-wrap items-center justify-between gap-3 py-4"
+                    className="flex min-h-20 flex-wrap items-center justify-between gap-3 py-3 md:min-h-[106px] md:py-4"
                   >
                     <div>
                       <h3 className="text-lg font-semibold">{label}</h3>
@@ -401,7 +401,7 @@ function PracticeSession({
                     <Button
                       variant={nextMode === "answer" ? "default" : "outline"}
                       className={cn(
-                        "h-11 min-w-38",
+                        "learner-submit min-w-32 md:h-11 md:min-w-38",
                         nextMode !== "answer" &&
                           "border-(--learner-control-border) text-(--learner-accent)"
                       )}

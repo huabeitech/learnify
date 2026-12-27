@@ -198,7 +198,7 @@ export function StudyBar({
   return (
     <div
       className={cn(
-        "flex shrink-0 flex-wrap items-center justify-between gap-3 border-t bg-background py-4 text-sm",
+        "flex shrink-0 flex-wrap items-center justify-between gap-3 border-t bg-background py-3 text-sm md:py-4",
         lesson.kind !== "text" ? "px-4 md:px-8" : "mt-6"
       )}
     >
@@ -250,7 +250,7 @@ export function StudyBar({
         </button>
       ) : done ? (
         next ? (
-          <Button className="h-11 md:h-9" onClick={() => onGo(next)}>
+          <Button className="learner-submit h-9" onClick={() => onGo(next)}>
             下一章
             <ArrowRight />
           </Button>
@@ -278,7 +278,7 @@ export function StudyBar({
         </span>
       ) : (
         <Button
-          className="h-11 md:h-9"
+          className="learner-submit h-9"
           disabled={!ready || busy}
           onClick={() => finish.current?.()}
         >

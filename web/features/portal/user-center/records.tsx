@@ -180,7 +180,7 @@ function LearnerRecordList({ exam }: { exam: boolean }) {
           {exam && (
             <CourseFilter
               label="考试来源"
-              className="max-md:mb-3 max-md:h-11 max-md:w-full md:h-9"
+              className="h-9 max-md:mb-2.5 max-md:w-full max-md:text-[13px]"
               options={[
                 { value: "", label: "全部来源" },
                 { value: "course", label: "课程考核" },
@@ -193,7 +193,7 @@ function LearnerRecordList({ exam }: { exam: boolean }) {
         </div>
       }
     >
-      <div className="px-4 py-2 md:px-5">
+      <div className="px-3 py-2 md:px-5">
         {loading || outOfRange ? (
           <RecordsSkeleton />
         ) : error ? (
@@ -208,13 +208,13 @@ function LearnerRecordList({ exam }: { exam: boolean }) {
             action={
               <Button
                 variant="outline"
-                className="min-h-11 md:min-h-9"
+                className="learner-action md:min-h-9"
                 onClick={reload}
               >
                 重试
               </Button>
             }
-            className="min-h-70 bg-transparent"
+            className="min-h-48 bg-transparent md:min-h-70"
           />
         ) : !data?.items.length ? (
           <EmptyState
@@ -230,7 +230,7 @@ function LearnerRecordList({ exam }: { exam: boolean }) {
               filtered ? (
                 <Button
                   variant="outline"
-                  className="min-h-11 md:min-h-9"
+                  className="learner-action md:min-h-9"
                   onClick={() => {
                     setInput({ keyword, draft: "" })
                     replaceFilters({
@@ -246,7 +246,7 @@ function LearnerRecordList({ exam }: { exam: boolean }) {
               ) : (
                 <Button
                   variant="outline"
-                  className="min-h-11 md:min-h-9"
+                  className="learner-action md:min-h-9"
                   nativeButton={false}
                   render={
                     <Link href={exam ? "/learn/exams" : "/learn/practice"} />
@@ -257,7 +257,7 @@ function LearnerRecordList({ exam }: { exam: boolean }) {
                 </Button>
               )
             }
-            className="min-h-70 bg-transparent"
+            className="min-h-48 bg-transparent md:min-h-70"
           />
         ) : (
           Array.from(dayGroups(data.items), ([day, items]) => (

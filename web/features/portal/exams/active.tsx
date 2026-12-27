@@ -300,7 +300,7 @@ export function ActiveExam({
             timer={<ExamTimer seconds={remaining} />}
             submit={(hasDrafts) => (
               <Button
-                className="h-11 min-w-[115px] max-[360px]:min-w-20 lg:w-30"
+                className="learner-submit min-w-[115px] max-[360px]:min-w-20 md:h-11 lg:w-30"
                 disabled={hasDrafts || busy}
                 onClick={(event) => {
                   submitTrigger.current = event.currentTarget
@@ -363,7 +363,7 @@ function ExamTimer({ seconds }: { seconds: number }) {
     <div
       role="timer"
       className={cn(
-        "ml-auto flex min-h-11 w-[163px] shrink-0 items-center justify-between gap-3 rounded-md bg-(--learner-tint) px-3 text-(--learner-accent) lg:w-[175px]",
+        "ml-auto flex min-h-9 w-[163px] shrink-0 items-center justify-between gap-3 rounded-md bg-(--learner-tint) px-3 text-(--learner-accent) md:min-h-11 lg:w-[175px]",
         seconds <= 60 && "bg-destructive/10 text-destructive"
       )}
     >

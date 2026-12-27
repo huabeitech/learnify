@@ -32,7 +32,7 @@ import {
 function MoreLink({ href, label }: { href: string; label: string }) {
   return (
     <Link
-      className="inline-flex min-h-11 items-center gap-1 text-sm font-medium text-muted-foreground hover:text-(--learner-accent)"
+      className="inline-flex min-h-11 items-center gap-1 text-[13px] font-medium text-muted-foreground hover:text-(--learner-accent) md:text-sm"
       href={href}
     >
       {label}
@@ -50,7 +50,7 @@ function TaskRow({ task, first }: { task: Task; first: boolean }) {
     </span>
   )
   return (
-    <li className="grid min-h-20 grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 gap-y-1.5 py-4 text-sm text-muted-foreground">
+    <li className="grid min-h-20 grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 gap-y-1 py-2.5 text-[13px] text-muted-foreground md:gap-y-1.5 md:py-4 md:text-sm">
       {first && (
         <div className="col-span-2 flex flex-wrap items-center gap-2 md:col-span-1">
           <LearnerStatus
@@ -66,7 +66,9 @@ function TaskRow({ task, first }: { task: Task; first: boolean }) {
       <h3
         className={cn(
           "col-span-2 font-semibold wrap-anywhere text-foreground md:col-span-1",
-          first ? "text-base" : "self-end text-[15px]"
+          first
+            ? "text-[15px] md:text-base"
+            : "self-end text-[15px] max-md:text-sm"
         )}
       >
         {!first && (
@@ -100,7 +102,7 @@ function TaskRow({ task, first }: { task: Task; first: boolean }) {
         nativeButton={false}
         variant={active ? "default" : "secondary"}
         className={cn(
-          "col-start-2 h-11 min-w-24 md:h-[34px] md:min-w-25 md:text-[13px]",
+          "learner-action col-start-2 min-w-22 md:h-[34px] md:min-w-25 md:text-[13px]",
           first
             ? "row-start-3 md:row-span-3 md:row-start-1"
             : "row-start-2 md:row-span-2 md:row-start-1",
@@ -161,7 +163,7 @@ function Schedule({ rows }: { rows: Task[] }) {
         )
       }
     >
-      <ul className="divide-y divide-(--list-line) px-4 md:px-5">
+      <ul className="divide-y divide-(--list-line) px-3 md:px-5">
         {rows.slice(0, 4).map((task, i) => (
           <TaskRow task={task} key={task.key} first={i === 0} />
         ))}
@@ -181,21 +183,21 @@ function Courses({ items, mine }: CourseGroup) {
         />
       }
     >
-      <ul className="divide-y divide-(--list-line) px-4 md:px-5">
+      <ul className="divide-y divide-(--list-line) px-3 md:px-5">
         {items.slice(0, 3).map((c) => (
           <li key={(c.library ? "library" : "learning") + c.id}>
             <Link
               href={coursePath(c, mine)}
               target={mine ? undefined : "_blank"}
               rel="noopener noreferrer"
-              className="group -mx-4 flex min-h-20 items-center gap-3 px-4 py-3 hover:bg-(--list-hover) md:-mx-5 md:gap-4 md:px-5"
+              className="group -mx-3 flex min-h-18 items-center gap-3 px-3 py-2.5 hover:bg-(--list-hover) md:-mx-5 md:min-h-20 md:gap-4 md:px-5 md:py-3"
             >
               <CourseCover
                 source={c.coverUrl}
                 className="w-24 shrink-0 bg-(--learner-tint) text-(--learner-accent) max-[375px]:w-20 md:w-28"
               />
               <div className="min-w-0 flex-1">
-                <h3 className="text-[15px] font-semibold wrap-anywhere group-hover:text-(--learner-accent)">
+                <h3 className="text-[15px] font-semibold wrap-anywhere group-hover:text-(--learner-accent) max-md:text-sm">
                   {c.required && (
                     <LearnerStatus className="mr-2" tone="active">
                       必修
@@ -277,7 +279,7 @@ function Home() {
   return (
     <div
       className={cn(
-        "grid min-w-0 grid-cols-1 items-start gap-4",
+        "grid min-w-0 grid-cols-1 items-start gap-3 md:gap-4",
         tasks.length > 0 &&
           hasCourses &&
           "lg:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]"

@@ -93,7 +93,7 @@ function Collection({ favorites }: { favorites: boolean }) {
           description="练习时点击收藏，就能在这里回看和练习。"
           action={
             <Button
-              className="max-md:h-11"
+              className="learner-action"
               nativeButton={false}
               render={<Link href="/learn/practice" />}
             >
@@ -111,7 +111,7 @@ function Collection({ favorites }: { favorites: boolean }) {
       heading="h1"
       actions={
         <Button
-          className="max-md:h-11"
+          className="learner-action"
           disabled={!data?.available || loading || !!error}
           onClick={() => router.push(session)}
         >
@@ -132,7 +132,7 @@ function Collection({ favorites }: { favorites: boolean }) {
               <button
                 type="button"
                 key={value}
-                className="min-h-12 cursor-pointer border-b-2 border-transparent text-sm whitespace-nowrap aria-pressed:border-(--learner-accent) aria-pressed:font-medium aria-pressed:text-(--learner-accent)"
+                className="min-h-11 cursor-pointer border-b-2 border-transparent text-sm whitespace-nowrap aria-pressed:border-(--learner-accent) aria-pressed:font-medium aria-pressed:text-(--learner-accent) md:min-h-12"
                 aria-pressed={value === collection}
                 onClick={() => filter({ collection: String(value) })}
               >
@@ -183,7 +183,7 @@ function Collection({ favorites }: { favorites: boolean }) {
               keyword || practiceId ? (
                 <Button
                   variant="outline"
-                  className="max-md:h-11"
+                  className="learner-action"
                   onClick={() => {
                     setInput("")
                     filter({ keyword: "", practiceId: "" })
@@ -276,7 +276,7 @@ function Collection({ favorites }: { favorites: boolean }) {
                       />
                       <Button
                         variant="link"
-                        className="h-11 px-0 text-xs font-normal text-(--learner-accent) md:h-auto"
+                        className="h-8 px-0 text-xs font-normal text-(--learner-accent) md:h-auto"
                         onClick={() => select(item)}
                       >
                         {item.submitted ? "查看解析" : "查看试题"}

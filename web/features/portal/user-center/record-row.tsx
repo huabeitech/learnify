@@ -68,7 +68,7 @@ function RecordRow({
   onContinue?: () => void
 }) {
   return (
-    <li className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 gap-y-1.5 py-3 text-sm @min-[700px]:min-h-19 @min-[700px]:grid-cols-[52px_minmax(0,1fr)_minmax(0,1fr)_104px]">
+    <li className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 gap-y-1.5 py-2.5 text-[13px] md:py-3 md:text-sm @min-[700px]:min-h-19 @min-[700px]:grid-cols-[52px_minmax(0,1fr)_minmax(0,1fr)_104px]">
       <time
         dateTime={time}
         className="col-start-2 row-start-1 self-start justify-self-end text-xs text-muted-foreground tabular-nums @min-[700px]:col-start-1 @min-[700px]:self-center @min-[700px]:justify-self-start"
@@ -82,7 +82,7 @@ function RecordRow({
         <h3
           className={cn(
             "font-semibold wrap-anywhere",
-            !overview && "text-base"
+            !overview && "text-sm md:text-base"
           )}
         >
           {title}
@@ -98,7 +98,7 @@ function RecordRow({
       {action && (
         <Button
           variant={tone === "active" ? "default" : "secondary"}
-          className="col-start-2 row-start-2 h-11 min-w-24 justify-self-end md:h-8 @min-[700px]:col-start-4 @min-[700px]:row-start-1 @min-[700px]:w-full"
+          className="learner-action col-start-2 row-start-2 min-w-22 justify-self-end md:h-8 md:min-w-24 @min-[700px]:col-start-4 @min-[700px]:row-start-1 @min-[700px]:w-full"
           aria-label={action + " · " + title + "，" + iteration}
           nativeButton={!!onContinue}
           onClick={onContinue}

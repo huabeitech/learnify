@@ -146,7 +146,7 @@ function ExamReceipt({
         ? { href: "/learn/user/exam-records", label: "返回考试记录" }
         : { href: "/learn/exams", label: "返回考试列表" }
   return (
-    <section className="mx-auto mt-[min(21vh,12rem)] flex w-[calc(100%-2rem)] max-w-[660px] flex-col items-start gap-5 rounded-md border border-(--learner-border) bg-card p-6 md:min-h-[404px] md:p-8">
+    <section className="mx-auto mt-[min(21vh,12rem)] flex w-[calc(100%-2rem)] max-w-[660px] flex-col items-start gap-5 rounded-md border border-(--learner-border) bg-card p-4 md:min-h-[404px] md:p-8">
       {attempt.submitType === "forced" ? (
         <span className="grid size-11 place-items-center rounded-md bg-(--warning-background) text-(--warning-foreground)">
           <TriangleAlert className="size-5" aria-hidden="true" />
@@ -229,7 +229,7 @@ function ExamReceipt({
       <Button
         nativeButton={false}
         variant="outline"
-        className="mt-4 h-11 border-(--learner-control-border) px-5 text-(--learner-accent)"
+        className="learner-action mt-3 border-(--learner-control-border) px-5 text-(--learner-accent) md:mt-4 md:h-11"
         render={<Link href={back.href} />}
       >
         {back.label}

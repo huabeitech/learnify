@@ -97,7 +97,7 @@ export function PortalProfileForm({
         save={save}
         onChange={() => setDirty(true)}
       >
-        <FieldGroup className="gap-6">
+        <FieldGroup className="gap-4 md:gap-6">
           <Field>
             <FieldLabel htmlFor="portal-username">登录账号</FieldLabel>
             <Input
@@ -155,9 +155,9 @@ export function PortalProfileForm({
               </>
             )}
           </ValidatedField>
-          <div className="flex justify-end pt-4">
+          <div className="flex justify-end pt-2 md:pt-4">
             <Button
-              className="portal-profile-submit"
+              className="portal-profile-submit learner-submit"
               type="submit"
               disabled={busy}
             >
@@ -208,7 +208,7 @@ export function PortalPasswordForm({
       save={save}
       onChange={() => setDirty(true)}
     >
-      <FieldGroup className="gap-6">
+      <FieldGroup className="gap-4 md:gap-6">
         <ValidatedField name="currentPassword">
           {(input) => (
             <>
@@ -260,9 +260,9 @@ export function PortalPasswordForm({
             </>
           )}
         </ValidatedField>
-        <div className="flex justify-end pt-4">
+        <div className="flex justify-end pt-2 md:pt-4">
           <Button
-            className="portal-profile-submit"
+            className="portal-profile-submit learner-submit"
             type="submit"
             disabled={busy}
           >

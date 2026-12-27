@@ -38,7 +38,7 @@ function Retry({ error, reload }: { error: string; reload: () => void }) {
       className="flex flex-wrap items-center justify-center gap-3 rounded-md border bg-card p-4 text-sm"
     >
       {error}
-      <Button variant="outline" className="max-md:h-11" onClick={reload}>
+      <Button variant="outline" className="learner-action" onClick={reload}>
         重试
       </Button>
     </div>
@@ -96,7 +96,7 @@ function Summary() {
           <div key={label} className="relative bg-card">
             <Link
               href={href}
-              className="block h-full px-3 py-4 hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset sm:px-5"
+              className="block h-full px-3 py-3 hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset sm:px-5 md:py-4"
             >
               <div className="flex items-center gap-1.5 text-[13px] text-muted-foreground">
                 <Icon className="size-4 text-(--learner-accent)" aria-hidden />
@@ -105,11 +105,11 @@ function Summary() {
               <div
                 className={
                   title
-                    ? "mt-2 flex flex-wrap items-baseline gap-x-1.5 max-md:pr-7"
-                    : "mt-2 flex flex-wrap items-baseline gap-x-1.5"
+                    ? "mt-1 flex flex-wrap items-baseline gap-x-1.5 max-md:pr-7 md:mt-2"
+                    : "mt-1 flex flex-wrap items-baseline gap-x-1.5 md:mt-2"
                 }
               >
-                <strong className="text-2xl font-semibold wrap-anywhere tabular-nums sm:text-[28px]">
+                <strong className="text-2xl font-semibold wrap-anywhere tabular-nums max-md:text-xl md:text-[28px]">
                   {value.toLocaleString("zh-CN")}
                 </strong>
                 <span className="text-xs text-muted-foreground">{unit}</span>
@@ -167,7 +167,7 @@ function Mistakes() {
       </div>
       {data.available > 0 && (
         <Button
-          className="ml-auto max-md:h-11"
+          className="learner-action ml-auto"
           nativeButton={false}
           render={<Link href="/learn/practice-review?collection=pending" />}
         >
@@ -199,13 +199,13 @@ function Recent({ exam = false }: { exam?: boolean }) {
         </Link>
       }
     >
-      <div className="px-4 md:px-5">
+      <div className="px-3 md:px-5">
         {error ? (
           <Retry error={error} reload={reload} />
         ) : !data ? (
           <Skeleton className="my-4 h-28" />
         ) : !data.items.length ? (
-          <p className="py-10 text-center text-sm text-muted-foreground">
+          <p className="py-6 text-center text-[13px] text-muted-foreground md:py-10 md:text-sm">
             暂无{kind}记录
           </p>
         ) : (
@@ -226,11 +226,11 @@ function Recent({ exam = false }: { exam?: boolean }) {
 
 export function PortalUserHome() {
   return (
-    <div className="learner-ui grid min-w-0 grid-cols-1 gap-4">
+    <div className="learner-ui grid min-w-0 grid-cols-1 gap-3 md:gap-4">
       <h1 className="sr-only">学习概览</h1>
       <Summary />
       <Mistakes />
-      <div className="grid grid-cols-1 items-start gap-4 md:grid-cols-2">
+      <div className="grid grid-cols-1 items-start gap-3 md:grid-cols-2 md:gap-4">
         <Recent />
         <Recent exam />
       </div>

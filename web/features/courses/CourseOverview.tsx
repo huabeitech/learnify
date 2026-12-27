@@ -45,7 +45,7 @@ function OverviewDirectory({ lessons }: { lessons: Lesson[] }) {
         return (
           <li
             key={lesson.id}
-            className="grid grid-cols-[2rem_minmax(0,1fr)_auto] items-center gap-3 border-b border-border/70 py-4 last:border-0 md:grid-cols-[2.5rem_minmax(0,1fr)_auto] md:gap-4"
+            className="grid grid-cols-[2rem_minmax(0,1fr)_auto] items-center gap-3 border-b border-border/70 py-3 last:border-0 md:grid-cols-[2.5rem_minmax(0,1fr)_auto] md:gap-4 md:py-4"
           >
             <span
               aria-hidden
@@ -111,13 +111,13 @@ export function CourseOverview({
   const pdf = lessons.filter((x) => x.kind === LessonKind.PDF).length
   const introduction = cleanIntroductionHtml(data.introduction).trim()
   return (
-    <div className="grid min-w-0 gap-5 md:pt-2">
+    <div className="grid min-w-0 gap-3 md:gap-5 md:pt-2">
       <section className={cn(panel, "min-w-0 overflow-hidden")}>
-        <div className="grid items-start gap-5 p-4 md:grid-cols-[minmax(0,0.85fr)_minmax(0,1.5fr)] md:gap-7 md:p-7 xl:grid-cols-[380px_minmax(0,1fr)] xl:gap-8 xl:p-8">
+        <div className="grid items-start gap-3 p-3 md:grid-cols-[minmax(0,0.85fr)_minmax(0,1.5fr)] md:gap-7 md:p-7 xl:grid-cols-[380px_minmax(0,1fr)] xl:gap-8 xl:p-8">
           <CourseCover source={data.coverUrl} className="w-full" />
-          <div className="flex min-w-0 flex-col gap-4 md:self-center">
+          <div className="flex min-w-0 flex-col gap-3 md:gap-4 md:self-center">
             <div className="flex items-start gap-x-6 gap-y-2 max-md:flex-wrap">
-              <h1 className="min-w-0 text-2xl leading-9 font-semibold wrap-anywhere max-md:py-1">
+              <h1 className="min-w-0 text-xl leading-7 font-semibold wrap-anywhere max-md:py-1 md:text-2xl md:leading-9">
                 {data.title}
               </h1>
               {data.finalExam &&
@@ -126,7 +126,7 @@ export function CourseOverview({
                 <FinalExamAction exam={data.finalExam} />
               ) : (
                 <Button
-                  className="h-11 gap-2 px-3.5 md:h-9"
+                  className="learner-submit h-9 gap-2 px-3.5"
                   disabled={busy || !lessons.length}
                   onClick={onStart}
                 >
@@ -253,18 +253,18 @@ export function CourseOverview({
               variant="line"
               activateOnFocus
               aria-label="课程详情"
-              className="min-h-15 gap-5 p-0 md:gap-8"
+              className="min-h-11 gap-5 p-0 md:min-h-15 md:gap-8"
             >
               <TabsTrigger
                 value="introduction"
-                className="min-h-15 rounded-none px-0 text-sm after:bg-(--learner-accent) group-data-horizontal/tabs:after:bottom-0 data-active:text-(--learner-accent) dark:data-active:text-(--learner-accent)"
+                className="min-h-11 rounded-none px-0 text-sm after:bg-(--learner-accent) group-data-horizontal/tabs:after:bottom-0 md:min-h-15 data-active:text-(--learner-accent) dark:data-active:text-(--learner-accent)"
               >
                 课程介绍
               </TabsTrigger>
               {!data.standalone && (
                 <TabsTrigger
                   value="directory"
-                  className="min-h-15 gap-2 rounded-none px-0 text-sm after:bg-(--learner-accent) group-data-horizontal/tabs:after:bottom-0 data-active:text-(--learner-accent) dark:data-active:text-(--learner-accent)"
+                  className="min-h-11 gap-2 rounded-none px-0 text-sm after:bg-(--learner-accent) group-data-horizontal/tabs:after:bottom-0 md:min-h-15 data-active:text-(--learner-accent) dark:data-active:text-(--learner-accent)"
                 >
                   课程目录
                   <Badge

@@ -252,7 +252,7 @@ export function QuestionAnswer({
                 </div>
                 {!disabled && (
                   <Button
-                    className="min-h-11"
+                    className="learner-action md:min-h-11"
                     variant="outline"
                     type="button"
                     onClick={() => void save(field.value)}

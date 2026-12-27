@@ -360,7 +360,12 @@ export function CourseReader({
   const directoryNavigation = (
     <Sheet open={open} onOpenChange={setOpen}>
       <SheetTrigger
-        render={<Button variant="outline" className="min-h-11 shrink-0" />}
+        render={
+          <Button
+            variant="outline"
+            className="learner-action shrink-0 md:min-h-11"
+          />
+        }
       >
         <List data-icon="inline-start" aria-hidden />
         目录
@@ -448,7 +453,7 @@ export function CourseReader({
                 "mx-auto w-full min-w-0",
                 usesViewer
                   ? "flex h-[calc(var(--course-viewport-height)-var(--course-header-height))] flex-col"
-                  : "max-w-[52rem] px-5 pt-8 pb-12 @3xl/reader:px-10 @3xl/reader:pt-12 @3xl/reader:pb-16 @7xl/reader:px-12"
+                  : "max-w-[52rem] px-4 pt-5 pb-8 md:px-5 md:pt-8 md:pb-12 @3xl/reader:px-10 @3xl/reader:pt-12 @3xl/reader:pb-16 @7xl/reader:px-12"
               )}
             >
               {(!solo || embedded) && (
@@ -456,7 +461,7 @@ export function CourseReader({
                   className={cn(
                     usesViewer
                       ? "flex shrink-0 items-center gap-3 border-b px-4 py-3 @5xl/reader:px-10"
-                      : "mb-8",
+                      : "mb-5 md:mb-8",
                     embedded &&
                       lesson.kind === LessonKind.Scorm &&
                       "pr-16 @5xl/reader:pr-16"
@@ -475,7 +480,7 @@ export function CourseReader({
                       "font-semibold tracking-tight outline-none",
                       usesViewer
                         ? "truncate text-base"
-                        : "text-2xl leading-snug text-balance break-words @3xl/reader:text-[28px]"
+                        : "text-xl leading-snug text-balance break-words md:text-2xl @3xl/reader:text-[28px]"
                     )}
                     title={usesViewer ? lesson.title : undefined}
                   >
@@ -492,7 +497,7 @@ export function CourseReader({
                     render={
                       <Button
                         variant="ghost"
-                        className="group min-h-11 w-full justify-start"
+                        className="group learner-action w-full justify-start md:min-h-11"
                       />
                     }
                   >
