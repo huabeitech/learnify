@@ -16,7 +16,7 @@ function PortalNavigation() {
       aria-label="学员端导航"
       className="portal-user-nav flex w-full items-center pb-1 max-md:order-last md:ml-4 md:w-auto md:gap-1 md:pb-0 lg:ml-8"
     >
-      {portalNavigation(profile).map(({ label, href, icon: Icon, newTab }) => (
+      {portalNavigation(profile).map(({ label, href, newTab }) => (
         <Link
           key={href}
           href={href}
@@ -28,9 +28,8 @@ function PortalNavigation() {
               ? "page"
               : undefined
           }
-          className="flex min-h-11 flex-auto items-center justify-center gap-1.5 rounded-md text-sm font-medium focus-visible:ring-2 focus-visible:ring-ring md:flex-none md:px-2 md:text-[15px] lg:px-4"
+          className="flex min-h-11 flex-auto items-center justify-center gap-1.5 rounded-md border-y-4 border-transparent bg-clip-padding text-sm font-medium focus-visible:ring-2 focus-visible:ring-ring md:flex-none md:px-2 md:text-[15px] lg:px-4"
         >
-          <Icon className="hidden size-[18px] md:block" aria-hidden="true" />
           {label}
           {newTab && (
             <ExternalLinkIcon className="size-3.5" aria-hidden="true" />

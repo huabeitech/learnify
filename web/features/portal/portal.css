@@ -120,10 +120,10 @@ html:has(.portal-header) {
   );
 }
 .portal-user-nav a:hover {
-  background: var(--nav-hover-bg);
+  background-color: var(--nav-hover-bg);
 }
 .portal-user-nav a[aria-current="page"] {
-  background: var(--nav-selected-bg);
+  background-color: var(--nav-selected-bg);
   color: var(--portal-nav-active-text);
   font-weight: 500;
 }
