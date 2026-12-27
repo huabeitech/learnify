@@ -2,33 +2,25 @@
 
 import Link from "next/link"
 import { usePathname } from "next/navigation"
-import { ExternalLinkIcon } from "lucide-react"
-import { useAccount } from "@/components/account-provider"
 import { BrandLogo } from "@/components/brand-logo"
 import { PortalAccountMenu } from "./account-menu"
 import { isCurrentPage, mobileNavigation, portalNavigation } from "./navigation"
 
 function PortalNavigation() {
-  const { profile } = useAccount()
   const pathname = usePathname()
   return (
     <nav
       aria-label="学员端导航"
       className="portal-user-nav ml-4 hidden items-center gap-1.5 md:flex lg:ml-8"
     >
-      {portalNavigation(profile).map(({ label, href, newTab }) => (
+      {portalNavigation.map(({ label, href }) => (
         <Link
           key={href}
           href={href}
-          target={newTab ? "_blank" : undefined}
-          rel={newTab ? "noopener noreferrer" : undefined}
           aria-current={isCurrentPage(pathname, href) ? "page" : undefined}
           className="flex min-h-11 items-center justify-center gap-1.5 rounded-[10px] border-y-4 border-transparent bg-clip-padding px-3 text-sm font-medium focus-visible:ring-2 focus-visible:ring-ring lg:px-4"
         >
           {label}
-          {newTab && (
-            <ExternalLinkIcon className="size-3.5" aria-hidden="true" />
-          )}
         </Link>
       ))}
     </nav>
