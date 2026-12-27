@@ -10,10 +10,13 @@ import (
 	"github.com/google/uuid"
 
 	"learnify/server/internal/config"
+	"learnify/server/internal/model"
 	"learnify/server/internal/pkg/dto"
 	"learnify/server/internal/pkg/httpx"
 	"learnify/server/internal/services/aitask"
+	"learnify/server/internal/services/entitlement"
 	"learnify/server/internal/services/training"
+	"learnify/server/internal/tenant"
 	"learnify/shared/agentapi"
 )
 
@@ -480,6 +483,88 @@ func TestGradingSkills(t *testing.T) {
 			if d.GradingState != "done" || d.Score != nil || d.Passed != nil ||
 				d.Items[0].GradeSource != "ai_key" ||
 				!*d.Items[0].Correct {
+				t.Fatal(d)
+			}
+		})
+	}
+}
+
+func TestExamGradingTokenQuota(t *testing.T) {
+	for _, left := range []int64{0, 1} {
+		t.Run(fmt.Sprintf("remaining_%d", left), func(t *testing.T) {
+			f := newExamTestSetup(t)
+			removeChoiceKey(t, f)
+			p := entitlement.Default()
+			p.Mode = "once"
+			p.Tokens = left
+			gradeCheck(
+				t,
+				f.db.Model(&model.OrganizationEntitlement{}).
+					Where("organization_id = ?", tenant.ID(f.svc.DB)).
+					Update("policy", entitlement.JSON(p)).
+					Error,
+			)
+			f.input.Publish = true
+			f.input.Rule.AIGrading = true
+			id, err := training.TrainingService.SaveExam(f.svc, "", f.input)
+			gradeCheck(t, err)
+			d := submitChoice(t, f, id, 1, true)
+			w := startGradingWorker(t, f)
+			if left > 0 {
+				rt, _ := w.claim("exam-solve")
+				_, err = rt.Reserve(
+					uuid.NewString(),
+					agentapi.Reserve{Model: "test", Budget: 2048, OutputLimit: 1024},
+				)
+				if !errors.Is(err, aitask.ErrLimit) {
+					t.Fatal(err)
+				}
+				_, err = rt.Finish(uuid.NewString(), agentapi.Finish{Status: agentapi.FinishFailed})
+				gradeCheck(t, err)
+				_, err = rt.Finish(
+					uuid.NewString(),
+					agentapi.Finish{Status: agentapi.FinishSucceeded},
+				)
+				if !errors.Is(err, aitask.ErrLease) {
+					t.Fatal("accepted success after quota denial", err)
+				}
+			}
+			w.tick()
+			if left == 0 {
+				n, err := f.svc.Q.AITask.Count()
+				gradeCheck(t, err)
+				if n != 0 {
+					t.Fatal("enqueued without quota")
+				}
+			}
+			d, err = training.TrainingService.ExamAttemptDetail(f.grader, id, d.ID)
+			gradeCheck(t, err)
+			if d.GradingState != "manual" || d.Items[0].ReviewReason != "组织 AI Token 额度不足，请人工评阅" {
+				t.Fatal(d.GradingState, d.Items[0].ReviewReason)
+			}
+			var n int64
+			gradeCheck(t, f.db.Model(&model.TokenUsage{}).Count(&n).Error)
+			if n != 0 {
+				t.Fatal("unexpected token usage")
+			}
+			points := 2
+			gradeCheck(
+				t,
+				training.TrainingService.SaveExamReview(
+					f.grader,
+					id,
+					d.ID,
+					dto.ExamReviewInput{
+						Revision: d.ReviewRevision,
+						Complete: true,
+						Items:    []dto.ExamReviewItem{{ID: d.Items[0].ID, AwardedPoints: &points}},
+					},
+				),
+			)
+			d, err = training.TrainingService.ExamAttemptDetail(f.grader, id, d.ID)
+			gradeCheck(t, err)
+			if d.GradingState != "done" || d.Items[0].GradeSource != "human" || d.Score == nil ||
+				*d.Score != points {
 				t.Fatal(d)
 			}
 		})

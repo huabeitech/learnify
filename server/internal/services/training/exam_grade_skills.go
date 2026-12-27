@@ -15,6 +15,7 @@ import (
 	"learnify/server/internal/pkg/dto"
 	"learnify/server/internal/pkg/httpx"
 	"learnify/server/internal/services/aitask"
+	"learnify/server/internal/services/entitlement"
 	"learnify/shared/agentapi"
 	qkind "learnify/shared/question/enums"
 )
@@ -184,6 +185,8 @@ func (g *gradeQuestion) run(skill gradeSkill, candidate *gradeResult) (*gradeRes
 	}
 	needs, valid := t.CapabilityList()
 	switch {
+	case t.Status == model.AIFailed && t.ErrorCode == model.AIQuota:
+		item.ReviewReason = entitlement.ErrBudget.Error() + "，请人工评阅"
 	case !t.Status.Active() || !t.Deadline.After(time.Now()):
 		item.ReviewReason = "AI 未能完成评阅，请人工核实"
 	case time.Since(t.CreatedAt) > workerGrace && (!valid || !g.queue.workers.Supports(needs...)):
