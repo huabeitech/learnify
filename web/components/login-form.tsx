@@ -1,7 +1,6 @@
 "use client"
 
 import {
-  ArrowRight,
   Eye,
   EyeOff,
   LoaderCircle,
@@ -203,7 +202,6 @@ export function CredentialsForm({
             />
           )}
           {pending ? "正在登录…" : "登录"}
-          {path && !pending && <ArrowRight aria-hidden="true" />}
         </Button>
       </ValidatedForm>
       {!admin && (
