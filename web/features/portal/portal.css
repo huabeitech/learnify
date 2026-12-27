@@ -11,8 +11,21 @@ html:has(.portal-header) {
   background: var(--background);
   border-color: var(--border);
 }
-.portal-header-inner {
-  min-height: 56px;
+@media (width < 48rem) {
+  html:has(.portal-mobile-nav) {
+    --portal-nav-height: calc(56px + env(safe-area-inset-bottom));
+    scroll-padding-bottom: var(--portal-nav-height);
+  }
+  .portal-layout {
+    padding-bottom: var(--portal-nav-height);
+  }
+  .portal-mobile-nav {
+    height: var(--portal-nav-height);
+    padding-bottom: env(safe-area-inset-bottom);
+  }
+  .portal-mobile-nav a:focus-visible {
+    outline-offset: -3px;
+  }
 }
 .portal-brand {
   border-radius: var(--radius-md);
@@ -43,7 +56,7 @@ html:has(.portal-header) {
   transform: translateY(0);
 }
 #portal-content {
-  scroll-margin-top: 116px;
+  scroll-margin-top: 60px;
   @media (min-width: 48rem) {
     scroll-margin-top: 68px;
   }

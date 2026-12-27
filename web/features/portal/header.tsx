@@ -6,7 +6,7 @@ import { ExternalLinkIcon } from "lucide-react"
 import { useAccount } from "@/components/account-provider"
 import { BrandLogo } from "@/components/brand-logo"
 import { PortalAccountMenu } from "./account-menu"
-import { portalNavigation } from "./navigation"
+import { isCurrentPage, mobileNavigation, portalNavigation } from "./navigation"
 
 function PortalNavigation() {
   const { profile } = useAccount()
@@ -14,7 +14,7 @@ function PortalNavigation() {
   return (
     <nav
       aria-label="学员端导航"
-      className="portal-user-nav flex w-full items-center pb-1 max-md:order-last md:ml-4 md:w-auto md:gap-1.5 md:pb-0 lg:ml-8"
+      className="portal-user-nav ml-4 hidden items-center gap-1.5 md:flex lg:ml-8"
     >
       {portalNavigation(profile).map(({ label, href, newTab }) => (
         <Link
@@ -22,13 +22,8 @@ function PortalNavigation() {
           href={href}
           target={newTab ? "_blank" : undefined}
           rel={newTab ? "noopener noreferrer" : undefined}
-          aria-current={
-            pathname === href ||
-            (href !== "/learn" && pathname.startsWith(href + "/"))
-              ? "page"
-              : undefined
-          }
-          className="flex min-h-11 flex-auto items-center justify-center gap-1.5 rounded-[calc(var(--radius)+3px)] border-y-4 border-transparent bg-clip-padding text-sm font-medium focus-visible:ring-2 focus-visible:ring-ring md:flex-none md:px-3 lg:px-4"
+          aria-current={isCurrentPage(pathname, href) ? "page" : undefined}
+          className="flex min-h-11 items-center justify-center gap-1.5 rounded-[calc(var(--radius)+3px)] border-y-4 border-transparent bg-clip-padding px-3 text-sm font-medium focus-visible:ring-2 focus-visible:ring-ring lg:px-4"
         >
           {label}
           {newTab && (
@@ -43,19 +38,48 @@ function PortalNavigation() {
 export function PortalHeader() {
   return (
     <header className="portal-header sticky top-0 z-50 w-full border-b">
-      <div className="portal-header-inner container mx-auto flex flex-wrap items-center px-3 md:flex-nowrap md:px-4">
+      <div className="portal-header-inner container mx-auto flex h-12 items-center px-3 md:h-14 md:px-4">
         <Link
           href="/learn"
-          className="portal-brand flex h-14 items-center"
+          className="portal-brand flex h-full items-center"
           aria-label="青禾学院首页"
         >
-          <BrandLogo decorative />
+          <BrandLogo decorative className="max-md:w-28" />
         </Link>
         <PortalNavigation />
-        <div className="portal-account ml-auto flex h-14 items-center">
+        <div className="portal-account ml-auto flex h-full items-center">
           <PortalAccountMenu />
         </div>
       </div>
     </header>
+  )
+}
+
+export function PortalMobileNavigation() {
+  const pathname = usePathname()
+  return (
+    <nav
+      aria-label="学员端导航"
+      className="portal-mobile-nav fixed inset-x-0 bottom-0 z-40 grid grid-cols-5 border-t bg-background md:hidden"
+    >
+      {mobileNavigation.map(({ label, href, icon: Icon }) => {
+        const active = isCurrentPage(pathname, href)
+        return (
+          <Link
+            key={href}
+            href={href}
+            aria-current={active ? "page" : undefined}
+            className="flex flex-col items-center justify-center gap-1 text-xs text-muted-foreground aria-[current=page]:font-semibold aria-[current=page]:text-(--nav-selected-text)"
+          >
+            <Icon
+              aria-hidden="true"
+              className="size-[22px]"
+              strokeWidth={active ? 2.4 : 1.8}
+            />
+            {label}
+          </Link>
+        )
+      })}
+    </nav>
   )
 }

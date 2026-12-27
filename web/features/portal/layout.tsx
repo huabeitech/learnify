@@ -1,6 +1,6 @@
 import type { ReactNode } from "react"
 import { cn } from "@/lib/utils"
-import { PortalHeader } from "./header"
+import { PortalHeader, PortalMobileNavigation } from "./header"
 import "./portal.css"
 
 export function PortalLayout({
@@ -45,6 +45,7 @@ export function PortalLayout({
           © {new Date().getFullYear()} 青禾学院
         </div>
       </footer>
+      <PortalMobileNavigation />
     </div>
   )
 }

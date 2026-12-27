@@ -1,3 +1,10 @@
+import {
+  BookOpen,
+  ClipboardList,
+  House,
+  PencilLine,
+  UserRound,
+} from "lucide-react"
 import { canAccessDashboard, type DashboardUser } from "@/lib/dashboard-menu"
 
 type NavigationItem = {
@@ -6,12 +13,23 @@ type NavigationItem = {
   newTab?: boolean
 }
 
-const learningItems: NavigationItem[] = [
-  { label: "首页", href: "/learn" },
-  { label: "课程", href: "/learn/courses" },
-  { label: "练习", href: "/learn/practice" },
-  { label: "考试", href: "/learn/exams" },
+const learningItems = [
+  { label: "首页", href: "/learn", icon: House },
+  { label: "课程", href: "/learn/courses", icon: BookOpen },
+  { label: "练习", href: "/learn/practice", icon: PencilLine },
+  { label: "考试", href: "/learn/exams", icon: ClipboardList },
 ]
+
+export const mobileNavigation = [
+  ...learningItems,
+  { label: "我的", href: "/learn/user", icon: UserRound },
+]
+
+export function isCurrentPage(pathname: string, href: string) {
+  return (
+    pathname === href || (href !== "/learn" && pathname.startsWith(href + "/"))
+  )
+}
 
 const dashboardItem: NavigationItem = {
   label: "管理后台",
@@ -19,7 +37,9 @@ const dashboardItem: NavigationItem = {
   newTab: true,
 }
 
-export function portalNavigation(profile: DashboardUser | null | undefined) {
+export function portalNavigation(
+  profile: DashboardUser | null | undefined
+): NavigationItem[] {
   return profile && canAccessDashboard(profile)
     ? [...learningItems, dashboardItem]
     : learningItems
