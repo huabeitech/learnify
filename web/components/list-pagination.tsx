@@ -20,7 +20,7 @@ type ListPaginationProps = {
   loading?: boolean
   pageSizeOptions?: number[]
   onPageChange: (page: number) => void
-  onPageSizeChange: (pageSize: number) => void
+  onPageSizeChange?: (pageSize: number) => void
 }
 
 export function ListPagination({
@@ -50,7 +50,7 @@ export function ListPagination({
     ) {
       return
     }
-    onPageSizeChange(nextPageSize)
+    onPageSizeChange?.(nextPageSize)
   }
 
   return (
@@ -67,22 +67,24 @@ export function ListPagination({
         <span>{`共 ${total} 条`}</span>
       </div>
       <div className="flex flex-wrap items-center gap-2">
-        <Select value={String(pageSize)} onValueChange={handlePageSizeChange}>
-          <SelectTrigger
-            aria-label="每页条数"
-            size={compact ? "sm" : "default"}
-            className="w-24"
-          >
-            <SelectValue>{pageSize} 条/页</SelectValue>
-          </SelectTrigger>
-          <SelectContent>
-            {pageSizeOptions.map((size) => (
-              <SelectItem key={size} value={String(size)}>
-                {`${size} 条/页`}
-              </SelectItem>
-            ))}
-          </SelectContent>
-        </Select>
+        {onPageSizeChange && (
+          <Select value={String(pageSize)} onValueChange={handlePageSizeChange}>
+            <SelectTrigger
+              aria-label="每页条数"
+              size={compact ? "sm" : "default"}
+              className="w-24"
+            >
+              <SelectValue>{pageSize} 条/页</SelectValue>
+            </SelectTrigger>
+            <SelectContent>
+              {pageSizeOptions.map((size) => (
+                <SelectItem key={size} value={String(size)}>
+                  {`${size} 条/页`}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+        )}
         {showPageNavigation && (
           <>
             <Button

@@ -184,11 +184,13 @@ export function LearnerPagination({
   label,
   unboxed = false,
   showSinglePage = false,
+  hideDivider = false,
   ...props
 }: ComponentProps<typeof ListPagination> & {
   label: string
   unboxed?: boolean
   showSinglePage?: boolean
+  hideDivider?: boolean
 }) {
   if (!props.total || (!showSinglePage && props.total <= props.pageSize))
     return null
@@ -197,7 +199,8 @@ export function LearnerPagination({
       aria-label={label + "分页"}
       className={cn(
         "max-[375px]:[&_[data-slot=select-trigger]]:w-full max-md:[&_button]:min-h-11",
-        unboxed ? "mt-6" : "mx-4 border-t py-4 md:mx-6"
+        unboxed ? "mt-6" : "mx-4 py-4 md:mx-6",
+        !unboxed && !hideDivider && "border-t"
       )}
     >
       <ListPagination {...props} />

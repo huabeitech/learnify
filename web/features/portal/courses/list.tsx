@@ -275,60 +275,60 @@ function Group({
   const title = library ? "开放课程" : "我的课程"
   return (
     <>
-      {paging.error ? (
-        <PortalTaskError error={paging.error} retry={paging.reload} />
-      ) : paging.loading ? (
-        <CourseGridLoading label={title} library={library} />
-      ) : !paging.rows.length ? (
-        <EmptyState
-          text={
-            keyword
-              ? "未找到匹配的课程"
-              : categoryId
-                ? "该分类暂无开放课程"
-                : state || kind
-                  ? "没有符合条件的课程"
-                  : `暂无${title}`
-          }
-          action={
-            keyword ? (
-              <Button
-                variant="outline"
-                onClick={() =>
-                  window.history.replaceState(
-                    null,
-                    "",
-                    libraryPath(categoryId, "")
-                  )
-                }
-              >
-                清除搜索
-              </Button>
-            ) : undefined
-          }
-        />
-      ) : (
-        <ul className={gridClass}>
-          {paging.rows.map((row) => (
-            <CourseCard
-              key={(row.library ? "library" : "learning") + row.id}
-              row={row}
-              library={library}
-            />
-          ))}
-        </ul>
-      )}
+      <div className="p-4 md:px-5">
+        {paging.error ? (
+          <PortalTaskError error={paging.error} retry={paging.reload} />
+        ) : paging.loading ? (
+          <CourseGridLoading label={title} library={library} />
+        ) : !paging.rows.length ? (
+          <EmptyState
+            text={
+              keyword
+                ? "未找到匹配的课程"
+                : categoryId
+                  ? "该分类暂无开放课程"
+                  : state || kind
+                    ? "没有符合条件的课程"
+                    : `暂无${title}`
+            }
+            action={
+              keyword ? (
+                <Button
+                  variant="outline"
+                  onClick={() =>
+                    window.history.replaceState(
+                      null,
+                      "",
+                      libraryPath(categoryId, "")
+                    )
+                  }
+                >
+                  清除搜索
+                </Button>
+              ) : undefined
+            }
+          />
+        ) : (
+          <ul className={gridClass}>
+            {paging.rows.map((row) => (
+              <CourseCard
+                key={(row.library ? "library" : "learning") + row.id}
+                row={row}
+                library={library}
+              />
+            ))}
+          </ul>
+        )}
+      </div>
       <LearnerPagination
-        unboxed
         showSinglePage
-        pageSizeOptions={[10, defaultPageSize, 20, 50, 100]}
+        hideDivider
         label={title}
         page={paging.page}
         total={paging.total}
         pageSize={paging.size}
         loading={paging.loading}
         onPageChange={paging.setPage}
-        onPageSizeChange={paging.setSize}
       />
     </>
   )
@@ -393,79 +393,78 @@ function CourseNavigation({
   const tabClass =
     "flex min-h-12 items-center border-b-2 border-transparent text-[15px] font-medium text-muted-foreground hover:text-foreground aria-[current=page]:border-primary aria-[current=page]:font-semibold aria-[current=page]:text-(--learner-accent)"
   return (
-    <>
-      <h1 className="sr-only">课程</h1>
-      <LearnerSection
-        unboxed
-        title="课程列表"
-        tabs={
-          <nav aria-label="课程" className="flex gap-6">
-            <Link
-              href={libraryPath("", keyword)}
-              aria-current={library ? "page" : undefined}
-              className={tabClass}
-            >
-              全部课程
-            </Link>
-            <Link
-              href={coursesPath + "?tab=mine"}
-              aria-current={!library ? "page" : undefined}
-              className={tabClass}
-            >
-              我的课程
-            </Link>
-          </nav>
-        }
-        filters={
-          library ? (
-            <LearnerFilters
-              searchLabel="搜索课程"
-              keyword={keyword}
-              onSearch={(value) =>
-                window.history.replaceState(
-                  null,
-                  "",
-                  libraryPath(categoryId, value)
-                )
-              }
-              filterLabel="课程分类"
-              choices={choices}
-              value={categoryId}
-              onFilter={(value) =>
-                window.history.pushState(null, "", libraryPath(value, keyword))
-              }
-            />
-          ) : (
-            <div className="grid grid-cols-2 gap-2 pt-2 pb-3 md:py-0">
-              <CourseFilter
-                label="课程类型"
-                options={[
-                  { value: "", label: "全部类型" },
-                  { value: "required", label: "必修课程" },
-                  { value: "optional", label: "选修课程" },
-                ]}
-                value={kind}
-                onChange={(value) => changeFilter("kind", value)}
-                className="min-h-11 w-full md:min-h-[34px] md:w-34 md:text-[13px]"
-              />
-              <LearningStateSelect
-                value={state}
-                onChange={(value) => changeFilter("state", value)}
-                className="min-h-11 w-full md:min-h-[34px] md:w-34 md:text-[13px]"
-              />
-            </div>
-          )
-        }
-      >
-        {library && categories.error && (
-          <PortalTaskError error={categories.error} retry={categories.reload} />
-        )}
-        {library ? (
-          <Group group="library" categoryId={categoryId} keyword={keyword} />
+    <LearnerSection
+      heading="h1"
+      title="课程"
+      tabs={
+        <nav aria-label="课程" className="flex gap-6">
+          <Link
+            href={libraryPath("", keyword)}
+            aria-current={library ? "page" : undefined}
+            className={tabClass}
+          >
+            全部课程
+          </Link>
+          <Link
+            href={coursesPath + "?tab=mine"}
+            aria-current={!library ? "page" : undefined}
+            className={tabClass}
+          >
+            我的课程
+          </Link>
+        </nav>
+      }
+      filters={
+        library ? (
+          <LearnerFilters
+            searchLabel="搜索课程"
+            keyword={keyword}
+            onSearch={(value) =>
+              window.history.replaceState(
+                null,
+                "",
+                libraryPath(categoryId, value)
+              )
+            }
+            filterLabel="课程分类"
+            choices={choices}
+            value={categoryId}
+            onFilter={(value) =>
+              window.history.pushState(null, "", libraryPath(value, keyword))
+            }
+          />
         ) : (
-          <Group group="mine" state={state} kind={kind} />
-        )}
-      </LearnerSection>
-    </>
+          <div className="grid grid-cols-2 gap-2 pt-2 pb-3 md:py-0">
+            <CourseFilter
+              label="课程类型"
+              options={[
+                { value: "", label: "全部类型" },
+                { value: "required", label: "必修课程" },
+                { value: "optional", label: "选修课程" },
+              ]}
+              value={kind}
+              onChange={(value) => changeFilter("kind", value)}
+              className="min-h-11 w-full md:min-h-[34px] md:w-34 md:text-[13px]"
+            />
+            <LearningStateSelect
+              value={state}
+              onChange={(value) => changeFilter("state", value)}
+              className="min-h-11 w-full md:min-h-[34px] md:w-34 md:text-[13px]"
+            />
+          </div>
+        )
+      }
+    >
+      {library && categories.error && (
+        <div className="px-4 pt-4 md:px-5">
+          <PortalTaskError error={categories.error} retry={categories.reload} />
+        </div>
+      )}
+      {library ? (
+        <Group group="library" categoryId={categoryId} keyword={keyword} />
+      ) : (
+        <Group group="mine" state={state} kind={kind} />
+      )}
+    </LearnerSection>
   )
 }
