@@ -1,8 +1,9 @@
 "use client"
 
-import { ChevronRight } from "lucide-react"
+import { ArrowRight, ChevronRight } from "lucide-react"
+import { HomeWelcome } from "./welcome"
 import Link from "next/link"
-import { useEffect } from "react"
+import { useEffect, type MouseEvent } from "react"
 import { useAccount } from "@/components/account-provider"
 import { EmptyState } from "@/components/empty-state"
 import { Button } from "@/components/ui/button"
@@ -19,6 +20,7 @@ import {
 } from "../task-access"
 import {
   homeTasks,
+  scheduleSummary,
   coursePath,
   type Task,
   type Plan,
@@ -34,6 +36,46 @@ function MoreLink({ href, label }: { href: string; label: string }) {
       {label}
       <ChevronRight className="size-4" aria-hidden="true" />
     </Link>
+  )
+}
+
+function resumeExam(event: MouseEvent<HTMLAnchorElement>) {
+  if (event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return
+  event.preventDefault()
+  if (!openExamWindow(event.currentTarget.href))
+    toast.add({ title: examWindowBlocked, type: "error" })
+}
+
+function ScheduleSummary({ plan, tasks }: { plan: Plan; tasks: Task[] }) {
+  const live = tasks.find((t) => t.kind === "考试" && t.active)
+  if (live)
+    return (
+      <a
+        href={live.path}
+        target="_blank"
+        rel="noopener noreferrer"
+        onClick={resumeExam}
+        className="mt-1 inline-flex min-h-11 items-center gap-1 rounded-sm text-[13px] font-medium text-[#07574d] hover:underline focus-visible:ring-2 md:mt-2 md:text-[15px] dark:text-teal-200"
+      >
+        有考试正在进行，继续考试
+        <ArrowRight aria-hidden="true" className="size-4 shrink-0" />
+      </a>
+    )
+  const summary = scheduleSummary(plan)
+  if (!summary) return null
+  return (
+    <p className="mt-3 text-[13px] font-medium md:mt-4 md:text-[15px]">
+      {typeof summary === "string" ? (
+        summary
+      ) : (
+        <>
+          <span className="sm:hidden">
+            还有 {summary.total} 项学习任务待完成
+          </span>
+          <span className="hidden sm:inline">{summary.detail}</span>
+        </>
+      )}
+    </p>
   )
 }
 
@@ -70,20 +112,7 @@ function TaskRow({ task }: { task: Task }) {
             href={path}
             target="_blank"
             rel="noopener noreferrer"
-            onClick={(event) => {
-              if (
-                !exam ||
-                !active ||
-                event.ctrlKey ||
-                event.metaKey ||
-                event.shiftKey ||
-                event.altKey
-              )
-                return
-              event.preventDefault()
-              if (!openExamWindow(path))
-                toast.add({ title: examWindowBlocked, type: "error" })
-            }}
+            onClick={exam && active ? resumeExam : undefined}
           />
         }
       >
@@ -241,7 +270,13 @@ function Home() {
   const hasCourses = !!courses?.items.length
   return (
     <div className="grid min-w-0 gap-3 md:gap-4">
-      <h1 className="sr-only">我的学习</h1>
+      <HomeWelcome
+        name={profile?.displayName.trim() || profile?.username || "学员"}
+      >
+        {!error && plan && tasks.length > 0 && (
+          <ScheduleSummary plan={plan} tasks={tasks} />
+        )}
+      </HomeWelcome>
       {error ? (
         <PortalTaskError error={error} retry={reload} />
       ) : !plan ? (

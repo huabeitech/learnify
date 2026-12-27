@@ -18,10 +18,13 @@ type HomeTask struct {
 	Answered   int64      `json:"answered"`
 }
 type HomeSchedule struct {
-	Tasks     []HomeTask `json:"tasks"`
-	Records   bool       `json:"records"`
-	ServerNow time.Time  `json:"serverNow"`
-	RefreshAt *time.Time `json:"refreshAt,omitempty"`
+	PendingCourses   int        `json:"pendingCourses"`
+	PendingPractices int64      `json:"pendingPractices"`
+	OpenExams        int64      `json:"openExams"`
+	Tasks            []HomeTask `json:"tasks"`
+	Records          bool       `json:"records"`
+	ServerNow        time.Time  `json:"serverNow"`
+	RefreshAt        *time.Time `json:"refreshAt,omitempty"`
 }
 type HomeCourses struct {
 	Mine  bool           `json:"mine"`

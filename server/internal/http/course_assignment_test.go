@@ -92,7 +92,8 @@ func TestFixedCourseAssignments(t *testing.T) {
 	}
 	var tasks dto.HomeSchedule
 	f.call("GET", schedule, f.token, "", httpx.CodeOK, &tasks)
-	if len(tasks.Tasks) != 1 || tasks.Tasks[0].Kind != "course" || tasks.Tasks[0].At == nil ||
+	if tasks.PendingCourses != 1 || len(tasks.Tasks) != 1 || tasks.Tasks[0].Kind != "course" ||
+		tasks.Tasks[0].At == nil ||
 		!tasks.Tasks[0].At.Equal(deadline) {
 		t.Fatal(tasks)
 	}
@@ -105,7 +106,7 @@ func TestFixedCourseAssignments(t *testing.T) {
 	_, err = f.svc.StudyChapter(enrollment, draft.Lessons[0].ID, dto.StudyInput{Complete: true})
 	check(err)
 	f.call("GET", schedule, f.token, "", httpx.CodeOK, &tasks)
-	if len(tasks.Tasks) != 0 {
+	if tasks.PendingCourses != 0 || len(tasks.Tasks) != 0 {
 		t.Fatal(tasks)
 	}
 	preview, err = f.svc.PreviewAssignment(0, in)

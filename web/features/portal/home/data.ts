@@ -33,6 +33,9 @@ type Entry = {
   answered: number
 }
 export type Plan = {
+  pendingCourses: number
+  pendingPractices: number
+  openExams: number
   tasks: Entry[]
   records: boolean
   serverNow: string
@@ -148,4 +151,30 @@ export type Task = ReturnType<typeof homeTask>
 export function homeTasks(plan: Plan, account: string) {
   const now = new Date(plan.serverNow)
   return plan.tasks.map((item) => homeTask(item, account, now))
+}
+
+export function scheduleSummary(plan: Plan) {
+  const today = new Date(plan.serverNow).toDateString()
+  const due = plan.tasks.some(
+    (t) =>
+      !t.scheduled &&
+      t.at &&
+      Date.parse(t.at) > Date.parse(plan.serverNow) &&
+      new Date(t.at).toDateString() === today &&
+      t.examState !== "grading" &&
+      t.examState !== "exhausted"
+  )
+  if (due) return "有学习任务将在今天截止"
+  const items = [
+    plan.pendingCourses && `${plan.pendingCourses} 门必修课程`,
+    plan.openExams && `${plan.openExams} 场考试`,
+    plan.pendingPractices && `${plan.pendingPractices} 项练习`,
+  ].filter(Boolean)
+  if (items.length)
+    return {
+      detail: `还有 ${items.join("、")} 待完成`,
+      total: plan.pendingCourses + plan.openExams + plan.pendingPractices,
+    }
+  if (plan.tasks.every((t) => t.scheduled)) return "有考试即将开放"
+  return null
 }

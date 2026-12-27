@@ -37,12 +37,14 @@ func TestLearnerHome(t *testing.T) {
 	f.input.Publish = true
 	id, err := f.svc.SaveExam("", f.input)
 	check(err)
-	if p := plan(f.token); len(p.Tasks) != 1 || p.Tasks[0].ID != id || p.Records {
+	if p := plan(f.token); len(p.Tasks) != 1 || p.Tasks[0].ID != id || p.OpenExams != 1 ||
+		p.Records {
 		t.Fatal(p)
 	}
 	check(f.svc.StartLearnerExam(id, 1))
 	live := plan(f.token)
-	if len(live.Tasks) != 1 || live.Tasks[0].AttemptID == "" || live.RefreshAt == nil {
+	if live.OpenExams != 0 || len(live.Tasks) != 1 || live.Tasks[0].AttemptID == "" ||
+		live.RefreshAt == nil {
 		t.Fatal(live)
 	}
 	check(f.svc.SubmitLearnerExam(id, live.Tasks[0].AttemptID))
@@ -326,5 +328,21 @@ func TestProgressFollowsPublishedOutline(t *testing.T) {
 	check(f.svc.PublishCourse(course, next.UpdatedAt))
 	if d = detail(); d.CompletedAt == nil || d.Progress != 100 || d.ChapterCount != 2 {
 		t.Fatal(d)
+	}
+}
+
+func TestLearnerHomeOpenExamCount(t *testing.T) {
+	f := newExamTestSetup(t)
+	f.input.Publish = true
+	for i := 0; i < 7; i++ {
+		f.input.Title = fmt.Sprintf("考试 %d", i)
+		if _, err := f.svc.SaveExam("", f.input); err != nil {
+			t.Fatal(err)
+		}
+	}
+	var plan dto.HomeSchedule
+	f.call("GET", "/api/v1/org/learner-home/schedule", f.token, "", httpx.CodeOK, &plan)
+	if plan.OpenExams != 7 || len(plan.Tasks) != 5 {
+		t.Fatal(plan)
 	}
 }

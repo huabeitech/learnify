@@ -73,10 +73,18 @@ func (s *Service) HomeSchedule() (dto.HomeSchedule, error) {
 		return s.learnerExams().Where(e.CourseID.IsNull()).Not(gen.Exists(history)).
 			Where(e.Where(e.EndAt.IsNull()).Or(e.EndAt.Gt(now)))
 	}
-	open, err := unseen().Where(e.Where(e.StartAt.IsNull()).Or(e.StartAt.Lte(now))).
+	available := unseen().Where(e.Where(e.StartAt.IsNull()).Or(e.StartAt.Lte(now)))
+	open, err := available.
 		Order(e.EndAt.IsNull(), e.EndAt, e.ID).Limit(homeLimit).Find()
 	if err != nil {
 		return out, err
+	}
+	out.OpenExams = int64(len(open))
+	if len(open) == homeLimit {
+		out.OpenExams, err = available.Count()
+		if err != nil {
+			return out, err
+		}
 	}
 	for _, x := range open {
 		add(
@@ -96,6 +104,7 @@ func (s *Service) HomeSchedule() (dto.HomeSchedule, error) {
 	if err != nil {
 		return out, err
 	}
+	out.PendingPractices = practices.Total
 	for _, p := range practices.Items {
 		if !p.Completed && p.CanAnswer {
 			add(
@@ -112,7 +121,8 @@ func (s *Service) HomeSchedule() (dto.HomeSchedule, error) {
 			)
 		}
 	}
-	required, err := s.requiredTasks()
+	required, pending, err := s.requiredTasks()
+	out.PendingCourses = pending
 	if err != nil {
 		return out, err
 	}
@@ -168,7 +178,7 @@ func taskPriority(t dto.HomeTask) int {
 	}
 }
 
-func (s *Service) requiredTasks() ([]dto.HomeTask, error) {
+func (s *Service) requiredTasks() ([]dto.HomeTask, int, error) {
 	a, m, c, e := s.Q.CourseAssignment, s.Q.CourseAssignmentMember, s.Q.Course, s.Q.CourseEnrollment
 	type candidate struct {
 		ID           uint64
@@ -187,7 +197,7 @@ func (s *Service) requiredTasks() ([]dto.HomeTask, error) {
 		Order(a.DeadlineAt.Min().IsNull(), a.DeadlineAt.Min(), c.ID).
 		Scan(&rows)
 	if err != nil || len(rows) == 0 {
-		return nil, err
+		return nil, 0, err
 	}
 	// Rank before limiting so waiting for review cannot hide a later actionable course.
 	var enrollments []uint64
@@ -198,7 +208,7 @@ func (s *Service) requiredTasks() ([]dto.HomeTask, error) {
 	}
 	progress, err := s.progressTotals(enrollments)
 	if err != nil {
-		return nil, err
+		return nil, 0, err
 	}
 	for i := range rows {
 		r := &rows[i]
@@ -215,6 +225,12 @@ func (s *Service) requiredTasks() ([]dto.HomeTask, error) {
 	slices.SortStableFunc(rows, func(x, y candidate) int {
 		return cmp.Compare(taskPriority(x.task), taskPriority(y.task))
 	})
+	pending := 0
+	for _, r := range rows {
+		if r.task.ExamState != "grading" && r.task.ExamState != "exhausted" {
+			pending++
+		}
+	}
 	rows = rows[:min(homeLimit, len(rows))]
 
 	// Read the original timestamp, since MIN(timestamp) loses its type on SQLite.
@@ -224,7 +240,7 @@ func (s *Service) requiredTasks() ([]dto.HomeTask, error) {
 	}
 	requirements, err := s.courseRequirements(ids)
 	if err != nil {
-		return nil, err
+		return nil, 0, err
 	}
 	tasks := make([]dto.HomeTask, 0, len(rows))
 	for _, r := range rows {
@@ -233,7 +249,7 @@ func (s *Service) requiredTasks() ([]dto.HomeTask, error) {
 			tasks = append(tasks, r.task)
 		}
 	}
-	return tasks, nil
+	return tasks, pending, nil
 }
 
 func (s *Service) HomeCourses() (dto.HomeCourses, error) {
