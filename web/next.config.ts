@@ -10,7 +10,7 @@ const nextConfig: NextConfig = {
   },
   async redirects() {
     return [
-      { source: "/", destination: "/login", permanent: false },
+      { source: "/", destination: "/learn", permanent: false },
       ...["courses", "practice", "exams", "user"].map((section) => ({
         source: `/${section}/:path*`,
         destination: `/learn/${section}/:path*`,
