@@ -96,35 +96,8 @@
   --nav-selected-text: var(--sidebar-primary);
 }
 
-:root, .dark {
-  --system-primary: var(--primary);
-}
-
-/* Colors scoped to the learner practice and exam screens. */
-.learner-ui {
-  --foreground: #17263c;
-  --card-foreground: var(--foreground);
-  --learner-muted: #52647c;
-  --muted-foreground: var(--learner-muted);
-  --learner-border: #e3eaf3;
-  --border: var(--learner-border);
-  --learner-accent: #164dc4;
-  --primary: var(--learner-accent);
-  --learner-tint: #eaf2ff;
-  --learner-control-border: #c5d5f2;
-}
-.dark .learner-ui {
-  --foreground: oklch(0.985 0 0);
-  --learner-muted: #adb5c2;
-  --learner-border: #343a46;
-  --learner-accent: #99baff;
-  --primary: #1d4ed8;
-  --learner-tint: #192e52;
-  --learner-control-border: #3d5275;
-}
-
 /* Base UI portals and the workspace share the same palette. */
-body:has(.dashboard-shell),
+body:has(.dashboard-shell, .org-shell),
 .admin-login {
   --page-background: #f5f7f8;
   --foreground: #202b34;
@@ -159,7 +132,7 @@ body:has(.dashboard-shell),
   --control-radius: 4px;
 }
 
-.dark body:has(.dashboard-shell),
+.dark body:has(.dashboard-shell, .org-shell),
 .dark .admin-login {
   --page-background: #111316;
   --background: #1a1d21;
@@ -182,6 +155,18 @@ body:has(.dashboard-shell),
   --list-header: #252b31;
   --list-line: #30363c;
   --list-hover: #242c30;
+}
+
+/* Learner content and its overlays inherit the workspace palette. */
+body:has(.org-shell):not(:has(.dashboard-shell)), .learner-ui {
+  --learner-muted: var(--muted-foreground);
+  --learner-border: var(--border);
+  --learner-accent: var(--nav-selected-text);
+  --learner-tint: var(--nav-selected-bg);
+  --learner-control-border: var(--input);
+  --nav-hover-bg: var(--list-hover);
+  --answer-feedback: var(--muted);
+  --answer-feedback-foreground: var(--muted-foreground);
 }
 
 .dashboard-shell {

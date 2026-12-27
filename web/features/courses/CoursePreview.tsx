@@ -67,7 +67,7 @@ export function CoursePreview({
           aria-label="课程资料"
           className="portal-layout learner-ui min-h-0 flex-1 overflow-auto overscroll-contain text-foreground"
         >
-          <div className="container mx-auto px-3 pt-2 pb-24 [--primary:var(--system-primary)] md:px-4 md:pt-3">
+          <div className="container mx-auto px-3 pt-2 pb-24 md:px-4 md:pt-3">
             <CourseOverview
               data={course}
               stats={stats}

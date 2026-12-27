@@ -46,7 +46,7 @@ export function CourseReaderLayout({
           scrollRef
             ? "h-full overflow-y-auto overscroll-contain [--course-header-height:0px] [--course-viewport-height:100cqh]"
             : "min-h-dvh [--course-header-height:7rem] [--course-viewport-height:100dvh] @3xl/reader:[--course-header-height:4rem]",
-          "learner-ui bg-background text-foreground [--primary:var(--system-primary)]"
+          "learner-ui bg-background text-foreground"
         )}
       >
         {scrollRef ? (

@@ -148,12 +148,12 @@ export function PortalUserCenterPage({
   const name = profile?.displayName.trim() || profile?.username || "用户"
 
   return (
-    <div className="grid items-start gap-2.5 xl:grid-cols-[260px_minmax(0,1fr)]">
+    <div className="grid items-start gap-4 xl:grid-cols-[232px_minmax(0,1fr)]">
       <aside
         className="flex min-w-0 flex-col gap-2.5"
         aria-label="个人中心侧边栏"
       >
-        <Card className="hidden ring-0 md:flex md:max-xl:py-3">
+        <Card className="hidden border ring-0 md:flex md:max-xl:py-3">
           <CardHeader className="items-center justify-items-center gap-3 text-center md:max-xl:grid-cols-[40px_minmax(0,1fr)] md:max-xl:justify-items-start md:max-xl:gap-x-3 md:max-xl:gap-y-0 md:max-xl:text-left">
             {loading ? (
               <Skeleton
@@ -190,17 +190,17 @@ export function PortalUserCenterPage({
         </Card>
         <nav
           aria-label="个人中心"
-          className="portal-user-nav flex justify-between gap-0 overflow-x-auto rounded-md bg-background px-1 py-1.5 min-[390px]:gap-1 min-[390px]:px-2 md:grid md:grid-cols-6 md:gap-1 md:p-2.5 xl:grid-cols-1"
+          className="portal-user-nav flex justify-between gap-0 overflow-x-auto rounded-md border bg-card px-1 py-1.5 min-[390px]:gap-1 min-[390px]:px-2 md:grid md:grid-cols-7 md:gap-1 md:p-2.5 xl:grid-cols-1"
         >
           {pages.map(({ href, label, icon: Icon }) => (
             <Link
               key={href}
               href={href}
               aria-current={activeHref === href ? "page" : undefined}
-              className="flex min-h-11 min-w-11 flex-auto shrink-0 items-center justify-center rounded-md px-2 text-center text-[13px] whitespace-nowrap min-[390px]:text-sm md:min-w-0 md:justify-start md:gap-2 md:p-2.5 md:text-left"
+              className="flex min-h-11 min-w-11 flex-auto shrink-0 items-center justify-center rounded-md px-2 text-center text-[13px] whitespace-nowrap min-[390px]:text-sm md:min-h-9 md:min-w-0 md:gap-2 md:px-1 lg:px-2 xl:justify-start xl:text-left"
             >
               <Icon
-                className="hidden size-4 shrink-0 md:block"
+                className="hidden size-4 shrink-0 lg:block"
                 aria-hidden="true"
               />
               {label}
@@ -221,7 +221,7 @@ export function PortalUserCenterPage({
         </div>
       ) : (
         <section
-          className="min-h-80 min-w-0 rounded-md bg-background px-3 py-2"
+          className="min-h-80 min-w-0 rounded-md border bg-card px-4 py-2"
           aria-labelledby="portal-profile-heading"
         >
           <Tabs

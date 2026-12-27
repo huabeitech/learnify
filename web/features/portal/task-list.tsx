@@ -128,7 +128,7 @@ function TaskGroup<T extends TaskIdentity>({
         </div>
       ) : (
         <ul
-          className="divide-y divide-(--learner-border) px-4 md:px-6"
+          className="divide-y divide-(--list-line) px-4 md:px-5"
           aria-busy={list.loadingMore}
         >
           {list.rows.map((row) => (
@@ -262,9 +262,9 @@ export function LearnerTaskRow({
   actionType?: "entry" | "continue" | "history"
 }) {
   return (
-    <div className="relative grid min-h-[118px] grid-cols-[minmax(0,1fr)_auto] items-start gap-x-2 gap-y-1 py-3 md:min-h-24 md:grid-cols-[7.75rem_minmax(0,1fr)_auto_auto] md:items-center md:gap-x-[22px]">
+    <div className="relative -mx-4 grid min-h-[118px] grid-cols-[minmax(0,1fr)_auto] items-start gap-x-2 gap-y-1 px-4 py-3 hover:bg-(--list-hover) md:-mx-5 md:min-h-20 md:grid-cols-[7.75rem_minmax(0,1fr)_auto_auto] md:items-center md:gap-x-[22px] md:px-5">
       <div className="col-start-1 row-start-3 self-end text-xs text-(--learner-muted) md:row-span-2 md:row-start-1 md:self-center md:border-r md:border-(--learner-border) md:pr-3">
-        <span className="md:block md:text-base md:font-medium md:text-foreground">
+        <span className="md:block md:text-sm md:font-medium md:text-foreground">
           {date}
         </span>
         {time && (
@@ -274,9 +274,7 @@ export function LearnerTaskRow({
         )}
       </div>
       <div className="col-start-1 row-span-2 row-start-1 flex min-w-0 flex-col gap-1.5 md:col-start-2 md:gap-2">
-        <h3 className="text-base font-semibold wrap-anywhere md:text-lg">
-          {title}
-        </h3>
+        <h3 className="text-[15px] font-semibold wrap-anywhere">{title}</h3>
         <div className="flex min-w-0 flex-wrap items-center gap-x-5 gap-y-1.5 text-[13px] text-(--learner-muted) max-md:flex-col max-md:items-start">
           {meta}
           {progress && (
@@ -308,7 +306,7 @@ export function LearnerTaskRow({
           }
           aria-label={`${action} · ${title}`}
           className={cn(
-            "col-start-2 row-span-2 row-start-2 h-11 min-w-24 self-end px-3 after:absolute after:inset-0 md:col-start-4 md:row-start-1 md:h-9 md:w-30 md:self-center",
+            "col-start-2 row-span-2 row-start-2 h-11 min-w-24 self-end px-3 after:absolute after:inset-0 md:col-start-4 md:row-start-1 md:h-[34px] md:w-28 md:self-center md:text-[13px]",
             actionType === "entry" && learnerEntryClass
           )}
         >

@@ -41,10 +41,10 @@ export function LearnerSection({
     >
       <header
         className={cn(
-          "flex flex-wrap items-center justify-between gap-x-2 md:min-h-14 md:gap-x-4",
+          "flex flex-wrap items-center justify-between gap-x-2 md:min-h-12 md:gap-x-4",
           unboxed
             ? "mb-4 border-b border-(--learner-border) [&_button]:bg-card [&_input]:bg-card"
-            : "border-b px-4 md:px-6",
+            : "border-b px-4 md:px-5",
           filters && "max-md:flex-col max-md:items-stretch"
         )}
       >
@@ -53,7 +53,7 @@ export function LearnerSection({
           className={
             tabs
               ? "sr-only"
-              : "flex min-h-12 items-center gap-2 text-base font-semibold before:h-4 before:w-0.75 before:rounded-sm before:bg-(--learner-accent) md:text-lg"
+              : "flex min-h-12 items-center gap-2 text-[15px] font-semibold before:h-3.5 before:w-0.75 before:rounded-sm before:bg-(--menu-marker)"
           }
         >
           {title}
@@ -106,7 +106,7 @@ export function LearnerFilters({
           type="search"
           value={keyword}
           onChange={(e) => onSearch(e.target.value)}
-          className="h-11 pl-9 text-base md:h-9 md:text-sm"
+          className="h-11 pl-9 text-base md:h-[34px] md:text-[13px]"
         />
       </div>
       {(choices.length > 1 || value) && (
@@ -118,7 +118,7 @@ export function LearnerFilters({
         >
           <SelectTrigger
             aria-label={filterLabel}
-            className="min-h-11 w-30 max-w-2/5 max-[375px]:w-full max-[375px]:max-w-full md:min-h-9 md:w-34"
+            className="min-h-11 w-30 max-w-2/5 max-[375px]:w-full max-[375px]:max-w-full md:min-h-[34px] md:w-34 md:text-[13px]"
           >
             <SelectValue className="min-w-0">
               <span className="truncate">
@@ -150,7 +150,7 @@ export function LearnerFilters({
 }
 
 export const learnerEntryClass =
-  "bg-(--learner-tint) text-(--learner-accent) hover:bg-(--learner-tint)/80"
+  "border-(--learner-accent)/20 bg-(--learner-tint) text-(--learner-accent) hover:border-(--learner-accent)/50 hover:bg-(--learner-tint)"
 
 export type LearnerTone = "active" | "warning" | "success" | "error"
 export function LearnerStatus({
@@ -166,7 +166,7 @@ export function LearnerStatus({
     <Badge
       variant="secondary"
       className={cn(
-        "min-h-6 rounded-sm px-2",
+        "min-h-5 rounded-sm px-1.5 text-xs font-medium",
         tone === "active" && "bg-(--learner-tint) text-(--learner-accent)",
         tone === "warning" &&
           "bg-(--warning-background) text-(--warning-foreground)",

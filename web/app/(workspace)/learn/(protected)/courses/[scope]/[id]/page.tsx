@@ -23,11 +23,5 @@ export default async function Page({
       reading={reading}
     />
   )
-  return reading ? (
-    page
-  ) : (
-    <PortalLayout variant="tasks">
-      <div className="[--primary:var(--system-primary)]">{page}</div>
-    </PortalLayout>
-  )
+  return reading ? page : <PortalLayout variant="tasks">{page}</PortalLayout>
 }

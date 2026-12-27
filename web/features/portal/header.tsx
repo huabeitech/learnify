@@ -14,7 +14,7 @@ function PortalNavigation() {
   return (
     <nav
       aria-label="学员端导航"
-      className="portal-user-nav flex w-full items-center pb-1 max-md:order-last md:ml-4 md:w-auto md:gap-1 md:pb-0 lg:ml-8"
+      className="portal-user-nav flex w-full items-center pb-1 max-md:order-last md:ml-4 md:w-auto md:gap-1.5 md:pb-0 lg:ml-8"
     >
       {portalNavigation(profile).map(({ label, href, newTab }) => (
         <Link
@@ -28,7 +28,7 @@ function PortalNavigation() {
               ? "page"
               : undefined
           }
-          className="flex min-h-11 flex-auto items-center justify-center gap-1.5 rounded-md border-y-4 border-transparent bg-clip-padding text-sm font-medium focus-visible:ring-2 focus-visible:ring-ring md:flex-none md:px-2 md:text-[15px] lg:px-4"
+          className="flex min-h-11 flex-auto items-center justify-center gap-1.5 rounded-[calc(var(--radius)+3px)] border-y-4 border-transparent bg-clip-padding text-sm font-medium focus-visible:ring-2 focus-visible:ring-ring md:flex-none md:px-3 lg:px-4"
         >
           {label}
           {newTab && (
@@ -42,7 +42,7 @@ function PortalNavigation() {
 
 export function PortalHeader() {
   return (
-    <header className="portal-header sticky top-0 z-50 w-full border-b backdrop-blur">
+    <header className="portal-header sticky top-0 z-50 w-full border-b">
       <div className="portal-header-inner container mx-auto flex flex-wrap items-center px-3 md:flex-nowrap md:px-4">
         <Link
           href="/learn"

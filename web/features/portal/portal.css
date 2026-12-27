@@ -2,26 +2,14 @@
 .portal-layout {
   background: var(--page-background);
   color: var(--foreground);
-  font-family:
-    system-ui,
-    -apple-system,
-    "PingFang SC",
-    "Microsoft YaHei",
-    sans-serif;
 }
 html:has(.portal-header) {
   scrollbar-gutter: stable;
 }
 .portal-header {
-  color: var(--foreground);
-  background: color-mix(in oklab, var(--background) 95%, transparent);
-  border-color: color-mix(in oklab, var(--border) 40%, transparent);
-  font-family: ui-sans-serif, system-ui, sans-serif;
-}
-@supports (backdrop-filter: blur(8px)) {
-  .portal-header {
-    background: color-mix(in oklab, var(--background) 60%, transparent);
-  }
+  color: var(--menu-text);
+  background: var(--background);
+  border-color: var(--border);
 }
 .portal-header-inner {
   min-height: 56px;
@@ -76,10 +64,9 @@ html:has(.portal-header) {
   background: var(--accent);
 }
 .portal-profile-nav a[aria-current="page"] {
-  background: var(--primary);
-  color: var(--primary-foreground);
+  background: var(--nav-selected-bg);
+  color: var(--nav-selected-text);
   font-weight: 600;
-  box-shadow: 0 4px 6px -1px #0000001a;
 }
 .portal-profile-form input {
   min-height: 40px;
@@ -112,19 +99,15 @@ html:has(.portal-header) {
   }
 }
 
-.portal-user-nav {
-  --portal-nav-active-text: color-mix(
-    in srgb,
-    var(--nav-selected-text) 88%,
-    var(--foreground)
-  );
+.portal-user-nav a {
+  color: var(--menu-text);
 }
 .portal-user-nav a:hover {
   background-color: var(--nav-hover-bg);
 }
 .portal-user-nav a[aria-current="page"] {
   background-color: var(--nav-selected-bg);
-  color: var(--portal-nav-active-text);
+  color: var(--nav-selected-text);
   font-weight: 500;
 }
 
@@ -138,7 +121,7 @@ html:has(.portal-header) {
   border-radius: 0;
 }
 .portal-profile-tabs [data-slot="tabs-trigger"][data-active] {
-  color: var(--primary);
+  color: var(--nav-selected-text);
 }
 .portal-profile-tabs [data-slot="tabs-trigger"]::after {
   bottom: -1px;

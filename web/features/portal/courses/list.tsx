@@ -54,7 +54,7 @@ type Item = Progress &
 const defaultPageSize = 12
 const gridClass = "grid gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4"
 const cardClass =
-  "min-w-0 overflow-hidden rounded-[12px] border border-(--learner-border) bg-card shadow-xs"
+  "min-w-0 overflow-hidden rounded-md border border-(--learner-border) bg-card"
 const compactNumber = new Intl.NumberFormat("zh-CN", {
   notation: "compact",
   useGrouping: true,
@@ -130,7 +130,7 @@ function CourseCard({ row, library }: { row: Item; library: boolean }) {
         {!library && (row.required || !row.listed) && (
           <div className="absolute top-2.5 left-2.5 flex gap-1.5">
             {row.required && (
-              <LearnerStatus className="bg-slate-900/75 text-white">
+              <LearnerStatus className="bg-black/65 text-white">
                 必修
               </LearnerStatus>
             )}
@@ -141,8 +141,10 @@ function CourseCard({ row, library }: { row: Item; library: boolean }) {
       <h3
         title={row.title}
         className={cn(
-          "line-clamp-2 self-start text-base leading-6 font-semibold wrap-anywhere",
-          available ? "group-hover:text-primary" : "text-muted-foreground"
+          "line-clamp-2 self-start text-[15px] leading-[22px] font-semibold wrap-anywhere",
+          available
+            ? "group-hover:text-(--learner-accent)"
+            : "text-muted-foreground"
         )}
       >
         {row.title}
@@ -150,7 +152,7 @@ function CourseCard({ row, library }: { row: Item; library: boolean }) {
       {library ? (
         <p
           title={row.summary}
-          className="line-clamp-2 self-start text-sm leading-5 wrap-anywhere whitespace-pre-line text-muted-foreground"
+          className="line-clamp-2 self-start text-[13px] leading-5 wrap-anywhere whitespace-pre-line text-muted-foreground"
         >
           {row.summary}
         </p>
@@ -184,7 +186,7 @@ function CourseCard({ row, library }: { row: Item; library: boolean }) {
         {available && (
           <ArrowRight
             aria-hidden
-            className="size-4 shrink-0 group-hover:text-primary"
+            className="size-4 shrink-0 group-hover:text-(--learner-accent)"
           />
         )}
       </div>
@@ -198,7 +200,7 @@ function CourseCard({ row, library }: { row: Item; library: boolean }) {
         cardClass,
         "row-span-4 grid grid-rows-subgrid",
         available &&
-          "group transition duration-200 focus-within:ring-2 focus-within:ring-ring hover:border-primary/25 hover:shadow-md motion-safe:hover:-translate-y-0.5 motion-reduce:transition-none"
+          "group transition-colors focus-within:ring-2 focus-within:ring-ring hover:border-ring/60 motion-reduce:transition-none"
       )}
     >
       {available ? (
@@ -381,7 +383,7 @@ function CourseNavigation({
     })),
   ]
   const tabClass =
-    "flex min-h-12 items-center border-b-2 border-transparent text-base font-semibold text-muted-foreground aria-[current=page]:border-primary aria-[current=page]:text-foreground md:min-h-[55px] md:text-lg"
+    "flex min-h-12 items-center border-b-2 border-transparent text-[15px] font-medium text-muted-foreground hover:text-foreground aria-[current=page]:border-primary aria-[current=page]:font-semibold aria-[current=page]:text-(--learner-accent)"
   return (
     <>
       <h1 className="sr-only">课程</h1>
@@ -436,12 +438,12 @@ function CourseNavigation({
                 ]}
                 value={kind}
                 onChange={setKind}
-                className="min-h-11 w-full md:min-h-9 md:w-34"
+                className="min-h-11 w-full md:min-h-[34px] md:w-34 md:text-[13px]"
               />
               <LearningStateSelect
                 value={state}
                 onChange={setState}
-                className="min-h-11 w-full md:min-h-9 md:w-34"
+                className="min-h-11 w-full md:min-h-[34px] md:w-34 md:text-[13px]"
               />
             </div>
           )

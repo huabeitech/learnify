@@ -19,11 +19,7 @@ export function PortalLayout({
       <div
         className={cn(
           "container mx-auto flex w-full flex-1 px-3 md:px-4",
-          variant === "learning"
-            ? "py-3 xl:py-6"
-            : variant === "tasks"
-              ? "pt-2 pb-12 md:pt-3"
-              : "py-2 md:py-4"
+          variant === "tasks" ? "pt-2 pb-12 md:pt-3" : "py-3 md:py-4"
         )}
       >
         <main
