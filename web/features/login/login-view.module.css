@@ -66,21 +66,13 @@
   background: var(--muted);
 }
 
-.page[data-layout="campus"] {
-  .art {
-    position: absolute;
-    bottom: 0;
-    width: 100%;
-    aspect-ratio: 3;
-    max-height: 48%;
-    background-image: url("/login/campus.webp");
-    background-position: center bottom;
-    opacity: 0.63;
-  }
-
-  .content {
-    padding-bottom: clamp(80px, 12vw, 180px);
-  }
+.page[data-layout="campus"] .art {
+  position: absolute;
+  inset: 0;
+  background-image: url("/login/campus.webp");
+  background-position: center bottom;
+  background-size: contain;
+  opacity: 0.63;
 }
 
 .page[data-layout="path"] .art {
@@ -157,18 +149,7 @@
   }
 }
 
-@media (width < 768px) {
-  .page[data-layout="campus"] .content {
-    padding-bottom: 120px;
-  }
-}
-
 @media (width < 480px) {
-  .page[data-layout="campus"] .art {
-    left: -12%;
-    width: 128%;
-  }
-
   .page[data-layout="path"] .art {
     flex-basis: clamp(140px, 48vw, 202px);
     margin: 12px 12px 0;
@@ -186,15 +167,6 @@
 }
 
 @media (height <= 680px) {
-  .page[data-layout="campus"] {
-    .content {
-      padding-block: 76px;
-    }
-    .art {
-      max-height: 22%;
-    }
-  }
-
   .page[data-layout="library"] .content {
     padding-block: 76px 24px;
   }
@@ -212,12 +184,10 @@
 }
 
 @media (height <= 560px) {
-  .page[data-layout="campus"] .art,
   .page[data-layout="path"] .art {
     display: none;
   }
 
-  .page[data-layout="campus"] .content,
   .page[data-layout="path"] .content {
     padding-block: 76px 24px;
   }
