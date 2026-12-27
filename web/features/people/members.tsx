@@ -1,5 +1,6 @@
 "use client"
 
+import { userStatusLabels } from "@/lib/user-status"
 import { z } from "zod"
 import {
   mismatch,
@@ -152,26 +153,29 @@ export function MemberList({
     {
       id: "status",
       header: "状态",
-      accessorFn: (member) => (member.status === 1 ? "启用" : "停用"),
+      accessorFn: (member) => userStatusLabels[member.status],
       size: 92,
       minSize: 90,
-      cell: ({ row: { original: member }, getValue }) => (
-        <div className="flex items-center gap-2">
-          <Switch
-            aria-label={`${memberName(member)}的账号状态`}
-            checked={member.status === 1}
-            disabled={
-              !canStatus ||
-              !member.manageable ||
-              user.id === member.id ||
-              updating.has(member.id) ||
-              list.loading
-            }
-            onCheckedChange={(enabled) => void toggleStatus(member, enabled)}
-          />
+      cell: ({ row: { original: member }, getValue }) =>
+        member.status === 3 ? (
           <span>{String(getValue())}</span>
-        </div>
-      ),
+        ) : (
+          <div className="flex items-center gap-2">
+            <Switch
+              aria-label={`${memberName(member)}的账号状态`}
+              checked={member.status === 1}
+              disabled={
+                !canStatus ||
+                !member.manageable ||
+                user.id === member.id ||
+                updating.has(member.id) ||
+                list.loading
+              }
+              onCheckedChange={(enabled) => void toggleStatus(member, enabled)}
+            />
+            <span>{String(getValue())}</span>
+          </div>
+        ),
     },
     {
       id: "lastLogin",
@@ -206,11 +210,12 @@ export function MemberList({
             label: "第三方身份",
             onSelect: () => setDialog({ kind: "identities", member }),
           },
-          canReset && {
-            label: "重置密码",
-            disabled: !member.manageable,
-            onSelect: () => setDialog({ kind: "reset", member }),
-          },
+          canReset &&
+            member.status !== 3 && {
+              label: "重置密码",
+              disabled: !member.manageable,
+              onSelect: () => setDialog({ kind: "reset", member }),
+            },
         ],
       }),
       { inline: true }

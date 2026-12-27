@@ -125,14 +125,14 @@ func Trials(
 	if len(ids) > 0 {
 		u := q.User
 		users, e := u.WithContext(ctx).
-			Select(u.ID, u.PendingActivation).
+			Select(u.ID, u.Status).
 			Where(u.ID.In(ids...)).
 			Find()
 		if e != nil {
 			return nil, 0, e
 		}
 		for _, user := range users {
-			pending[user.ID] = user.PendingActivation
+			pending[user.ID] = user.Status == constant.UserStatusPendingActivation
 		}
 	}
 	result := []TrialRow{}
@@ -235,7 +235,7 @@ func ProcessTrial(
 				v.Name,
 				user,
 				plan.ID,
-				true,
+				constant.UserStatusPendingActivation,
 			)
 			if e != nil {
 				return e
@@ -272,7 +272,8 @@ func ProcessTrial(
 			if e != nil {
 				return e
 			}
-			if !user.PendingActivation || user.Email == nil || *user.Email != row.Email {
+			if user.Status != constant.UserStatusPendingActivation || user.Email == nil ||
+				*user.Email != row.Email {
 				return entitlement.Invalid("账号已激活或邮箱已变更")
 			}
 			out.Email = row.Email
@@ -316,7 +317,7 @@ func ActivateTrial(ctx context.Context, token, password string, confirm bool) (s
 		}
 		u := q.User
 		user, e := u.Clauses(clause.Locking{Strength: "UPDATE"}).
-			Where(u.ID.Eq(row.UserID), u.PendingActivation.Is(true), u.Status.Eq(int16(constant.UserStatusEnabled))).
+			Where(u.ID.Eq(row.UserID), u.Status.Eq(int16(constant.UserStatusPendingActivation))).
 			First()
 		if e != nil || user.Email == nil {
 			return invalid
@@ -351,7 +352,8 @@ func ActivateTrial(ctx context.Context, token, password string, confirm bool) (s
 		}
 		_, e = u.Where(u.ID.Eq(user.ID)).
 			UpdateSimple(
-				u.PendingActivation.Value(false), u.PasswordHash.Value(string(hash)),
+				u.Status.Value(int16(constant.UserStatusEnabled)),
+				u.PasswordHash.Value(string(hash)),
 				u.PasswordChangedAt.Value(now), u.MustChangePassword.Value(false),
 			)
 		return e

@@ -43,7 +43,15 @@ func (s *organizationService) Create(
 	if len(plans) > 0 {
 		plan = plans[0]
 	}
-	return provisionOrganization(ctx, sqls.DB(), code, name, admin, plan, false)
+	return provisionOrganization(
+		ctx,
+		sqls.DB(),
+		code,
+		name,
+		admin,
+		plan,
+		constant.UserStatusEnabled,
+	)
 }
 
 func provisionOrganization(
@@ -52,7 +60,7 @@ func provisionOrganization(
 	code, name string,
 	admin dto.CreateUserRequest,
 	plan uint64,
-	pending bool,
+	initialStatus constant.UserStatus,
 ) (*model.Organization, error) {
 	code = strings.TrimSpace(code)
 	name = strings.TrimSpace(name)
@@ -97,11 +105,11 @@ func provisionOrganization(
 		q = repositories.Use(tenant.DB(tx, tenant.WithOrganization(ctx, org.ID)))
 		now := time.Now()
 		user := &model.User{
-			PendingActivation: pending,
-			Username:          admin.Username, MustChangePassword: admin.MustChangePassword,
+
+			Username: admin.Username, MustChangePassword: admin.MustChangePassword,
 			DisplayName:       admin.DisplayName,
 			PasswordHash:      string(hash),
-			Status:            constant.UserStatusEnabled,
+			Status:            initialStatus,
 			PasswordChangedAt: &now,
 			Phone:             admin.Phone,
 		}

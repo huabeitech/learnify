@@ -3,6 +3,7 @@ package services
 import (
 	"learnify/server/internal/config"
 	"learnify/server/internal/model"
+	"learnify/server/internal/pkg/constant"
 	"learnify/server/internal/pkg/dto"
 	"learnify/server/internal/pkg/sqls"
 	"learnify/server/internal/services/entitlement"
@@ -92,6 +93,27 @@ func checkTrialLifecycle(t *testing.T, db *gorm.DB) {
 	if _, err = process("open", 1); err == nil {
 		t.Fatal("opened twice")
 	}
+	var account model.User
+	if err = tx.Where("email = ?", contact.Email).First(&account).Error; err != nil {
+		t.Fatal(err)
+	}
+	if account.Status != constant.UserStatusPendingActivation ||
+		UserService.accountEnabled(account) {
+		t.Fatal("new account must await activation")
+	}
+	for _, status := range []constant.UserStatus{constant.UserStatusEnabled, constant.UserStatusDisabled, constant.UserStatusPendingActivation} {
+		if err := PlatformService.SetStatus(ctx, out.OrganizationID, "reviewer", account.ID, status); err == nil {
+			t.Fatalf("pending account accepted status %d", status)
+		}
+	}
+	checkPending := func(want bool) {
+		t.Helper()
+		rows, n, err := Trials(ctx, dto.PageQuery{Page: 1, PageSize: 10}, contact.Email, "opened")
+		if err != nil || n != 1 || rows[0].Pending != want {
+			t.Fatalf("expected pending=%v, rows=%d, err=%v", want, n, err)
+		}
+	}
+	checkPending(true)
 	p, _, err := entitlement.Load(tx, out.OrganizationID, false)
 	if err != nil || !p.Trial || !p.Active() || p.Start != entitlement.Today() ||
 		p.End != entitlement.Date(p.Start).AddDate(0, 0, 13).Format(time.DateOnly) ||
@@ -134,6 +156,7 @@ func checkTrialLifecycle(t *testing.T, db *gorm.DB) {
 	if _, err = process("link", 1); err == nil {
 		t.Fatal("reissued after activation")
 	}
+	checkPending(false)
 	if _, err = UserService.Login(ctx, contact.Email, password, dto.RequestMeta{}); err != nil {
 		t.Fatal(err)
 	}

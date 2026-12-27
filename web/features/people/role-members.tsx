@@ -1,5 +1,6 @@
 "use client"
 
+import { userStatusLabels } from "@/lib/user-status"
 import { dialog } from "@/components/dialog"
 import { toast } from "@/components/ui/toast"
 import { useState } from "react"
@@ -120,7 +121,7 @@ function MemberTable({
       id: "status",
       header: "状态",
       size: 80,
-      accessorFn: (member) => (member.status === 1 ? "启用" : "停用"),
+      accessorFn: (member) => userStatusLabels[member.status],
     },
   ]
   if (editable)
