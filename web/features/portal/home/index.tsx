@@ -271,16 +271,16 @@ function HomeAccount({
         data-expanded={expanded}
         className="hidden data-[expanded=true]:block @min-[48rem]/portal:block"
       >
-        <div className="mx-3.5 border-y border-(--list-line) @min-[48rem]/portal:mx-5">
+        <div className="border-y border-(--list-line) px-3.5 @min-[48rem]/portal:px-5">
           <HomeStats />
         </div>
         <Link
           href="/learn/user"
-          className="flex min-h-12 items-center justify-between px-3.5 text-sm font-medium hover:bg-(--list-hover) focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset @min-[48rem]/portal:px-5"
+          className="group flex min-h-12 items-center justify-between px-3.5 text-sm font-medium hover:text-(--learner-accent) focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset @min-[48rem]/portal:px-5"
         >
           个人中心
           <ChevronRight
-            className="size-4 text-muted-foreground"
+            className="size-4 text-muted-foreground group-hover:text-current"
             aria-hidden="true"
           />
         </Link>
