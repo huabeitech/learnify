@@ -4,6 +4,7 @@ import "github.com/google/uuid"
 
 // Models registers all persistent models managed by GORM AutoMigrate.
 var Models = []any{
+	&TrialApplication{}, &AccountActivation{},
 	&Plan{}, &OrganizationEntitlement{}, &EntitlementChange{}, &TokenGrant{}, &TokenUsage{},
 	&Organization{}, &PlatformOperationLog{},
 	&Migration{},

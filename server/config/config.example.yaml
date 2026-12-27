@@ -67,3 +67,11 @@ certificateImage:
   endpoint: "" # AI_IMAGE_ENDPOINT，例如 https://example.com/v1
   model: "" # AI_IMAGE_MODEL
   apiKey: "" # AI_IMAGE_API_KEY，部署时通过环境变量提供
+
+# 试用激活邮件。未配置 SMTP 时可在平台后台复制激活链接。
+publicWebUrl: ""
+smtp:
+  host: ""
+  port: 587
+  username: ""
+  password: ""

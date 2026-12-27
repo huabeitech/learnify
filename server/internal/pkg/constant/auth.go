@@ -22,8 +22,9 @@ const (
 type UserStatus int16
 
 const (
-	UserStatusEnabled  UserStatus = 1
-	UserStatusDisabled UserStatus = 2
+	UserStatusEnabled           UserStatus = 1
+	UserStatusDisabled          UserStatus = 2
+	UserStatusPendingActivation UserStatus = 3
 )
 
 var (

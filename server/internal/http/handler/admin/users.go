@@ -56,7 +56,7 @@ func parseUserStatus(raw string) (constant.UserStatus, error) {
 	value, err := strconv.ParseInt(raw, 10, 16)
 	status := constant.UserStatus(value)
 	if err != nil ||
-		(status != constant.UserStatusEnabled && status != constant.UserStatusDisabled) {
+		(status != constant.UserStatusEnabled && status != constant.UserStatusDisabled && status != constant.UserStatusPendingActivation) {
 		return 0, httpx.NewError(httpx.CodeInvalidParam, "用户状态错误")
 	}
 	return status, nil

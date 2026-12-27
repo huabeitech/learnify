@@ -1,3 +1,4 @@
+import type { UserStatus } from "@/lib/user-status"
 import { request } from "@/api/client"
 import { permissionDefinitions } from "@/src/generated/permissions"
 
@@ -18,7 +19,7 @@ export type Member = {
   email: string | null
   phone: string
   departmentId: number | null
-  status: 1 | 2
+  status: UserStatus
   lastLoginAt: string | null
   createdAt: string
   manageable: boolean
