@@ -5,7 +5,9 @@ import { z } from "zod"
 import { zodResolver } from "@hookform/resolvers/zod"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
-import { DashboardListPage } from "@/components/dashboard/list/dashboard-list-page"
+import { DataGrid } from "@/components/data-grid/data-grid"
+import { dataGridActionsColumn } from "@/components/data-grid/row-actions"
+import { col, EnabledSwitch } from "./grid"
 import {
   useDashboardPagedList,
   useResource,
@@ -449,88 +451,90 @@ export function Plans() {
       </section>
     )
   return (
-    <DashboardListPage<Plan>
-      list={list}
-      rowKey={(p) => p.id}
-      emptyText={filters ? "没有匹配的套餐" : "暂无套餐"}
-      filters={
-        <Filters
-          apply={(v) => {
-            set(v)
-            list.setPage(1)
-            list.reload()
-          }}
-        />
-      }
-      actions={
-        <Button onClick={() => edit({ ...initial, id: 0, version: 0 })}>
-          新增套餐
-        </Button>
-      }
-      columns={[
-        {
-          key: "name",
-          label: "套餐名称",
-          render: (p) => <span className="font-medium">{p.name}</span>,
-        },
-        { key: "code", label: "套餐编码", render: (p) => p.code },
-        { key: "members", label: "成员上限", render: (p) => fmt(p.members) },
-        {
-          key: "storage",
-          label: "存储空间",
-          render: (p) =>
-            p.storageMB === -1 ? "不限" : fmt(p.storageMB) + " MB",
-        },
-        {
-          key: "tokens",
-          label: "Token 额度",
-          render: (p) =>
-            p.mode === "unlimited"
-              ? "不限"
-              : fmt(p.tokens) + (p.mode === "monthly" ? " / 月" : " · 一次性"),
-        },
-        {
-          key: "features",
-          label: "增值功能",
-          render: (p) => (
-            <div className="max-w-72 min-w-44 whitespace-normal">
-              {p.features.map((k) => names[k]).join("、") || "无"}
-            </div>
+    <div className="h-full min-h-[400px]">
+      <DataGrid<Plan>
+        label="套餐管理"
+        list={list}
+        rowKey={(p) => String(p.id)}
+        emptyText={filters ? "没有匹配的套餐" : "暂无套餐"}
+        filters={
+          <Filters
+            apply={(v) => {
+              set(v)
+              list.setPage(1)
+              list.reload()
+            }}
+          />
+        }
+        actions={
+          <Button onClick={() => edit({ ...initial, id: 0, version: 0 })}>
+            新增套餐
+          </Button>
+        }
+        columns={[
+          col<Plan>("name", "套餐名称", (p) => p.name, 160),
+          col<Plan>("code", "套餐编码", (p) => p.code, 132),
+          col<Plan>("members", "成员上限", (p) => fmt(p.members), 98),
+          col<Plan>(
+            "storage",
+            "存储空间",
+            (p) => (p.storageMB === -1 ? "不限" : fmt(p.storageMB) + " MB"),
+            128
           ),
-        },
-        {
-          key: "status",
-          label: "状态",
-          render: (p) => (p.enabled ? "已启用" : "已停用"),
-        },
-        {
-          key: "actions",
-          label: "操作",
-          render: (p) => (
-            <div className="flex gap-1">
-              <Button variant="ghost" size="sm" onClick={() => edit(p)}>
-                编辑
-              </Button>
-              <Button
-                variant="ghost"
-                size="sm"
-                onClick={() =>
-                  edit({
-                    ...p,
-                    id: 0,
-                    version: 0,
-                    code: "",
-                    name: p.name + "副本",
-                  })
-                }
-              >
-                复制
-              </Button>
-            </div>
+          col<Plan>(
+            "tokens",
+            "Token 额度",
+            (p) =>
+              p.mode === "unlimited"
+                ? "不限"
+                : fmt(p.tokens) +
+                  (p.mode === "monthly" ? " / 月" : " · 一次性"),
+            176
           ),
-        },
-      ]}
-    />
+          col<Plan>(
+            "features",
+            "增值功能",
+            (p) => p.features.map((k) => names[k]).join("、") || "无",
+            240
+          ),
+          {
+            id: "state",
+            header: "状态",
+            size: 92,
+            accessorFn: (p) => (p.enabled ? "启用" : "停用"),
+            cell: ({ row: { original: p } }) => (
+              <EnabledSwitch
+                label={p.name + "的套餐状态"}
+                disabled={list.loading}
+                checked={p.enabled}
+                reload={list.reload}
+                update={(enabled) => write("plans", "POST", { ...p, enabled })}
+              />
+            ),
+          },
+          dataGridActionsColumn<Plan>(
+            (p) => ({
+              label: p.name,
+              primary: { label: "编辑", onSelect: () => edit(p) },
+              items: [
+                {
+                  label: "复制",
+                  onSelect: () =>
+                    edit({
+                      ...p,
+                      id: 0,
+                      version: 0,
+                      code: "",
+                      name: p.name + "副本",
+                    }),
+                },
+              ],
+            }),
+            { inline: true }
+          ),
+        ]}
+      />
+    </div>
   )
 }
 function Usage({ rows }: { rows: Row[] }) {
@@ -585,43 +589,41 @@ export function Stats() {
   const [filters, set] = useState("")
   const list = useDashboardPagedList<Row>("token-stats?" + filters, 10, admin)
   return (
-    <DashboardListPage<Row>
-      list={list}
-      rowKey={(r) => r.id + "-" + r.feature}
-      emptyText={filters ? "没有匹配的调用记录" : "近 30 天暂无模型调用"}
-      filters={
-        <Filters
-          stats
-          apply={(v) => {
-            set(v)
-            list.setPage(1)
-            list.reload()
-          }}
-        />
-      }
-      actions={<span className="text-muted-foreground">近 30 天</span>}
-      columns={[
-        { key: "org", label: "组织名称", render: (r) => r.name },
-        {
-          key: "feature",
-          label: "AI 功能",
-          render: (r) => names[r.feature] || r.feature,
-        },
-        { key: "calls", label: "调用次数", render: (r) => fmt(r.calls) },
-        { key: "input", label: "输入 Token", render: (r) => fmt(r.input) },
-        { key: "output", label: "输出 Token", render: (r) => fmt(r.output) },
-        {
-          key: "total",
-          label: "合计 Token",
-          render: (r) => (
-            <span className="font-medium">
-              {fmt(Number(r.input) + Number(r.output))}
-            </span>
+    <div className="h-full min-h-[400px]">
+      <DataGrid<Row>
+        label="AI 用量"
+        list={list}
+        rowKey={(r) => r.id + "-" + r.feature}
+        emptyText={filters ? "没有匹配的调用记录" : "近 30 天暂无模型调用"}
+        filters={
+          <Filters
+            stats
+            apply={(v) => {
+              set(v)
+              list.setPage(1)
+              list.reload()
+            }}
+          />
+        }
+        actions={<span className="text-muted-foreground">近 30 天</span>}
+        columns={[
+          col<Row>("org", "组织名称", (r) => r.name, 200),
+          col<Row>(
+            "feature",
+            "AI 功能",
+            (r) => names[r.feature] || r.feature,
+            164
           ),
-        },
-        { key: "pending", label: "未结算", render: (r) => fmt(r.pending) },
-      ]}
-    />
+          col<Row>("calls", "调用次数", (r) => fmt(r.calls), 116),
+          col<Row>("input", "输入 Token", (r) => fmt(r.input)),
+          col<Row>("output", "输出 Token", (r) => fmt(r.output)),
+          col<Row>("total", "合计 Token", (r) =>
+            fmt(Number(r.input) + Number(r.output))
+          ),
+          col<Row>("pending", "未结算", (r) => fmt(r.pending), 102),
+        ]}
+      />
+    </div>
   )
 }
 function Overview({ data: d }: { data: Summary }) {

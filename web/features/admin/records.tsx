@@ -9,8 +9,8 @@ import {
 import { Input } from "@/components/ui/input"
 import { Button } from "@/components/ui/button"
 import { ReadError } from "@/components/dashboard/list/list-feedback"
-import { Switch } from "@/components/ui/switch"
-import { toast } from "@/components/ui/toast"
+import { col, EnabledSwitch } from "./grid"
+
 import {
   updateStatus,
   admin,
@@ -35,32 +35,14 @@ function StatusSwitch({
     "enabled" in target
       ? target.name + "的组织状态"
       : target.username + "的账号状态"
-  const [pending, setPending] = useState(false)
-  async function toggle(enabled: boolean) {
-    if (pending || disabled) return
-    setPending(true)
-    try {
-      await updateStatus(target, enabled)
-      reload()
-    } catch (error) {
-      toast.add({
-        type: "error",
-        title: error instanceof Error ? error.message : "状态更新失败",
-      })
-    } finally {
-      setPending(false)
-    }
-  }
   return (
-    <div className="flex items-center gap-2">
-      <Switch
-        aria-label={label}
-        checked={checked}
-        disabled={pending || disabled}
-        onCheckedChange={toggle}
-      />
-      <span>{checked ? "启用" : "停用"}</span>
-    </div>
+    <EnabledSwitch
+      checked={checked}
+      disabled={disabled}
+      label={label}
+      reload={reload}
+      update={(enabled) => updateStatus(target, enabled)}
+    />
   )
 }
 
@@ -74,24 +56,6 @@ function State({ enabled }: { enabled: boolean }) {
       {enabled ? "已启用" : "已停用"}
     </span>
   )
-}
-function col<T extends object>(
-  id: string,
-  header: string,
-  read: (item: T) => string | number,
-  size = 156
-): DataGridColumn<T> {
-  return {
-    id,
-    header,
-    accessorFn: read,
-    size,
-    cell: ({ row }) => (
-      <span className="truncate" title={String(read(row.original))}>
-        {read(row.original)}
-      </span>
-    ),
-  }
 }
 export function Directory({
   organizations,
