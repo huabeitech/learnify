@@ -119,3 +119,11 @@ type CourseReadingPosition struct {
 	Offset         float64   // 页内偏移比例（0到1）
 	UpdatedAt      time.Time // 更新时间
 }
+
+type DailyStudy struct {
+	ID             uint64 `gorm:"primaryKey"`                                    // 记录ID
+	OrganizationID uint64 `gorm:"not null;uniqueIndex:uk_daily_study"`           // 所属组织ID
+	UserID         string `gorm:"type:uuid;not null;uniqueIndex:uk_daily_study"` // 学员ID
+	Day            string `gorm:"size:10;not null;uniqueIndex:uk_daily_study"`   // 服务端本地日期 YYYY-MM-DD
+	Seconds        int64  `gorm:"not null"`                                      // 当日有效学习时长（秒）
+}

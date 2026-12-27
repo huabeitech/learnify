@@ -176,3 +176,11 @@ func EnrollmentDetail(c *gin.Context) error {
 	}
 	return httpx.WriteJSON(c, result)
 }
+
+func LearningOverview(c *gin.Context) error {
+	data, err := newTrainingService(c).LearningOverview()
+	if err != nil {
+		return err
+	}
+	return httpx.WriteJSON(c, data)
+}

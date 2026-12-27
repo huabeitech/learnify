@@ -246,7 +246,13 @@ func (s *Service) recordStudy(id, chapter uint64, in *dto.StudyInput) (dto.Study
 			if in.BaseSeconds != nil {
 				delta -= max(0, row.StudySeconds-*in.BaseSeconds)
 			}
-			row.StudySeconds += max(0, min(delta, int64(now.Sub(latest.LastStudiedAt)/time.Second)))
+			credited := max(0, min(delta, int64(now.Sub(latest.LastStudiedAt)/time.Second)))
+			if credited > 0 {
+				if err := tx.addDailyStudy(now, credited); err != nil {
+					return err
+				}
+				row.StudySeconds += credited
+			}
 		}
 		required := course.DefaultRequiredSeconds
 		if lesson.RequiredSeconds != nil {

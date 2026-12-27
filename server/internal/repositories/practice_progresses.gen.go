@@ -34,6 +34,7 @@ func newPracticeProgress(db *gorm.DB, opts ...gen.DOOption) practiceProgress {
 	_practiceProgress.FirstCompletedCount = field.NewInt64(tableName, "first_completed_count")
 	_practiceProgress.FirstCompletedEssayCount = field.NewInt64(tableName, "first_completed_essay_count")
 	_practiceProgress.FirstCompletedCorrect = field.NewInt64(tableName, "first_completed_correct")
+	_practiceProgress.ArchivedAnswered = field.NewInt64(tableName, "archived_answered")
 
 	_practiceProgress.fillFieldMap()
 
@@ -55,6 +56,7 @@ type practiceProgress struct {
 	FirstCompletedCount      field.Int64
 	FirstCompletedEssayCount field.Int64
 	FirstCompletedCorrect    field.Int64
+	ArchivedAnswered         field.Int64
 
 	fieldMap map[string]field.Expr
 }
@@ -82,6 +84,7 @@ func (p *practiceProgress) updateTableName(table string) *practiceProgress {
 	p.FirstCompletedCount = field.NewInt64(table, "first_completed_count")
 	p.FirstCompletedEssayCount = field.NewInt64(table, "first_completed_essay_count")
 	p.FirstCompletedCorrect = field.NewInt64(table, "first_completed_correct")
+	p.ArchivedAnswered = field.NewInt64(table, "archived_answered")
 
 	p.fillFieldMap()
 
@@ -98,7 +101,7 @@ func (p *practiceProgress) GetFieldByName(fieldName string) (field.OrderExpr, bo
 }
 
 func (p *practiceProgress) fillFieldMap() {
-	p.fieldMap = make(map[string]field.Expr, 11)
+	p.fieldMap = make(map[string]field.Expr, 12)
 	p.fieldMap["id"] = p.ID
 	p.fieldMap["organization_id"] = p.OrganizationID
 	p.fieldMap["practice_id"] = p.PracticeID
@@ -110,6 +113,7 @@ func (p *practiceProgress) fillFieldMap() {
 	p.fieldMap["first_completed_count"] = p.FirstCompletedCount
 	p.fieldMap["first_completed_essay_count"] = p.FirstCompletedEssayCount
 	p.fieldMap["first_completed_correct"] = p.FirstCompletedCorrect
+	p.fieldMap["archived_answered"] = p.ArchivedAnswered
 }
 
 func (p practiceProgress) clone(db *gorm.DB) practiceProgress {

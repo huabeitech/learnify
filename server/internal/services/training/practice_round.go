@@ -45,11 +45,16 @@ func (s *Service) RestartPractice(id uint64, expectedRound int) error {
 			}
 		}
 		answer := tx.Q.PracticeAnswer
+		answered, err := answer.Where(answer.ProgressID.Eq(progress.ID), answer.AttemptNo.Eq(1)).
+			Count()
+		if err != nil {
+			return err
+		}
 		if _, err := answer.Where(answer.ProgressID.Eq(progress.ID)).Delete(); err != nil {
 			return err
 		}
 		_, err = g.Where(g.ID.Eq(progress.ID)).UpdateSimple(
-			g.Round.Value(progress.Round+1), g.CompletedAt.Null(),
+			g.ArchivedAnswered.Add(answered), g.Round.Value(progress.Round+1), g.CompletedAt.Null(),
 		)
 		return err
 	})

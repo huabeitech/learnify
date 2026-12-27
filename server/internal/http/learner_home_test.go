@@ -5,6 +5,7 @@ import (
 	"testing"
 	"time"
 
+	"learnify/server/internal/model"
 	"learnify/server/internal/pkg/dto"
 	"learnify/server/internal/pkg/enums"
 	"learnify/server/internal/pkg/httpx"
@@ -133,6 +134,37 @@ func TestChapterCompletion(t *testing.T) {
 		t.Fatalf("missing completion: %+v", result)
 	}
 	f.call("POST", path+"/study", f.token, body, httpx.CodeOK, nil)
+	const overview = "/api/v1/org/learning-overview"
+	f.call("GET", overview, "", "", httpx.CodeUnauthorized, nil)
+	now := time.Now()
+	soon := now.Add(time.Hour)
+	for n, issue := range []model.CertificateIssue{{}, {ExpiresAt: &soon}, {RevokedAt: &now}, {Review: true}, {ExpiresAt: &now}} {
+		issue.UserID = f.svc.User
+		issue.Number = fmt.Sprint(n)
+		issue.Token = issue.Number
+		issue.Evidence = issue.Number
+		if err := f.svc.Q.CertificateIssue.Create(&issue); err != nil {
+			t.Fatal(err)
+		}
+	}
+	for _, token := range []string{f.token, f.peerToken, f.otherToken} {
+		var stats dto.LearningOverview
+		f.call("GET", overview, token, "", httpx.CodeOK, &stats)
+		var seconds int64
+		for _, day := range stats.Days {
+			seconds += day.Seconds
+		}
+		var completed, study, valid int64
+		if token == f.token {
+			completed, study, valid = 1, 36, 2
+		}
+		if len(stats.Days) != 30 || stats.CompletedCourses != completed ||
+			stats.StudySeconds != study ||
+			seconds != study ||
+			stats.ValidCertificates != valid {
+			t.Fatalf("unexpected overview: %+v", stats)
+		}
+	}
 	f.call("GET", detail, f.peerToken, "", httpx.CodeForbidden, nil)
 	var chapters []dto.CourseLesson
 	f.call("GET", detail, f.token, "", httpx.CodeOK, &chapters)

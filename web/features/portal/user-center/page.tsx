@@ -2,10 +2,10 @@
 
 import { Records } from "@/features/certificates/records"
 import { dialog } from "@/components/dialog"
-import { useEffect, useState, type ReactNode } from "react"
+import { useEffect, useState } from "react"
 import Link from "next/link"
 import { useRouter } from "next/navigation"
-import { Building2, House, UserRound } from "lucide-react"
+import { Building2, ChartNoAxesColumn, UserRound } from "lucide-react"
 import { useAccount } from "@/components/account-provider"
 import { Button } from "@/components/ui/button"
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar"
@@ -27,8 +27,8 @@ import { LearnerRecords } from "./records"
 const pages = [
   {
     href: "/learn/user",
-    label: "首页",
-    icon: House,
+    label: "学习概览",
+    icon: ChartNoAxesColumn,
   },
   ...recordNavigation,
   {
@@ -37,23 +37,6 @@ const pages = [
     icon: UserRound,
   },
 ] as const
-
-function UserCenterContent({
-  section,
-  children,
-}: {
-  section: string
-  children: ReactNode
-}) {
-  if (section === "profile" || section === "account") {
-    return (
-      <TabsContent value={section} className="pt-2">
-        {children}
-      </TabsContent>
-    )
-  }
-  return <div className="pt-2">{children}</div>
-}
 
 function confirmLeave() {
   return dialog.confirm({
@@ -219,6 +202,19 @@ export function PortalUserCenterPage({
         <div className="learner-ui min-w-0">
           <LearnerRecords exam={section === "exam-records"} />
         </div>
+      ) : error ? (
+        <div className="rounded-md border bg-card p-4">
+          <p role="alert" className="text-sm">
+            {error}
+          </p>
+          <Button variant="outline" onClick={retry}>
+            重试
+          </Button>
+        </div>
+      ) : loading || !profile ? (
+        <Skeleton className="h-80" aria-label="正在加载个人中心" />
+      ) : section === "home" ? (
+        <PortalUserHome key={profile.id ?? profile.username} />
       ) : (
         <section
           className="min-h-80 min-w-0 rounded-md border bg-card px-4 py-2"
@@ -236,54 +232,33 @@ export function PortalUserCenterPage({
               )
             }}
           >
-            {isProfile ? (
-              <>
-                <h1 id="portal-profile-heading" className="sr-only">
+            <h1 id="portal-profile-heading" className="sr-only">
+              个人资料
+            </h1>
+            <div className="border-b border-border">
+              <TabsList
+                variant="line"
+                aria-label="个人资料设置"
+                className="portal-profile-tabs"
+              >
+                <TabsTrigger
+                  value="profile"
+                  className="min-h-11 px-3"
+                  disabled={busy}
+                >
                   个人资料
-                </h1>
-                <div className="border-b border-border">
-                  <TabsList
-                    variant="line"
-                    aria-label="个人资料设置"
-                    className="portal-profile-tabs"
-                  >
-                    <TabsTrigger
-                      value="profile"
-                      className="min-h-11 px-3"
-                      disabled={busy}
-                    >
-                      个人资料
-                    </TabsTrigger>
-                    <TabsTrigger
-                      value="account"
-                      className="min-h-11 px-3"
-                      disabled={busy}
-                    >
-                      账号设置
-                    </TabsTrigger>
-                  </TabsList>
-                </div>
-              </>
-            ) : (
-              <h1 id="portal-profile-heading" className="sr-only">
-                个人中心首页
-              </h1>
-            )}
-            <UserCenterContent section={section}>
-              {error ? (
-                <div className="m-4 flex flex-col items-start gap-3">
-                  <p role="alert" className="text-sm">
-                    {error}
-                  </p>
-                  <Button variant="outline" onClick={retry}>
-                    重试
-                  </Button>
-                </div>
-              ) : loading || !profile ? (
-                <Skeleton className="m-4 h-80" aria-label="正在加载个人中心" />
-              ) : section === "home" ? (
-                <PortalUserHome />
-              ) : section === "profile" ? (
+                </TabsTrigger>
+                <TabsTrigger
+                  value="account"
+                  className="min-h-11 px-3"
+                  disabled={busy}
+                >
+                  账号设置
+                </TabsTrigger>
+              </TabsList>
+            </div>
+            <TabsContent value={section} className="pt-2">
+              {section === "profile" ? (
                 <PortalProfileForm
                   key={profile.id ?? profile.username}
                   user={profile}
@@ -299,7 +274,7 @@ export function PortalUserCenterPage({
                   setDirty={setDirty}
                 />
               ) : null}
-            </UserCenterContent>
+            </TabsContent>
           </Tabs>
         </section>
       )}

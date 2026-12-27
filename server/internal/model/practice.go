@@ -50,6 +50,7 @@ type PracticeProgress struct {
 	FirstCompletedCount      int64      `gorm:"not null;default:0"` // 首次完成时的题目数
 	FirstCompletedEssayCount int64      `gorm:"not null;default:0"` // 首次完成时的主观题数
 	FirstCompletedCorrect    int64      `gorm:"not null;default:0"` // 首次完成时的答对题数
+	ArchivedAnswered         int64      `gorm:"not null;default:0"` // 已重置轮次的累计答题数
 }
 
 type PracticeAnswer struct {

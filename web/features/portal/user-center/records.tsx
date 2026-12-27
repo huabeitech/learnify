@@ -266,7 +266,7 @@ function LearnerRecordList({ exam }: { exam: boolean }) {
           Array.from(dayGroups(data.items), ([day, items]) => (
             <section key={day} className="mb-2">
               <DateHeading date={new Date(activityTime(items[0]))} />
-              <ul className="divide-y">
+              <ul className="@container divide-y">
                 {items.map((r) =>
                   "examId" in r ? (
                     <ExamRecordRow key={r.id} record={r} />

@@ -26,6 +26,12 @@ const dateTime = new Intl.DateTimeFormat("zh-CN", {
   hourCycle: "h23",
 })
 
+const dateFormat = new Intl.DateTimeFormat("zh-CN", {
+  year: "numeric",
+  month: "2-digit",
+  day: "2-digit",
+})
+
 const clockFormat = new Intl.DateTimeFormat("zh-CN", {
   hour: "2-digit",
   minute: "2-digit",
@@ -40,6 +46,7 @@ function saveScroll() {
 }
 
 function RecordRow({
+  overview,
   title,
   time,
   timeLabel,
@@ -52,6 +59,7 @@ function RecordRow({
   newTab = false,
   onContinue,
 }: {
+  overview?: boolean
   title: string
   time: string
   timeLabel: string
@@ -65,28 +73,37 @@ function RecordRow({
   onContinue?: () => void
 }) {
   return (
-    <li className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-3 py-4 text-sm lg:min-h-22 lg:grid-cols-[64px_minmax(0,1.3fr)_minmax(0,1fr)_120px] lg:px-3">
+    <li className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-3 py-4 text-sm @min-[700px]:min-h-22 @min-[700px]:grid-cols-[64px_minmax(0,1.3fr)_minmax(0,1fr)_120px] @min-[700px]:px-3">
       <time
         dateTime={time}
-        className="col-start-2 row-start-1 self-start justify-self-end text-xs text-muted-foreground tabular-nums lg:col-start-1 lg:self-center lg:justify-self-start"
+        className="col-start-2 row-start-1 self-start justify-self-end text-xs text-muted-foreground tabular-nums @min-[700px]:col-start-1 @min-[700px]:self-center @min-[700px]:justify-self-start"
       >
         <span className="sr-only">{timeLabel} </span>
-        {clockFormat.format(new Date(time))}
+        {overview
+          ? dateFormat.format(new Date(time))
+          : clockFormat.format(new Date(time))}
       </time>
-      <div className="col-start-1 row-start-1 min-w-0 lg:col-start-2">
-        <h3 className="text-base font-semibold wrap-anywhere">{title}</h3>
+      <div className="col-start-1 row-start-1 min-w-0 @min-[700px]:col-start-2">
+        <h3
+          className={cn(
+            "font-semibold wrap-anywhere",
+            !overview && "text-base"
+          )}
+        >
+          {title}
+        </h3>
         <div className="mt-1.5 flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
           <LearnerStatus tone={tone}>{status}</LearnerStatus>
           {iteration}
         </div>
       </div>
-      <div className="col-start-1 row-start-2 min-w-0 text-muted-foreground tabular-nums lg:col-start-3 lg:row-start-1">
+      <div className="col-start-1 row-start-2 min-w-0 text-muted-foreground tabular-nums @min-[700px]:col-start-3 @min-[700px]:row-start-1">
         {result}
       </div>
       {action && (
         <Button
           variant={tone === "active" ? "default" : "secondary"}
-          className="col-start-2 row-start-2 h-11 min-w-24 justify-self-end md:h-9 lg:col-start-4 lg:row-start-1 lg:w-full"
+          className="col-start-2 row-start-2 h-11 min-w-24 justify-self-end md:h-9 @min-[700px]:col-start-4 @min-[700px]:row-start-1 @min-[700px]:w-full"
           aria-label={action + " · " + title + "，" + iteration}
           nativeButton={!!onContinue}
           onClick={onContinue}
@@ -107,7 +124,13 @@ function RecordRow({
     </li>
   )
 }
-export function PracticeRecordRow({ record: r }: { record: PracticeRecord }) {
+export function PracticeRecordRow({
+  record: r,
+  overview,
+}: {
+  record: PracticeRecord
+  overview?: boolean
+}) {
   const active = !r.completed && r.canAnswer
   const status = r.completed
     ? "已完成"
@@ -155,6 +178,7 @@ export function PracticeRecordRow({ record: r }: { record: PracticeRecord }) {
 
   return (
     <RecordRow
+      overview={overview}
       title={r.title}
       time={r.lastAnsweredAt ?? r.startedAt}
       timeLabel={r.lastAnsweredAt ? "最近作答" : "开始练习"}
@@ -205,7 +229,13 @@ function examResult(r: ExamRecord) {
   )
 }
 
-export function ExamRecordRow({ record: r }: { record: ExamRecord }) {
+export function ExamRecordRow({
+  record: r,
+  overview,
+}: {
+  record: ExamRecord
+  overview?: boolean
+}) {
   const active = !r.awaitingAutoSubmit && r.status === "in_progress"
   const href = `/learn/exams/${r.examId}/attempt?attemptId=${r.id}`
   function resume() {
@@ -214,6 +244,7 @@ export function ExamRecordRow({ record: r }: { record: ExamRecord }) {
   }
   return (
     <RecordRow
+      overview={overview}
       title={r.title}
       time={r.startedAt}
       timeLabel="开考"

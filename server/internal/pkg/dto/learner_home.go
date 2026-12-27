@@ -27,3 +27,15 @@ type HomeCourses struct {
 	Mine  bool           `json:"mine"`
 	Items []LearningItem `json:"items"`
 }
+
+type StudyDay struct {
+	Day     string `json:"day"`
+	Seconds int64  `json:"seconds"`
+}
+type LearningOverview struct {
+	CompletedCourses  int64      `json:"completedCourses"`
+	StudySeconds      int64      `json:"studySeconds"`
+	Answered          int64      `json:"answered"`
+	ValidCertificates int64      `json:"validCertificates"`
+	Days              []StudyDay `json:"days"`
+}

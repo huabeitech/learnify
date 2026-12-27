@@ -494,7 +494,14 @@ func TestPracticeDynamicEligibilityAndAttempts(t *testing.T) {
 		must(learner.SubmitPractice(id, dto.PracticeSubmission{
 			Round: 2, ItemID: two.ItemID, AttemptNo: 1, Answer: &dto.Answer{OptionIDs: []uint64{added.Options[0].ID}},
 		}))
+		before, err := learner.LearningOverview()
+		must(err)
 		must(learner.RestartPractice(id, 2))
+		after, err := learner.LearningOverview()
+		must(err)
+		if before.Answered < 3 || after.Answered != before.Answered {
+			t.Fatalf("answered before and after restart: %d, %d", before.Answered, after.Answered)
+		}
 		third, err := learner.PracticeDetail(id, true)
 		must(err)
 		if third.Round != 3 || third.Completed || third.Answered != 0 {
@@ -609,6 +616,11 @@ func TestEssayPracticeSelfAssessment(t *testing.T) {
 		t.Fatal("self-assessed question eligible for mistake retry")
 	}
 	must(learner.RestartPractice(id, 1))
+	stats, err := learner.LearningOverview()
+	must(err)
+	if stats.Answered != 1 {
+		t.Fatalf("after restart: %+v", stats)
+	}
 	roster, err := service.PracticeRoster(id, dto.PageQuery{Page: 1, PageSize: 10})
 	must(err)
 	if len(roster.Items) != 1 || roster.Items[0].ObjectiveCount != 0 ||

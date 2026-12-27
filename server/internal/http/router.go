@@ -206,6 +206,7 @@ func NewRouter() http.Handler {
 		orgProtected.GET("/training/practice-people", handle(training.PracticePeople))
 		orgProtected.GET("/training/practice-departments", handle(training.Departments))
 		org.GET("/learner-home/schedule", middleware.AuthenticateOrg, handle(training.HomeSchedule))
+		org.GET("/learning-overview", middleware.AuthenticateOrg, handle(training.LearningOverview))
 		org.GET("/learner-home/courses", middleware.AuthenticateOrg, handle(training.HomeCourses))
 		courseLearning := org.Group("/courses", middleware.AuthenticateOrg)
 		courseLearning.GET("/categories", handle(training.LearningCategories))
