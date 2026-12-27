@@ -138,7 +138,7 @@ function Loaded({ path, preview, reading }: Props) {
     return reading ? (
       <CourseReaderLayout
         title={res.data?.title}
-        headerAction={<PortalAccountMenu showName />}
+        headerAction={<PortalAccountMenu />}
       >
         <main
           id="course-content"
@@ -162,7 +162,7 @@ function Loaded({ path, preview, reading }: Props) {
       studyPath={path}
       reload={reload}
       rules={res.data}
-      headerAction={<PortalAccountMenu showName />}
+      headerAction={<PortalAccountMenu />}
     />
   ) : (
     <Overview

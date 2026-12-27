@@ -6,6 +6,7 @@ import { useEffect, useState } from "react"
 import Link from "next/link"
 import { useRouter } from "next/navigation"
 import { Building2, ChartNoAxesColumn, UserRound } from "lucide-react"
+import { errorMessage } from "@/api/client"
 import { useAccount } from "@/components/account-provider"
 import { Button } from "@/components/ui/button"
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar"
@@ -17,6 +18,7 @@ import {
 } from "@/components/ui/card"
 import { Skeleton } from "@/components/ui/skeleton"
 import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/ui/tabs"
+import { toast } from "@/components/ui/toast"
 import { currentPagePath, loginHref } from "@/lib/login-redirect"
 import { PortalProfileForm, PortalPasswordForm } from "../profile/forms"
 import { recordNavigation } from "./navigation"
@@ -62,7 +64,16 @@ export function PortalUserCenterPage({
     | "mistakes"
     | "favorites"
 }) {
-  const { profile, avatar, loading, authenticated, error, retry } = useAccount()
+  const {
+    profile,
+    avatar,
+    loading,
+    authenticated,
+    error,
+    retry,
+    logout,
+    loggingOut,
+  } = useAccount()
   const router = useRouter()
   const [busy, setBusy] = useState(false)
   const [dirty, setDirty] = useState(false)
@@ -256,12 +267,35 @@ export function PortalUserCenterPage({
                   setDirty={setDirty}
                 />
               ) : section === "account" ? (
-                <PortalPasswordForm
-                  key={profile.id ?? profile.username}
-                  busy={busy}
-                  setBusy={setBusy}
-                  setDirty={setDirty}
-                />
+                <>
+                  <PortalPasswordForm
+                    key={profile.id ?? profile.username}
+                    busy={busy}
+                    setBusy={setBusy}
+                    setDirty={setDirty}
+                  />
+                  <div className="mx-4 border-t py-4 md:hidden">
+                    <Button
+                      variant="outline"
+                      className="min-h-11"
+                      disabled={busy || loggingOut}
+                      onClick={async () => {
+                        if (dirty && !(await confirmLeave())) return
+                        try {
+                          await logout()
+                          setDirty(false)
+                        } catch (error) {
+                          toast.add({
+                            type: "error",
+                            title: errorMessage(error, "退出登录失败，请重试"),
+                          })
+                        }
+                      }}
+                    >
+                      {loggingOut ? "正在退出…" : "退出登录"}
+                    </Button>
+                  </div>
+                </>
               ) : null}
             </TabsContent>
           </Tabs>

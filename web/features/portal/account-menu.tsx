@@ -20,22 +20,21 @@ import {
   DropdownMenuSeparator,
 } from "@/components/ui/dropdown-menu"
 import { useCurrentPagePath } from "@/hooks/use-current-page-path"
+import { useIsMobile } from "@/hooks/use-mobile"
 import { loginHref } from "@/lib/login-redirect"
-import { cn } from "@/lib/utils"
 
 const userCenterHref = "/learn/user"
 
-export function PortalAccountMenu({
-  showName = false,
-}: {
-  showName?: boolean
-}) {
+export function PortalAccountMenu() {
   const { profile, avatar, loading, error, retry, logout, loggingOut } =
     useAccount()
   const returnTo = useCurrentPagePath()
+  const isMobile = useIsMobile()
   const triggerId = useId()
   const [menuMode, setMenuMode] = useState<"hover" | "press" | null>(null)
   const closeDelay = useTimeout()
+
+  if (isMobile && menuMode !== null) setMenuMode(null)
 
   if (loading)
     return <Skeleton className="h-9 w-20" aria-label="正在加载用户信息" />
@@ -67,7 +66,7 @@ export function PortalAccountMenu({
     <div
       className="flex items-center"
       onPointerEnter={(event) => {
-        if (event.pointerType !== "mouse") return
+        if (isMobile || event.pointerType !== "mouse") return
         closeDelay.clear()
         if (event.currentTarget.contains(event.target as Node)) {
           setMenuMode((mode) => mode ?? "hover")
@@ -85,7 +84,7 @@ export function PortalAccountMenu({
         href={userCenterHref}
         onNavigate={() => setMenuMode(null)}
         aria-label={`${name}，个人中心`}
-        className="flex min-h-9 items-center gap-2 rounded-md px-1 text-sm font-medium transition-colors hover:bg-accent hover:text-accent-foreground focus-visible:outline-2 focus-visible:outline-ring max-md:min-h-11 max-md:min-w-11 max-sm:justify-center"
+        className="flex min-h-9 items-center gap-2 rounded-md px-1 text-sm font-medium transition-colors hover:bg-accent hover:text-accent-foreground focus-visible:outline-2 focus-visible:outline-ring max-md:min-h-11 max-md:min-w-11 max-md:justify-center"
       >
         <Avatar className="size-[30px]">
           <AvatarImage src={avatar} alt="" />
@@ -93,15 +92,11 @@ export function PortalAccountMenu({
             {Array.from(name).slice(0, 2).join("")}
           </AvatarFallback>
         </Avatar>
-        <span
-          className={cn("max-w-20 truncate", !showName && "hidden sm:block")}
-        >
-          {name}
-        </span>
+        <span className="hidden max-w-20 truncate md:block">{name}</span>
       </Link>
       <DropdownMenu
         modal={false}
-        open={menuMode !== null}
+        open={!isMobile && menuMode !== null}
         triggerId={triggerId}
         onOpenChange={(open) => {
           closeDelay.clear()
@@ -110,23 +105,22 @@ export function PortalAccountMenu({
       >
         <DropdownMenuTrigger
           id={triggerId}
-          className="portal-account-trigger grid size-8 place-items-center rounded-md transition-colors hover:bg-accent hover:text-accent-foreground max-md:size-11"
+          className="portal-account-trigger hidden size-8 place-items-center rounded-md transition-colors hover:bg-accent hover:text-accent-foreground md:grid"
           aria-label={`${name}，账号菜单`}
         >
           <ChevronDown aria-hidden="true" className="size-4" />
         </DropdownMenuTrigger>
-        <DropdownMenuContent align="end" className="account-menu-popup w-56">
-          <DropdownMenuItem
-            className="max-md:min-h-11"
-            render={<Link href={userCenterHref} />}
-          >
+        <DropdownMenuContent
+          align="end"
+          className="account-menu-popup w-56 max-md:hidden"
+        >
+          <DropdownMenuItem render={<Link href={userCenterHref} />}>
             <UserRound aria-hidden="true" />
             个人中心
           </DropdownMenuItem>
           <AccountThemeMenu />
           {canAccessDashboard(profile) && (
             <DropdownMenuItem
-              className="max-md:min-h-11"
               render={
                 <Link
                   href="/dashboard"
@@ -141,7 +135,6 @@ export function PortalAccountMenu({
           )}
           <DropdownMenuSeparator />
           <DropdownMenuItem
-            className="max-md:min-h-11"
             closeOnClick={false}
             disabled={loggingOut}
             onClick={async () => {
