@@ -46,6 +46,7 @@ export function LearnerAccountPanel() {
       ])}
       profile={profile}
       avatar={avatar}
+      isHome={pathname === "/learn"}
     />
   )
 }
@@ -53,9 +54,11 @@ export function LearnerAccountPanel() {
 function AccountPanel({
   profile,
   avatar,
+  isHome,
 }: {
   profile: CurrentUser
   avatar?: string
+  isHome: boolean
 }) {
   const [expanded, setExpanded] = useState(false)
   const overviewId = useId()
@@ -63,7 +66,8 @@ function AccountPanel({
   return (
     <aside
       aria-label="当前账号"
-      className="learner-panel min-w-0 overflow-hidden @min-[48rem]/portal:col-start-2"
+      data-home={isHome}
+      className="learner-panel min-w-0 overflow-hidden @max-[48rem]/portal:data-[home=false]:hidden @min-[48rem]/portal:col-start-2"
     >
       <div className="flex items-center gap-3 px-3.5 py-3 @min-[48rem]/portal:flex-col @min-[48rem]/portal:gap-2 @min-[48rem]/portal:p-5 @min-[48rem]/portal:text-center">
         <Avatar className="size-11 @min-[48rem]/portal:size-14">
