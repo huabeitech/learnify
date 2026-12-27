@@ -107,6 +107,7 @@ const (
 )
 
 type PracticeRecord struct {
+	Graded         int64      `json:"graded"` // 本轮首次作答中有对错判定的题数
 	StartedAt      time.Time  `json:"startedAt"`
 	ID             uint64     `json:"id"`
 	Title          string     `json:"title"`

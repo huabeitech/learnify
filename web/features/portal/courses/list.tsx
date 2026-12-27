@@ -1,8 +1,9 @@
 "use client"
 import { useLearningRefresh } from "../use-learning-refresh"
-import { useState } from "react"
+
 import {
   LearningStateSelect,
+  learningStates,
   CourseFilter,
   ProgressMeter,
   studyStatus,
@@ -351,7 +352,6 @@ export function CourseList() {
     >
       <CourseNavigation
         library={params.get("tab") !== "mine"}
-        required={params.get("kind") === "required"}
         categoryId={params.get("categoryId") || ""}
         keyword={params.get("q") || ""}
       />
@@ -360,18 +360,26 @@ export function CourseList() {
 }
 
 function CourseNavigation({
-  required,
   library,
   categoryId,
   keyword,
 }: {
   library: boolean
-  required: boolean
   categoryId: string
   keyword: string
 }) {
-  const [state, setState] = useState("")
-  const [kind, setKind] = useState(required ? "required" : "")
+  const params = useSearchParams()
+  const state =
+    learningStates.find((item) => item.value === params.get("state"))?.value ??
+    ""
+  const type = params.get("kind")
+  const kind = type === "required" || type === "optional" ? type : ""
+  function changeFilter(key: "state" | "kind", value: string) {
+    const url = new URL(location.href)
+    if (value) url.searchParams.set(key, value)
+    else url.searchParams.delete(key)
+    window.history.replaceState(null, "", url)
+  }
   const categories = useResource<{ id: number; name: string }[]>(
     "/courses/categories"
   )
@@ -437,12 +445,12 @@ function CourseNavigation({
                   { value: "optional", label: "选修课程" },
                 ]}
                 value={kind}
-                onChange={setKind}
+                onChange={(value) => changeFilter("kind", value)}
                 className="min-h-11 w-full md:min-h-[34px] md:w-34 md:text-[13px]"
               />
               <LearningStateSelect
                 value={state}
-                onChange={setState}
+                onChange={(value) => changeFilter("state", value)}
                 className="min-h-11 w-full md:min-h-[34px] md:w-34 md:text-[13px]"
               />
             </div>

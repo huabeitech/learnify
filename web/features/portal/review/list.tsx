@@ -1,4 +1,6 @@
 "use client"
+import Link from "next/link"
+import { learnerDate } from "../learner-date"
 import { useState, useEffect, Suspense } from "react"
 import { useSearchParams, useRouter } from "next/navigation"
 import { BookOpen, ChevronRight, Play } from "lucide-react"
@@ -73,6 +75,35 @@ function Collection({ favorites }: { favorites: boolean }) {
     reload()
   }
   const title = favorites ? "试题收藏" : "错题本"
+  if (
+    favorites &&
+    data?.total === 0 &&
+    !loading &&
+    !error &&
+    !keyword &&
+    !practiceId &&
+    !input &&
+    !selected
+  ) {
+    return (
+      <LearnerSection title={title} heading="h1">
+        <EmptyState
+          className="bg-transparent"
+          text="还没有收藏的试题"
+          description="练习时点击收藏，就能在这里回看和练习。"
+          action={
+            <Button
+              className="max-md:h-11"
+              nativeButton={false}
+              render={<Link href="/learn/practice" />}
+            >
+              前往练习
+            </Button>
+          }
+        />
+      </LearnerSection>
+    )
+  }
   const session = "/learn/practice-review?" + query
   return (
     <LearnerSection
@@ -90,7 +121,7 @@ function Collection({ favorites }: { favorites: boolean }) {
         </Button>
       }
     >
-      <div className="px-4 pb-3 md:px-6">
+      <div className="px-4 pb-2 md:px-5">
         {!favorites && (
           <div className="flex gap-4 border-b md:gap-6">
             {[
@@ -110,7 +141,7 @@ function Collection({ favorites }: { favorites: boolean }) {
             ))}
           </div>
         )}
-        <div className="flex flex-wrap items-center justify-between gap-x-3 border-b md:py-4 max-md:[&>form]:w-full">
+        <div className="flex flex-wrap items-center justify-between gap-x-3 border-b md:py-3 max-md:[&>form]:w-full">
           <LearnerFilters
             searchLabel="搜索题干"
             keyword={input}
@@ -148,6 +179,20 @@ function Collection({ favorites }: { favorites: boolean }) {
           </p>
         ) : !data?.items.length ? (
           <EmptyState
+            action={
+              keyword || practiceId ? (
+                <Button
+                  variant="outline"
+                  className="max-md:h-11"
+                  onClick={() => {
+                    setInput("")
+                    filter({ keyword: "", practiceId: "" })
+                  }}
+                >
+                  清除筛选
+                </Button>
+              ) : undefined
+            }
             text={
               keyword || practiceId
                 ? "没有符合条件的题目"
@@ -171,11 +216,11 @@ function Collection({ favorites }: { favorites: boolean }) {
                 </li>
               ) : (
                 <li
-                  className="flex min-w-0 flex-col gap-1 py-3 lg:flex-row lg:items-center lg:gap-4 lg:py-5"
+                  className="flex min-w-0 flex-col gap-1 py-3 lg:flex-row lg:items-center lg:gap-4 lg:py-4"
                   key={item.id}
                 >
                   <div className="min-w-0 grow">
-                    <div className="flex items-start gap-2 text-base leading-6 wrap-anywhere">
+                    <div className="flex items-start gap-2 text-[15px] leading-6 wrap-anywhere">
                       <span className="shrink-0 rounded-sm bg-(--learner-tint) px-2 text-xs leading-6 text-(--learner-accent)">
                         {QuestionKindLabels[item.kind]}题
                       </span>
@@ -186,7 +231,7 @@ function Collection({ favorites }: { favorites: boolean }) {
                         <QuestionHTML html={item.stem} />
                       </div>
                     </div>
-                    <div className="mt-2 flex flex-wrap items-center gap-x-4 gap-y-1 text-[13px] text-muted-foreground">
+                    <div className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted-foreground">
                       <span className="flex min-w-0 items-center gap-1 wrap-anywhere">
                         <BookOpen className="size-3.5 shrink-0" />
                         {item.title}
@@ -206,9 +251,14 @@ function Collection({ favorites }: { favorites: boolean }) {
                       {!favorites && item.lastWrong && (
                         <span>
                           最近答错{" "}
-                          {new Date(item.lastWrong).toLocaleString("zh-CN", {
-                            hour12: false,
-                          })}
+                          <time
+                            dateTime={item.lastWrong}
+                            title={new Date(item.lastWrong).toLocaleString(
+                              "zh-CN"
+                            )}
+                          >
+                            {learnerDate(new Date(item.lastWrong))}
+                          </time>
                         </span>
                       )}
                       {!item.submitted ? (

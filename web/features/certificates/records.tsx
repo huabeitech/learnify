@@ -8,6 +8,12 @@ import { dataGridActionsColumn } from "@/components/data-grid/row-actions"
 import { ProjectDialog } from "@/components/project-dialog"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
+import { RefreshCw } from "lucide-react"
+import {
+  LearnerFilters,
+  LearnerSection,
+  LearnerStatus,
+} from "../portal/learner-section"
 import { Pager, ReadError } from "@/components/dashboard/list/list-feedback"
 import { toast } from "@/components/ui/toast"
 import {
@@ -76,6 +82,7 @@ function Details({
             )}
             <Button
               variant="outline"
+              nativeButton={false}
               render={<Link href={"/verify/" + row.token} target="_blank" />}
             >
               查验证书
@@ -189,6 +196,149 @@ export function Records({ mine = false }: { mine?: boolean }) {
       loading(false)
     }
   }
+  function reset() {
+    if (filters.certificate || filters.rule) {
+      const url = new URL(location.href)
+      url.searchParams.delete("certificate")
+      url.searchParams.delete("rule")
+      window.history.replaceState(null, "", url)
+    }
+    set({})
+  }
+  const detail = selected && (
+    <Details
+      row={selected}
+      admin={!mine}
+      close={(refresh) => {
+        show(undefined)
+        if (refresh) list.reload()
+      }}
+    />
+  )
+  if (mine) {
+    const filtered = Object.values(filters).some(Boolean)
+    return (
+      <LearnerSection
+        title="我的证书"
+        heading="h1"
+        filters={
+          <div className="flex min-w-0 items-center gap-2 max-md:w-full max-md:flex-wrap max-md:pb-3 max-md:[&_[data-slot=select-trigger]]:max-w-none max-md:[&_[data-slot=select-trigger]]:flex-1 max-md:[&>form]:contents max-md:[&>form>div]:basis-full">
+            <LearnerFilters
+              searchLabel="搜索证书名称或编号"
+              keyword={filters.keyword ?? ""}
+              onSearch={(value) => update("keyword", value)}
+              filterLabel="证书状态"
+              value={filters.status || ""}
+              choices={[
+                { label: "全部状态", value: "" },
+                ...states.map((value) => ({ label: value, value })),
+              ]}
+              onFilter={(value) => update("status", value)}
+            />
+            {filtered && (
+              <Button variant="ghost" className="max-md:h-11" onClick={reset}>
+                重置
+              </Button>
+            )}
+            <Button
+              variant="ghost"
+              size="icon"
+              className="max-md:size-11"
+              aria-label="刷新证书"
+              title="刷新"
+              onClick={list.reload}
+            >
+              <RefreshCw />
+            </Button>
+          </div>
+        }
+      >
+        <div className="px-4 py-4 md:px-5">
+          {list.error ? (
+            <ReadError error={list.error} retry={list.reload} />
+          ) : list.loading ? (
+            <p
+              role="status"
+              className="py-10 text-center text-sm text-muted-foreground"
+            >
+              正在加载证书…
+            </p>
+          ) : !list.total ? (
+            <p className="py-10 text-center text-sm text-muted-foreground">
+              {filtered ? "暂无符合条件的证书" : "还没有获得证书"}
+            </p>
+          ) : (
+            <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+              {list.rows.map((row) => (
+                <article
+                  key={row.id}
+                  className="flex min-w-0 flex-col rounded-md border p-3"
+                >
+                  <button
+                    className="relative cursor-zoom-in rounded-sm focus-visible:ring-2 focus-visible:ring-ring"
+                    onClick={() => show(row)}
+                    aria-label={"放大查看" + row.name}
+                  >
+                    <Art row={row} small />
+                    {row.proof.pages && row.proof.pages.length > 1 && (
+                      <span className="absolute right-2 bottom-2 rounded-sm border bg-card px-1.5 py-0.5 text-xs">
+                        {row.proof.pages.length} 页
+                      </span>
+                    )}
+                  </button>
+                  <div className="mt-3 flex items-start justify-between gap-2 max-[375px]:flex-col">
+                    <h2 className="text-[15px] font-semibold text-balance wrap-anywhere">
+                      {row.name}
+                    </h2>
+                    <LearnerStatus
+                      tone={
+                        row.status === "有效"
+                          ? "success"
+                          : row.status === "已撤销"
+                            ? "error"
+                            : row.status === "已过期"
+                              ? undefined
+                              : "warning"
+                      }
+                    >
+                      {row.status}
+                    </LearnerStatus>
+                  </div>
+                  <p className="mt-1.5 text-[13px] wrap-anywhere">
+                    {[sourceName(row.source), row.proof.course, row.proof.exam]
+                      .filter(Boolean)
+                      .join(" · ")}
+                  </p>
+                  <p className="mt-1 mb-3 flex flex-wrap gap-x-3 text-xs leading-5 text-muted-foreground">
+                    <span>{row.date} 颁发</span>
+                    <span>
+                      {row.until === "长期有效"
+                        ? row.until
+                        : "有效期至 " + row.until}
+                    </span>
+                  </p>
+                  <div className="mt-auto flex flex-wrap items-center justify-between gap-1 border-t pt-2 max-md:[&_button]:min-h-11">
+                    <Button
+                      variant="link"
+                      className="px-0 text-(--learner-accent)"
+                      onClick={() => show(row)}
+                    >
+                      查看证书
+                    </Button>
+                    <Download row={row} />
+                  </div>
+                </article>
+              ))}
+            </div>
+          )}
+          <div className="mt-3">
+            <Pager paging={list} compact />
+          </div>
+          {detail}
+        </div>
+      </LearnerSection>
+    )
+  }
   const search = (
     <div className="flex flex-wrap items-center gap-2">
       <Input
@@ -215,63 +365,49 @@ export function Records({ mine = false }: { mine?: boolean }) {
           <option key={v}>{v}</option>
         ))}
       </select>
-      {!mine && (
-        <>
-          <select
-            aria-label="发放来源"
-            className={control}
-            value={filters.source ?? ""}
-            onChange={(e) => update("source", e.target.value)}
-          >
-            <option value="">全部来源</option>
-            <option value="manual">手动颁发</option>
-            {options.data?.sources?.map((o) => (
-              <option key={o.id} value={o.id}>
-                {o.name}
-              </option>
-            ))}
-          </select>
-          <details className="open:w-full">
-            <summary className="cursor-pointer text-sm">部门及日期筛选</summary>
-            <div className="mt-2 flex flex-wrap gap-2">
-              <Input
-                aria-label="部门"
-                className="w-36"
-                placeholder="部门全称"
-                value={filters.department ?? ""}
-                onChange={(e) => update("department", e.target.value)}
-              />
-              {Object.entries({
-                from: "颁发自",
-                to: "颁发至",
-                expiry: "到期不晚于",
-              }).map(([id, title]) => (
-                <label key={id}>
-                  {title}{" "}
-                  <input
-                    className={control}
-                    type="date"
-                    value={filters[id] ?? ""}
-                    onChange={(e) => update(id, e.target.value)}
-                  />
-                </label>
-              ))}
-            </div>
-          </details>
-        </>
-      )}
-      <Button
-        variant="outline"
-        onClick={() => {
-          if (filters.certificate || filters.rule) {
-            const url = new URL(location.href)
-            url.searchParams.delete("certificate")
-            url.searchParams.delete("rule")
-            window.history.replaceState(null, "", url)
-          }
-          set({})
-        }}
+
+      <select
+        aria-label="发放来源"
+        className={control}
+        value={filters.source ?? ""}
+        onChange={(e) => update("source", e.target.value)}
       >
+        <option value="">全部来源</option>
+        <option value="manual">手动颁发</option>
+        {options.data?.sources?.map((o) => (
+          <option key={o.id} value={o.id}>
+            {o.name}
+          </option>
+        ))}
+      </select>
+      <details className="open:w-full">
+        <summary className="cursor-pointer text-sm">部门及日期筛选</summary>
+        <div className="mt-2 flex flex-wrap gap-2">
+          <Input
+            aria-label="部门"
+            className="w-36"
+            placeholder="部门全称"
+            value={filters.department ?? ""}
+            onChange={(e) => update("department", e.target.value)}
+          />
+          {Object.entries({
+            from: "颁发自",
+            to: "颁发至",
+            expiry: "到期不晚于",
+          }).map(([id, title]) => (
+            <label key={id}>
+              {title}{" "}
+              <input
+                className={control}
+                type="date"
+                value={filters[id] ?? ""}
+                onChange={(e) => update(id, e.target.value)}
+              />
+            </label>
+          ))}
+        </div>
+      </details>
+      <Button variant="outline" onClick={reset}>
         重置
       </Button>
       <Button variant="outline" onClick={list.reload}>
@@ -279,64 +415,6 @@ export function Records({ mine = false }: { mine?: boolean }) {
       </Button>
     </div>
   )
-  const detail = selected && (
-    <Details
-      row={selected}
-      admin={!mine}
-      close={(refresh) => {
-        show(undefined)
-        if (refresh) list.reload()
-      }}
-    />
-  )
-  if (mine)
-    return (
-      <section className="rounded-lg grid min-w-0 gap-4 bg-card p-4">
-        <h1 className="text-lg font-semibold">我的证书</h1>
-        {search}
-        {list.error ? (
-          <ReadError error={list.error} retry={list.reload} />
-        ) : list.loading ? (
-          <p>正在加载…</p>
-        ) : !list.total ? (
-          <p className="py-12 text-center text-muted-foreground">
-            暂无符合条件的证书
-          </p>
-        ) : (
-          <div className="grid items-start gap-4 md:grid-cols-2">
-            {list.rows.map((row) => (
-              <article
-                className="rounded-lg grid min-w-0 gap-3 border p-3"
-                key={row.id}
-              >
-                <button
-                  onClick={() => show(row)}
-                  aria-label={"放大查看" + row.name}
-                >
-                  <Art row={row} small />
-                </button>
-                <h2 className="font-semibold wrap-anywhere">{row.name}</h2>
-                <p className="text-sm text-muted-foreground">
-                  {row.proof.pages &&
-                    row.proof.pages.length > 1 &&
-                    row.proof.pages.length + " 页 · "}
-                  {row.date} 颁发 · {row.status} ·{" "}
-                  {row.until === "长期有效"
-                    ? row.until
-                    : "有效期至 " + row.until}
-                </p>
-                <div className="flex flex-wrap gap-2 [&_button]:min-h-11">
-                  <Button onClick={() => show(row)}>查看证书</Button>
-                  <Download row={row} />
-                </div>
-              </article>
-            ))}
-          </div>
-        )}
-        <Pager paging={list} compact />
-        {detail}
-      </section>
-    )
   return (
     <DashboardContent layout="table">
       <DataGrid

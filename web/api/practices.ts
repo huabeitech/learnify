@@ -42,6 +42,7 @@ export type PracticeRecord = Pick<
   Practice,
   "id" | "title" | "count" | "answered" | "correct" | "completed" | "canAnswer"
 > & {
+  graded: number
   round: number
   startedAt: string
   lastAnsweredAt: string | null

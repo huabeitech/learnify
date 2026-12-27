@@ -14,6 +14,7 @@ import {
   LearnerFilters,
   LearnerSection,
 } from "../learner-section"
+import { learnerDate } from "../learner-date"
 import { useLearningRefresh } from "../use-learning-refresh"
 import { CourseFilter } from "@/features/courses/LearningProgress"
 import { ExamRecordRow, PracticeRecordRow, type ExamRecord } from "./record-row"
@@ -60,13 +61,9 @@ function DateHeading({ date }: { date: Date }) {
       : day === yesterday.toDateString()
         ? "昨天"
         : ""
-  const label = date.toLocaleDateString("zh-CN", {
-    year: date.getFullYear() === today.getFullYear() ? undefined : "numeric",
-    month: "long",
-    day: "numeric",
-  })
+  const label = learnerDate(date)
   return (
-    <h2 className="flex min-h-9 items-center gap-3 rounded-sm bg-muted px-3 text-sm font-semibold">
+    <h2 className="flex min-h-8 items-center gap-2 text-[13px] font-semibold after:h-px after:flex-1 after:bg-border">
       {relative || label}
       <span className="text-xs font-normal text-muted-foreground">
         {relative
@@ -196,7 +193,7 @@ function LearnerRecordList({ exam }: { exam: boolean }) {
         </div>
       }
     >
-      <div className="px-4 pt-4 md:px-6">
+      <div className="px-4 py-2 md:px-5">
         {loading || outOfRange ? (
           <RecordsSkeleton />
         ) : error ? (

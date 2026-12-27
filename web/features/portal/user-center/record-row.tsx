@@ -1,3 +1,4 @@
+import { learnerDate } from "../learner-date"
 import Link from "next/link"
 import type { ReactNode } from "react"
 import type { PracticeRecord } from "@/api/practices"
@@ -24,12 +25,6 @@ const dateTime = new Intl.DateTimeFormat("zh-CN", {
   hour: "2-digit",
   minute: "2-digit",
   hourCycle: "h23",
-})
-
-const dateFormat = new Intl.DateTimeFormat("zh-CN", {
-  year: "numeric",
-  month: "2-digit",
-  day: "2-digit",
 })
 
 const clockFormat = new Intl.DateTimeFormat("zh-CN", {
@@ -73,14 +68,14 @@ function RecordRow({
   onContinue?: () => void
 }) {
   return (
-    <li className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-3 py-4 text-sm @min-[700px]:min-h-22 @min-[700px]:grid-cols-[64px_minmax(0,1.3fr)_minmax(0,1fr)_120px] @min-[700px]:px-3">
+    <li className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 gap-y-1.5 py-3 text-sm @min-[700px]:min-h-19 @min-[700px]:grid-cols-[52px_minmax(0,1fr)_minmax(0,1fr)_104px]">
       <time
         dateTime={time}
         className="col-start-2 row-start-1 self-start justify-self-end text-xs text-muted-foreground tabular-nums @min-[700px]:col-start-1 @min-[700px]:self-center @min-[700px]:justify-self-start"
       >
         <span className="sr-only">{timeLabel} </span>
         {overview
-          ? dateFormat.format(new Date(time))
+          ? learnerDate(new Date(time))
           : clockFormat.format(new Date(time))}
       </time>
       <div className="col-start-1 row-start-1 min-w-0 @min-[700px]:col-start-2">
@@ -92,7 +87,7 @@ function RecordRow({
         >
           {title}
         </h3>
-        <div className="mt-1.5 flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
+        <div className="mt-1 flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
           <LearnerStatus tone={tone}>{status}</LearnerStatus>
           {iteration}
         </div>
@@ -103,7 +98,7 @@ function RecordRow({
       {action && (
         <Button
           variant={tone === "active" ? "default" : "secondary"}
-          className="col-start-2 row-start-2 h-11 min-w-24 justify-self-end md:h-9 @min-[700px]:col-start-4 @min-[700px]:row-start-1 @min-[700px]:w-full"
+          className="col-start-2 row-start-2 h-11 min-w-24 justify-self-end md:h-8 @min-[700px]:col-start-4 @min-[700px]:row-start-1 @min-[700px]:w-full"
           aria-label={action + " · " + title + "，" + iteration}
           nativeButton={!!onContinue}
           onClick={onContinue}
@@ -148,29 +143,35 @@ export function PracticeRecordRow({
         ? "回看作答"
         : ""
   const href = `/learn/practice/${r.id}?mode=answer`
-  const result = (
-    <div className="w-48 max-w-full">
-      <div className="flex flex-wrap items-center gap-x-2">
+  const result = r.completed ? (
+    <div className="flex flex-wrap items-baseline gap-x-2 gap-y-0.5 text-[13px]">
+      {r.graded > 0 && (
         <span className="font-medium text-foreground">
-          已答 {r.answered} / {r.count} 题
+          首答正确率 {Math.round((100 * r.correct) / r.graded)}%
         </span>
-        {r.completed && (
-          <span className="text-xs text-success">
-            本轮首次答对 {r.correct} 题
-          </span>
-        )}
-      </div>
+      )}
+      <span className="text-xs">
+        已答 {r.answered} / {r.count} 题
+      </span>
+      {r.graded !== 0 && (
+        <span className="text-xs">首次答对 {r.correct} 题</span>
+      )}
+      {r.graded < r.answered && (
+        <span className="text-xs">{r.answered - r.graded} 题不计正确率</span>
+      )}
+    </div>
+  ) : (
+    <div className="w-48 max-w-full">
+      <span className="font-medium text-foreground">
+        已答 {r.answered} / {r.count} 题
+      </span>
       <progress
         aria-label="作答进度"
         value={r.answered}
         max={Math.max(1, r.count)}
         className={cn(
-          "mt-2 block h-1 w-full appearance-none overflow-hidden rounded-md bg-muted [&::-moz-progress-bar]:bg-current [&::-webkit-progress-bar]:bg-transparent [&::-webkit-progress-value]:bg-current",
-          r.completed
-            ? "text-success"
-            : active
-              ? "text-primary"
-              : "text-muted-foreground"
+          "mt-1.5 block h-1 w-full appearance-none overflow-hidden rounded-md bg-muted [&::-moz-progress-bar]:bg-current [&::-webkit-progress-bar]:bg-transparent [&::-webkit-progress-value]:bg-current",
+          active ? "text-primary" : "text-muted-foreground"
         )}
       />
     </div>
@@ -207,7 +208,7 @@ function examResult(r: ExamRecord) {
   if (r.status === "in_progress")
     return <>本次截止 {dateTime.format(new Date(r.deadlineAt))}</>
   if (r.pendingReview)
-    return <span className="text-(--warning-foreground)">待阅卷</span>
+    return <LearnerStatus tone="warning">待阅卷</LearnerStatus>
   if (r.score === null)
     return r.gradingState === "done" ? (
       "已阅卷"

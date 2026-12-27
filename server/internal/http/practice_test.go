@@ -206,7 +206,7 @@ func TestPracticeLearnerAPI(t *testing.T) {
 		record := result.Items[0]
 		if record.ID != enabled || record.Round != 1 || !record.Completed || !record.Expired ||
 			record.CanAnswer || record.LastAnsweredAt == nil || record.Answered != 1 ||
-			record.Count != 1 || record.Correct != 1 {
+			record.Count != 1 || record.Graded != 1 || record.Correct != 1 {
 			t.Fatalf("unexpected completed record: %+v", record)
 		}
 		for _, query := range []string{"?status=stopped", "?status=active", "?keyword=%25"} {

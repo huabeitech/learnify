@@ -4,10 +4,16 @@ import {
   BookOpenCheck,
   ChevronRight,
   Clock3,
+  CircleHelp,
   ListChecks,
 } from "lucide-react"
 import type { PracticeRecord } from "@/api/practices"
 import { Button } from "@/components/ui/button"
+import {
+  Popover,
+  PopoverTrigger,
+  PopoverContent,
+} from "@/components/ui/popover"
 import { Skeleton } from "@/components/ui/skeleton"
 import { useResource, type PageResult } from "@/hooks/use-dashboard-paged-list"
 import { LearnerSection } from "../learner-section"
@@ -51,7 +57,7 @@ function Summary() {
       icon: BookOpenCheck,
       value: data.completedCourses,
       unit: "门",
-      href: "/learn/courses?tab=mine",
+      href: "/learn/courses?tab=mine&state=done",
     },
     {
       label: "累计学习时长",
@@ -68,6 +74,8 @@ function Summary() {
     },
     {
       label: "累计练习答题",
+      title:
+        "每轮中同一道题只计一次。启用累计统计前，重练时已清除的答案不计入总数。",
       icon: ListChecks,
       value: data.answered,
       unit: "题",
@@ -84,23 +92,43 @@ function Summary() {
   return (
     <>
       <div className="grid grid-cols-2 gap-px overflow-hidden rounded-md border bg-border md:grid-cols-4">
-        {stats.map(({ label, icon: Icon, value, unit, href }) => (
-          <Link
-            key={label}
-            href={href}
-            className="bg-card px-3 py-4 hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset sm:px-5"
-          >
-            <div className="flex items-center gap-1.5 text-[13px] text-muted-foreground">
-              <Icon className="size-4 text-(--learner-accent)" aria-hidden />
-              {label}
-            </div>
-            <div className="mt-2 flex flex-wrap items-baseline gap-x-1.5">
-              <strong className="text-2xl font-semibold wrap-anywhere tabular-nums sm:text-[28px]">
-                {value.toLocaleString("zh-CN")}
-              </strong>
-              <span className="text-xs text-muted-foreground">{unit}</span>
-            </div>
-          </Link>
+        {stats.map(({ label, icon: Icon, value, unit, href, title }) => (
+          <div key={label} className="relative bg-card">
+            <Link
+              href={href}
+              className="block h-full px-3 py-4 hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset sm:px-5"
+            >
+              <div className="flex items-center gap-1.5 text-[13px] text-muted-foreground">
+                <Icon className="size-4 text-(--learner-accent)" aria-hidden />
+                {label}
+              </div>
+              <div
+                className={
+                  title
+                    ? "mt-2 flex flex-wrap items-baseline gap-x-1.5 max-md:pr-7"
+                    : "mt-2 flex flex-wrap items-baseline gap-x-1.5"
+                }
+              >
+                <strong className="text-2xl font-semibold wrap-anywhere tabular-nums sm:text-[28px]">
+                  {value.toLocaleString("zh-CN")}
+                </strong>
+                <span className="text-xs text-muted-foreground">{unit}</span>
+              </div>
+            </Link>
+            {title && (
+              <Popover>
+                <PopoverTrigger
+                  aria-label="答题统计说明"
+                  className="absolute right-0 bottom-0 flex size-11 items-center justify-center rounded-md text-muted-foreground hover:text-foreground md:top-1 md:right-1 md:bottom-auto md:size-9"
+                >
+                  <CircleHelp className="size-3.5" />
+                </PopoverTrigger>
+                <PopoverContent className="max-w-[90vw] text-[13px]">
+                  {title}
+                </PopoverContent>
+              </Popover>
+            )}
+          </div>
         ))}
       </div>
       <StudyTrend days={data.days} studySeconds={seconds} />
@@ -116,19 +144,27 @@ function Mistakes() {
   if (error) return <Retry error={error} reload={reload} />
   if (!data || (!data.pending && !data.mastered)) return null
   return (
-    <section className="flex flex-wrap items-center gap-x-5 gap-y-2 rounded-md border bg-card px-4 py-3 text-sm md:px-5">
+    <section className="grid grid-cols-[1fr_auto] items-center gap-x-4 rounded-md border bg-card px-4 py-2 text-sm sm:grid-cols-[auto_1fr_auto] sm:gap-x-6 md:px-5">
       <Link
-        className="inline-flex min-h-11 items-center gap-1 font-semibold hover:underline md:min-h-9"
+        className="inline-flex min-h-11 w-fit items-center gap-1 text-[15px] font-semibold hover:underline"
         href="/learn/user/mistakes"
       >
         错题本
         <ChevronRight className="size-4 text-muted-foreground" />
       </Link>
-      <span>
-        待复习{" "}
-        <strong className="text-(--learner-accent)">{data.pending}</strong> 题
-      </span>
-      <span className="text-muted-foreground">已掌握 {data.mastered} 题</span>
+      <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-[13px] text-muted-foreground max-sm:col-span-2 max-sm:row-start-2 max-sm:pt-1 max-sm:pb-2">
+        <span>
+          待复习{" "}
+          <strong className="text-(--learner-accent)">{data.pending}</strong> 题
+        </span>
+        <span>已掌握 {data.mastered} 题</span>
+        <progress
+          aria-label="错题掌握进度"
+          value={data.mastered}
+          max={data.pending + data.mastered}
+          className="hidden h-1.5 min-w-12 flex-1 appearance-none overflow-hidden rounded-full bg-muted text-primary sm:block [&::-moz-progress-bar]:bg-current [&::-webkit-progress-bar]:bg-transparent [&::-webkit-progress-value]:bg-current"
+        />
+      </div>
       {data.available > 0 && (
         <Button
           className="ml-auto max-md:h-11"
@@ -194,7 +230,7 @@ export function PortalUserHome() {
       <h1 className="sr-only">学习概览</h1>
       <Summary />
       <Mistakes />
-      <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
+      <div className="grid grid-cols-1 items-start gap-4 md:grid-cols-2">
         <Recent />
         <Recent exam />
       </div>

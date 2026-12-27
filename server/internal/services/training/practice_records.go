@@ -145,7 +145,11 @@ func (s *Service) practiceRecords(
 	for _, attempt := range attempts {
 		record := &records[indexByProgress[attempt.ProgressID]]
 		record.Answered += attempt.Count
-		if attempt.IsCorrect != nil && *attempt.IsCorrect {
+		if attempt.IsCorrect == nil {
+			continue
+		}
+		record.Graded += attempt.Count
+		if *attempt.IsCorrect {
 			record.Correct = attempt.Count
 		}
 	}

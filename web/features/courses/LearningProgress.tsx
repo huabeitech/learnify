@@ -8,7 +8,7 @@ import {
   SelectValue,
 } from "@/components/ui/select"
 
-const states = [
+export const learningStates = [
   { value: "", label: "全部状态" },
   { value: "pending", label: "未开始" },
   { value: "active", label: "学习中" },
@@ -21,7 +21,7 @@ export function LearningStateSelect(props: {
   onChange: (value: string) => void
   className?: string
 }) {
-  return <CourseFilter {...props} label="学习状态" options={states} />
+  return <CourseFilter {...props} label="学习状态" options={learningStates} />
 }
 export function CourseFilter({
   label,
@@ -31,7 +31,7 @@ export function CourseFilter({
   className,
 }: {
   label: string
-  options: typeof states
+  options: typeof learningStates
   value: string
   onChange: (value: string) => void
   className?: string

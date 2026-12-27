@@ -615,6 +615,11 @@ func TestEssayPracticeSelfAssessment(t *testing.T) {
 	if learner.SubmitPractice(id, answer) == nil {
 		t.Fatal("self-assessed question eligible for mistake retry")
 	}
+	records, err := learner.PracticeRecords(dto.PageQuery{Page: 1, PageSize: 10}, "", "")
+	must(err)
+	if len(records.Items) != 1 || records.Items[0].Answered != 1 || records.Items[0].Graded != 0 {
+		t.Fatalf("unexpected self-assessment totals: %+v", records)
+	}
 	must(learner.RestartPractice(id, 1))
 	stats, err := learner.LearningOverview()
 	must(err)
