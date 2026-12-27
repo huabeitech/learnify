@@ -2,6 +2,7 @@ package training
 
 import (
 	"context"
+	"fmt"
 	"testing"
 	"time"
 
@@ -87,6 +88,9 @@ func TestLearningAccessAndPublication(t *testing.T) {
 		}
 	}
 	course := s.Q.Course
+	_, err = course.Where(course.ID.Eq(draft.CourseID)).
+		UpdateSimple(course.CoverURL.Value("/test-cover"))
+	check(err)
 	before, err := course.Where(course.ID.Eq(draft.CourseID)).First()
 	check(err)
 	count, err := s.RecordCourseView("library", draft.CourseID)
@@ -122,7 +126,7 @@ func TestLearningAccessAndPublication(t *testing.T) {
 	mine, err := s.LearningList("mine", "", 0, page, "", "")
 	check(err)
 	if mine.Total != 1 || mine.Items[0].ID != id || mine.Items[0].ViewCount != 2 ||
-		mine.Items[0].LearnerCount != 1 {
+		mine.Items[0].LearnerCount != 1 || mine.Items[0].CoverURL != fmt.Sprintf("/courses/learning/%d/cover", id) {
 		t.Fatalf("unexpected enrolled courses: %+v", mine)
 	}
 	check(s.SetCourseListed(draft.CourseID, false))
@@ -132,7 +136,7 @@ func TestLearningAccessAndPublication(t *testing.T) {
 	for _, group := range []string{"mine"} {
 		mine, err := s.LearningList(group, "", 0, page, "", "")
 		check(err)
-		if mine.Total != 1 || mine.Items[0].Listed {
+		if mine.Total != 1 || mine.Items[0].Listed || mine.Items[0].CoverURL != "" {
 			t.Fatalf("hidden enrollment in %s: %+v", group, mine)
 		}
 		record := mine.Items[0].ID

@@ -15,6 +15,7 @@ import { cn } from "@/lib/utils"
 
 export function LearnerSection({
   title,
+  unboxed = false,
   heading: Heading = "h2",
   tabs,
   actions,
@@ -22,6 +23,7 @@ export function LearnerSection({
   children,
 }: {
   title: string
+  unboxed?: boolean
   heading?: "h1" | "h2"
   tabs?: ReactNode
   actions?: ReactNode
@@ -32,11 +34,17 @@ export function LearnerSection({
   return (
     <section
       aria-labelledby={id}
-      className="min-w-0 rounded-md border border-(--learner-border) bg-card"
+      className={cn(
+        "min-w-0",
+        !unboxed && "rounded-md border border-(--learner-border) bg-card"
+      )}
     >
       <header
         className={cn(
-          "flex flex-wrap items-center justify-between gap-x-2 border-b px-4 md:min-h-14 md:gap-x-4 md:px-6",
+          "flex flex-wrap items-center justify-between gap-x-2 md:min-h-14 md:gap-x-4",
+          unboxed
+            ? "mb-4 border-b border-(--learner-border) [&_button]:bg-card [&_input]:bg-card"
+            : "border-b px-4 md:px-6",
           filters && "max-md:flex-col max-md:items-stretch"
         )}
       >

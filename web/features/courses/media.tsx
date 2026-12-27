@@ -3,7 +3,7 @@ import Image from "next/image"
 import { useEffect, useState } from "react"
 import type { ReadingPosition } from "./api"
 import { requestDownload, errorMessage } from "@/api/client"
-import { BookOpen, Download, UserRound } from "lucide-react"
+import { Download, UserRound } from "lucide-react"
 import { cn } from "@/lib/utils"
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar"
 import { Button } from "@/components/ui/button"
@@ -80,18 +80,14 @@ export function CourseCover({
         className
       )}
     >
-      {url ? (
-        <Image
-          unoptimized
-          width={320}
-          height={180}
-          className="size-full object-cover"
-          alt=""
-          src={url}
-        />
-      ) : (
-        <BookOpen aria-hidden className="course-cover-placeholder" />
-      )}
+      <Image
+        unoptimized
+        width={320}
+        height={180}
+        className="size-full object-cover"
+        alt=""
+        src={url ?? "/course-cover.webp"}
+      />
     </span>
   )
 }

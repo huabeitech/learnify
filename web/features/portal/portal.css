@@ -162,11 +162,3 @@ html:has(.portal-header) {
   [data-slot="scroll-area-scrollbar"][data-scrolling] {
   opacity: 1;
 }
-
-.portal-layout span:has(> .course-cover-placeholder) {
-  background: url("/course-cover.svg") center / cover no-repeat;
-}
-
-.portal-layout .course-cover-placeholder {
-  display: none;
-}

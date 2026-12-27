@@ -10,6 +10,14 @@ import {
 } from "@/features/courses/LearningProgress"
 import { dueLabel, overdue } from "@/features/courses/assignment"
 import type { Progress } from "@/features/courses/api"
+import {
+  ArrowRight,
+  BookOpen,
+  CalendarDays,
+  Clock3,
+  Eye,
+  UsersRound,
+} from "lucide-react"
 import Link from "next/link"
 import { useSearchParams } from "next/navigation"
 import {
@@ -17,13 +25,12 @@ import {
   LearnerSection,
   LearnerFilters,
   LearnerStatus,
-  learnerEntryClass,
 } from "../learner-section"
 import { Button } from "@/components/ui/button"
 import { cn } from "@/lib/utils"
 import { EmptyState } from "@/components/empty-state"
 
-import { formatCourseStats, type CourseStats } from "@/features/courses/api"
+import type { CourseStats } from "@/features/courses/api"
 import { CourseCover } from "@/features/courses/media"
 import {
   useDashboardPagedList,
@@ -48,6 +55,138 @@ type Item = Progress &
     coverUrl?: string
     summary?: string
   }
+
+function CourseCard({ row, library }: { row: Item; library: boolean }) {
+  const href = `/learn/courses/${library || row.library ? "library" : "learning"}/${row.id}`
+  const available = library || row.listed
+  const late = !row.completedAt && overdue(row.deadlineAt)
+  const progress = row.progress ?? 0
+  return (
+    <li
+      className={cn(
+        "group relative flex min-w-0 flex-col overflow-hidden rounded-[12px] border border-(--learner-border) bg-card shadow-xs transition duration-200 motion-reduce:transition-none",
+        available &&
+          "focus-within:ring-2 focus-within:ring-ring hover:border-primary/25 hover:shadow-md motion-safe:hover:-translate-y-0.5"
+      )}
+    >
+      <div className="relative">
+        <CourseCover
+          source={row.coverUrl}
+          className="aspect-[2/1] w-full rounded-none"
+        />
+        {!library && (row.required || !row.listed) && (
+          <div className="absolute top-2.5 left-2.5 flex gap-1.5">
+            {row.required && (
+              <LearnerStatus className="bg-slate-900/75 text-white">
+                必修
+              </LearnerStatus>
+            )}
+            {!row.listed && <LearnerStatus>已下架</LearnerStatus>}
+          </div>
+        )}
+      </div>
+      <div className="flex flex-1 flex-col gap-2.5 p-4">
+        <h3 className="text-base leading-6 font-semibold wrap-anywhere">
+          {available ? (
+            <Link
+              className="group-hover:text-primary after:absolute after:inset-0 after:z-10 focus-visible:outline-none"
+              href={href}
+              target={library ? "_blank" : undefined}
+              rel={library ? "noopener noreferrer" : undefined}
+              aria-label={library ? undefined : `查看课程 · ${row.title}`}
+            >
+              {row.title}
+            </Link>
+          ) : (
+            row.title
+          )}
+        </h3>
+        {library ? (
+          row.summary && (
+            <p className="line-clamp-2 text-sm wrap-anywhere whitespace-pre-line text-muted-foreground">
+              {row.summary}
+            </p>
+          )
+        ) : (
+          <div className="mt-auto grid gap-2 text-[13px] tabular-nums">
+            <div className="flex flex-wrap items-baseline gap-x-2 gap-y-1">
+              <span
+                className={cn(
+                  "font-medium",
+                  row.completedAt
+                    ? "text-success"
+                    : row.startedAt && "text-primary"
+                )}
+              >
+                {studyStatus(row)}
+              </span>
+              <span className="text-muted-foreground">
+                {row.standalone
+                  ? "课件进度"
+                  : `${row.finalExam ? "章节进度 " : ""}${row.completedChapterCount ?? 0}/${row.lessonCount} 章`}
+              </span>
+              <span
+                className={cn(
+                  "ml-auto font-semibold",
+                  row.completedAt ? "text-success" : "text-primary"
+                )}
+              >
+                {Math.floor(progress)}%
+              </span>
+            </div>
+            <ProgressMeter value={progress} complete={!!row.completedAt} />
+          </div>
+        )}
+        <div
+          className={cn(
+            "flex items-center justify-between gap-2 border-t border-(--learner-border) pt-3 text-[13px] leading-5 text-muted-foreground",
+            library ? "mt-auto" : "sm:min-h-[57px]"
+          )}
+        >
+          <div className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1 wrap-anywhere [&_span]:inline-flex [&_span]:items-center [&_span]:gap-1 [&_svg]:size-3.5 [&_svg]:shrink-0">
+            {library && (
+              <span>
+                <BookOpen aria-hidden />
+                {row.standalone ? "互动课件" : row.lessonCount + " 节"}
+              </span>
+            )}
+            {!library && row.required ? (
+              <span className={late ? "text-destructive" : undefined}>
+                <CalendarDays aria-hidden />
+                {late && "已逾期 · "}
+                {dueLabel(row.deadlineAt, row.completedAt)}
+              </span>
+            ) : (
+              <>
+                <span>
+                  <Eye aria-hidden />
+                  {row.viewCount} 次查看
+                </span>
+                <span>
+                  <UsersRound aria-hidden />
+                  {row.learnerCount} 人报名
+                </span>
+              </>
+            )}
+            {!library && row.startedAt && (
+              <span className="w-full">
+                <Clock3 aria-hidden />
+                已学习 {duration(row.studySeconds)}
+              </span>
+            )}
+          </div>
+          {available && (
+            <ArrowRight
+              aria-hidden
+              className="size-4 shrink-0 group-hover:text-primary"
+            />
+          )}
+        </div>
+      </div>
+    </li>
+  )
+}
+
 function Group({
   group,
   state = "",
@@ -102,124 +241,14 @@ function Group({
           }
         />
       ) : (
-        <ul className="divide-y px-4 md:px-6">
-          {paging.rows.map((row) => {
-            const href = `/learn/courses/${library || row.library ? "library" : "learning"}/${row.id}`
-            return (
-              <li key={(row.library ? "library" : "learning") + row.id}>
-                {library ? (
-                  <div className="flex gap-3 py-4 md:gap-5">
-                    <div className="relative w-24 shrink-0 md:w-36">
-                      <CourseCover
-                        source={row.coverUrl}
-                        className="absolute inset-0 aspect-auto size-full"
-                      />
-                    </div>
-                    <div className="flex min-h-14 min-w-0 flex-1 flex-col md:min-h-20">
-                      <h3 className="font-semibold wrap-anywhere md:text-lg">
-                        <Link
-                          href={href}
-                          target="_blank"
-                          rel="noopener noreferrer"
-                        >
-                          {row.title}
-                        </Link>
-                      </h3>
-                      {row.summary && (
-                        <p className="line-clamp-2 text-sm break-words whitespace-pre-line text-muted-foreground">
-                          {row.summary}
-                        </p>
-                      )}
-                      <span className="mt-auto text-xs text-muted-foreground">
-                        {row.standalone ? "互动课件" : row.lessonCount + " 节"}{" "}
-                        · {formatCourseStats(row)}
-                      </span>
-                    </div>
-                  </div>
-                ) : (
-                  <div className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-5 gap-y-3 py-5 lg:grid-cols-[minmax(0,1fr)_13rem_7.5rem] lg:gap-x-8">
-                    <div className="col-span-2 grid min-w-0 gap-1.5 lg:col-span-1">
-                      <div className="flex items-start gap-2">
-                        <h3 className="min-w-0 font-semibold wrap-anywhere md:text-lg">
-                          {row.title}
-                        </h3>
-                        {row.required && (
-                          <LearnerStatus tone="active">必修</LearnerStatus>
-                        )}
-                        <LearnerStatus
-                          tone={
-                            row.completedAt
-                              ? "success"
-                              : row.startedAt
-                                ? "active"
-                                : undefined
-                          }
-                        >
-                          {studyStatus(row)}
-                        </LearnerStatus>
-                        {!row.listed && <LearnerStatus>已下架</LearnerStatus>}
-                      </div>
-                      <span className="text-xs text-muted-foreground">
-                        {row.required ? (
-                          <span
-                            className={
-                              !row.completedAt && overdue(row.deadlineAt)
-                                ? "text-destructive"
-                                : undefined
-                            }
-                          >
-                            {!row.completedAt && overdue(row.deadlineAt)
-                              ? "已逾期 · "
-                              : ""}
-                            {dueLabel(row.deadlineAt, row.completedAt)}
-                          </span>
-                        ) : (
-                          formatCourseStats(row)
-                        )}
-                        {row.startedAt &&
-                          " · 已学习 " + duration(row.studySeconds)}
-                      </span>
-                    </div>
-                    <div className="grid gap-2 text-xs tabular-nums">
-                      <div className="flex flex-wrap items-baseline justify-between gap-x-1">
-                        <span className="text-muted-foreground">
-                          {row.standalone ? (
-                            "课件进度"
-                          ) : (
-                            <>
-                              {row.finalExam ? "章节进度" : "已完成"}{" "}
-                              {row.completedChapterCount}/{row.lessonCount} 章
-                            </>
-                          )}
-                        </span>
-                        <span className="font-semibold">
-                          {Math.floor(row.progress ?? 0)}%
-                        </span>
-                      </div>
-                      <ProgressMeter
-                        value={row.progress ?? 0}
-                        complete={!!row.completedAt}
-                      />
-                    </div>
-                    {row.listed && (
-                      <Button
-                        variant="secondary"
-                        nativeButton={false}
-                        render={<Link href={href} />}
-                        className={cn(
-                          "h-11 min-w-24 shrink-0 md:h-9 md:w-30",
-                          learnerEntryClass
-                        )}
-                        aria-label={`查看课程 · ${row.title}`}
-                      >
-                        查看课程
-                      </Button>
-                    )}
-                  </div>
-                )}
-              </li>
-            )
-          })}
+        <ul className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
+          {paging.rows.map((row) => (
+            <CourseCard
+              key={(row.library ? "library" : "learning") + row.id}
+              row={row}
+              library={library}
+            />
+          ))}
         </ul>
       )}
       <LearnerPagination
@@ -290,6 +319,7 @@ function CourseNavigation({
     <>
       <h1 className="sr-only">课程</h1>
       <LearnerSection
+        unboxed
         title="课程列表"
         tabs={
           <nav aria-label="课程" className="flex gap-6">

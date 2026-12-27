@@ -93,7 +93,7 @@ func (s *Service) learningList(
 			model.Course
 			EnrollmentID uint64
 		}
-		err = query.Select(c.ID, c.Title, c.Status, c.CoverURL, c.ViewCount, c.LearnerCount, e.ID.As("enrollment_id")).
+		err = query.Select(c.ID, c.Title, c.Status, c.Standalone, c.CoverURL, c.ViewCount, c.LearnerCount, e.ID.As("enrollment_id")).
 			Order(e.LastOpenedAt.IsNull(), e.LastOpenedAt.Desc(), e.CreatedAt.IsNull(), e.CreatedAt.Desc(), c.ID.Desc()).
 			Offset(page.Offset()).
 			Limit(page.PageSize).
@@ -156,7 +156,7 @@ func (s *Service) learningList(
 				item.Introduction = course.Introduction
 			}
 		}
-		if course.CoverURL != "" && (group == "library" || home) {
+		if item.Listed && course.CoverURL != "" {
 			item.CoverURL = fmt.Sprintf("/courses/%s/%d/cover", scope, item.ID)
 		}
 		if tasks := req[course.ID]; len(tasks) > 0 {
