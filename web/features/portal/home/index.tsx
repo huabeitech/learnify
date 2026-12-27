@@ -232,18 +232,18 @@ function HomeAccount({
       aria-label="当前账号"
       className="learner-panel min-w-0 overflow-hidden @min-[48rem]/portal:col-start-2"
     >
-      <div className="flex items-center gap-3 px-3.5 py-3 @min-[48rem]/portal:p-5">
+      <div className="flex items-center gap-3 px-3.5 py-3 @min-[48rem]/portal:flex-col @min-[48rem]/portal:gap-2 @min-[48rem]/portal:p-5 @min-[48rem]/portal:text-center">
         <Avatar className="size-11 @min-[48rem]/portal:size-14">
           <AvatarImage src={avatar} alt="" />
           <AvatarFallback className="bg-(--learner-tint) font-semibold text-(--learner-accent)">
             {Array.from(name).slice(0, 2).join("")}
           </AvatarFallback>
         </Avatar>
-        <div className="min-w-0 flex-1">
+        <div className="min-w-0 flex-1 @min-[48rem]/portal:w-full @min-[48rem]/portal:flex-none">
           <p className="text-base font-semibold wrap-anywhere @min-[48rem]/portal:text-lg">
             {name}
           </p>
-          <p className="mt-0.5 flex items-start gap-1 text-[13px] leading-5 text-muted-foreground">
+          <p className="mt-0.5 flex items-start gap-1 text-[13px] leading-5 text-muted-foreground @min-[48rem]/portal:justify-center">
             <Building2 className="mt-0.5 size-4 shrink-0" aria-hidden="true" />
             <span className="sr-only">当前组织</span>
             <span className="min-w-0 wrap-anywhere">
