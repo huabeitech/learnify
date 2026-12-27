@@ -52,7 +52,10 @@
   transform: translateY(0);
 }
 #portal-content {
-  scroll-margin-top: 68px;
+  scroll-margin-top: 116px;
+  @media (min-width: 48rem) {
+    scroll-margin-top: 68px;
+  }
 }
 @media (prefers-reduced-motion: reduce) {
   .portal-layout * {
