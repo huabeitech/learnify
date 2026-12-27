@@ -248,12 +248,19 @@ html:has(.portal-header) {
   opacity: 1;
 }
 
+.course-toolbar input[type="search"] {
+  height: 34px;
+}
+.course-toolbar [data-slot="select-trigger"] {
+  min-height: 34px;
+}
+
 @container list (width < 40rem) {
   .course-toolbar {
     flex-direction: column;
     align-items: stretch;
-    gap: 10px;
-    padding: 0 12px 12px;
+    gap: 6px;
+    padding: 0 12px 8px;
   }
   .course-toolbar nav {
     display: grid;
@@ -282,13 +289,11 @@ html:has(.portal-header) {
     padding: 0;
   }
   .course-toolbar input[type="search"] {
-    height: 44px;
     font-size: 16px;
 
     &::placeholder { font-size: 14px; }
   }
   .course-toolbar [data-slot="select-trigger"] {
-    min-height: 44px;
     font-size: 14px;
   }
   .course-toolbar form [data-slot="select-trigger"] {
@@ -309,14 +314,10 @@ html:has(.portal-header) {
     .course-toolbar {
       flex-direction: row;
       align-items: center;
-      min-height: 52px;
     }
     .course-toolbar form {
       width: 26rem;
       padding: 0;
-    }
-    .course-toolbar :is(input[type="search"], [data-slot="select-trigger"]) {
-      min-height: 44px;
     }
   }
 }
