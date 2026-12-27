@@ -1,16 +1,17 @@
 "use client"
 
-import { ChevronRight } from "lucide-react"
+import { Building2, ChevronRight } from "lucide-react"
 import Link from "next/link"
 import { useEffect } from "react"
 import { useAccount } from "@/components/account-provider"
 import { EmptyState } from "@/components/empty-state"
+import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar"
 import { Button } from "@/components/ui/button"
 import { toast } from "@/components/ui/toast"
 import { DefaultCourseCover } from "../courses/default-cover"
 import { CourseCover } from "@/features/courses/media"
 import { useResource } from "@/hooks/use-dashboard-paged-list"
-import { cn } from "@/lib/utils"
+import type { CurrentUser } from "@/lib/profile"
 import { openExamWindow, examWindowBlocked } from "../exams/exam-window"
 import { LearnerSection, LearnerStatus } from "../learner-section"
 import {
@@ -191,6 +192,45 @@ function Courses({ items, mine }: CourseGroup) {
     </LearnerSection>
   )
 }
+
+function HomeAccount({
+  profile,
+  avatar,
+}: {
+  profile: CurrentUser
+  avatar?: string
+}) {
+  const name = profile.displayName.trim() || profile.username
+  return (
+    <aside
+      aria-label="当前账号"
+      className="learner-panel min-w-0 overflow-hidden @min-[48rem]/portal:col-start-2"
+    >
+      <div className="flex items-center gap-3 bg-(--learner-tint) p-4 @min-[48rem]/portal:px-5 @min-[48rem]/portal:py-6">
+        <Avatar className="size-12">
+          <AvatarImage src={avatar} alt="" />
+          <AvatarFallback className="bg-card font-semibold text-(--learner-accent)">
+            {Array.from(name).slice(0, 2).join("")}
+          </AvatarFallback>
+        </Avatar>
+        <p className="min-w-0 text-base font-semibold wrap-anywhere">{name}</p>
+      </div>
+      <div className="flex items-start gap-3 border-t border-(--list-line) p-4 @min-[48rem]/portal:p-5">
+        <Building2
+          className="mt-0.5 size-4 shrink-0 text-muted-foreground"
+          aria-hidden="true"
+        />
+        <dl className="min-w-0 space-y-1">
+          <dt className="text-xs text-muted-foreground">当前组织</dt>
+          <dd className="text-sm font-medium wrap-anywhere">
+            {profile.organizationName?.trim() || "未提供组织名称"}
+          </dd>
+        </dl>
+      </div>
+    </aside>
+  )
+}
+
 export function LearnerHome() {
   return (
     <PortalTaskAccess path="/learn" label="学习">
@@ -199,7 +239,7 @@ export function LearnerHome() {
   )
 }
 function Home() {
-  const { profile } = useAccount()
+  const { profile, avatar } = useAccount()
   const {
     data: plan,
     error,
@@ -240,40 +280,36 @@ function Home() {
     : []
   const hasCourses = !!courses?.items.length
   return (
-    <div
-      className={cn(
-        "grid min-w-0 grid-cols-1 items-start gap-3 md:gap-4",
-        tasks.length > 0 &&
-          hasCourses &&
-          "lg:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]"
-      )}
-    >
+    <div className="grid min-w-0 grid-cols-1 items-start gap-3 md:gap-4 @min-[48rem]/portal:grid-cols-[minmax(0,1fr)_clamp(15rem,27%,20rem)]">
       <h1 className="sr-only">我的学习</h1>
-      {error ? (
-        <PortalTaskError error={error} retry={reload} />
-      ) : !plan ? (
-        <PortalTaskLoading label="学习安排" />
-      ) : (
-        tasks.length > 0 && <Schedule rows={tasks} />
-      )}
-      {courseError ? (
-        <PortalTaskError error={courseError} retry={reloadCourses} />
-      ) : !courses ? (
-        <PortalTaskLoading label="课程" />
-      ) : (
-        hasCourses && <Courses {...courses} />
-      )}
-      {plan && courses && !tasks.length && !hasCourses && (
-        <EmptyState
-          className="border bg-card"
-          text={plan.records ? "暂无新的学习安排" : "暂无学习内容"}
-          description={
-            plan.records
-              ? "可在个人中心查看练习记录和考试记录。"
-              : "组织发布课程或安排练习、考试后，内容会显示在这里。"
-          }
-        />
-      )}
+      {profile && <HomeAccount profile={profile} avatar={avatar} />}
+      <div className="grid min-w-0 gap-3 md:gap-4 @min-[48rem]/portal:col-start-1 @min-[48rem]/portal:row-start-1">
+        {error ? (
+          <PortalTaskError error={error} retry={reload} />
+        ) : !plan ? (
+          <PortalTaskLoading label="学习安排" />
+        ) : (
+          tasks.length > 0 && <Schedule rows={tasks} />
+        )}
+        {courseError ? (
+          <PortalTaskError error={courseError} retry={reloadCourses} />
+        ) : !courses ? (
+          <PortalTaskLoading label="课程" />
+        ) : (
+          hasCourses && <Courses {...courses} />
+        )}
+        {plan && courses && !tasks.length && !hasCourses && (
+          <EmptyState
+            className="border bg-card"
+            text={plan.records ? "暂无新的学习安排" : "暂无学习内容"}
+            description={
+              plan.records
+                ? "可在个人中心查看练习记录和考试记录。"
+                : "组织发布课程或安排练习、考试后，内容会显示在这里。"
+            }
+          />
+        )}
+      </div>
     </div>
   )
 }
