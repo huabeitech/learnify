@@ -5,7 +5,6 @@ import "time"
 type PlatformOrganizationRequest struct {
 	ActivationMode string            `json:"activationMode"`
 	PlanID         uint64            `json:"planId"`
-	Code           string            `json:"code"`
 	Name           string            `json:"name"`
 	Admin          CreateUserRequest `json:"admin"`
 }

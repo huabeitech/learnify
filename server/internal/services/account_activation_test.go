@@ -25,7 +25,6 @@ func TestActivationLifecycle(t *testing.T) {
 	config.SetCurrent(&cfg)
 	actor := dto.UserResponse{ID: "operator", Username: "admin"}
 	req := dto.PlatformOrganizationRequest{
-		Code:           "new",
 		Name:           "新组织",
 		ActivationMode: "email",
 		Admin:          dto.CreateUserRequest{Username: "newadmin", Email: "old@example.com"},
@@ -128,7 +127,6 @@ func TestActivationLifecycle(t *testing.T) {
 		user.MustChangePassword {
 		t.Fatal("activation failed", e)
 	}
-	req.Code = "another"
 	req.Admin.Username = "other"
 	org, id, e = OrganizationService.Provision(ctx, req, actor)
 	if e != nil {

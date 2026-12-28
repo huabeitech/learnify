@@ -270,7 +270,6 @@ export function Editor({
                 activationMode: mode,
                 planId: Number(v.planId),
                 name: v.name,
-                code: v.code,
                 admin: {
                   username: v.username.trim(),
                   displayName: v.displayName,
@@ -460,21 +459,7 @@ export function Editor({
             <>
               <PlanPicker />
               <h3 className="font-semibold">组织信息</h3>
-              <div className="grid gap-3 sm:grid-cols-2">
-                {field("name", "组织名称", true, "", "text", 128)}
-                <label className="grid gap-1.5">
-                  <span>
-                    组织编码 <span className="text-destructive">*</span>
-                  </span>
-                  <Input
-                    required
-                    name="code"
-                    pattern="[a-z0-9_\-]+"
-                    placeholder="小写字母、数字、下划线或短横线"
-                    maxLength={64}
-                  />
-                </label>
-              </div>
+              {field("name", "组织名称", true, "", "text", 128)}
               <h3 className="border-t pt-4 font-semibold">首位组织管理员</h3>
               <div className="grid gap-3 sm:grid-cols-2">
                 {field("username", "用户名", true)}

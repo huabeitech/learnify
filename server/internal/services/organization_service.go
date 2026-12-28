@@ -2,6 +2,8 @@ package services
 
 import (
 	"context"
+	"crypto/rand"
+	"encoding/base32"
 	"errors"
 	"learnify/server/internal/config"
 	mailer "learnify/server/internal/mail"
@@ -23,6 +25,7 @@ import (
 
 	"golang.org/x/crypto/bcrypt"
 	"gorm.io/gorm"
+	"gorm.io/gorm/clause"
 )
 
 var OrganizationService = &organizationService{}
@@ -38,11 +41,15 @@ func (s *organizationService) Create(
 	code, name string,
 	admin dto.CreateUserRequest, plans ...uint64,
 ) (*model.Organization, error) {
-	input := dto.PlatformOrganizationRequest{Code: code, Name: name, Admin: admin}
+	code = strings.TrimSpace(code)
+	if !organizationCodePattern.MatchString(code) || len(code) > 64 {
+		return nil, httpx.NewError(httpx.CodeInvalidParam, "请检查组织编码")
+	}
+	input := dto.PlatformOrganizationRequest{Name: name, Admin: admin}
 	if len(plans) > 0 {
 		input.PlanID = plans[0]
 	}
-	org, _, err := s.Provision(ctx, input, dto.UserResponse{})
+	org, _, err := s.provision(ctx, input, dto.UserResponse{}, code)
 	return org, err
 }
 
@@ -51,12 +58,20 @@ func (s *organizationService) Provision(
 	input dto.PlatformOrganizationRequest,
 	actor dto.UserResponse,
 ) (*model.Organization, uint64, error) {
+	return s.provision(ctx, input, actor, "")
+}
+
+func (s *organizationService) provision(
+	ctx context.Context,
+	input dto.PlatformOrganizationRequest,
+	actor dto.UserResponse,
+	code string,
+) (*model.Organization, uint64, error) {
 	var recordID uint64
-	code, name, admin := input.Code, input.Name, input.Admin
+	name, admin := input.Name, input.Admin
 	if sqls.DB() == nil {
 		return nil, 0, errors.New("database is not configured")
 	}
-	code = strings.TrimSpace(code)
 	name = strings.TrimSpace(name)
 	admin.Username = strings.TrimSpace(admin.Username)
 	admin.Email = strings.TrimSpace(admin.Email)
@@ -73,12 +88,12 @@ func (s *organizationService) Provision(
 		len([]rune(admin.Phone)) > 32 {
 		return nil, 0, httpx.NewError(httpx.CodeInvalidParam, "请检查用户名、姓名和手机号")
 	}
-	if !organizationCodePattern.MatchString(code) || len(code) > 64 || name == "" ||
+	if name == "" ||
 		len([]rune(name)) > 128 ||
 		admin.Username == "" ||
 		len([]rune(admin.Username)) > 64 ||
 		len(admin.Email) > 128 {
-		return nil, 0, httpx.NewError(httpx.CodeInvalidParam, "请检查组织名称、编码及管理员用户名")
+		return nil, 0, httpx.NewError(httpx.CodeInvalidParam, "请检查组织名称及管理员用户名")
 	}
 	byMail := input.ActivationMode == "email"
 	if byMail {
@@ -104,15 +119,14 @@ func (s *organizationService) Provision(
 	}
 	org := &model.Organization{Code: code, Name: name, Enabled: true}
 	err = sqls.DB().WithContext(ctx).Transaction(func(tx *gorm.DB) error {
-		q := repositories.Use(tx)
-		if err := q.Organization.Create(org); err != nil {
+		if err := createOrganizationRecord(tx, org); err != nil {
 			return err
 		}
 		plan := input.PlanID
 		if e := entitlement.Provision(tx, org.ID, plan); e != nil {
 			return e
 		}
-		q = repositories.Use(tenant.DB(tx, tenant.WithOrganization(ctx, org.ID)))
+		q := repositories.Use(tenant.DB(tx, tenant.WithOrganization(ctx, org.ID)))
 		now := time.Now()
 		user := &model.User{
 			Username: admin.Username, MustChangePassword: admin.MustChangePassword,
@@ -160,4 +174,30 @@ func (s *organizationService) Provision(
 		return nil
 	})
 	return org, recordID, err
+}
+
+func createOrganizationRecord(tx *gorm.DB, org *model.Organization) error {
+	if org.Code != "" {
+		return repositories.Use(tx).Organization.Create(org)
+	}
+
+	// Ignore only code conflicts so concurrent creates can retry in the same transaction.
+	for range 5 {
+		var random [5]byte
+		if _, err := rand.Read(random[:]); err != nil {
+			return err
+		}
+		org.Code = "org-" + strings.ToLower(base32.StdEncoding.EncodeToString(random[:]))
+		result := tx.Clauses(clause.OnConflict{
+			Columns:   []clause.Column{{Name: "code"}},
+			DoNothing: true,
+		}).Create(org)
+		if result.Error != nil {
+			return result.Error
+		}
+		if result.RowsAffected == 1 {
+			return nil
+		}
+	}
+	return errors.New("could not allocate a unique organization code")
 }

@@ -85,7 +85,7 @@ func CreateOrganization(c *gin.Context) error {
 		if e, ok := err.(*httpx.CodeError); ok {
 			return e
 		}
-		return httpx.NewError(httpx.CodeInvalidParam, "创建失败，请检查组织编码、登录账号或邮箱是否重复")
+		return httpx.NewError(httpx.CodeInvalidParam, "创建组织失败，请检查登录账号或邮箱是否重复")
 	}
 	result := renders.PlatformOrganization(value)
 	result.MailRecordID = mailID
