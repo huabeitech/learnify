@@ -10,6 +10,7 @@ require (
 	github.com/go-viper/mapstructure/v2 v2.4.0
 	github.com/google/uuid v1.6.0
 	github.com/jackc/pgx/v5 v5.5.5
+	github.com/robfig/cron/v3 v3.0.1
 	github.com/signintech/gopdf v0.38.6
 	github.com/spf13/viper v1.21.0
 	github.com/subosito/gotenv v1.6.0
