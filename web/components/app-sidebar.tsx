@@ -6,6 +6,7 @@ import { cn } from "@/lib/utils"
 
 import Link from "next/link"
 import {
+  MailIcon,
   Building2Icon,
   PackageIcon,
   ChartNoAxesCombinedIcon,
@@ -51,6 +52,7 @@ const icons: Record<string, LucideIcon> = {
   组织管理: Building2Icon,
   用户管理: UsersIcon,
   平台管理员: ShieldCheckIcon,
+  邮件记录: MailIcon,
   操作日志: HistoryIcon,
   首页: LayoutDashboardIcon,
   学员端: GraduationCapIcon,

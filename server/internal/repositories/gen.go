@@ -25,6 +25,7 @@ var (
 	AIWorkspace               *aIWorkspace
 	AIWorkspaceFile           *aIWorkspaceFile
 	AIWorkspaceState          *aIWorkspaceState
+	AccountActivation         *accountActivation
 	Attachment                *attachment
 	Certificate               *certificate
 	CertificateIssue          *certificateIssue
@@ -61,6 +62,8 @@ var (
 	KnowledgePoint            *knowledgePoint
 	LoginCredentialLog        *loginCredentialLog
 	LoginSession              *loginSession
+	MailAttempt               *mailAttempt
+	MailRecord                *mailRecord
 	Migration                 *migration
 	Organization              *organization
 	OrganizationEntitlement   *organizationEntitlement
@@ -108,6 +111,7 @@ func SetDefault(db *gorm.DB, opts ...gen.DOOption) {
 	AIWorkspace = &Q.AIWorkspace
 	AIWorkspaceFile = &Q.AIWorkspaceFile
 	AIWorkspaceState = &Q.AIWorkspaceState
+	AccountActivation = &Q.AccountActivation
 	Attachment = &Q.Attachment
 	Certificate = &Q.Certificate
 	CertificateIssue = &Q.CertificateIssue
@@ -144,6 +148,8 @@ func SetDefault(db *gorm.DB, opts ...gen.DOOption) {
 	KnowledgePoint = &Q.KnowledgePoint
 	LoginCredentialLog = &Q.LoginCredentialLog
 	LoginSession = &Q.LoginSession
+	MailAttempt = &Q.MailAttempt
+	MailRecord = &Q.MailRecord
 	Migration = &Q.Migration
 	Organization = &Q.Organization
 	OrganizationEntitlement = &Q.OrganizationEntitlement
@@ -192,6 +198,7 @@ func Use(db *gorm.DB, opts ...gen.DOOption) *Query {
 		AIWorkspace:               newAIWorkspace(db, opts...),
 		AIWorkspaceFile:           newAIWorkspaceFile(db, opts...),
 		AIWorkspaceState:          newAIWorkspaceState(db, opts...),
+		AccountActivation:         newAccountActivation(db, opts...),
 		Attachment:                newAttachment(db, opts...),
 		Certificate:               newCertificate(db, opts...),
 		CertificateIssue:          newCertificateIssue(db, opts...),
@@ -228,6 +235,8 @@ func Use(db *gorm.DB, opts ...gen.DOOption) *Query {
 		KnowledgePoint:            newKnowledgePoint(db, opts...),
 		LoginCredentialLog:        newLoginCredentialLog(db, opts...),
 		LoginSession:              newLoginSession(db, opts...),
+		MailAttempt:               newMailAttempt(db, opts...),
+		MailRecord:                newMailRecord(db, opts...),
 		Migration:                 newMigration(db, opts...),
 		Organization:              newOrganization(db, opts...),
 		OrganizationEntitlement:   newOrganizationEntitlement(db, opts...),
@@ -277,6 +286,7 @@ type Query struct {
 	AIWorkspace               aIWorkspace
 	AIWorkspaceFile           aIWorkspaceFile
 	AIWorkspaceState          aIWorkspaceState
+	AccountActivation         accountActivation
 	Attachment                attachment
 	Certificate               certificate
 	CertificateIssue          certificateIssue
@@ -313,6 +323,8 @@ type Query struct {
 	KnowledgePoint            knowledgePoint
 	LoginCredentialLog        loginCredentialLog
 	LoginSession              loginSession
+	MailAttempt               mailAttempt
+	MailRecord                mailRecord
 	Migration                 migration
 	Organization              organization
 	OrganizationEntitlement   organizationEntitlement
@@ -365,6 +377,7 @@ func (q *Query) clone(db *gorm.DB) *Query {
 		AIWorkspace:               q.AIWorkspace.clone(db),
 		AIWorkspaceFile:           q.AIWorkspaceFile.clone(db),
 		AIWorkspaceState:          q.AIWorkspaceState.clone(db),
+		AccountActivation:         q.AccountActivation.clone(db),
 		Attachment:                q.Attachment.clone(db),
 		Certificate:               q.Certificate.clone(db),
 		CertificateIssue:          q.CertificateIssue.clone(db),
@@ -401,6 +414,8 @@ func (q *Query) clone(db *gorm.DB) *Query {
 		KnowledgePoint:            q.KnowledgePoint.clone(db),
 		LoginCredentialLog:        q.LoginCredentialLog.clone(db),
 		LoginSession:              q.LoginSession.clone(db),
+		MailAttempt:               q.MailAttempt.clone(db),
+		MailRecord:                q.MailRecord.clone(db),
 		Migration:                 q.Migration.clone(db),
 		Organization:              q.Organization.clone(db),
 		OrganizationEntitlement:   q.OrganizationEntitlement.clone(db),
@@ -458,6 +473,7 @@ func (q *Query) ReplaceDB(db *gorm.DB) *Query {
 		AIWorkspace:               q.AIWorkspace.replaceDB(db),
 		AIWorkspaceFile:           q.AIWorkspaceFile.replaceDB(db),
 		AIWorkspaceState:          q.AIWorkspaceState.replaceDB(db),
+		AccountActivation:         q.AccountActivation.replaceDB(db),
 		Attachment:                q.Attachment.replaceDB(db),
 		Certificate:               q.Certificate.replaceDB(db),
 		CertificateIssue:          q.CertificateIssue.replaceDB(db),
@@ -494,6 +510,8 @@ func (q *Query) ReplaceDB(db *gorm.DB) *Query {
 		KnowledgePoint:            q.KnowledgePoint.replaceDB(db),
 		LoginCredentialLog:        q.LoginCredentialLog.replaceDB(db),
 		LoginSession:              q.LoginSession.replaceDB(db),
+		MailAttempt:               q.MailAttempt.replaceDB(db),
+		MailRecord:                q.MailRecord.replaceDB(db),
 		Migration:                 q.Migration.replaceDB(db),
 		Organization:              q.Organization.replaceDB(db),
 		OrganizationEntitlement:   q.OrganizationEntitlement.replaceDB(db),
@@ -541,6 +559,7 @@ type queryCtx struct {
 	AIWorkspace               IAIWorkspaceDo
 	AIWorkspaceFile           IAIWorkspaceFileDo
 	AIWorkspaceState          IAIWorkspaceStateDo
+	AccountActivation         IAccountActivationDo
 	Attachment                IAttachmentDo
 	Certificate               ICertificateDo
 	CertificateIssue          ICertificateIssueDo
@@ -577,6 +596,8 @@ type queryCtx struct {
 	KnowledgePoint            IKnowledgePointDo
 	LoginCredentialLog        ILoginCredentialLogDo
 	LoginSession              ILoginSessionDo
+	MailAttempt               IMailAttemptDo
+	MailRecord                IMailRecordDo
 	Migration                 IMigrationDo
 	Organization              IOrganizationDo
 	OrganizationEntitlement   IOrganizationEntitlementDo
@@ -624,6 +645,7 @@ func (q *Query) WithContext(ctx context.Context) *queryCtx {
 		AIWorkspace:               q.AIWorkspace.WithContext(ctx),
 		AIWorkspaceFile:           q.AIWorkspaceFile.WithContext(ctx),
 		AIWorkspaceState:          q.AIWorkspaceState.WithContext(ctx),
+		AccountActivation:         q.AccountActivation.WithContext(ctx),
 		Attachment:                q.Attachment.WithContext(ctx),
 		Certificate:               q.Certificate.WithContext(ctx),
 		CertificateIssue:          q.CertificateIssue.WithContext(ctx),
@@ -660,6 +682,8 @@ func (q *Query) WithContext(ctx context.Context) *queryCtx {
 		KnowledgePoint:            q.KnowledgePoint.WithContext(ctx),
 		LoginCredentialLog:        q.LoginCredentialLog.WithContext(ctx),
 		LoginSession:              q.LoginSession.WithContext(ctx),
+		MailAttempt:               q.MailAttempt.WithContext(ctx),
+		MailRecord:                q.MailRecord.WithContext(ctx),
 		Migration:                 q.Migration.WithContext(ctx),
 		Organization:              q.Organization.WithContext(ctx),
 		OrganizationEntitlement:   q.OrganizationEntitlement.WithContext(ctx),

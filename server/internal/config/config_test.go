@@ -347,3 +347,24 @@ func TestCertificateImageEnvironment(t *testing.T) {
 		t.Fatal("image config", err)
 	}
 }
+
+func TestMailSettings(t *testing.T) {
+	t.Setenv("ENV_FILE", filepath.Join(t.TempDir(), "absent"))
+	path := filepath.Join(t.TempDir(), "config.yaml")
+	if e := os.WriteFile(path, []byte("smtp:\n  host: local\n"), 0600); e != nil {
+		t.Fatal(e)
+	}
+	for k, v := range map[string]string{"SMTP_HOST": "smtp.example.com", "SMTP_PORT": "465", "SMTP_USERNAME": "test", "SMTP_PASSWORD": "mock", "SMTP_FROM": "support@example.com", "SMTP_FROM_NAME": "test sender", "PUBLIC_WEB_URL": "https://example.com", "MAIL_ENCRYPTION_KEY": "mockkey"} {
+		t.Setenv(k, v)
+	}
+	cfg, e := Load(path)
+	if e != nil || cfg.SMTP.Host != "smtp.example.com" || cfg.SMTP.Port != 465 ||
+		cfg.SMTP.Username != "test" ||
+		cfg.SMTP.Password != "mock" ||
+		cfg.SMTP.From != "support@example.com" ||
+		cfg.SMTP.FromName != "test sender" ||
+		cfg.PublicWebURL != "https://example.com" ||
+		cfg.MailEncryptionKey != "mockkey" {
+		t.Fatal("邮件环境变量未正确加载", e)
+	}
+}

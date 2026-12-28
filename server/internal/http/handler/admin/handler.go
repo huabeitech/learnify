@@ -23,11 +23,14 @@ func organizationIDFromPath(c *gin.Context) (uint64, error) {
 	return value, nil
 }
 func logPlatformAudit(c *gin.Context, operation string, target any, err error) {
-	actor, _ := middleware.CurrentUser(c)
 	orgID, _ := httpx.GetPathUint64(c, "id")
 	if id, ok := target.(uint64); ok {
 		orgID = id
 	}
+	auditOrganization(c, orgID, operation, target, err)
+}
+func auditOrganization(c *gin.Context, orgID uint64, operation string, target any, err error) {
+	actor, _ := middleware.CurrentUser(c)
 	if e := services.PlatformService.Record(actor, orgID, operation, fmt.Sprint(target), c.ClientIP(), err == nil); e != nil {
 		slog.Error("平台日志写入失败", "error", e)
 	}
@@ -71,12 +74,8 @@ func CreateOrganization(c *gin.Context) error {
 		return err
 	}
 	input.Admin.MustChangePassword = true
-	value, err := services.OrganizationService.Create(
-		c.Request.Context(),
-		input.Code,
-		input.Name,
-		input.Admin, input.PlanID,
-	)
+	actor, _ := middleware.CurrentUser(c)
+	value, mailID, err := services.OrganizationService.Provision(c.Request.Context(), input, actor)
 	var id uint64
 	if value != nil {
 		id = value.ID
@@ -88,7 +87,9 @@ func CreateOrganization(c *gin.Context) error {
 		}
 		return httpx.NewError(httpx.CodeInvalidParam, "创建失败，请检查组织编码、登录账号或邮箱是否重复")
 	}
-	return httpx.WriteHTTPStatusJSON(c, http.StatusCreated, renders.PlatformOrganization(value))
+	result := renders.PlatformOrganization(value)
+	result.MailRecordID = mailID
+	return httpx.WriteHTTPStatusJSON(c, http.StatusCreated, result)
 }
 func Organization(c *gin.Context) error {
 	valueID, err := organizationIDFromPath(c)

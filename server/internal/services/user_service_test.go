@@ -205,6 +205,16 @@ func TestSetUserStatusDisablesUserAndRevokesSessions(t *testing.T) {
 	if stored.Status != constant.UserStatusDisabled {
 		t.Fatalf("status = %v, want disabled", stored.Status)
 	}
+	if err := UserService.SetUserStatus(admin.ID, user.ID, constant.UserStatusPendingActivation); err == nil {
+		t.Fatal("ordinary account moved to pending activation")
+	}
+	if err := UserService.SetUserStatus(admin.ID, user.ID, constant.UserStatusEnabled); err != nil {
+		t.Fatal(err)
+	}
+	if err := db.First(&stored, "id = ?", user.ID).Error; err != nil ||
+		stored.Status != constant.UserStatusEnabled {
+		t.Fatalf("enable: status=%v err=%v", stored.Status, err)
+	}
 	var storedSession model.LoginSession
 	if err := db.First(&storedSession, session.ID).Error; err != nil {
 		t.Fatal(err)

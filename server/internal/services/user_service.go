@@ -403,6 +403,9 @@ func (s *userService) updateUser(
 	if err != nil {
 		return dto.UserResponse{}, err
 	}
+	if user.Status == constant.UserStatusPendingActivation {
+		return dto.UserResponse{}, permissionDenied()
+	}
 	// Login and password changes also update UpdatedAt. Only compare editable fields.
 	if input.Expected != nil {
 		current := dto.UserEditSnapshot{DisplayName: user.DisplayName, Phone: user.Phone}
@@ -459,7 +462,10 @@ func (s *userService) setUserStatus(actorID, userID string, status constant.User
 			return err
 		}
 	}
-	if err := affected(q.User.Where(q.User.ID.Eq(userID)).UpdateSimple(q.User.Status.Value(int16(status)))); err != nil {
+	// 待激活账号只能通过激活链接转为启用，不能先停用再启用来跳过验证。
+	if err := affected(q.User.Where(q.User.ID.Eq(userID),
+		q.User.Status.In(int16(constant.UserStatusEnabled), int16(constant.UserStatusDisabled)),
+	).UpdateSimple(q.User.Status.Value(int16(status)))); err != nil {
 		return err
 	}
 	if status == constant.UserStatusDisabled {
@@ -516,7 +522,7 @@ func (s *userService) resetPassword(userID string, password string) error {
 	if err != nil {
 		return err
 	}
-	if user.UserType == enums.UserTypeAdmin {
+	if user.UserType == enums.UserTypeAdmin || user.Status == constant.UserStatusPendingActivation {
 		return permissionDenied()
 	}
 	return s.updatePassword(userID, password, true)

@@ -1,0 +1,9 @@
+{{.Title}}
+{{.Intro}}
+{{with .Highlight}}{{.Label}}：{{.Value}}{{end}}
+{{range .Fields}}{{.Label}}：{{.Value}}
+{{end}}
+{{.Action}} {{.URL}}
+{{.Note}}
+
+此邮件由青禾学院自动发送。
