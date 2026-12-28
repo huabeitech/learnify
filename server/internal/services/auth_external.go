@@ -18,6 +18,7 @@ import (
 	"learnify/server/internal/model"
 	"learnify/server/internal/pkg/dto"
 	"learnify/server/internal/pkg/enums"
+	"learnify/server/internal/pkg/sqls"
 	"learnify/server/internal/repositories"
 
 	"golang.org/x/crypto/bcrypt"
@@ -309,7 +310,7 @@ func challengeLookup(
 func consumeChallenge(q *repositories.Query, id string) error {
 	ch := q.ExternalLoginChallenge
 	res, err := ch.Where(ch.ID.Eq(id), ch.ExpiresAt.Gt(time.Now())).Delete()
-	err = affected(res, err)
+	err = sqls.Affected(res, err)
 	if errors.Is(err, gorm.ErrRecordNotFound) {
 		return ErrExternalLoginExpired
 	}

@@ -254,7 +254,7 @@ func completeActivation(
 		u.ID.Eq(row.UserID),
 		u.Status.Eq(int16(constant.UserStatusPendingActivation)),
 	)
-	if err := affected(pending.UpdateSimple(
+	if err := sqls.Affected(pending.UpdateSimple(
 		u.PasswordHash.Value(string(hash)),
 		u.Status.Value(int16(constant.UserStatusEnabled)),
 		u.PasswordChangedAt.Value(now),

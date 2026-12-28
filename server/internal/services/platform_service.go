@@ -15,6 +15,7 @@ import (
 	"learnify/server/internal/pkg/dto"
 	"learnify/server/internal/pkg/enums"
 	"learnify/server/internal/pkg/httpx"
+	"learnify/server/internal/pkg/sqls"
 	"learnify/server/internal/repositories"
 	"learnify/server/internal/tenant"
 
@@ -67,7 +68,7 @@ func (s *platformService) RenameOrganization(ctx context.Context, id uint64, nam
 		return httpx.NewError(httpx.CodeInvalidParam, "组织名称不能为空且不能超过128字")
 	}
 	q := s.query()
-	return affected(
+	return sqls.Affected(
 		q.Organization.WithContext(ctx).
 			Where(q.Organization.ID.Eq(id)).
 			UpdateSimple(q.Organization.Name.Value(name)),
@@ -81,7 +82,7 @@ func (s *platformService) SetOrganizationEnabled(
 ) error {
 	return s.db().WithContext(ctx).Transaction(func(tx *gorm.DB) error {
 		q := repositories.Use(tx)
-		if err := affected(q.Organization.Where(q.Organization.ID.Eq(id)).UpdateSimple(q.Organization.Enabled.Value(enabled))); err != nil {
+		if err := sqls.Affected(q.Organization.Where(q.Organization.ID.Eq(id)).UpdateSimple(q.Organization.Enabled.Value(enabled))); err != nil {
 			return err
 		}
 		if enabled {
@@ -316,7 +317,7 @@ func (s *platformService) SaveAdministrator(
 	}
 	if id != "" {
 		u := svc.query().User
-		err := affected(u.WithContext(ctx).
+		err := sqls.Affected(u.WithContext(ctx).
 			Where(u.ID.Eq(id), u.UserType.Eq(string(enums.UserTypeAdmin))).
 			UpdateSimple(u.Username.Value(username), u.DisplayName.Value(name), u.Email.Value(email), u.Phone.Value(phone)),
 		)
@@ -373,7 +374,7 @@ func (s *platformService) SetAdministratorStatus(
 				return httpx.NewError(httpx.CodeForbidden, "当前管理员已停用")
 			}
 		}
-		if err := affected(u.Where(u.ID.Eq(id)).UpdateSimple(u.Status.Value(int16(status)))); err != nil {
+		if err := sqls.Affected(u.Where(u.ID.Eq(id)).UpdateSimple(u.Status.Value(int16(status)))); err != nil {
 			return err
 		}
 		if status == constant.UserStatusDisabled {
@@ -390,7 +391,7 @@ func (s *platformService) Profile(id, name, phone string) error {
 		return httpx.NewError(httpx.CodeInvalidParam, "请检查姓名与手机号长度")
 	}
 	u := s.query().User
-	return affected(
+	return sqls.Affected(
 		u.Where(u.ID.Eq(id), u.UserType.Eq(string(enums.UserTypeAdmin))).
 			UpdateSimple(u.DisplayName.Value(name), u.Phone.Value(phone)),
 	)

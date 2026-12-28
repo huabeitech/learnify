@@ -9,6 +9,7 @@ import (
 	"learnify/server/internal/repositories"
 
 	"gorm.io/driver/postgres"
+	"gorm.io/gen"
 	"gorm.io/gorm"
 	"gorm.io/gorm/schema"
 )
@@ -57,4 +58,18 @@ func DefaultGormConfig() *gorm.Config {
 		NamingStrategy: schema.NamingStrategy{SingularTable: true},
 		Logger:         logging.NewGormLogger(),
 	}
+}
+
+// Affected returns the write error or gorm.ErrRecordNotFound if no rows were affected.
+func Affected(result gen.ResultInfo, err error) error {
+	if err != nil {
+		return err
+	}
+	if result.Error != nil {
+		return result.Error
+	}
+	if result.RowsAffected == 0 {
+		return gorm.ErrRecordNotFound
+	}
+	return nil
 }
