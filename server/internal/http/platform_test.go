@@ -3,12 +3,15 @@ package http
 import (
 	"bytes"
 	"context"
+	"encoding/base64"
 	"encoding/json"
 	"fmt"
 	"image"
 	"image/png"
 	"mime"
 	"net/http/httptest"
+	"net/url"
+	"regexp"
 	"strings"
 	"testing"
 	"time"
@@ -42,7 +45,11 @@ func TestPlatformAuthenticationAndTenantManagement(t *testing.T) {
 	sqls.SetDB(db)
 	t.Cleanup(func() { sqls.SetDB(nil) })
 	config.SetCurrent(&config.Config{
-		Auth:    config.AuthConfig{SessionTTLHours: 24},
+		Auth: config.AuthConfig{
+			SessionTTLHours:     24,
+			ExternalLoginOrigin: "https://learnify.example",
+			ExternalLoginKey:    base64.StdEncoding.EncodeToString(make([]byte, 32)),
+		},
 		AppEnv:  "test",
 		Storage: config.StorageConfig{Local: config.LocalStorageConfig{Dir: t.TempDir()}},
 	})
@@ -1170,14 +1177,68 @@ func TestPlatformAuthenticationAndTenantManagement(t *testing.T) {
 		0,
 	)
 	call("GET", "/api/v1/org/auth/me", tenantLogin.AccessToken, "", 401, httpx.CodeUnauthorized)
-	call(
+	createdData := call(
 		"POST",
 		"/api/v1/admin/organizations",
 		root.AccessToken,
-		`{"code":"tenant-b","name":"Tenant B","admin":{"username":"admin-b","password":"Tenant-123!","userType":"admin"}}`,
+		`{"name":"Tenant B","admin":{"username":"admin-b","password":"Tenant-123!","userType":"admin"}}`,
 		201,
 		0,
 	)
+	var createdOrg dto.PlatformOrganizationResponse
+	if err := json.Unmarshal(createdData, &createdOrg); err != nil {
+		t.Fatal(err)
+	}
+	if !regexp.MustCompile(`^org-[a-z2-7]{8}$`).MatchString(createdOrg.Code) {
+		t.Fatalf("unexpected generated organization code %q", createdOrg.Code)
+	}
+	for _, tenant := range []struct {
+		id    uint64
+		code  string
+		appID string
+	}{
+		{org.ID, "tenant-a", "existing-app"},
+		{createdOrg.ID, createdOrg.Code, "new-app"},
+	} {
+		const provider = "feishu"
+		credentials := fmt.Sprintf(
+			`{"tenantKey":"test","appId":%q,"appSecret":"test-secret"}`,
+			tenant.appID,
+		)
+		if err := services.UserService.SaveExternalLoginProvider(ctx, tenant.id, provider, credentials, true); err != nil {
+			t.Fatal(err)
+		}
+		optionsData := call(
+			"GET",
+			"/api/v1/org/auth/external/options?organizationCode="+tenant.code,
+			"",
+			"",
+			200,
+			0,
+		)
+		var options []dto.ExternalLoginOption
+		if err := json.Unmarshal(optionsData, &options); err != nil {
+			t.Fatal(err)
+		}
+		if len(options) != 1 || options[0].Provider != provider || !options[0].Enabled {
+			t.Fatalf("unexpected external login options for %q: %s", tenant.code, optionsData)
+		}
+		target, err := services.UserService.BeginExternalLogin(
+			ctx,
+			tenant.code,
+			provider,
+			"portal",
+			"test-browser",
+			"https://learnify.example/api/v1/org/auth/external/callback",
+		)
+		if err != nil {
+			t.Fatal(err)
+		}
+		authorize, err := url.Parse(target)
+		if err != nil || authorize.Query().Get("client_id") != tenant.appID {
+			t.Fatalf("unexpected authorization URL for %q: %q", tenant.code, target)
+		}
+	}
 	otherTenantLogin, err := services.UserService.Login(
 		ctx,
 		"admin-b",
