@@ -50,15 +50,7 @@ func run(path string) error {
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
 	if db := sqls.DB(); db != nil {
-		go scheduler.RunImports(ctx, db)
-		go scheduler.RunMail(ctx, db)
-		go scheduler.RunAgentCleanup(ctx, db)
-		go scheduler.RunExams(ctx, db)
-		if cfg.Scorm.PlayerOrigin != "" {
-			for range cfg.Scorm.Workers {
-				go scheduler.RunScorm(ctx, db)
-			}
-		}
+		go scheduler.Run(ctx, db, cfg.Scorm)
 	}
 	result := make(chan error, 1)
 	go func() { result <- srv.ListenAndServe() }()
