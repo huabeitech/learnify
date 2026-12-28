@@ -197,13 +197,12 @@ func activationTarget(
 	return org, user, e
 }
 
-type ActivationInfo struct {
-	Organization string `json:"organization"`
-	Username     string `json:"username"`
-}
-
-func Activate(ctx context.Context, token, password string, confirm bool) (ActivationInfo, error) {
-	var result ActivationInfo
+func Activate(
+	ctx context.Context,
+	token, password string,
+	confirm bool,
+) (dto.ActivationInfo, error) {
+	var result dto.ActivationInfo
 	err := sqls.DB().WithContext(ctx).Transaction(func(tx *gorm.DB) error {
 		q := repositories.Use(tx)
 		a := q.AccountActivation
@@ -226,7 +225,7 @@ func Activate(ctx context.Context, token, password string, confirm bool) (Activa
 		if e != nil {
 			return e
 		}
-		result = ActivationInfo{org.Name, user.Username}
+		result = dto.ActivationInfo{Organization: org.Name, Username: user.Username}
 		if !confirm {
 			return nil
 		}

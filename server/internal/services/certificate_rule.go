@@ -11,30 +11,12 @@ import (
 	"learnify/server/internal/pkg/dto"
 )
 
-type CertificateRuleInput struct {
-	CertificateID uint64   `json:"certificateId"`
-	Enabled       bool     `json:"enabled"`
-	Sources       []string `json:"sources"`
-}
-type RuleFilter struct{ Keyword, Kind, Status, Certificate, Source string }
-type CertificateRuleView struct {
-	ID                 uint64    `json:"id"`
-	CertificateID      uint64    `json:"certificateId"`
-	CertificateName    string    `json:"certificateName"`
-	CertificateEnabled bool      `json:"certificateEnabled"`
-	Source             string    `json:"source"`
-	Title              string    `json:"title"`
-	Condition          string    `json:"condition"`
-	Enabled            bool      `json:"enabled"`
-	EffectiveAt        time.Time `json:"effectiveAt"`
-}
-
 func (*certificateService) Rules(
 	s *Scope,
 	page dto.PageQuery,
-	f RuleFilter,
-) (dto.PageResult[CertificateRuleView], error) {
-	out := dto.NewPageResult([]CertificateRuleView{}, 0)
+	f dto.CertificateRuleQuery,
+) (dto.PageResult[dto.CertificateRuleResponse], error) {
+	out := dto.NewPageResult([]dto.CertificateRuleResponse{}, 0)
 	r, c := s.Q.CertificateRule, s.Q.Certificate
 	q := r.Where()
 	if f.Certificate != "" {
@@ -65,7 +47,7 @@ func (*certificateService) Rules(
 	if err != nil {
 		return out, err
 	}
-	sources := map[string]Option{}
+	sources := map[string]dto.CertificateOption{}
 	var matches []string
 	for _, o := range options.Sources {
 		sources[o.ID] = o
@@ -111,7 +93,7 @@ func (*certificateService) Rules(
 		}
 		out.Items = append(
 			out.Items,
-			CertificateRuleView{
+			dto.CertificateRuleResponse{
 				ID:                 v.ID,
 				Source:             v.Source,
 				Title:              title,
@@ -131,7 +113,7 @@ func (*certificateService) Rules(
 func (*certificateService) SaveRules(
 	s *Scope,
 	id uint64,
-	in CertificateRuleInput,
+	in dto.SaveCertificateRuleRequest,
 ) ([]uint64, error) {
 	if in.CertificateID == 0 || len(in.Sources) == 0 || len(in.Sources) > 100 ||
 		id != 0 && len(in.Sources) != 1 {

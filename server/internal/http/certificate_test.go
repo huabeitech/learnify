@@ -1,6 +1,7 @@
 package http
 
 import (
+	"encoding/json"
 	"fmt"
 	"testing"
 	"time"
@@ -16,7 +17,7 @@ func TestCertificateScopeAndRevocation(t *testing.T) {
 	f := newExamTestSetup(t)
 	path := "/api/v1/org/"
 	f.call("GET", path+"certificates", f.peerToken, "", httpx.CodeForbidden, nil)
-	c := services.Certificate{
+	c := dto.SaveCertificateRequest{
 		Name:    "入职结业",
 		Enabled: true,
 		Design: certificate.Design{
@@ -32,8 +33,7 @@ func TestCertificateScopeAndRevocation(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	in := services.AwardInput{
-
+	in := dto.AwardCertificateRequest{
 		Date:    time.Now().Format(time.DateOnly),
 		Note:    "线下培训",
 		Users:   []string{f.svc.User, f.svc.User},
@@ -45,7 +45,7 @@ func TestCertificateScopeAndRevocation(t *testing.T) {
 			t.Fatalf("issue %v %v", list, err)
 		}
 	}
-	var page dto.PageResult[services.Issue]
+	var page dto.PageResult[dto.CertificateIssueResponse]
 	f.call("GET", path+"my-certificates", f.token, "", 0, &page)
 	if page.Total != 1 {
 		t.Fatal(page)
@@ -63,7 +63,7 @@ func TestCertificateScopeAndRevocation(t *testing.T) {
 	if _, err = services.CertificateService.Save(f.svc, c); err != nil {
 		t.Fatal(err)
 	}
-	var v services.Verification
+	var v dto.CertificateVerificationResponse
 	f.call("GET", path+"public-certificates/"+row.Token, "", "", 0, &v)
 	if v.Holder == row.Holder || v.Status != "有效" {
 		t.Fatal(v)
@@ -120,7 +120,7 @@ func TestCertificateHistoryAndExpiry(t *testing.T) {
 	)
 	check(err)
 	source := fmt.Sprint("course:", draft.CourseID)
-	c := services.Certificate{
+	c := dto.SaveCertificateRequest{
 		Name:    "安全",
 		Enabled: true,
 
@@ -136,7 +136,7 @@ func TestCertificateHistoryAndExpiry(t *testing.T) {
 	}
 	id, err := services.CertificateService.Save(s, c)
 	check(err)
-	cfg := services.CertificateRuleInput{
+	cfg := dto.SaveCertificateRuleRequest{
 		CertificateID: id,
 		Sources:       []string{source},
 		Enabled:       true,
@@ -146,7 +146,7 @@ func TestCertificateHistoryAndExpiry(t *testing.T) {
 	if _, err = services.CertificateService.SaveRules(s, 0, cfg); err == nil {
 		t.Fatal("duplicate rule")
 	}
-	in := services.AwardInput{RuleID: &rules[0]}
+	in := dto.AwardCertificateRequest{RuleID: &rules[0]}
 	preview, err := services.CertificateService.Award(s, id, in)
 	check(err)
 	if len(preview) != 1 || preview[0].Skip != "" {
@@ -164,14 +164,19 @@ func TestCertificateHistoryAndExpiry(t *testing.T) {
 	check(err)
 	_, err = services.CertificateService.Award(s, id, in)
 	check(err)
-	list, err = services.CertificateService.List(s, page, "")
+	// Submitting a list item must not override the rule and issue counts.
+	update := list.Items[0]
+	update.RuleCount, update.Count = 99, 99
+	body, err := json.Marshal(update)
 	check(err)
-	if list.Items[0].Count != 1 {
+	f.call("POST", "/api/v1/org/certificates", f.token, string(body), httpx.CodeOK, nil)
+	f.call("GET", "/api/v1/org/certificates", f.token, "", httpx.CodeOK, &list)
+	if len(list.Items) != 1 || list.Items[0].Count != 1 || list.Items[0].RuleCount != 1 {
 		t.Fatal(list)
 	}
 	results, err := services.CertificateService.Issues(s,
 		page,
-		services.IssueQuery{Certificate: fmt.Sprint(id), Status: "即将到期"},
+		dto.CertificateIssueQuery{Certificate: fmt.Sprint(id), Status: "即将到期"},
 		false,
 	)
 	check(err)
@@ -184,7 +189,7 @@ func TestCertificateHistoryAndExpiry(t *testing.T) {
 	results, err = services.CertificateService.Issues(
 		s,
 		page,
-		services.IssueQuery{Rule: fmt.Sprint(rules[0])},
+		dto.CertificateIssueQuery{Rule: fmt.Sprint(rules[0])},
 		false,
 	)
 	check(err)
@@ -208,7 +213,7 @@ func TestIndependentCertificateRules(t *testing.T) {
 	exam, err := services.ExamService.Save(s, "", f.input)
 	check(err)
 	source := "exam:" + exam
-	def := services.Certificate{
+	def := dto.SaveCertificateRequest{
 		Name:    "考试合格",
 		Enabled: true,
 		Design: certificate.Design{
@@ -227,7 +232,7 @@ func TestIndependentCertificateRules(t *testing.T) {
 	f.call("GET", path, "", "", httpx.CodeUnauthorized, nil)
 	f.call("GET", path, f.peerToken, "", httpx.CodeForbidden, nil)
 	f.call("GET", path+"?page=0", f.token, "", httpx.CodeInvalidParam, nil)
-	cfg := services.CertificateRuleInput{
+	cfg := dto.SaveCertificateRuleRequest{
 		CertificateID: id,
 		Sources:       []string{source, source},
 		Enabled:       true,
@@ -243,7 +248,7 @@ func TestIndependentCertificateRules(t *testing.T) {
 	}
 	route := fmt.Sprintf("%s/%d", path, ids[0])
 	f.call("DELETE", route, f.otherToken, "", httpx.CodeConflict, nil)
-	var list dto.PageResult[services.CertificateRuleView]
+	var list dto.PageResult[dto.CertificateRuleResponse]
 	f.call("GET", path+"?kind=exam&status=enabled", f.token, "", 0, &list)
 	if list.Total != 1 {
 		t.Fatal(list)
@@ -263,7 +268,7 @@ func TestIndependentCertificateRules(t *testing.T) {
 	check(err)
 	body := fmt.Sprintf(`{"certificateId":%d,"sources":[%q],"enabled":false}`, id, source)
 	f.call("PUT", route, f.token, body, 0, nil)
-	if _, err = services.CertificateService.Award(s, id, services.AwardInput{RuleID: &ids[0]}); err == nil {
+	if _, err = services.CertificateService.Award(s, id, dto.AwardCertificateRequest{RuleID: &ids[0]}); err == nil {
 		t.Fatal("disabled rule allowed backfill")
 	}
 	_, err = services.CertificateService.SaveRules(s, ids[0], cfg)
@@ -303,7 +308,7 @@ func TestCertificatePageSnapshots(t *testing.T) {
 		Paper:    "#ffffff",
 		Elements: []certificate.Element{text},
 	}
-	c := services.Certificate{
+	c := dto.SaveCertificateRequest{
 		Name:    "跨页验收",
 		Enabled: true,
 		Design: certificate.Design{
@@ -332,7 +337,7 @@ func TestCertificatePageSnapshots(t *testing.T) {
 		t.Fatal(err)
 	}
 	c.ID = id
-	in := services.AwardInput{
+	in := dto.AwardCertificateRequest{
 		Users:   []string{f.svc.User},
 		Date:    time.Now().Format(time.DateOnly),
 		Note:    "验收",
@@ -353,7 +358,7 @@ func TestCertificatePageSnapshots(t *testing.T) {
 	if _, err = services.CertificateService.Save(f.svc, c); err != nil {
 		t.Fatal(err)
 	}
-	var page dto.PageResult[services.Issue]
+	var page dto.PageResult[dto.CertificateIssueResponse]
 	f.call("GET", "/api/v1/org/my-certificates", f.token, "", 0, &page)
 	if len(page.Items) != 1 {
 		t.Fatal("missing issue")

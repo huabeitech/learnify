@@ -86,7 +86,7 @@ func testCourseFinal(t *testing.T, mode string) {
 	}
 	check(services.CourseService.Publish(s, id, draft.UpdatedAt))
 	certID, err := services.CertificateService.Save(s,
-		services.Certificate{
+		dto.SaveCertificateRequest{
 			Name:    "入职证明",
 			Enabled: true,
 
@@ -103,7 +103,7 @@ func testCourseFinal(t *testing.T, mode string) {
 	check(err)
 	_, err = services.CertificateService.SaveRules(s,
 		0,
-		services.CertificateRuleInput{
+		dto.SaveCertificateRuleRequest{
 			CertificateID: certID,
 			Sources:       []string{fmt.Sprint("course:", id)},
 			Enabled:       true,

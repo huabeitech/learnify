@@ -200,7 +200,7 @@ func TestCoursePDFAccessAndReplacement(t *testing.T) {
 	first, err := CourseService.SaveDraft(author,
 		0,
 		course,
-		map[string]CoursePDFUpload{"pdf-1": {Name: "第一版.pdf", Data: []byte("%PDF-1.4\n%%EOF")}},
+		map[string]dto.UploadFile{"pdf-1": {Name: "第一版.pdf", Data: []byte("%PDF-1.4\n%%EOF")}},
 		nil,
 	)
 	if err != nil {
@@ -267,7 +267,7 @@ func TestCoursePDFAccessAndReplacement(t *testing.T) {
 	next, err = CourseService.SaveDraft(author,
 		first.CourseID,
 		course,
-		map[string]CoursePDFUpload{"pdf-2": {Name: "第二版.pdf", Data: []byte("%PDF-1.5\n%%EOF")}},
+		map[string]dto.UploadFile{"pdf-2": {Name: "第二版.pdf", Data: []byte("%PDF-1.5\n%%EOF")}},
 		nil,
 	)
 	if err != nil {

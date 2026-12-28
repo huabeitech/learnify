@@ -18,7 +18,14 @@ func TestResponseJSONFieldNamesUseCamelCase(t *testing.T) {
 		UserResponse{},
 		LoginResponse{},
 		RoleResponse{},
+		ActivationInfo{},
 		PlatformOrganizationResponse{}, PlatformUserResponse{},
+		PlatformOverview{}, PlatformOperationLog{},
+		BillingSummary{}, TokenStats{},
+		CertificateResponse{}, CertificateOptionsResponse{}, CertificateIssueResponse{},
+		CertificateRuleResponse{}, CertificateVerificationResponse{},
+		CoursewareResponse{}, QuestionStudioResponse{}, ActivityFeed{},
+		MailDetail{}, ImportRecord{}, PaperImportDetail{},
 	}
 	for _, value := range responseTypes {
 		assertCamelCaseJSONFields(t, reflect.TypeOf(value), map[reflect.Type]bool{})

@@ -503,7 +503,7 @@ func TestCoursewareDraftAndTrial(t *testing.T) {
 	if err := s.Q.Courseware.Create(&row); err != nil {
 		t.Fatal(err)
 	}
-	saveTurn := func(turn model.CoursewareTurn) services.CoursewareView {
+	saveTurn := func(turn model.CoursewareTurn) dto.CoursewareResponse {
 		t.Helper()
 		turn.CoursewareID = row.ID
 		if err := s.Q.CoursewareTurn.Create(&turn); err != nil {

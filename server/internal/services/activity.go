@@ -5,26 +5,11 @@ import (
 	"errors"
 	"time"
 
+	"learnify/server/internal/pkg/dto"
 	"learnify/shared/agentapi"
 
 	"gorm.io/gorm"
 )
-
-type DisplayEvent struct {
-	ID      uint64    `json:"id"`
-	Attempt int       `json:"attempt"`
-	At      time.Time `json:"at"`
-	agentapi.Activity
-}
-type ActivityFeed struct {
-	Interrupted bool           `json:"interrupted,omitempty"`
-	More        bool           `json:"more"`
-	Task        uint64         `json:"task"`
-	Started     time.Time      `json:"started"`
-	Status      string         `json:"status"`
-	Cursor      uint64         `json:"cursor"`
-	Events      []DisplayEvent `json:"events"`
-}
 
 // Resolve through the business object on every read, including reconnects.
 // Never return raw audit records (tool names may be supplied by workers).
@@ -33,8 +18,8 @@ func Activity(
 	id uint64,
 	questions bool,
 	task, after uint64,
-) (ActivityFeed, error) {
-	var f ActivityFeed
+) (dto.ActivityFeed, error) {
+	var f dto.ActivityFeed
 	if questions {
 		row, e := QuestionService.studioRow(s, id, false)
 		if e != nil {
@@ -67,7 +52,7 @@ func Activity(
 		Where(a.ID.Eq(f.Task), a.CreatedBy.Eq(s.User)).
 		First()
 	if errors.Is(e, gorm.ErrRecordNotFound) {
-		return ActivityFeed{}, nil
+		return dto.ActivityFeed{}, nil
 	}
 	if e != nil {
 		return f, e
@@ -113,7 +98,7 @@ func Activity(
 		}
 		f.Events = append(
 			f.Events,
-			DisplayEvent{ID: v.ID, At: v.CreatedAt, Attempt: v.Attempt, Activity: act},
+			dto.ActivityEvent{ID: v.ID, At: v.CreatedAt, Attempt: v.Attempt, Activity: act},
 		)
 	}
 	f.More = len(events) == 100

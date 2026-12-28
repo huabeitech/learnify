@@ -2,7 +2,9 @@ package admin
 
 import (
 	"fmt"
+
 	"learnify/server/internal/http/middleware"
+	"learnify/server/internal/pkg/dto"
 	"learnify/server/internal/pkg/httpx"
 	"learnify/server/internal/pkg/httpx/params"
 	"learnify/server/internal/services"
@@ -18,7 +20,7 @@ func MailRecords(c *gin.Context) error {
 	}
 	result, e := services.MailRecords(
 		c.Request.Context(),
-		services.MailQuery{
+		dto.MailQuery{
 			PageQuery: page,
 			Keyword:   query.Get("keyword"),
 			Type:      query.Get("type"),

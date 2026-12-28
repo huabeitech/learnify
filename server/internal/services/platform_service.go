@@ -16,6 +16,7 @@ import (
 	"learnify/server/internal/pkg/enums"
 	"learnify/server/internal/pkg/httpx"
 	"learnify/server/internal/pkg/sqls"
+	"learnify/server/internal/renders"
 	"learnify/server/internal/repositories"
 	"learnify/server/internal/tenant"
 
@@ -143,7 +144,7 @@ func (s *platformService) ResetPassword(
 func (s *platformService) ListUsers(
 	ctx context.Context,
 	input dto.PlatformUserQuery,
-) ([]*model.User, int64, error) {
+) (dto.PageResult[dto.PlatformUserResponse], error) {
 	q := s.query()
 	query := q.User.WithContext(ctx)
 	if input.UserID != "" {
@@ -151,7 +152,7 @@ func (s *platformService) ListUsers(
 	}
 	if input.OrganizationID != 0 {
 		if _, err := s.Organization(ctx, input.OrganizationID); err != nil {
-			return nil, 0, err
+			return dto.PageResult[dto.PlatformUserResponse]{}, err
 		}
 		query = query.Where(q.User.OrganizationID.Eq(input.OrganizationID))
 	}
@@ -167,7 +168,28 @@ func (s *platformService) ListUsers(
 			Or(q.User.DisplayName.Like(pattern)).
 			Or(q.User.Email.Like(pattern)).Or(q.User.Phone.Like(pattern)))
 	}
-	return query.Order(q.User.ID.Desc()).FindByPage(input.Offset(), input.PageSize)
+	values, total, err := query.Order(q.User.ID.Desc()).FindByPage(input.Offset(), input.PageSize)
+	if err != nil {
+		return dto.PageResult[dto.PlatformUserResponse]{}, err
+	}
+	ids := make([]uint64, 0, len(values))
+	for _, value := range values {
+		if value.OrganizationID != nil {
+			ids = append(ids, *value.OrganizationID)
+		}
+	}
+	names := map[uint64]string{}
+	if len(ids) > 0 {
+		o := q.Organization
+		orgs, err := o.WithContext(ctx).Select(o.ID, o.Name).Where(o.ID.In(ids...)).Find()
+		if err != nil {
+			return dto.PageResult[dto.PlatformUserResponse]{}, err
+		}
+		for _, org := range orgs {
+			names[org.ID] = org.Name
+		}
+	}
+	return renders.PlatformUsers(values, names, total), nil
 }
 
 func (s *platformService) SetStatus(
@@ -397,28 +419,32 @@ func (s *platformService) Profile(id, name, phone string) error {
 	)
 }
 
-func (s *platformService) Overview(ctx context.Context) (map[string]int64, error) {
+func (s *platformService) Overview(ctx context.Context) (dto.PlatformOverview, error) {
 	q := s.query()
-	counts := map[string]func() (int64, error){
-		"organizations": q.Organization.WithContext(ctx).Count,
-		"enabled": q.Organization.WithContext(ctx).
-			Where(q.Organization.Enabled.Is(true)).
-			Count,
-		"users": q.User.WithContext(ctx).
-			Where(q.User.UserType.Eq(string(enums.UserTypeUser))).
-			Count,
-		"courses": q.Course.WithContext(ctx).Count,
-		"exams":   q.Exam.WithContext(ctx).Where(q.Exam.CourseID.IsNull()).Count,
+	var out dto.PlatformOverview
+	var err error
+	out.Organizations, err = q.Organization.WithContext(ctx).Count()
+	if err != nil {
+		return out, err
 	}
-	result := map[string]int64{}
-	for k, count := range counts {
-		n, err := count()
-		if err != nil {
-			return nil, err
-		}
-		result[k] = n
+	out.Enabled, err = q.Organization.WithContext(ctx).
+		Where(q.Organization.Enabled.Is(true)).
+		Count()
+	if err != nil {
+		return out, err
 	}
-	return result, nil
+	out.Users, err = q.User.WithContext(ctx).
+		Where(q.User.UserType.Eq(string(enums.UserTypeUser))).
+		Count()
+	if err != nil {
+		return out, err
+	}
+	out.Courses, err = q.Course.WithContext(ctx).Count()
+	if err != nil {
+		return out, err
+	}
+	out.Exams, err = q.Exam.WithContext(ctx).Where(q.Exam.CourseID.IsNull()).Count()
+	return out, err
 }
 
 // Enrich only the current page, in a fixed number of queries.
@@ -518,7 +544,7 @@ func (s *platformService) Logs(
 	page dto.PageQuery,
 	org uint64,
 	keyword string,
-) (dto.PageResult[*model.PlatformOperationLog], error) {
+) (dto.PageResult[dto.PlatformOperationLog], error) {
 	l := s.query().PlatformOperationLog
 	query := l.WithContext(ctx)
 	if org != 0 {
@@ -527,6 +553,11 @@ func (s *platformService) Logs(
 	if keyword != "" {
 		query = query.Where(l.OperatorName.Like("%" + keyword + "%"))
 	}
-	rows, total, err := query.Order(l.ID.Desc()).FindByPage(page.Offset(), page.PageSize)
+	total, err := query.Count()
+	if err != nil {
+		return dto.PageResult[dto.PlatformOperationLog]{}, err
+	}
+	var rows []dto.PlatformOperationLog
+	err = query.Order(l.ID.Desc()).Offset(page.Offset()).Limit(page.PageSize).Scan(&rows)
 	return dto.NewPageResult(rows, total), err
 }

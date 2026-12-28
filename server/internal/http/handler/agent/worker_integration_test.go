@@ -13,15 +13,16 @@ import (
 	"testing"
 	"time"
 
-	"github.com/gin-gonic/gin"
-	"github.com/google/uuid"
-
 	"learnify/server/internal/aitask"
 	"learnify/server/internal/config"
 	"learnify/server/internal/model"
+	"learnify/server/internal/pkg/dto"
 	"learnify/server/internal/services"
 	"learnify/shared/agentapi"
 	"learnify/shared/paperimport"
+
+	"github.com/gin-gonic/gin"
+	"github.com/google/uuid"
 )
 
 // Opt in with an absolute Worker binary path, AGENT_SKILLS_DIR and a test model.
@@ -208,7 +209,7 @@ func TestProjectActivityRoundTrip(t *testing.T) {
 				}
 				if questions {
 					id, err = services.QuestionService.Generate(s,
-						services.StudioRequest{
+						dto.GenerateQuestionsRequest{
 							Key:    uuid.NewString(),
 							Prompt: "生成三道关于办公消防安全的判断题，每题5分",
 							Total:  15,

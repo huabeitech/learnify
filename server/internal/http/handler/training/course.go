@@ -12,14 +12,14 @@ import (
 	"strings"
 	"time"
 
-	"github.com/gin-gonic/gin"
-
 	"learnify/server/internal/model"
 	"learnify/server/internal/pkg/dto"
 	"learnify/server/internal/pkg/httpx"
 	"learnify/server/internal/pkg/httpx/params"
 	"learnify/server/internal/services"
 	"learnify/server/internal/storage"
+
+	"github.com/gin-gonic/gin"
 )
 
 func Courses(c *gin.Context) error {
@@ -151,7 +151,7 @@ func saveCourseDraft(c *gin.Context, courseID uint64, status int) error {
 	if err := params.DecodeJSON(decoder, &draft); err != nil {
 		return httpx.NewError(httpx.CodeInvalidParam, "课程保存参数无效")
 	}
-	uploads := make(map[string]services.CoursePDFUpload, len(form.File))
+	uploads := make(map[string]dto.UploadFile, len(form.File))
 	var cover []byte
 	for key, files := range form.File {
 		limit := int64(10 << 20)
@@ -179,7 +179,7 @@ func saveCourseDraft(c *gin.Context, courseID uint64, status int) error {
 			cover = data
 			continue
 		}
-		uploads[key] = services.CoursePDFUpload{Name: files[0].Filename, Data: data}
+		uploads[key] = dto.UploadFile{Name: files[0].Filename, Data: data}
 	}
 	saved, err := services.CourseService.SaveDraft(scope, courseID, draft, uploads, cover)
 	if err != nil {

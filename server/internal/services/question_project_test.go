@@ -25,7 +25,7 @@ func sampleItem() gen.Item {
 
 func TestStudioEvidenceAndLimits(t *testing.T) {
 	in := studioInput{
-		StudioRequest: StudioRequest{
+		GenerateQuestionsRequest: dto.GenerateQuestionsRequest{
 			Counts: map[kind.QuestionKind]int{kind.QuestionKindSingleChoice: 1},
 			Total:  5,
 		},
@@ -83,11 +83,11 @@ func TestStudioEditScope(t *testing.T) {
 	a.Key, a.Manual = "a", true
 	b.Key, b.Stem, b.Excluded = "b", "二加零", true
 	in := studioInput{
-		StudioDraft: StudioDraft{
+		studioDraft: studioDraft{
 			Items: []gen.Item{a, b},
 			Edits: map[string]dto.Question{"a": studioQuestion(a), "b": studioQuestion(b)},
 		},
-		StudioRequest: StudioRequest{Focus: b.Key},
+		GenerateQuestionsRequest: dto.GenerateQuestionsRequest{Focus: b.Key},
 	}
 	c := agentapi.ProjectCandidate{
 		Output: json.RawMessage(`{"mode":"edit","reply":"完成"}`),

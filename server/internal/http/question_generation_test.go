@@ -7,8 +7,6 @@ import (
 	"testing"
 	"time"
 
-	"github.com/google/uuid"
-
 	"learnify/server/internal/model"
 	"learnify/server/internal/pkg/dto"
 	"learnify/server/internal/pkg/httpx"
@@ -16,6 +14,8 @@ import (
 	"learnify/shared/question/answers"
 	content "learnify/shared/question/content"
 	gen "learnify/shared/questiongen"
+
+	"github.com/google/uuid"
 )
 
 func TestQuestionGenerationReviewAndPublish(t *testing.T) {
@@ -53,7 +53,10 @@ func TestQuestionGenerationReviewAndPublish(t *testing.T) {
 		ExpiresAt: time.Now().Add(time.Hour),
 	}
 	check(f.svc.Q.QuestionGeneration.Create(&row))
-	draft := services.StudioDraft{Title: row.Title, Items: []gen.Item{
+	draft := struct {
+		Title string     `json:"title"`
+		Items []gen.Item `json:"items"`
+	}{Title: row.Title, Items: []gen.Item{
 		{
 			Kind:    "single_choice",
 			Stem:    "单选",
@@ -99,7 +102,7 @@ func TestQuestionGenerationReviewAndPublish(t *testing.T) {
 	for _, token := range []string{f.graderToken, f.otherToken} {
 		f.call("GET", path, token, "", httpx.CodeNotFound, nil)
 	}
-	var v services.StudioView
+	var v dto.QuestionStudioResponse
 	f.call("GET", path, f.token, "", httpx.CodeOK, &v)
 	if v.Revision != 1 || len(v.Items) != 6 || !v.Items[5].Excluded || v.Items[5].Issue == "" {
 		t.Fatal(v)
@@ -115,6 +118,7 @@ func TestQuestionGenerationReviewAndPublish(t *testing.T) {
 	var response struct {
 		Editable []dto.Question          `json:"editable"`
 		Preview  []struct{ Stem string } `json:"preview"`
+		Edits    json.RawMessage         `json:"edits"`
 	}
 	f.call("GET", path, f.token, "", httpx.CodeOK, &response)
 	if response.Editable[0].Options[1].ID != 2 ||
@@ -137,7 +141,7 @@ func TestQuestionGenerationReviewAndPublish(t *testing.T) {
 	}
 	edit := func(code int) {
 		raw, err := json.Marshal(
-			services.StudioAction{
+			dto.QuestionStudioActionRequest{
 				Revision: 3,
 				Key:      draft.Items[0].Key,
 				Question: &edited,
@@ -153,6 +157,9 @@ func TestQuestionGenerationReviewAndPublish(t *testing.T) {
 	edit(httpx.CodeOK)
 	edit(httpx.CodeConflict)
 	f.call("GET", path, f.token, "", httpx.CodeOK, &response)
+	if response.Edits != nil {
+		t.Fatal("studio detail exposed the internal edit snapshot")
+	}
 	if !strings.Contains(response.Preview[0].Stem, "新题干") ||
 		!strings.Contains(string(response.Editable[0].Stem), "bold") ||
 		response.Editable[0].Options[2].ID != 9 {

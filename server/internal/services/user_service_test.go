@@ -239,7 +239,7 @@ func TestCreateRoleListPermissionsAndUpdateRolePermissions(t *testing.T) {
 		}
 	}
 
-	role, err := RoleService.Create(actor.ID, dto.CreateRoleRequest{
+	role, err := RoleService.Create(actor.ID, dto.SaveRoleRequest{
 		Name:        "运维人员",
 		Description: "维护账号",
 	})
@@ -297,10 +297,10 @@ func TestRolePermissionValidation(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	if _, err := RoleService.Create(actor.ID, dto.CreateRoleRequest{Name: " "}); err == nil {
+	if _, err := RoleService.Create(actor.ID, dto.SaveRoleRequest{Name: " "}); err == nil {
 		t.Fatal("accepted blank role name")
 	}
-	custom, err := RoleService.Create(actor.ID, dto.CreateRoleRequest{Name: admin.Name})
+	custom, err := RoleService.Create(actor.ID, dto.SaveRoleRequest{Name: admin.Name})
 	if err != nil || custom.RoleType != enums.RoleTypeCustom {
 		t.Fatalf("custom role with administrator name: %+v, %v", custom, err)
 	}

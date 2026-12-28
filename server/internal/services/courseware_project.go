@@ -11,6 +11,7 @@ import (
 
 	"learnify/server/internal/aitask"
 	"learnify/server/internal/model"
+	"learnify/server/internal/pkg/dto"
 	"learnify/shared/agentapi"
 	cw "learnify/shared/courseware"
 
@@ -216,19 +217,18 @@ func coursewareResult(in cw.Input, batch agentapi.ProjectUpdate) (cw.Update, err
 	return u, nil
 }
 
-type CoursewareSource struct {
-	ID           uint64 `json:"id"`
-	Name         string `json:"name"`
-	AttachmentID uint64 `json:"-"`
+type coursewareSource struct {
+	dto.CoursewareSource
+	attachmentID uint64
 }
 
-func (*coursewareService) coursewareSources(s *Scope, id uint64) ([]CoursewareSource, error) {
+func (*coursewareService) coursewareSources(s *Scope, id uint64) ([]coursewareSource, error) {
 	a := s.Q.CoursewareAsset
 	assets, e := a.Where(a.CoursewareID.Eq(id)).Order(a.ID).Find()
 	if e != nil {
 		return nil, e
 	}
-	var sources []CoursewareSource
+	var sources []coursewareSource
 	for _, ref := range assets {
 		f := s.Q.Attachment
 		file, e := f.Where(f.ID.Eq(ref.AttachmentID)).First()
@@ -237,7 +237,10 @@ func (*coursewareService) coursewareSources(s *Scope, id uint64) ([]CoursewareSo
 		}
 		sources = append(
 			sources,
-			CoursewareSource{ID: ref.ID, Name: file.Name, AttachmentID: file.ID},
+			coursewareSource{
+				CoursewareSource: dto.CoursewareSource{ID: ref.ID, Name: file.Name},
+				attachmentID:     file.ID,
+			},
 		)
 	}
 	return sources, nil
@@ -267,7 +270,7 @@ func (*coursewareService) retainedSources(
 	s *Scope,
 	id uint64,
 	keep []uint64,
-) ([]CoursewareSource, *model.Courseware, error) {
+) ([]coursewareSource, *model.Courseware, error) {
 	if id == 0 {
 		return nil, nil, nil
 	}
@@ -292,7 +295,7 @@ func (*coursewareService) retainedSources(
 	}
 	sources = slices.DeleteFunc(
 		sources,
-		func(source CoursewareSource) bool { return !slices.Contains(keep, source.ID) },
+		func(source coursewareSource) bool { return !slices.Contains(keep, source.ID) },
 	)
 	if len(sources) != len(keep) {
 		return nil, nil, invalid("参考资料已变化，请刷新后再试")

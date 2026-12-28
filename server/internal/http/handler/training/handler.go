@@ -59,7 +59,9 @@ func DepartmentTree(c *gin.Context) error {
 }
 
 func RenameDepartment(c *gin.Context) error {
-	var in dto.NamedItem
+	var in struct {
+		Name string `json:"name"`
+	}
 	if err := params.ReadJSON(c, &in); err != nil {
 		return err
 	}
@@ -83,7 +85,10 @@ func MoveDepartment(c *gin.Context) error {
 }
 
 func NewDepartment(c *gin.Context) error {
-	var in dto.Department
+	var in struct {
+		Name     string `json:"name"`
+		ParentID uint64 `json:"parentId"`
+	}
 	if err := params.ReadJSON(c, &in); err != nil {
 		return err
 	}

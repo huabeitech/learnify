@@ -6,7 +6,6 @@ import (
 	"fmt"
 	"strconv"
 	"strings"
-	"time"
 
 	"learnify/server/internal/aitask"
 	"learnify/server/internal/model"
@@ -18,30 +17,7 @@ var CoursewareService = &coursewareService{}
 
 type coursewareService struct{}
 
-type CoursewareView struct {
-	DraftID     uint64             `json:"draftId,omitempty"`
-	DraftTitle  string             `json:"draftTitle,omitempty"`
-	DraftIssue  string             `json:"draftIssue,omitempty"`
-	Issue       string             `json:"issue,omitempty"`
-	Sources     []CoursewareSource `json:"sources,omitempty"`
-	Files       []string           `json:"files,omitempty"`
-	Partial     string             `json:"partial,omitempty"`
-	Prompt      string             `json:"prompt,omitempty"`
-	Turns       []cw.Turn          `json:"turns,omitempty"`
-	ID          uint64             `json:"id"`
-	Title       string             `json:"title"`
-	Status      string             `json:"status"`
-	Progress    int                `json:"progress"`
-	Activity    string             `json:"activity"`
-	Revision    int                `json:"revision"`
-	UpdatedAt   time.Time          `json:"updatedAt"`
-	Legacy      bool               `json:"legacy,omitempty"`
-	Activities  []string           `json:"activities,omitempty"`
-	Subtitle    string             `json:"subtitle,omitempty"`
-	CourseTitle string             `json:"courseTitle,omitempty"`
-}
-
-func view(row *model.Courseware) CoursewareView {
+func coursewareView(row model.Courseware) dto.CoursewareResponse {
 	// Older studios left unnumbered snapshots in review. They remain
 	// available as working drafts without blocking the conversation.
 	if row.Status == "review" {
@@ -50,7 +26,7 @@ func view(row *model.Courseware) CoursewareView {
 	if row.Name != "" {
 		row.Title = row.Name
 	}
-	return CoursewareView{
+	return dto.CoursewareResponse{
 		ID:        row.ID,
 		Title:     row.Title,
 		Status:    row.Status,
@@ -60,7 +36,7 @@ func view(row *model.Courseware) CoursewareView {
 		UpdatedAt: row.UpdatedAt,
 	}
 }
-func (*coursewareService) List(s *Scope, before uint64) ([]CoursewareView, error) {
+func (*coursewareService) List(s *Scope, before uint64) ([]dto.CoursewareResponse, error) {
 	q := s.Q.Courseware
 	query := q.Where(q.CreatedBy.Eq(s.User))
 	if before > 0 {
@@ -70,9 +46,9 @@ func (*coursewareService) List(s *Scope, before uint64) ([]CoursewareView, error
 	if e != nil {
 		return nil, e
 	}
-	out := make([]CoursewareView, 0, len(rows))
+	out := make([]dto.CoursewareResponse, 0, len(rows))
 	for _, r := range rows {
-		out = append(out, view(r))
+		out = append(out, coursewareView(*r))
 	}
 	return out, nil
 }
@@ -89,12 +65,12 @@ func (*coursewareService) ownedCourseware(
 	}
 	return query.First()
 }
-func (*coursewareService) Get(s *Scope, id uint64) (CoursewareView, error) {
+func (*coursewareService) Get(s *Scope, id uint64) (dto.CoursewareResponse, error) {
 	row, e := CoursewareService.ownedCourseware(s, id, false)
 	if e != nil {
-		return CoursewareView{}, e
+		return dto.CoursewareResponse{}, e
 	}
-	out := view(row)
+	out := coursewareView(*row)
 	if row.Revision > 0 {
 		var c cw.Content
 		if json.Unmarshal([]byte(row.Content), &c) != nil {
@@ -120,7 +96,7 @@ func (*coursewareService) Get(s *Scope, id uint64) (CoursewareView, error) {
 		out.DraftID, out.DraftTitle = draft.id, draft.content.Title
 		out.DraftIssue = verificationIssue(draft.content)
 	}
-	if row.Status != "ready" {
+	if out.Status != "ready" {
 		a := s.Q.AITask
 		task, err := a.Select(a.Input, a.Result).Where(a.ID.Eq(row.AITaskID)).First()
 		if err != nil {
@@ -138,14 +114,17 @@ func (*coursewareService) Get(s *Scope, id uint64) (CoursewareView, error) {
 			}
 		}
 		if row.Revision == 0 && len(out.Turns) == 0 &&
-			(row.Status == "failed" || row.Status == "cancelled") {
+			(out.Status == "failed" || out.Status == "cancelled") {
 			var settings cw.Settings
 			if json.Unmarshal([]byte(row.Settings), &settings) == nil {
 				out.Prompt = settings.Prompt
 			}
-			out.Sources, e = CoursewareService.coursewareSources(s, id)
-			if e != nil {
-				return out, e
+			sources, err := CoursewareService.coursewareSources(s, id)
+			if err != nil {
+				return out, err
+			}
+			for _, source := range sources {
+				out.Sources = append(out.Sources, source.CoursewareSource)
 			}
 		}
 		var u cw.Update
@@ -255,7 +234,7 @@ func (*coursewareService) Chat(
 	revision int,
 	instruction, key string,
 	baseRevision *int, turnID uint64,
-	files []Material,
+	files []dto.UploadFile,
 ) error {
 	row, e := CoursewareService.ownedCourseware(s, id, false)
 	if e != nil {
@@ -355,7 +334,7 @@ func (*coursewareService) Chat(
 			}
 		}
 		for i, ref := range assets {
-			if e = aitask.Reference(tx.DB, space.ID, ref.AttachmentID, "inputs/"+strconv.Itoa(i+1)); e != nil {
+			if e = aitask.Reference(tx.DB, space.ID, ref.attachmentID, "inputs/"+strconv.Itoa(i+1)); e != nil {
 				return e
 			}
 		}

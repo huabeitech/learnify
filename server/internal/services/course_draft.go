@@ -18,14 +18,9 @@ import (
 	"gorm.io/gorm/clause"
 )
 
-type CoursePDFUpload struct {
-	Name string
-	Data []byte
-}
-
 func validateCourseLessons(
 	nodes []dto.CourseLessonInput,
-	uploads map[string]CoursePDFUpload,
+	uploads map[string]dto.UploadFile,
 	used map[string]bool,
 ) error {
 	for _, node := range nodes {
@@ -70,7 +65,7 @@ func validateCourseLessons(
 func prepareCourseDraft(
 	courseID uint64,
 	in *dto.CourseDraftInput,
-	uploads map[string]CoursePDFUpload,
+	uploads map[string]dto.UploadFile,
 	cover []byte,
 ) ([]byte, error) {
 	if in.Standalone {
@@ -136,7 +131,7 @@ func (*courseService) SaveDraft(
 	s *Scope,
 	courseID uint64,
 	in dto.CourseDraftInput,
-	uploads map[string]CoursePDFUpload,
+	uploads map[string]dto.UploadFile,
 	cover []byte,
 ) (dto.SavedCourseDraft, error) {
 	var saved dto.SavedCourseDraft
@@ -355,7 +350,7 @@ func (*courseService) saveCourseChapters(
 	courseID uint64,
 	pending, hasDraft bool,
 	nodes []dto.CourseLessonInput,
-	uploads map[string]CoursePDFUpload,
+	uploads map[string]dto.UploadFile,
 	stored *[]*model.Attachment,
 ) error {
 	sources := map[uint64]*model.Attachment{}

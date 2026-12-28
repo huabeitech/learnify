@@ -8,6 +8,7 @@ import (
 	"strconv"
 	"strings"
 
+	"learnify/server/internal/pkg/dto"
 	"learnify/server/internal/pkg/httpx"
 	"learnify/server/internal/services"
 	"learnify/shared/agentapi"
@@ -23,14 +24,14 @@ func CoursewareList(c *gin.Context) error {
 	}
 	return httpx.WriteJSON(c, rows)
 }
-func readMaterials(c *gin.Context) ([]services.Material, error) {
+func readMaterials(c *gin.Context) ([]dto.UploadFile, error) {
 	c.Request.Body = http.MaxBytesReader(c.Writer, c.Request.Body, 51<<20)
 	form, e := c.MultipartForm()
 
 	if e != nil || len(form.File["files"]) > 5 {
 		return nil, httpx.NewError(httpx.CodeInvalidParam, "请检查生成参数和资料大小")
 	}
-	var files []services.Material
+	var files []dto.UploadFile
 	for _, h := range form.File["files"] {
 		if h.Size > agentapi.MaxInput {
 			return nil, httpx.NewError(httpx.CodeInvalidParam, "单份资料最多 10 MiB")
@@ -44,7 +45,7 @@ func readMaterials(c *gin.Context) ([]services.Material, error) {
 		if e != nil {
 			return nil, e
 		}
-		files = append(files, services.Material{Name: h.Filename, Data: b})
+		files = append(files, dto.UploadFile{Name: h.Filename, Data: b})
 	}
 	return files, nil
 }
@@ -90,18 +91,10 @@ func Courseware(c *gin.Context) error {
 		return streamActivity(c, id, false)
 	}
 	s := trainingScope(c)
-	var in struct {
-		BaseRevision *int   `json:"baseRevision"`
-		TurnID       uint64 `json:"turnId"`
-		DraftID      uint64 `json:"draftId"`
-		Revision     int    `json:"revision"`
-		Name         string `json:"name"`
-		Instruction  string `json:"instruction"`
-		Key          string `json:"key"`
-	}
+	var in dto.CoursewareActionRequest
 	op := path.Base(c.FullPath())
 	var result any
-	var files []services.Material
+	var files []dto.UploadFile
 	switch {
 	case c.Request.Method == "GET":
 		result, e = services.CoursewareService.Get(s, id)

@@ -23,60 +23,35 @@ import (
 	"gorm.io/gorm"
 )
 
-type StudioTurn struct {
-	Prompt   string `json:"prompt"`
-	Reply    string `json:"reply"`
-	Files    string `json:"files"`
-	Focus    string `json:"focus"`
-	Revision *int   `json:"revision"`
-}
-type StudioDraft struct {
+// studioDraft is stored in version snapshots. Edits are applied before sending a preview.
+type studioDraft struct {
 	Title string                  `json:"title"`
 	Items []gen.Item              `json:"items"`
 	Edits map[string]dto.Question `json:"edits,omitempty"`
 }
-type StudioView struct {
-	ID uint64 `json:"id"`
-	StudioDraft
-	Revision  int          `json:"revision"`
-	Status    string       `json:"status"`
-	Turns     []StudioTurn `json:"turns,omitempty"`
-	Sources   []string     `json:"sources,omitempty"`
-	PaperID   *uint64      `json:"paperId,omitempty"`
-	UpdatedAt time.Time    `json:"updatedAt"`
-	ExpiresAt time.Time    `json:"expiresAt"`
-}
-type StudioAction struct {
-	Revision   int           `json:"revision"`
-	Restore    int           `json:"restore"`
-	Title      string        `json:"title"`
-	Key        string        `json:"key"`
-	Points     int           `json:"points"`
-	Question   *dto.Question `json:"question"`
-	Item       *gen.Item     `json:"item"`
-	Paper      bool          `json:"paper"`
-	CategoryID *uint64       `json:"categoryId"`
-}
 
-func studioSummary(row *model.QuestionGeneration) StudioView {
-	return StudioView{
-		ID:          row.ID,
-		StudioDraft: StudioDraft{Title: row.Title},
-		Status:      row.Status,
-		Revision:    row.Revision,
-		PaperID:     row.PaperID,
-		UpdatedAt:   row.UpdatedAt,
-		ExpiresAt:   row.ExpiresAt,
+func studioSummary(row *model.QuestionGeneration) dto.QuestionStudioSummary {
+	return dto.QuestionStudioSummary{
+		ID:        row.ID,
+		Title:     row.Title,
+		Status:    row.Status,
+		Revision:  row.Revision,
+		PaperID:   row.PaperID,
+		UpdatedAt: row.UpdatedAt,
+		ExpiresAt: row.ExpiresAt,
 	}
 }
 
-func (*questionService) Studios(s *Scope, page dto.PageQuery) (dto.PageResult[StudioView], error) {
+func (*questionService) Studios(
+	s *Scope,
+	page dto.PageQuery,
+) (dto.PageResult[dto.QuestionStudioSummary], error) {
 	q := s.Q.QuestionGeneration
 	rows, n, e := q.Where(q.CreatedBy.Eq(s.User), q.CleanedAt.IsNull(), q.ExpiresAt.Gt(time.Now())).
 		Omit(q.Sources).
 		Order(q.ID.Desc()).
 		FindByPage(page.Offset(), page.PageSize)
-	var views []StudioView
+	var views []dto.QuestionStudioSummary
 	for _, row := range rows {
 		views = append(views, studioSummary(row))
 	}
@@ -112,10 +87,10 @@ func (*questionService) studioDraft(
 	s *Scope,
 	row *model.QuestionGeneration,
 	rev int,
-) (StudioDraft, error) {
-	var draft StudioDraft
+) (studioDraft, error) {
+	var draft studioDraft
 	if rev == 0 {
-		return StudioDraft{Title: row.Title, Items: []gen.Item{}}, nil
+		return studioDraft{Title: row.Title, Items: []gen.Item{}}, nil
 	}
 	t := s.Q.QuestionGenerationTurn
 	turn, e := t.Where(t.GenerationID.Eq(row.ID), t.Revision.Eq(rev)).First()
@@ -129,19 +104,21 @@ func (*questionService) studioDraft(
 	return draft, e
 }
 
-func (*questionService) Studio(s *Scope, id uint64, rev int) (StudioView, error) {
+func (*questionService) Studio(s *Scope, id uint64, rev int) (dto.QuestionStudioResponse, error) {
 	row, e := QuestionService.studioRow(s, id, false)
 	if e != nil {
-		return StudioView{}, e
+		return dto.QuestionStudioResponse{}, e
 	}
-	v := studioSummary(row)
+	v := dto.QuestionStudioResponse{QuestionStudioSummary: studioSummary(row)}
 	if rev == 0 {
 		rev = row.Revision
 	}
-	v.StudioDraft, e = QuestionService.studioDraft(s, row, rev)
+	draft, e := QuestionService.studioDraft(s, row, rev)
 	if e != nil {
 		return v, e
 	}
+	v.Title, v.Items = draft.Title, draft.Items
+	v.Editable = draft.previewQuestions()
 	var refs []struct {
 		Name string `json:"name"`
 	}
@@ -156,7 +133,7 @@ func (*questionService) Studio(s *Scope, id uint64, rev int) (StudioView, error)
 	for _, a := range turns {
 		v.Turns = append(
 			v.Turns,
-			StudioTurn{
+			dto.QuestionStudioTurn{
 				Prompt:   a.Prompt,
 				Reply:    a.Reply,
 				Focus:    a.Focus,
@@ -173,7 +150,7 @@ func jsonText(v any) string { b, _ := json.Marshal(v); return string(b) }
 func (*questionService) saveStudio(
 	s *Scope,
 	row *model.QuestionGeneration,
-	d StudioDraft,
+	d studioDraft,
 	turn *model.QuestionGenerationTurn,
 ) error {
 	row.Revision++
@@ -214,7 +191,12 @@ func checkStudio(row *model.QuestionGeneration, rev int) error {
 	return nil
 }
 
-func (*questionService) StudioAction(s *Scope, id uint64, op string, in StudioAction) error {
+func (*questionService) StudioAction(
+	s *Scope,
+	id uint64,
+	op string,
+	in dto.QuestionStudioActionRequest,
+) error {
 	return s.Tx(func(tx *Scope) error {
 		row, e := QuestionService.studioRow(tx, id, true)
 		if e != nil {
@@ -349,7 +331,7 @@ func studioQuestion(it gen.Item) dto.Question {
 func (*questionService) publishStudio(
 	s *Scope,
 	row *model.QuestionGeneration,
-	in StudioAction,
+	in dto.QuestionStudioActionRequest,
 ) error {
 	if e := lockOrganizationTreeWrites(s); e != nil {
 		return e

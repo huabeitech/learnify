@@ -7,7 +7,7 @@ import (
 	"learnify/server/internal/pkg/dto"
 )
 
-func (v StudioView) PreviewQuestions() []dto.Question {
+func (v studioDraft) previewQuestions() []dto.Question {
 	rows := make([]dto.Question, len(v.Items))
 	for i, item := range v.Items {
 		q, edited := v.Edits[item.Key]

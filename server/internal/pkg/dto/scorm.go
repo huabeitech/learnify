@@ -41,3 +41,9 @@ type ScormLaunch struct {
 	Data     json.RawMessage `json:"data,omitempty"`
 	Review   bool            `json:"review"`
 }
+
+type LaunchScormRequest struct {
+	Package uint64 `json:"packageId"`
+	Item    string `json:"item"`
+	Origin  string `json:"origin"`
+}

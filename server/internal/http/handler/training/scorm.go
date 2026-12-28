@@ -1,17 +1,17 @@
 package training
 
 import (
-	"learnify/server/internal/services"
 	"net/http"
 	"net/url"
 	"strings"
-
-	"github.com/gin-gonic/gin"
 
 	"learnify/server/internal/config"
 	"learnify/server/internal/pkg/dto"
 	"learnify/server/internal/pkg/httpx"
 	"learnify/server/internal/pkg/httpx/params"
+	"learnify/server/internal/services"
+
+	"github.com/gin-gonic/gin"
 )
 
 func ScormOptions(c *gin.Context) error {
@@ -57,11 +57,7 @@ func ScormPackage(c *gin.Context) error {
 	return httpx.WriteJSON(c, out)
 }
 func LaunchScorm(c *gin.Context) error {
-	var in struct {
-		Package uint64 `json:"packageId"`
-		Item    string `json:"item"`
-		Origin  string `json:"origin"`
-	}
+	var in dto.LaunchScormRequest
 	if e := params.ReadJSON(c, &in); e != nil {
 		return e
 	}

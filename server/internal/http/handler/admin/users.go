@@ -9,7 +9,6 @@ import (
 	"learnify/server/internal/pkg/enums"
 	"learnify/server/internal/pkg/httpx"
 	"learnify/server/internal/pkg/httpx/params"
-	"learnify/server/internal/renders"
 	"learnify/server/internal/services"
 
 	"github.com/gin-gonic/gin"
@@ -33,11 +32,7 @@ func ListUsers(c *gin.Context) error {
 	); err != nil {
 		return err
 	}
-	items, total, err := services.PlatformService.ListUsers(c.Request.Context(), input)
-	if err != nil {
-		return err
-	}
-	result, err := renders.PlatformUsers(c.Request.Context(), items, total)
+	result, err := services.PlatformService.ListUsers(c.Request.Context(), input)
 	if err != nil {
 		return err
 	}

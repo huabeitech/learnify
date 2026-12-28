@@ -32,7 +32,7 @@ func QuestionStudios(c *gin.Context) error {
 	if e != nil {
 		return e
 	}
-	var req services.StudioRequest
+	var req dto.GenerateQuestionsRequest
 	if json.Unmarshal([]byte(c.PostForm("message")), &req) != nil {
 		return httpx.NewError(httpx.CodeInvalidParam, "请检查出题要求")
 	}
@@ -61,17 +61,11 @@ func QuestionStudio(c *gin.Context) error {
 		if e != nil {
 			return e
 		}
-		questions := v.PreviewQuestions()
-		preview, err := renders.QuestionView(c.Request.Context(), questions)
-		if err != nil {
-			return err
+		v.Preview, e = renders.QuestionView(c.Request.Context(), v.Editable)
+		if e != nil {
+			return e
 		}
-		v.Edits = nil
-		return httpx.WriteJSON(c, struct {
-			services.StudioView
-			Preview  json.RawMessage `json:"preview"`
-			Editable []dto.Question  `json:"editable"`
-		}{v, preview, questions})
+		return httpx.WriteJSON(c, v)
 	}
 	if path.Base(c.FullPath()) == "cancel" {
 		if e = services.QuestionService.Cancel(s, id); e != nil {
@@ -79,7 +73,7 @@ func QuestionStudio(c *gin.Context) error {
 		}
 		return httpx.WriteJSON(c, nil)
 	}
-	var action services.StudioAction
+	var action dto.QuestionStudioActionRequest
 	c.Request.Body = http.MaxBytesReader(c.Writer, c.Request.Body, 2<<20)
 	if c.ShouldBindJSON(&action) != nil {
 		return httpx.NewError(httpx.CodeInvalidParam, "请检查操作内容")

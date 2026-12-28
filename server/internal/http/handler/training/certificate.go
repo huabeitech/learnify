@@ -33,7 +33,7 @@ func CertificateOptions(c *gin.Context) error {
 	return httpx.WriteJSON(c, out)
 }
 func SaveCertificate(c *gin.Context) error {
-	var in services.Certificate
+	var in dto.SaveCertificateRequest
 	if err := params.ReadJSON(c, &in); err != nil {
 		return err
 	}
@@ -62,7 +62,7 @@ func Award(c *gin.Context) error {
 	if err != nil {
 		return err
 	}
-	var in services.AwardInput
+	var in dto.AwardCertificateRequest
 	if err = params.ReadJSON(c, &in); err != nil {
 		return err
 	}
@@ -123,8 +123,8 @@ func VerifyCertificate(c *gin.Context) error {
 	return httpx.WriteJSON(c, out)
 }
 
-func issueFilters(c *gin.Context) services.IssueQuery {
-	return services.IssueQuery{Rule: c.Query("rule"),
+func issueFilters(c *gin.Context) dto.CertificateIssueQuery {
+	return dto.CertificateIssueQuery{Rule: c.Query("rule"),
 		Certificate: c.Query("certificate"), Keyword: c.Query("keyword"),
 		Department: c.Query("department"),
 		Status:     c.Query("status"),
@@ -219,7 +219,7 @@ func CertificateRules(c *gin.Context) error {
 	out, err := services.CertificateService.Rules(
 		trainingScope(c),
 		p,
-		services.RuleFilter{
+		dto.CertificateRuleQuery{
 			Keyword:     c.Query("keyword"),
 			Kind:        c.Query("kind"),
 			Source:      c.Query("source"),
@@ -233,7 +233,7 @@ func CertificateRules(c *gin.Context) error {
 	return httpx.WriteJSON(c, out)
 }
 func SaveCertificateRules(c *gin.Context) error {
-	var in services.CertificateRuleInput
+	var in dto.SaveCertificateRuleRequest
 	if err := params.ReadJSON(c, &in); err != nil {
 		return err
 	}

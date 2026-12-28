@@ -13,6 +13,7 @@ import (
 	"learnify/server/internal/aitask"
 	"learnify/server/internal/config"
 	"learnify/server/internal/model"
+	"learnify/server/internal/pkg/dto"
 	"learnify/shared/agentapi"
 	kind "learnify/shared/question/enums"
 	gen "learnify/shared/questiongen"
@@ -43,24 +44,12 @@ func (s studioSource) needsFile() bool {
 }
 
 type studioInput struct {
-	StudioRequest
-	StudioDraft
-	History     []StudioTurn   `json:"history,omitempty"`
-	Sources     []studioSource `json:"sources,omitempty"`
-	CourseBased bool           `json:"courseBased"`
-	NewFrom     int            `json:"newFrom"`
-}
-
-type StudioRequest struct {
-	Counts map[kind.QuestionKind]int `json:"counts,omitempty"`
-	Total  int                       `json:"total,omitempty"`
-
-	ID       uint64   `json:"id"`
-	Revision int      `json:"revision"`
-	Prompt   string   `json:"prompt"`
-	Focus    string   `json:"focus"`
-	Key      string   `json:"key"`
-	Chapters []uint64 `json:"chapters"`
+	dto.GenerateQuestionsRequest
+	studioDraft
+	History     []dto.QuestionStudioTurn `json:"history,omitempty"`
+	Sources     []studioSource           `json:"sources,omitempty"`
+	CourseBased bool                     `json:"courseBased"`
+	NewFrom     int                      `json:"newFrom"`
 }
 
 func (*questionService) chapterSource(s *Scope, id uint64) (studioSource, error) {
@@ -88,8 +77,8 @@ func (*questionService) chapterSource(s *Scope, id uint64) (studioSource, error)
 
 func (*questionService) Generate(
 	s *Scope,
-	req StudioRequest,
-	files []Material,
+	req dto.GenerateQuestionsRequest,
+	files []dto.UploadFile,
 ) (uint64, error) {
 	req.Prompt = strings.TrimSpace(req.Prompt)
 	if uuid.Validate(req.Key) != nil || len(req.Chapters)+len(files) > maxMaterials ||
@@ -101,13 +90,13 @@ func (*questionService) Generate(
 	if req.ID == 0 && req.Prompt == "" && req.Total == 0 {
 		req.Total = defaultStudioScore
 	}
-	in := studioInput{StudioRequest: req}
+	in := studioInput{GenerateQuestionsRequest: req}
 	var names []string
 	digest, e := materials(files, &names)
 	if e != nil {
 		return 0, e
 	}
-	if err := req.checkLimits(); err != nil {
+	if err := checkGenerationLimits(req); err != nil {
 		return 0, err
 	}
 	task := &model.AITask{
@@ -222,7 +211,7 @@ func (*questionService) Generate(
 	return id, e
 }
 
-func (req StudioRequest) checkLimits() error {
+func checkGenerationLimits(req dto.GenerateQuestionsRequest) error {
 	count := 0
 	for k, v := range req.Counts {
 		if !kind.IsValidQuestionKind(string(k)) || v < 0 || v > maxQuestions {
@@ -252,7 +241,7 @@ func (*questionService) prepareStudio(
 		if err = checkStudio(row, in.Revision); err != nil {
 			return nil, err
 		}
-		in.StudioDraft, err = QuestionService.studioDraft(s, row, row.Revision)
+		in.studioDraft, err = QuestionService.studioDraft(s, row, row.Revision)
 		if err != nil {
 			return nil, err
 		}
@@ -272,7 +261,7 @@ func (*questionService) prepareStudio(
 		for _, v := range turns {
 			in.History = append(
 				in.History,
-				StudioTurn{Prompt: v.Prompt, Reply: v.Reply, Focus: v.Focus},
+				dto.QuestionStudioTurn{Prompt: v.Prompt, Reply: v.Reply, Focus: v.Focus},
 			)
 		}
 	} else if in.Revision != 0 {

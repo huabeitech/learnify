@@ -9,14 +9,15 @@ import (
 	"strconv"
 	"time"
 
-	"gorm.io/gorm"
-	"gorm.io/gorm/clause"
-
 	"learnify/server/internal/model"
+	"learnify/server/internal/pkg/dto"
 	"learnify/server/internal/pkg/httpx"
 	"learnify/server/internal/repositories"
 	"learnify/server/internal/services"
 	"learnify/server/internal/storage"
+
+	"gorm.io/gorm"
+	"gorm.io/gorm/clause"
 )
 
 func Submit(db *gorm.DB, h Handler, user, key, name, options string, data []byte) (uint64, error) {
@@ -93,7 +94,36 @@ func source(db *gorm.DB, t *model.ImportTask, h Handler) (Sheet, error) {
 	}
 	return parse(b, h)
 }
-func Report(db *gorm.DB, t *model.ImportTask, h Handler) ([]byte, error) {
+
+func ListImports(db *gorm.DB, h Handler, user string) ([]dto.ImportRecord, error) {
+	q := repositories.Use(db).ImportTask
+	rows, err := q.Where(q.Kind.Eq(h.Kind), q.CreatedBy.Eq(user)).Order(q.ID.Desc()).Find()
+	if err != nil {
+		return nil, err
+	}
+	now := time.Now()
+	records := make([]dto.ImportRecord, 0, len(rows))
+	for _, row := range rows {
+		records = append(records, dto.ImportRecord{
+			ID: row.ID, Name: row.SourceFileName, Status: row.Status,
+			Total: row.TotalCount, Success: row.SuccessCount, Failed: row.FailureCount,
+			Error: row.ErrorMessage, CreatedAt: row.CreatedAt,
+			Expired: row.ExpiresAt != nil && !row.ExpiresAt.After(now),
+		})
+	}
+	return records, nil
+}
+
+func Report(db *gorm.DB, h Handler, user string, id uint64) ([]byte, error) {
+	tasks := repositories.Use(db).ImportTask
+	t, err := tasks.Where(tasks.ID.Eq(id), tasks.CreatedBy.Eq(user), tasks.Kind.Eq(h.Kind)).First()
+	if err != nil {
+		return nil, err
+	}
+	if t.ExpiresAt != nil && !t.ExpiresAt.After(time.Now()) {
+		return nil, httpx.NewError(httpx.CodeNotFound, "失败文件已过期")
+	}
+
 	sheet, e := source(db, t, h)
 	if e != nil {
 		return nil, e

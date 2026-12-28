@@ -9,34 +9,12 @@ import (
 
 	"learnify/server/internal/model"
 	"learnify/server/internal/pkg/certificate"
+	"learnify/server/internal/pkg/dto"
 	"learnify/server/internal/tenant"
 
 	"github.com/google/uuid"
 )
 
-type Proof struct {
-	certificate.Design
-	Course       string    `json:"course"`
-	Exam         string    `json:"exam"`
-	Score        *int      `json:"score"`
-	Pass         *int      `json:"pass"`
-	Organization string    `json:"organization"`
-	Confirmed    time.Time `json:"confirmed"`
-}
-type Candidate struct {
-	ID   string `json:"id"`
-	Name string `json:"name"`
-	Date string `json:"date"`
-	Skip string `json:"skip"`
-}
-type AwardInput struct {
-	RuleID *uint64 `json:"ruleId"`
-
-	Users   []string `json:"users"`
-	Date    string   `json:"date"`
-	Note    string   `json:"note"`
-	Confirm bool     `json:"confirm"`
-}
 type achievement struct {
 	user, source, attempt string
 	at                    time.Time
@@ -48,8 +26,8 @@ func (*certificateService) issue(
 	a achievement,
 	note, actor string,
 	save bool, ruleID *uint64,
-) (Candidate, error) {
-	out := Candidate{ID: a.user, Date: a.at.In(time.Local).Format(time.DateOnly)}
+) (dto.CertificateCandidate, error) {
+	out := dto.CertificateCandidate{ID: a.user, Date: a.at.In(time.Local).Format(time.DateOnly)}
 	u, i := s.Q.User, s.Q.CertificateIssue
 	person, err := u.Where(u.ID.Eq(a.user)).First()
 	if err != nil {
@@ -88,7 +66,7 @@ func (*certificateService) issue(
 			return out, nil
 		}
 	}
-	var proof Proof
+	var proof dto.CertificateProof
 	if err = json.Unmarshal([]byte(c.Design), &proof.Design); err != nil {
 		return out, err
 	}
@@ -278,7 +256,7 @@ func (*certificateService) gradedAward(
 func (*certificateService) candidates(
 	s *Scope,
 	source string,
-	in AwardInput,
+	in dto.AwardCertificateRequest,
 ) ([]achievement, error) {
 	var entries []achievement
 	if len(in.Users) > 2000 || len(in.Note) > 1500 {
@@ -323,8 +301,13 @@ func (*certificateService) candidates(
 	}
 	return entries, nil
 }
-func (*certificateService) Award(s *Scope, id uint64, in AwardInput) ([]Candidate, error) {
-	out := []Candidate{}
+
+func (*certificateService) Award(
+	s *Scope,
+	id uint64,
+	in dto.AwardCertificateRequest,
+) ([]dto.CertificateCandidate, error) {
+	out := []dto.CertificateCandidate{}
 	err := s.Tx(func(tx *Scope) error {
 		c := tx.Q.Certificate
 		row, err := c.Clauses(lock).Where(c.ID.Eq(id), c.Enabled.Is(true)).First()

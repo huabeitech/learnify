@@ -24,33 +24,10 @@ var CertificateService = &certificateService{}
 
 type certificateService struct{}
 
-type Certificate struct {
-	ID        uint64             `json:"id"`
-	Name      string             `json:"name"`
-	Design    certificate.Design `json:"design"`
-	Enabled   bool               `json:"enabled"`
-	Public    bool               `json:"public"`
-	RuleCount int64              `json:"ruleCount"`
-	Count     int64              `json:"count"`
-}
-type Option struct {
-	ID           string  `json:"id"`
-	Name         string  `json:"name"`
-	Department   string  `json:"department,omitempty"`
-	RuleID       uint64  `json:"ruleId,omitempty"`
-	Condition    string  `json:"condition,omitempty"`
-	DepartmentID *uint64 `json:"departmentId,omitempty"`
-}
-type CertificateOptions struct {
-	Organization string   `json:"organization"`
-	Sources      []Option `json:"sources"`
-	People       []Option `json:"people"`
-}
-
 func (*certificateService) Options(
 	s *Scope,
 	people bool,
-) (out CertificateOptions, err error) {
+) (out dto.CertificateOptionsResponse, err error) {
 	o := s.Q.Organization
 	org, err := o.Where(o.ID.Eq(tenant.ID(s.DB))).First()
 	if err != nil {
@@ -82,7 +59,7 @@ func (*certificateService) Options(
 			}
 			out.People = append(
 				out.People,
-				Option{
+				dto.CertificateOption{
 					ID:           v.ID,
 					Name:         strings.TrimSpace(v.DisplayName + " (" + v.Username + ")"),
 					Department:   dep,
@@ -107,7 +84,11 @@ func (*certificateService) Options(
 		}
 		out.Sources = append(
 			out.Sources,
-			Option{Condition: condition, ID: fmt.Sprint("course:", v.ID), Name: "课程 · " + v.Title},
+			dto.CertificateOption{
+				Condition: condition,
+				ID:        fmt.Sprint("course:", v.ID),
+				Name:      "课程 · " + v.Title,
+			},
 		)
 	}
 	e := s.Q.Exam
@@ -121,7 +102,7 @@ func (*certificateService) Options(
 	for _, v := range es {
 		out.Sources = append(
 			out.Sources,
-			Option{
+			dto.CertificateOption{
 				Condition: fmt.Sprintf("考试通过（%d 分及格）且成绩已公布", *v.PassScore),
 				ID:        "exam:" + v.ID,
 				Name:      "考试 · " + v.Title,
@@ -147,8 +128,8 @@ func (*certificateService) List(
 	s *Scope,
 	p dto.PageQuery,
 	k string,
-) (dto.PageResult[Certificate], error) {
-	var out dto.PageResult[Certificate]
+) (dto.PageResult[dto.CertificateResponse], error) {
+	var out dto.PageResult[dto.CertificateResponse]
 	c, r, i := s.Q.Certificate, s.Q.CertificateRule, s.Q.CertificateIssue
 	q := c.Where(c.Name.Like("%" + k + "%"))
 	total, err := q.Count()
@@ -189,7 +170,7 @@ func (*certificateService) List(
 		totals[row.CertificateID] = row.Total
 	}
 	for _, v := range rows {
-		x := Certificate{
+		x := dto.CertificateResponse{
 			ID:        v.ID,
 			Name:      v.Name,
 			Enabled:   v.Enabled,
@@ -228,7 +209,7 @@ func validArt(src string) bool {
 	return err == nil
 }
 
-func (in Certificate) validate() error {
+func validateCertificate(in dto.SaveCertificateRequest) error {
 	d := in.Design
 	if len(d.Pages) > 0 {
 		if err := d.ValidatePages(); err != nil {
@@ -260,8 +241,8 @@ func (in Certificate) validate() error {
 	}
 	return nil
 }
-func (*certificateService) Save(s *Scope, in Certificate) (uint64, error) {
-	if err := in.validate(); err != nil {
+func (*certificateService) Save(s *Scope, in dto.SaveCertificateRequest) (uint64, error) {
+	if err := validateCertificate(in); err != nil {
 		return 0, err
 	}
 	err := s.Tx(func(tx *Scope) error {
@@ -385,28 +366,8 @@ func certificateExpiry(d certificate.Design, at time.Time) *time.Time {
 	return ptr(next.AddDate(0, 0, min(day-1, next.AddDate(0, 1, -1).Day()-1)))
 }
 
-type Issue struct {
-	ID         uint64     `json:"id"`
-	Number     string     `json:"number"`
-	Token      string     `json:"token"`
-	Holder     string     `json:"holder"`
-	Name       string     `json:"name"`
-	Department string     `json:"department"`
-	Source     string     `json:"source"`
-	Date       string     `json:"date"`
-	Achieved   string     `json:"achieved"`
-	Until      string     `json:"until"`
-	Status     string     `json:"status"`
-	Reason     string     `json:"reason"`
-	Proof      Proof      `json:"proof"`
-	Note       string     `json:"note"`
-	Actor      string     `json:"actor"`
-	RevokedBy  string     `json:"revokedBy"`
-	RevokedAt  *time.Time `json:"revokedAt"`
-}
-
-func issueView(x *model.CertificateIssue, now time.Time) (Issue, error) {
-	out := Issue{
+func issueView(x *model.CertificateIssue, now time.Time) (dto.CertificateIssueResponse, error) {
+	out := dto.CertificateIssueResponse{
 		ID:         x.ID,
 		Number:     x.Number,
 		Token:      x.Token,
@@ -441,15 +402,13 @@ func issueView(x *model.CertificateIssue, now time.Time) (Issue, error) {
 	return out, err
 }
 
-type IssueQuery struct{ Rule, Certificate, Keyword, Status, Source, Department, From, To, Expiry string }
-
 func (*certificateService) Issues(
 	s *Scope,
 	page dto.PageQuery,
-	f IssueQuery,
+	f dto.CertificateIssueQuery,
 	mine bool,
-) (dto.PageResult[Issue], error) {
-	var out dto.PageResult[Issue]
+) (dto.PageResult[dto.CertificateIssueResponse], error) {
+	var out dto.PageResult[dto.CertificateIssueResponse]
 	i := s.Q.CertificateIssue
 	q := i.Where(i.CreatedAt.Lte(time.Now()))
 	if mine {
@@ -573,22 +532,12 @@ func (*certificateService) Issues(
 	return dto.NewPageResult(out.Items, total), nil
 }
 
-type Verification struct {
-	Name   string `json:"name"`
-	Number string `json:"number"`
-	Holder string `json:"holder"`
-	Issuer string `json:"issuer"`
-	Date   string `json:"date"`
-	Until  string `json:"until"`
-	Status string `json:"status"`
-}
-
 func (*certificateService) Verify(
 	s *Scope,
 	token string,
 	public, manager bool,
-) (Verification, error) {
-	var out Verification
+) (dto.CertificateVerificationResponse, error) {
+	var out dto.CertificateVerificationResponse
 	i, c := s.Q.CertificateIssue, s.Q.Certificate
 	q := i.Where(i.Token.Eq(token), i.CreatedAt.Lte(time.Now()))
 	if !public && !manager {
@@ -621,5 +570,13 @@ func (*certificateService) Verify(
 	if public && holder != "" {
 		holder = string([]rune(holder)[0]) + "**"
 	}
-	return Verification{v.Name, v.Number, holder, v.Proof.Issuer, v.Date, v.Until, v.Status}, nil
+	return dto.CertificateVerificationResponse{
+		Name:   v.Name,
+		Number: v.Number,
+		Holder: holder,
+		Issuer: v.Proof.Issuer,
+		Date:   v.Date,
+		Until:  v.Until,
+		Status: v.Status,
+	}, nil
 }

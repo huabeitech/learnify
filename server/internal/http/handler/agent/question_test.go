@@ -6,12 +6,13 @@ import (
 	"testing"
 	"time"
 
-	"github.com/gin-gonic/gin"
-	"github.com/google/uuid"
-
 	"learnify/server/internal/config"
+	"learnify/server/internal/pkg/dto"
 	"learnify/server/internal/services"
 	"learnify/shared/agentapi"
+
+	"github.com/gin-gonic/gin"
+	"github.com/google/uuid"
 )
 
 func TestQuestionProjectLifecycle(t *testing.T) {
@@ -23,7 +24,7 @@ func TestQuestionProjectLifecycle(t *testing.T) {
 		ID: api.worker, Agents: []agentapi.Key{services.QuestionKey}, Status: agentapi.WorkerReady,
 		Capacity: 1, StartedAt: time.Now(), Capabilities: []string{agentapi.CapabilityText},
 	}, 200, nil)
-	req := services.StudioRequest{Key: uuid.NewString(), Prompt: "一道单选题", Total: 5}
+	req := dto.GenerateQuestionsRequest{Key: uuid.NewString(), Prompt: "一道单选题", Total: 5}
 	id, err := services.QuestionService.Generate(svc, req, nil)
 	if err != nil {
 		t.Fatal(err)
@@ -106,7 +107,7 @@ func TestQuestionProjectLifecycle(t *testing.T) {
 		v.PaperID != nil {
 		t.Fatalf("invalid draft %+v %v", v, err)
 	}
-	req = services.StudioRequest{
+	req = dto.GenerateQuestionsRequest{
 		ID:       id,
 		Key:      uuid.NewString(),
 		Prompt:   "重出",

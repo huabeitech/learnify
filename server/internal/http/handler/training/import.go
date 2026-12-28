@@ -5,13 +5,12 @@ import (
 	"net/http"
 	"path/filepath"
 	"strings"
-	"time"
-
-	"github.com/gin-gonic/gin"
-	"github.com/google/uuid"
 
 	"learnify/server/internal/pkg/httpx"
 	"learnify/server/internal/task"
+
+	"github.com/gin-gonic/gin"
+	"github.com/google/uuid"
 )
 
 func SubmitImport(c *gin.Context) error {
@@ -41,45 +40,13 @@ func SubmitImport(c *gin.Context) error {
 	return httpx.WriteHTTPStatusJSON(c, http.StatusCreated, id)
 }
 
-type importRecord struct {
-	Expired   bool      `json:"expired"`
-	ID        uint64    `json:"id"`
-	Name      string    `json:"name"`
-	Status    string    `json:"status"`
-	Total     int       `json:"total"`
-	Success   int       `json:"success"`
-	Failed    int       `json:"failed"`
-	Error     string    `json:"error"`
-	CreatedAt time.Time `json:"createdAt"`
-}
-
 func Imports(c *gin.Context) error {
 	s := trainingScope(c)
-	q := s.Q.ImportTask
-	rows, e := q.Where(q.Kind.Eq(task.Questions.Kind), q.CreatedBy.Eq(s.User)).
-		Order(q.ID.Desc()).
-		Find()
-	if e != nil {
-		return e
+	rows, err := task.ListImports(s.DB, task.Questions, s.User)
+	if err != nil {
+		return err
 	}
-	out := make([]importRecord, 0, len(rows))
-	for _, r := range rows {
-		out = append(
-			out,
-			importRecord{
-				r.ExpiresAt != nil && !r.ExpiresAt.After(time.Now()),
-				r.ID,
-				r.SourceFileName,
-				r.Status,
-				r.TotalCount,
-				r.SuccessCount,
-				r.FailureCount,
-				r.ErrorMessage,
-				r.CreatedAt,
-			},
-		)
-	}
-	return httpx.WriteJSON(c, out)
+	return httpx.WriteJSON(c, rows)
 }
 
 const excelType = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
@@ -92,18 +59,11 @@ func ImportTemplate(c *gin.Context) error {
 	c.Data(200, excelType, b)
 	return nil
 }
+
 func ImportReport(c *gin.Context) error {
 	s := trainingScope(c)
-	q := s.Q.ImportTask
 	taskID, _ := httpx.GetPathUint64(c, "id")
-	t, e := q.Where(q.ID.Eq(taskID), q.CreatedBy.Eq(s.User), q.Kind.Eq(task.Questions.Kind)).First()
-	if e != nil {
-		return e
-	}
-	if t.ExpiresAt != nil && !t.ExpiresAt.After(time.Now()) {
-		return httpx.NewError(httpx.CodeNotFound, "失败文件已过期")
-	}
-	b, e := task.Report(s.DB, t, task.Questions)
+	b, e := task.Report(s.DB, task.Questions, s.User, taskID)
 	if e != nil {
 		return e
 	}

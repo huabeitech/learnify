@@ -62,8 +62,15 @@ type PaperImportSummary struct {
 
 type PaperImportDetail struct {
 	PaperImportSummary
+	Images map[string]string  `json:"images,omitempty"`
 	Blocks []PaperSourceBlock `json:"blocks"`
 	Draft  PaperImportDraft   `json:"draft"`
 }
 
 type PaperMaterial = paperimport.PaperMaterial
+
+type SavePaperImportRequest struct {
+	Revision int              `json:"revision"`
+	Order    []string         `json:"order"`
+	Draft    PaperImportDraft `json:"draft"`
+}

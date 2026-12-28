@@ -10,11 +10,11 @@ import (
 	"unicode/utf8"
 
 	"learnify/server/internal/http/middleware"
-	"learnify/server/internal/model"
 	"learnify/server/internal/pkg/dto"
 	"learnify/server/internal/pkg/enums"
 	"learnify/server/internal/pkg/httpx"
 	"learnify/server/internal/pkg/httpx/params"
+	"learnify/server/internal/renders"
 	"learnify/server/internal/services"
 
 	"github.com/gin-gonic/gin"
@@ -232,11 +232,11 @@ func ListRoles(c *gin.Context) error {
 	if err != nil {
 		return internalError(err)
 	}
-	return httpx.WriteJSON(c, dto.RolesFromModels(roles))
+	return httpx.WriteJSON(c, renders.Roles(roles))
 }
 
 func CreateRole(c *gin.Context) error {
-	var request dto.CreateRoleRequest
+	var request dto.SaveRoleRequest
 	if err := params.ReadBody(c, &request); err != nil {
 		return err
 	}
@@ -245,11 +245,7 @@ func CreateRole(c *gin.Context) error {
 	if err != nil {
 		return err
 	}
-	return httpx.WriteHTTPStatusJSON(
-		c,
-		http.StatusCreated,
-		dto.RolesFromModels([]model.Role{role})[0],
-	)
+	return httpx.WriteHTTPStatusJSON(c, http.StatusCreated, renders.Role(role))
 }
 
 func GetRole(c *gin.Context) error {
@@ -264,7 +260,7 @@ func GetRole(c *gin.Context) error {
 	if err != nil {
 		return internalError(err)
 	}
-	return httpx.WriteJSON(c, dto.RolesFromModels([]model.Role{*role})[0])
+	return httpx.WriteJSON(c, renders.Role(*role))
 }
 
 func UpdateRole(c *gin.Context) error {
@@ -272,7 +268,7 @@ func UpdateRole(c *gin.Context) error {
 	if err != nil {
 		return httpx.NewError(httpx.CodeInvalidParam, "角色 ID 错误")
 	}
-	var request dto.UpdateRoleRequest
+	var request dto.SaveRoleRequest
 	if err := params.ReadBody(c, &request); err != nil {
 		return err
 	}
@@ -284,7 +280,7 @@ func UpdateRole(c *gin.Context) error {
 	if err != nil {
 		return err
 	}
-	return httpx.WriteJSON(c, dto.RolesFromModels([]model.Role{role})[0])
+	return httpx.WriteJSON(c, renders.Role(role))
 }
 
 func ListPermissions(c *gin.Context) error {
@@ -293,7 +289,7 @@ func ListPermissions(c *gin.Context) error {
 	if err != nil {
 		return internalError(err)
 	}
-	return httpx.WriteJSON(c, dto.PermissionsFromModels(permissions))
+	return httpx.WriteJSON(c, renders.Permissions(permissions))
 }
 
 func RolePermissions(c *gin.Context) error {
@@ -363,7 +359,7 @@ func RoleOptions(c *gin.Context) error {
 	if err != nil {
 		return err
 	}
-	return httpx.WriteJSON(c, dto.RolesFromModels(roles))
+	return httpx.WriteJSON(c, renders.Roles(roles))
 }
 
 func auditAccount(c *gin.Context, user dto.UserResponse, action string) {

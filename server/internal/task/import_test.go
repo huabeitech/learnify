@@ -5,21 +5,23 @@ import (
 	"bytes"
 	"context"
 	"encoding/xml"
+	"errors"
 	"strings"
 	"testing"
 	"time"
 
-	"github.com/glebarez/sqlite"
-	"github.com/google/uuid"
-	"gorm.io/gorm"
-
 	"learnify/server/internal/config"
 	"learnify/server/internal/model"
 	"learnify/server/internal/pkg/enums"
+	"learnify/server/internal/pkg/httpx"
 	"learnify/server/internal/pkg/sqls"
 	"learnify/server/internal/repositories"
 	"learnify/server/internal/tenant"
 	questioncontent "learnify/shared/question/content"
+
+	"github.com/glebarez/sqlite"
+	"github.com/google/uuid"
+	"gorm.io/gorm"
 )
 
 func TestQuestionImportWorkflow(t *testing.T) {
@@ -88,7 +90,21 @@ func TestQuestionImportWorkflow(t *testing.T) {
 	if links != 2 {
 		t.Fatalf("expected two knowledge point links, got %d", links)
 	}
-	report, e := Report(scoped, got, Questions)
+	history, e := ListImports(scoped, Questions, u.ID)
+	must(e)
+	if len(history) != 1 || history[0].ID != id || history[0].Failed != 2 || history[0].Expired {
+		t.Fatal(history)
+	}
+	other := uuid.NewString()
+	foreign, e := ListImports(scoped, Questions, other)
+	must(e)
+	if foreign == nil || len(foreign) != 0 {
+		t.Fatal(foreign)
+	}
+	if _, err := Report(scoped, Questions, other, id); !errors.Is(err, gorm.ErrRecordNotFound) {
+		t.Fatalf("another user's report: %v", err)
+	}
+	report, e := Report(scoped, Questions, u.ID, id)
 	must(e)
 	sheet, e := parse(report, Questions)
 	must(e)
@@ -108,6 +124,16 @@ func TestQuestionImportWorkflow(t *testing.T) {
 	_, e = q.ImportTask.Where(q.ImportTask.ID.Eq(id)).
 		UpdateSimple(q.ImportTask.ExpiresAt.Value(time.Now().Add(-time.Hour)))
 	must(e)
+	history, e = ListImports(scoped, Questions, u.ID)
+	must(e)
+	if len(history) != 1 || !history[0].Expired {
+		t.Fatal(history)
+	}
+	var expired *httpx.CodeError
+	if _, err := Report(scoped, Questions, u.ID, id); !errors.As(err, &expired) ||
+		expired.Code != httpx.CodeNotFound {
+		t.Fatalf("expired report: %v", err)
+	}
 	must(Cleanup(context.Background(), db))
 	records, e := q.ImportTaskItem.Where(q.ImportTaskItem.TaskID.Eq(id)).Count()
 	must(e)

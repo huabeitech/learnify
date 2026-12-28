@@ -8,7 +8,6 @@ import (
 	"fmt"
 	"image"
 	"image/png"
-
 	"mime"
 	"net/http/httptest"
 	"net/url"
@@ -138,6 +137,108 @@ func TestPlatformAuthenticationAndTenantManagement(t *testing.T) {
 		}
 		return envelope.Data
 	}
+	t.Run("plan version conflict", func(t *testing.T) {
+		const path = "/api/v1/admin/plans"
+		token := root.AccessToken
+		list := func() dto.Plan {
+			t.Helper()
+			var plans []dto.Plan
+			if err := json.Unmarshal(call("GET", path, token, "", 200, 0), &plans); err != nil ||
+				len(plans) != 1 {
+				t.Fatal(plans, err)
+			}
+			return plans[0]
+		}
+		call(
+			"POST",
+			path,
+			token,
+			`{"code":"demo","name":"Basic","mode":"once","members":5}`,
+			200,
+			0,
+		)
+		plan := list()
+		if plan.ID == 0 || plan.Version != 1 || plan.Features == nil {
+			t.Fatal(plan)
+		}
+		plan.Name = "Standard"
+		body, err := json.Marshal(plan)
+		if err != nil {
+			t.Fatal(err)
+		}
+		call("POST", path, token, string(body), 200, 0)
+		call("POST", path, token, string(body), 400, httpx.CodeInvalidParam)
+		if updated := list(); updated.Version != 2 || updated.Name != plan.Name {
+			t.Fatal(updated)
+		}
+	})
+	t.Run("billing visibility and audit", func(t *testing.T) {
+		path := fmt.Sprintf("/api/v1/admin/organizations/%d/billing", org.ID)
+		token := root.AccessToken
+		var initial dto.BillingSummary
+		if err := json.Unmarshal(call("GET", path, token, "", 200, 0), &initial); err != nil ||
+			initial.Logs == nil || len(initial.Logs) != 0 || initial.Usage == nil {
+			t.Fatal(initial, err)
+		}
+		body := fmt.Sprintf(
+			`{"version":%d,"gift":21,"reason":"test","request":%q}`,
+			initial.Version,
+			uuid.NewString(),
+		)
+		call("POST", path, token, body, 200, 0)
+		call("POST", path, token, body, 400, httpx.CodeInvalidParam)
+		usage := model.TokenUsage{
+			OrganizationID: org.ID,
+			TaskID:         33,
+			Reservation:    uuid.NewString(),
+			Allocation:     "[]",
+		}
+		if err := db.Create(&usage).Error; err != nil {
+			t.Fatal(err)
+		}
+		var full dto.BillingSummary
+		if err := json.Unmarshal(call("GET", path, token, "", 200, 0), &full); err != nil ||
+			len(full.Logs) != 1 || full.Logs[0].Actor != root.User.Username ||
+			full.Version != initial.Version+1 || full.Available != initial.Available+21 {
+			t.Fatal(full, err)
+		}
+		var mine struct {
+			Logs  json.RawMessage              `json:"logs"`
+			Usage []map[string]json.RawMessage `json:"usage"`
+		}
+		data := call("GET", "/api/v1/org/billing", tenantLogin.AccessToken, "", 200, 0)
+		if err := json.Unmarshal(data, &mine); err != nil {
+			t.Fatal(err)
+		}
+		if mine.Logs != nil || len(mine.Usage) != 1 {
+			t.Fatal(string(data))
+		}
+		entry := mine.Usage[0]
+		if string(entry["task_id"]) != "33" || entry["created_at"] == nil ||
+			entry["allocation"] != nil || entry["reservation"] != nil {
+			t.Fatal(string(data))
+		}
+		var logs dto.PageResult[dto.PlatformOperationLog]
+		data = call(
+			"GET",
+			fmt.Sprintf("/api/v1/admin/logs?organizationId=%d&pageSize=1", org.ID),
+			token,
+			"",
+			200,
+			0,
+		)
+		if err := json.Unmarshal(data, &logs); err != nil {
+			t.Fatal(err)
+		}
+		if logs.Total != 2 || len(logs.Items) != 1 {
+			t.Fatal(logs)
+		}
+		last := logs.Items[0]
+		if last.Success || last.Action != "entitlement:update" ||
+			last.OperatorID != root.User.ID || last.ClientIP == "" {
+			t.Fatal(last)
+		}
+	})
 	call("POST", "/api/v1/admin/auth/login", "", `{}`, 400, httpx.CodeInvalidParam)
 	call(
 		"POST",

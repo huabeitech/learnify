@@ -15,49 +15,12 @@ import (
 	"learnify/server/internal/repositories"
 )
 
-type MailQuery struct {
-	dto.PageQuery
-	Keyword, Status, Type, Start, End string
-}
-type MailSummary struct {
-	ID               uint64     `json:"id"`
-	OrganizationID   uint64     `json:"organizationId"`
-	OrganizationName string     `json:"organizationName"`
-	Recipient        string     `json:"recipient"`
-	Subject          string     `json:"subject"`
-	Type             string     `json:"type"`
-	Status           string     `json:"status"`
-	Attempts         int        `json:"attempts"`
-	CreatedAt        time.Time  `json:"createdAt"`
-	UpdatedAt        time.Time  `json:"updatedAt"`
-	SentAt           *time.Time `json:"sentAt"`
-	CanResend        bool       `json:"canResend"`
-}
-type Attempt struct {
-	Number     int        `json:"number"`
-	Success    bool       `json:"success"`
-	Error      string     `json:"error"`
-	StartedAt  time.Time  `json:"startedAt"`
-	FinishedAt *time.Time `json:"finishedAt"`
-	Duration   int64      `json:"duration"`
-}
-type MailDetail struct {
-	MailSummary
-	Sender        string    `json:"sender"`
-	Operator      string    `json:"operator"`
-	Pending       bool      `json:"pending"`
-	NextAttemptAt time.Time `json:"nextAttemptAt"`
-	LastError     string    `json:"lastError"`
-	History       []Attempt `json:"history"`
-	Preview       string    `json:"preview"`
-}
-
-func summary(r *model.MailRecord, a *model.AccountActivation) MailSummary {
+func mailSummary(r *model.MailRecord, a *model.AccountActivation) dto.MailSummary {
 	recipient := r.Recipient
 	if local, domain, ok := strings.Cut(recipient, "@"); ok && local != "" {
 		recipient = string([]rune(local)[0]) + "***@" + domain
 	}
-	return MailSummary{
+	return dto.MailSummary{
 		ID:               r.ID,
 		OrganizationID:   r.OrganizationID,
 		OrganizationName: r.OrganizationName,
@@ -75,8 +38,8 @@ func summary(r *model.MailRecord, a *model.AccountActivation) MailSummary {
 	}
 }
 
-func MailRecords(ctx context.Context, in MailQuery) (dto.PageResult[MailSummary], error) {
-	var result dto.PageResult[MailSummary]
+func MailRecords(ctx context.Context, in dto.MailQuery) (dto.PageResult[dto.MailSummary], error) {
+	var result dto.PageResult[dto.MailSummary]
 	q := repositories.Use(sqls.DB().WithContext(ctx))
 	m := q.MailRecord
 	query := m.WithContext(ctx)
@@ -118,7 +81,7 @@ func MailRecords(ctx context.Context, in MailQuery) (dto.PageResult[MailSummary]
 	}
 	rows, total, e := query.Order(m.ID.Desc()).FindByPage(in.Offset(), in.PageSize)
 	if e != nil || len(rows) == 0 {
-		return dto.NewPageResult([]MailSummary{}, total), e
+		return dto.NewPageResult([]dto.MailSummary{}, total), e
 	}
 	ids := make([]uint64, 0, len(rows))
 	for _, r := range rows {
@@ -134,14 +97,14 @@ func MailRecords(ctx context.Context, in MailQuery) (dto.PageResult[MailSummary]
 		byID[v.ID] = v
 	}
 	for _, r := range rows {
-		result.Items = append(result.Items, summary(r, byID[r.BusinessID]))
+		result.Items = append(result.Items, mailSummary(r, byID[r.BusinessID]))
 	}
 	result.Total = total
 	return result, nil
 }
 
-func MailRecord(ctx context.Context, id uint64) (MailDetail, error) {
-	var d MailDetail
+func MailRecord(ctx context.Context, id uint64) (dto.MailDetail, error) {
+	var d dto.MailDetail
 	q := repositories.Use(sqls.DB().WithContext(ctx))
 	m, a, h := q.MailRecord, q.AccountActivation, q.MailAttempt
 	r, e := m.Where(m.ID.Eq(id)).First()
@@ -152,7 +115,7 @@ func MailRecord(ctx context.Context, id uint64) (MailDetail, error) {
 	if e != nil {
 		return d, e
 	}
-	d.MailSummary = summary(r, row)
+	d.MailSummary = mailSummary(r, row)
 	d.Pending = row.UsedAt == nil && row.RevokedAt == nil
 	d.Recipient = r.Recipient
 	d.Sender = r.SenderName + " <" + r.Sender + ">"
@@ -168,17 +131,13 @@ func MailRecord(ctx context.Context, id uint64) (MailDetail, error) {
 		return d, e
 	}
 	attempts, e := h.Where(h.MailRecordID.Eq(id)).Order(h.AttemptNo.Desc()).Find()
-	d.History = []Attempt{}
+	d.History = []dto.MailAttempt{}
 	for _, v := range attempts {
 		d.History = append(
 			d.History,
-			Attempt{
-				v.AttemptNo,
-				v.Success,
-				v.ErrorMessage,
-				v.StartedAt,
-				v.FinishedAt,
-				v.DurationMs,
+			dto.MailAttempt{
+				Number: v.AttemptNo, Success: v.Success, Error: v.ErrorMessage,
+				StartedAt: v.StartedAt, FinishedAt: v.FinishedAt, Duration: v.DurationMs,
 			},
 		)
 	}

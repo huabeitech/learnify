@@ -9,8 +9,6 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/gin-gonic/gin"
-
 	"learnify/server/internal/logging"
 	"learnify/server/internal/pkg/dto"
 	"learnify/server/internal/pkg/httpx"
@@ -18,6 +16,8 @@ import (
 	"learnify/server/internal/renders"
 	"learnify/server/internal/services"
 	"learnify/shared/paperimport"
+
+	"github.com/gin-gonic/gin"
 )
 
 func paperImportScope(c *gin.Context) *services.Scope {
@@ -137,10 +137,8 @@ func PaperImport(c *gin.Context) error {
 		}
 		return httpx.WriteJSON(c, rendered)
 	}
-	return httpx.WriteJSON(c, struct {
-		dto.PaperImportDetail
-		Images map[string]string `json:"images,omitempty"`
-	}{data, images})
+	data.Images = images
+	return httpx.WriteJSON(c, data)
 }
 
 func PaperImportSource(c *gin.Context) error {
@@ -171,11 +169,7 @@ func SavePaperImport(c *gin.Context) error {
 	if e != nil || id == 0 {
 		return httpx.NewError(httpx.CodeInvalidParam, "任务 ID 无效")
 	}
-	var in struct {
-		Revision int                  `json:"revision"`
-		Order    []string             `json:"order"`
-		Draft    dto.PaperImportDraft `json:"draft"`
-	}
+	var in dto.SavePaperImportRequest
 	c.Request.Body = http.MaxBytesReader(c.Writer, c.Request.Body, 16<<20)
 	if e = params.ReadJSON(c, &in); e != nil {
 		return e

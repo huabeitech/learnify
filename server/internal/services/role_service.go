@@ -56,7 +56,7 @@ func (s *roleService) List() ([]model.Role, error) {
 
 func (s *roleService) Create(
 	actorID string,
-	input dto.CreateRoleRequest,
+	input dto.SaveRoleRequest,
 ) (result model.Role, err error) {
 	err = govern(
 		s.db(),
@@ -73,7 +73,7 @@ func (s *roleService) Create(
 	return
 }
 
-func (s *roleService) createRole(input dto.CreateRoleRequest) (model.Role, error) {
+func (s *roleService) createRole(input dto.SaveRoleRequest) (model.Role, error) {
 	name := strings.TrimSpace(input.Name)
 	if name == "" || utf8.RuneCountInString(name) > 128 {
 		return model.Role{}, httpx.NewError(httpx.CodeInvalidParam, "角色名称须为 1 至 128 个字符")
@@ -90,7 +90,7 @@ func (s *roleService) createRole(input dto.CreateRoleRequest) (model.Role, error
 func (s *roleService) Update(
 	actorID string,
 	roleID uint64,
-	input dto.UpdateRoleRequest,
+	input dto.SaveRoleRequest,
 ) (result model.Role, err error) {
 	err = govern(
 		s.db(),

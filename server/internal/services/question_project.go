@@ -80,7 +80,7 @@ func studioProject(_ *gorm.DB, t *model.AITask) (json.RawMessage, error) {
 		SourceLimit: maxStudioText,
 	}
 	if len(in.Items) > 0 {
-		p.ReadOnly["paper.json"] = jsonText(StudioDraft{Title: in.Title, Items: in.Items})
+		p.ReadOnly["paper.json"] = jsonText(studioDraft{Title: in.Title, Items: in.Items})
 	}
 	if len(in.History) > 0 {
 		p.ReadOnly["history.json"] = jsonText(in.History)
@@ -444,7 +444,7 @@ func projectQuestions(db *gorm.DB, t *model.AITask, o aitask.Outcome) (time.Time
 					out.Items[i].Key = uuid.NewString()
 				}
 			}
-			if err = QuestionService.saveStudio(s, row, StudioDraft{Title: row.Title, Items: out.Items, Edits: out.Edits}, turn); err != nil {
+			if err = QuestionService.saveStudio(s, row, studioDraft{Title: row.Title, Items: out.Items, Edits: out.Edits}, turn); err != nil {
 				return time.Time{}, err
 			}
 		}
@@ -475,7 +475,7 @@ func projectQuestions(db *gorm.DB, t *model.AITask, o aitask.Outcome) (time.Time
 // the paper outline use the same positional text representation as generated items.
 func (*questionService) editStudioQuestion(
 	s *Scope,
-	d *StudioDraft,
+	d *studioDraft,
 	index int,
 	q dto.Question,
 	points int,

@@ -12,14 +12,10 @@ import (
 
 	"learnify/server/internal/aitask"
 	"learnify/server/internal/model"
+	"learnify/server/internal/pkg/dto"
 	"learnify/server/internal/storage"
 	"learnify/shared/agentapi"
 )
-
-type Material struct {
-	Name string
-	Data []byte
-}
 
 const maxMaterials = 5
 
@@ -36,7 +32,7 @@ func materialCapabilities(names []string) []string {
 	return caps
 }
 
-func materials(files []Material, names *[]string) (string, error) {
+func materials(files []dto.UploadFile, names *[]string) (string, error) {
 	if len(files) > maxMaterials {
 		return "", invalid("每次最多添加五份资料")
 	}
@@ -62,7 +58,7 @@ func materials(files []Material, names *[]string) (string, error) {
 	return fmt.Sprintf("%x", digest.Sum(nil)), nil
 }
 
-func stageMaterials(s *Scope, files []Material) ([]*model.AIWorkspaceFile, error) {
+func stageMaterials(s *Scope, files []dto.UploadFile) ([]*model.AIWorkspaceFile, error) {
 	var staged []*model.AIWorkspaceFile
 	for _, f := range files {
 		ext := strings.ToLower(filepath.Ext(f.Name))

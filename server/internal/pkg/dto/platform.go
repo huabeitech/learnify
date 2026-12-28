@@ -8,12 +8,15 @@ type PlatformOrganizationRequest struct {
 	Name           string            `json:"name"`
 	Admin          CreateUserRequest `json:"admin"`
 }
+
 type PlatformOrganizationUpdate struct {
 	Name string `json:"name"`
 }
+
 type PlatformOrganizationStatus struct {
 	Enabled *bool `json:"enabled"`
 }
+
 type PlatformOrganizationResponse struct {
 	MailRecordID  uint64    `json:"mailRecordId,omitempty"`
 	PlanName      string    `json:"planName"`
@@ -35,4 +38,24 @@ type OrganizationOption struct {
 	ID   uint64 `json:"id"`
 	Name string `json:"name"`
 	Code string `json:"code"`
+}
+
+type PlatformOverview struct {
+	Organizations int64 `json:"organizations"`
+	Enabled       int64 `json:"enabled"`
+	Users         int64 `json:"users"`
+	Courses       int64 `json:"courses"`
+	Exams         int64 `json:"exams"`
+}
+
+type PlatformOperationLog struct {
+	ID             uint64    `json:"id"`
+	OperatorID     string    `json:"operatorId"`
+	OperatorName   string    `json:"operatorName"`
+	OrganizationID uint64    `json:"organizationId"`
+	Action         string    `json:"action"`
+	Target         string    `json:"target"`
+	Success        bool      `json:"success"`
+	ClientIP       string    `json:"clientIp"`
+	CreatedAt      time.Time `json:"createdAt"`
 }

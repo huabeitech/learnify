@@ -11,6 +11,7 @@ import (
 	"learnify/server/internal/aitask"
 	"learnify/server/internal/config"
 	"learnify/server/internal/model"
+	"learnify/server/internal/pkg/dto"
 	"learnify/shared/agentapi"
 	cw "learnify/shared/courseware"
 
@@ -26,7 +27,7 @@ func (*coursewareService) Start(
 	s *Scope,
 	id uint64, keep []uint64,
 	prompt string,
-	files []Material,
+	files []dto.UploadFile,
 	key string,
 ) (uint64, error) {
 	sources, previous, e := CoursewareService.retainedSources(s, id, keep)
@@ -139,7 +140,7 @@ func (*coursewareService) Start(
 			return e
 		}
 		for i, source := range sources {
-			if e = aitask.Reference(tx.DB, space.ID, source.AttachmentID, "inputs/"+strconv.Itoa(i+1)); e != nil {
+			if e = aitask.Reference(tx.DB, space.ID, source.attachmentID, "inputs/"+strconv.Itoa(i+1)); e != nil {
 				return e
 			}
 		}
@@ -157,7 +158,7 @@ func (*coursewareService) attachSource(
 	s *Scope,
 	id, space uint64,
 	index int,
-	f Material,
+	f dto.UploadFile,
 	staged uint64,
 ) error {
 	aid, e := aitask.AcceptInput(s.DB, s.User, f.Name, f.Data, staged)
