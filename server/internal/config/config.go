@@ -11,8 +11,6 @@ import (
 	"strings"
 	"time"
 
-	"learnify/server/internal/logging"
-
 	"github.com/go-viper/mapstructure/v2"
 	"github.com/spf13/viper"
 	"github.com/subosito/gotenv"
@@ -53,8 +51,14 @@ type Config struct {
 	AppEnv           string                 `yaml:"appEnv"           env:"APP_ENV" default:"development"`
 	Server           ServerConfig           `yaml:"server"`
 	DB               DBConfig               `yaml:"db"`
-	Logger           logging.Config         `yaml:"logger"`
+	Logger           LoggerConfig           `yaml:"logger"`
 	Auth             AuthConfig             `yaml:"auth"`
+}
+
+type LoggerConfig struct {
+	Level     string `yaml:"level"     env:"LOGGER_LEVEL"      default:"info"`
+	Format    string `yaml:"format"    env:"LOGGER_FORMAT"     default:"json"`
+	AddSource bool   `yaml:"addSource" env:"LOGGER_ADD_SOURCE"`
 }
 
 type StorageConfig struct {

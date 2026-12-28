@@ -24,10 +24,7 @@ func InitConfig(configPath string) error {
 		return err
 	}
 	config.SetCurrent(&cfg)
-	if err := logging.Init(cfg.Logger); err != nil {
-		return err
-	}
-	return nil
+	return logging.Init()
 }
 
 func InitDB() error {

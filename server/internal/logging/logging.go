@@ -11,6 +11,8 @@ import (
 	"strings"
 	"time"
 
+	"learnify/server/internal/config"
+
 	"gorm.io/gorm"
 	gormlogger "gorm.io/gorm/logger"
 )
@@ -26,17 +28,10 @@ var (
 	queryPattern         = regexp.MustCompile(`https?://[^\s?]+\?[^\s]+`)
 )
 
-// Config controls the process-wide structured logger.
-type Config struct {
-	Level     string `yaml:"level"     env:"LOGGER_LEVEL"      default:"info"`
-	Format    string `yaml:"format"    env:"LOGGER_FORMAT"     default:"json"`
-	AddSource bool   `yaml:"addSource" env:"LOGGER_ADD_SOURCE"`
-}
-
 // Init installs the process-wide logger. Application logs intentionally go to
 // stdout so containers need no file collection configuration.
-func Init(cfg Config) error {
-	logger, err := New(cfg, os.Stdout)
+func Init() error {
+	logger, err := New(config.Current().Logger, os.Stdout)
 	if err != nil {
 		return err
 	}
@@ -45,7 +40,7 @@ func Init(cfg Config) error {
 }
 
 // New creates a logger without changing the process-wide default.
-func New(cfg Config, output io.Writer) (*slog.Logger, error) {
+func New(cfg config.LoggerConfig, output io.Writer) (*slog.Logger, error) {
 	level, err := parseLevel(cfg.Level)
 	if err != nil {
 		return nil, err

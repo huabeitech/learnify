@@ -7,11 +7,32 @@ import (
 	"strings"
 	"testing"
 	"time"
+
+	"learnify/server/internal/config"
 )
+
+func TestInitUsesCurrentLoggerConfig(t *testing.T) {
+	previous := slog.Default()
+	t.Cleanup(func() {
+		slog.SetDefault(previous)
+		config.SetCurrent(nil)
+	})
+	config.SetCurrent(&config.Config{Logger: config.LoggerConfig{Level: "warn"}})
+	if err := Init(); err != nil {
+		t.Fatal(err)
+	}
+	logger := slog.Default()
+	if logger.Enabled(t.Context(), slog.LevelInfo) || !logger.Enabled(t.Context(), slog.LevelWarn) {
+		t.Fatal("expected the configured warn level")
+	}
+}
 
 func TestNewUsesConfiguredLevelAndJSON(t *testing.T) {
 	var output bytes.Buffer
-	logger, err := New(Config{Level: "debug", Format: "json", AddSource: true}, &output)
+	logger, err := New(
+		config.LoggerConfig{Level: "debug", Format: "json", AddSource: true},
+		&output,
+	)
 	if err != nil {
 		t.Fatalf("New() error = %v", err)
 	}
@@ -32,10 +53,10 @@ func TestNewUsesConfiguredLevelAndJSON(t *testing.T) {
 }
 
 func TestNewRejectsInvalidConfig(t *testing.T) {
-	if _, err := New(Config{Level: "verbose", Format: "json"}, &bytes.Buffer{}); err == nil {
+	if _, err := New(config.LoggerConfig{Level: "verbose", Format: "json"}, &bytes.Buffer{}); err == nil {
 		t.Fatal("New() error = nil, want invalid level error")
 	}
-	if _, err := New(Config{Level: "info", Format: "xml"}, &bytes.Buffer{}); err == nil {
+	if _, err := New(config.LoggerConfig{Level: "info", Format: "xml"}, &bytes.Buffer{}); err == nil {
 		t.Fatal("New() error = nil, want invalid format error")
 	}
 }
@@ -60,7 +81,7 @@ func TestErrorRedactsMessage(t *testing.T) {
 
 func TestGormLoggerSlowQueryIncludesRedactedSQL(t *testing.T) {
 	var output bytes.Buffer
-	logger, err := New(Config{Level: "debug", Format: "json"}, &output)
+	logger, err := New(config.LoggerConfig{Level: "debug", Format: "json"}, &output)
 	if err != nil {
 		t.Fatalf("New() error = %v", err)
 	}
