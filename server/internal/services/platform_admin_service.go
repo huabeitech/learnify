@@ -22,10 +22,8 @@ import (
 )
 
 // EnsurePlatformAdmin provisions once; existing accounts and passwords are never overwritten.
-func (s *userService) EnsurePlatformAdmin(
-	ctx context.Context,
-	input config.InitialAdminConfig,
-) error {
+func (s *userService) EnsurePlatformAdmin(ctx context.Context) error {
+	input := config.Current().Auth.InitialAdmin
 	username := strings.TrimSpace(input.Username)
 	email := strings.TrimSpace(input.Email)
 	q := s.query()

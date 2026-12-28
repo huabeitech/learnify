@@ -46,17 +46,21 @@ func TestCertificateBackground(t *testing.T) {
 		Model:    "test",
 		APIKey:   "dummy",
 	}
+	runtime := config.Config{CertificateImage: cfg}
+	config.SetCurrent(&runtime)
+	t.Cleanup(func() { config.SetCurrent(nil) })
 	in := BackgroundInput{Prompt: "银杏", Portrait: true}
 	ctx := context.Background()
-	src, err := CertificateBackground(ctx, cfg, in)
+	src, err := CertificateBackground(ctx, in)
 	if err != nil || !validPicture(src) {
 		t.Fatal("invalid background", err)
 	}
-	cfg.Model = "bad"
-	if _, err = CertificateBackground(ctx, cfg, in); err == nil {
+	runtime.CertificateImage.Model = "bad"
+	if _, err = CertificateBackground(ctx, in); err == nil {
 		t.Fatal("malformed provider response accepted")
 	}
-	if _, err = CertificateBackground(ctx, config.CertificateImageConfig{}, in); err == nil {
+	runtime.CertificateImage = config.CertificateImageConfig{}
+	if _, err = CertificateBackground(ctx, in); err == nil {
 		t.Fatal("unconfigured service accepted")
 	}
 }

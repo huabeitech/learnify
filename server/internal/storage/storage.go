@@ -79,7 +79,7 @@ func For(kind string) (Store, error) {
 	case Local:
 		return local{config.Current().Storage.Local.Dir}, nil
 	case OSS:
-		return configuredOSS(config.Current().Storage.OSS)
+		return configuredOSS()
 	default:
 		return nil, fmt.Errorf("unsupported attachment storage %q", kind)
 	}

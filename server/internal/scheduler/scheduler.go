@@ -15,8 +15,8 @@ import (
 	"learnify/server/internal/task"
 )
 
-func Run(ctx context.Context, db *gorm.DB, scorm config.ScormConfig) {
-	c := newScheduler(ctx, db, scorm)
+func Run(ctx context.Context, db *gorm.DB) {
+	c := newScheduler(ctx, db)
 	c.Start()
 
 	sweep(ctx, func() {
@@ -41,7 +41,7 @@ func sweep(ctx context.Context, cleanup func()) {
 	}
 }
 
-func newScheduler(ctx context.Context, db *gorm.DB, scorm config.ScormConfig) *cron.Cron {
+func newScheduler(ctx context.Context, db *gorm.DB) *cron.Cron {
 	c := cron.New(cron.WithChain(cron.SkipIfStillRunning(cron.DefaultLogger)))
 	// 同一业务的处理与清理需要串行，避免同时操作同一批数据。
 	var imports, exams sync.Mutex
@@ -62,7 +62,7 @@ func newScheduler(ctx context.Context, db *gorm.DB, scorm config.ScormConfig) *c
 		run(ctx, db, "邮件任务处理失败", task.ExecuteMail)
 	}))
 	c.Schedule(cron.Every(5*time.Minute), cron.FuncJob(aitask.NotifyRelease))
-	if scorm.PlayerOrigin != "" {
+	if scorm := config.Scorm(); scorm.PlayerOrigin != "" {
 		for range scorm.Workers {
 			c.Schedule(cron.Every(2*time.Second), cron.FuncJob(func() {
 				run(ctx, db, "process SCORM package", task.ProcessScorm)

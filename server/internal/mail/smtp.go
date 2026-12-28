@@ -27,8 +27,8 @@ import (
 	"learnify/server/internal/pkg/httpx"
 )
 
-func encryption(cfg config.Config) (cipher.AEAD, error) {
-	k, err := base64.StdEncoding.DecodeString(cfg.MailEncryptionKey)
+func encryption() (cipher.AEAD, error) {
+	k, err := base64.StdEncoding.DecodeString(config.Current().MailEncryptionKey)
 	if err != nil || len(k) != 32 {
 		return nil, errors.New("请配置有效的邮件加密密钥")
 	}
@@ -38,7 +38,9 @@ func encryption(cfg config.Config) (cipher.AEAD, error) {
 	}
 	return cipher.NewGCMWithRandomNonce(block)
 }
-func Validate(cfg config.Config) error {
+
+func Validate() error {
+	cfg := config.Current()
 	s := cfg.SMTP
 	invalid := func(msg string) error { return httpx.NewError(httpx.CodeInvalidParam, msg) }
 	if s.Host == "" || s.Password == "" || s.Username == "" || s.Port < 1 || s.Port > 65535 {
@@ -54,26 +56,26 @@ func Validate(cfg config.Config) error {
 		(u.Scheme != "https" && !(u.Scheme == "http" && (u.Hostname() == "localhost" || u.Hostname() == "127.0.0.1") && cfg.AppEnv == "development")) {
 		return invalid("请配置有效的系统访问地址 PUBLIC_WEB_URL")
 	}
-	if _, e = encryption(cfg); e != nil {
+	if _, e = encryption(); e != nil {
 		return invalid(e.Error())
 	}
 	return nil
 }
 
-func Seal(cfg config.Config, r *model.MailRecord, token string) error {
-	a, e := encryption(cfg)
+func Seal(r *model.MailRecord, token string) error {
+	a, e := encryption()
 	if e != nil {
 		return e
 	}
-	link := strings.TrimRight(cfg.PublicWebURL, "/") + "/activate#token=" + token
+	link := strings.TrimRight(config.Current().PublicWebURL, "/") + "/activate#token=" + token
 	r.PayloadEncrypted = base64.StdEncoding.EncodeToString(
 		a.Seal(nil, nil, []byte(link), []byte(r.MessageID+r.Recipient)),
 	)
 	return nil
 }
 
-func message(cfg config.Config, r *model.MailRecord) ([]byte, error) {
-	a, e := encryption(cfg)
+func message(r *model.MailRecord) ([]byte, error) {
+	a, e := encryption()
 	if e != nil {
 		return nil, e
 	}
@@ -134,15 +136,15 @@ type Failure struct {
 	Permanent     bool
 }
 
-func Send(ctx context.Context, cfg config.Config, r *model.MailRecord) *Failure {
-	if Validate(cfg) != nil {
+func Send(ctx context.Context, r *model.MailRecord) *Failure {
+	if Validate() != nil {
 		return &Failure{"config", "SMTP 或邮件密钥配置不完整", true}
 	}
-	body, e := message(cfg, r)
+	body, e := message(r)
 	if e != nil {
 		return &Failure{"content", "邮件生成失败，请检查密钥后重新发送", true}
 	}
-	stage, e := deliver(ctx, cfg.SMTP, r, body)
+	stage, e := deliver(ctx, r, body)
 	if e == nil {
 		return nil
 	}
@@ -159,10 +161,10 @@ func Send(ctx context.Context, cfg config.Config, r *model.MailRecord) *Failure 
 
 func deliver(
 	ctx context.Context,
-	s config.SMTPConfig,
 	r *model.MailRecord,
 	body []byte,
 ) (string, error) {
+	s := config.Current().SMTP
 	deadline := time.Now().Add(30 * time.Second)
 	d := tls.Dialer{
 		NetDialer: &net.Dialer{Deadline: deadline},

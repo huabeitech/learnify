@@ -168,14 +168,11 @@ type BackgroundInput struct {
 
 var backgroundSlots = make(chan struct{}, 3)
 
-func CertificateBackground(
-	ctx context.Context,
-	cfg config.CertificateImageConfig,
-	in BackgroundInput,
-) (string, error) {
+func CertificateBackground(ctx context.Context, in BackgroundInput) (string, error) {
 	if strings.TrimSpace(in.Prompt) == "" || utf8.RuneCountInString(in.Prompt) > 500 {
 		return "", invalid("请输入 1–500 字的背景描述")
 	}
+	cfg := config.Current().CertificateImage
 	if cfg.Endpoint == "" || cfg.Model == "" {
 		return "", conflict("尚未配置 AI 图片服务，请联系管理员或上传背景")
 	}

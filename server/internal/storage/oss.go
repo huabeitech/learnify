@@ -27,7 +27,8 @@ var ossStores struct {
 	store  *ossStore
 }
 
-func configuredOSS(cfg config.OSSStorageConfig) (*ossStore, error) {
+func configuredOSS() (*ossStore, error) {
+	cfg := config.Current().Storage.OSS
 	ossStores.Lock()
 	defer ossStores.Unlock()
 	if ossStores.store != nil && ossStores.config == cfg {

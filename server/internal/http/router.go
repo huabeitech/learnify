@@ -446,5 +446,5 @@ func NewRouter() http.Handler {
 		orgProtected.PUT("/roles/:id/permissions", handle(auth.UpdateRolePermissions))
 		orgProtected.GET("/permissions", handle(auth.ListPermissions))
 	}
-	return scorm.WithPlayer(router, config.Scorm().PlayerOrigin)
+	return scorm.WithPlayer(router)
 }

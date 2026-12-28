@@ -40,7 +40,7 @@ func TestInitializePermissionsWithPlatformAdminOnly(t *testing.T) {
 	if err := db.Transaction(ensureBuiltinPermissions); err != nil {
 		t.Fatal(err)
 	}
-	if err := services.UserService.EnsurePlatformAdmin(context.Background(), cfg.Auth.InitialAdmin); err != nil {
+	if err := services.UserService.EnsurePlatformAdmin(context.Background()); err != nil {
 		t.Fatal(err)
 	}
 	q := repositories.Use(db)

@@ -27,8 +27,8 @@ type Session struct {
 	Expiry                                     int64
 }
 
-func tokenCipher(cfg config.ScormConfig) (cipher.AEAD, error) {
-	key, err := cfg.TokenKeyBytes()
+func tokenCipher() (cipher.AEAD, error) {
+	key, err := config.Scorm().TokenKeyBytes()
 	if err != nil {
 		return nil, err
 	}
@@ -40,11 +40,12 @@ func tokenCipher(cfg config.ScormConfig) (cipher.AEAD, error) {
 }
 
 func Start(s Session) (string, error) {
-	return seal(config.Scorm(), s, time.Now())
+	return seal(s, time.Now())
 }
 
-func seal(cfg config.ScormConfig, s Session, now time.Time) (string, error) {
-	aead, err := tokenCipher(cfg)
+func seal(s Session, now time.Time) (string, error) {
+	origin := config.Scorm().PlayerOrigin
+	aead, err := tokenCipher()
 	if err != nil {
 		return "", err
 	}
@@ -56,16 +57,17 @@ func seal(cfg config.ScormConfig, s Session, now time.Time) (string, error) {
 	if base64.RawURLEncoding.EncodedLen(len(data)+aead.Overhead()) > maxTokenLen {
 		return "", errors.New("课件播放凭证过长，请缩短课件入口路径或启动参数")
 	}
-	encrypted := aead.Seal(nil, nil, data, []byte("learnify/scorm/v1:"+cfg.PlayerOrigin))
+	encrypted := aead.Seal(nil, nil, data, []byte("learnify/scorm/v1:"+origin))
 	return base64.RawURLEncoding.EncodeToString(encrypted), nil
 }
 
 func Lookup(token string) (Session, bool) {
-	return openToken(config.Scorm(), token, time.Now())
+	return openToken(token, time.Now())
 }
 
-func openToken(cfg config.ScormConfig, token string, now time.Time) (Session, bool) {
-	if cfg.PlayerOrigin == "" || len(token) == 0 || len(token) > maxTokenLen ||
+func openToken(token string, now time.Time) (Session, bool) {
+	origin := config.Scorm().PlayerOrigin
+	if origin == "" || len(token) == 0 || len(token) > maxTokenLen ||
 		strings.ContainsAny(token, "\r\n") {
 		return Session{}, false
 	}
@@ -73,11 +75,11 @@ func openToken(cfg config.ScormConfig, token string, now time.Time) (Session, bo
 	if err != nil {
 		return Session{}, false
 	}
-	aead, err := tokenCipher(cfg)
+	aead, err := tokenCipher()
 	if err != nil {
 		return Session{}, false
 	}
-	data, err := aead.Open(nil, nil, encrypted, []byte("learnify/scorm/v1:"+cfg.PlayerOrigin))
+	data, err := aead.Open(nil, nil, encrypted, []byte("learnify/scorm/v1:"+origin))
 	var s Session
 	if err != nil || json.Unmarshal(data, &s) != nil || now.Unix() >= s.Expiry {
 		return Session{}, false
