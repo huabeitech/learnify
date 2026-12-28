@@ -10,12 +10,10 @@ import (
 	"testing"
 	"time"
 
-	"github.com/glebarez/sqlite"
-	"gorm.io/gorm"
-
 	"learnify/server/internal/config"
 	"learnify/server/internal/model"
 	"learnify/server/internal/pkg/dto"
+	"learnify/server/internal/pkg/enums"
 	"learnify/server/internal/pkg/httpx"
 	"learnify/server/internal/pkg/sqls"
 	"learnify/server/internal/services"
@@ -23,6 +21,9 @@ import (
 	"learnify/server/internal/tenant"
 	questioncontent "learnify/shared/question/content"
 	qkind "learnify/shared/question/enums"
+
+	"github.com/glebarez/sqlite"
+	"gorm.io/gorm"
 )
 
 func TestPracticeLearnerAPI(t *testing.T) {
@@ -52,27 +53,33 @@ func TestPracticeLearnerAPI(t *testing.T) {
 		dto.CreateUserRequest{Username: username, Password: password},
 	)
 	check(err)
-	login, err := services.UserService.Login(ctx, username, password, dto.RequestMeta{})
+	login, err := services.AuthService.Login(
+		ctx,
+		username,
+		password,
+		dto.RequestMeta{},
+		enums.UserTypeUser,
+	)
 	check(err)
 
 	svc := training.NewScope(tenant.DB(db, tenant.WithOrganization(ctx, org.ID)), login.User.ID)
 	correct := true
-	check(training.TrainingService.SaveQuestions(svc, []dto.Question{{
+	check(training.QuestionService.Save(svc, []dto.Question{{
 		Kind: qkind.QuestionKindSingleChoice, Stem: questioncontent.FromText("测试题干"), Explanation: questioncontent.FromText("测试解析"),
 		AnswerKey: dto.AnswerKey{
 			OptionIDs: []uint64{1},
 		}, Options: []dto.Choice{{Content: questioncontent.FromText("甲"), ClientID: 1}, {Content: questioncontent.FromText("乙")}},
 	}}))
-	questions, err := training.TrainingService.Questions(svc)
+	questions, err := training.QuestionService.List(svc, "", 0)
 	check(err)
 	input := dto.PracticeInput{
 		Title: "测试练习", QuestionIDs: []string{questions[0].ID},
 		Audience: dto.Audience{All: true}, Publish: true,
 	}
-	disabled, err := training.TrainingService.SavePractice(svc, 0, input)
+	disabled, err := training.PracticeService.Save(svc, 0, input)
 	check(err)
 	input.AllowStudy = &correct
-	enabled, err := training.TrainingService.SavePractice(svc, 0, input)
+	enabled, err := training.PracticeService.Save(svc, 0, input)
 	check(err)
 
 	router := NewRouter()
@@ -104,7 +111,7 @@ func TestPracticeLearnerAPI(t *testing.T) {
 		call("GET", "?collection=bad", "", true, httpx.CodeInvalidParam)
 		call("GET", "/9999", "", true, httpx.CodeNotFound)
 		call("POST", "/answers", "{}", true, httpx.CodeInvalidParam)
-		study, err := training.TrainingService.StudyPractice(svc, enabled)
+		study, err := training.PracticeService.Study(svc, enabled)
 		check(err)
 		item := "/" + strconv.FormatUint(study.Items[0].ItemID, 10)
 		call("PUT", item+"/favorite", "", true, httpx.CodeOK)
@@ -184,14 +191,14 @@ func TestPracticeLearnerAPI(t *testing.T) {
 		get("?status=unknown", true, httpx.CodeInvalidParam)
 		other := model.User{Username: "another-learner", PasswordHash: "unused"}
 		check(svc.Q.User.Create(&other))
-		check(training.TrainingService.StartPractice(training.NewScope(svc.DB, other.ID), disabled))
+		check(training.PracticeService.Start(training.NewScope(svc.DB, other.ID), disabled))
 		if result := get("", true, httpx.CodeOK); result.Total != 0 || result.Items == nil {
 			t.Fatalf("unstarted practice appeared: %+v", result)
 		}
-		check(training.TrainingService.StartPractice(svc, enabled))
-		detail, err := training.TrainingService.PracticeDetail(svc, enabled, true)
+		check(training.PracticeService.Start(svc, enabled))
+		detail, err := training.PracticeService.Detail(svc, enabled, true)
 		check(err)
-		check(training.TrainingService.SubmitPractice(svc, enabled, dto.PracticeSubmission{
+		check(training.PracticeService.Submit(svc, enabled, dto.PracticeSubmission{
 			Round: 1, ItemID: detail.Items[0].ItemID, AttemptNo: 1,
 			Answer: &dto.Answer{OptionIDs: []uint64{questions[0].Options[0].ID}},
 		}))
@@ -218,7 +225,7 @@ func TestPracticeLearnerAPI(t *testing.T) {
 			len(result.Items) != 0 {
 			t.Fatalf("unexpected result for an out-of-range page: %+v", result)
 		}
-		check(training.TrainingService.StartPractice(svc, disabled))
+		check(training.PracticeService.Start(svc, disabled))
 		result = get("?status=active", true, httpx.CodeOK)
 		if result.Total != 1 || len(result.Items) != 1 || result.Items[0].ID != disabled ||
 			result.Items[0].LastAnsweredAt != nil || !result.Items[0].CanAnswer {
@@ -233,11 +240,11 @@ func TestPracticeLearnerAPI(t *testing.T) {
 			result.Items[0].Expired || result.Items[0].CanAnswer || result.Items[0].Answered != 0 {
 			t.Fatalf("expected an unfinished record with no invitation: %+v", result)
 		}
-		check(training.TrainingService.InvitePractice(svc, disabled, dto.Audience{All: true}))
+		check(training.PracticeService.Invite(svc, disabled, dto.Audience{All: true}))
 	})
 
 	t.Run("restart and removed history route", func(t *testing.T) {
-		check(training.TrainingService.StartPractice(svc, disabled))
+		check(training.PracticeService.Start(svc, disabled))
 		path := "/api/v1/org/practices/" + strconv.FormatUint(disabled, 10) + "/rounds"
 		for _, test := range []struct {
 			method, suffix, payload string

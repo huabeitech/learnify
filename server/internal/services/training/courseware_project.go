@@ -6,14 +6,15 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"slices"
 	"strconv"
-
-	"gorm.io/gorm"
 
 	"learnify/server/internal/model"
 	"learnify/server/internal/services/aitask"
 	"learnify/shared/agentapi"
 	cw "learnify/shared/courseware"
+
+	"gorm.io/gorm"
 )
 
 const (
@@ -213,4 +214,87 @@ func coursewareResult(in cw.Input, batch agentapi.ProjectUpdate) (cw.Update, err
 		return u, aitask.ErrConflict
 	}
 	return u, nil
+}
+
+type CoursewareSource struct {
+	ID           uint64 `json:"id"`
+	Name         string `json:"name"`
+	AttachmentID uint64 `json:"-"`
+}
+
+func (s *Scope) coursewareSources(id uint64) ([]CoursewareSource, error) {
+	a := s.Q.CoursewareAsset
+	assets, e := a.Where(a.CoursewareID.Eq(id)).Order(a.ID).Find()
+	if e != nil {
+		return nil, e
+	}
+	var sources []CoursewareSource
+	for _, ref := range assets {
+		f := s.Q.Attachment
+		file, e := f.Where(f.ID.Eq(ref.AttachmentID)).First()
+		if e != nil {
+			return nil, e
+		}
+		sources = append(
+			sources,
+			CoursewareSource{ID: ref.ID, Name: file.Name, AttachmentID: file.ID},
+		)
+	}
+	return sources, nil
+}
+
+// Return removed private inputs to the staged-file cleaner after commit.
+func (s *Scope) discardCoursewareSources(id uint64, keep []uint64) error {
+	a := s.Q.CoursewareAsset
+	query := a.Where(a.CoursewareID.Eq(id))
+	if len(keep) > 0 {
+		query = query.Where(a.ID.NotIn(keep...))
+	}
+	assets, e := query.Find()
+	if e != nil {
+		return e
+	}
+	for _, asset := range assets {
+		if e := s.discardMaterial(asset.AttachmentID); e != nil {
+			return e
+		}
+	}
+	_, e = query.Delete()
+	return e
+}
+
+func (s *Scope) retainedSources(
+	id uint64,
+	keep []uint64,
+) ([]CoursewareSource, *model.Courseware, error) {
+	if id == 0 {
+		return nil, nil, nil
+	}
+	row, e := s.ownedCourseware(id, false)
+	if e != nil {
+		return nil, nil, e
+	}
+	if row.Revision != 0 || (row.Status != "failed" && row.Status != "cancelled") {
+		return nil, nil, conflict("生成状态已变化，请刷新后重试")
+	}
+	q := s.Q.CoursewareTurn
+	n, e := q.Where(q.CoursewareID.Eq(id)).Count()
+	if e != nil {
+		return nil, nil, e
+	}
+	if n > 0 {
+		return nil, nil, conflict("请在原对话中继续")
+	}
+	sources, e := s.coursewareSources(id)
+	if e != nil {
+		return nil, nil, e
+	}
+	sources = slices.DeleteFunc(
+		sources,
+		func(source CoursewareSource) bool { return !slices.Contains(keep, source.ID) },
+	)
+	if len(sources) != len(keep) {
+		return nil, nil, invalid("参考资料已变化，请刷新后再试")
+	}
+	return sources, row, nil
 }

@@ -1,19 +1,26 @@
 package training
 
 import (
+	"context"
 	"encoding/json"
 	"fmt"
 	"slices"
 	"strings"
 	"time"
 
+	"learnify/server/internal/logging"
 	"learnify/server/internal/model"
 	"learnify/server/internal/pkg/dto"
 	"learnify/server/internal/pkg/httpx"
+	"learnify/server/internal/repositories"
 	"learnify/server/internal/services"
+	"learnify/server/internal/tenant"
 	"learnify/shared/question/answers"
 	kind "learnify/shared/question/enums"
 	gen "learnify/shared/questiongen"
+
+	gormgen "gorm.io/gen"
+	"gorm.io/gorm"
 )
 
 type StudioTurn struct {
@@ -63,7 +70,7 @@ func studioSummary(row *model.QuestionGeneration) StudioView {
 	}
 }
 
-func (*trainingService) Studios(s *Scope, page dto.PageQuery) (dto.PageResult[StudioView], error) {
+func (*questionService) Studios(s *Scope, page dto.PageQuery) (dto.PageResult[StudioView], error) {
 	q := s.Q.QuestionGeneration
 	rows, n, e := q.Where(q.CreatedBy.Eq(s.User), q.CleanedAt.IsNull(), q.ExpiresAt.Gt(time.Now())).
 		Omit(q.Sources).
@@ -114,7 +121,7 @@ func (s *Scope) studioDraft(row *model.QuestionGeneration, rev int) (StudioDraft
 	return draft, e
 }
 
-func (*trainingService) Studio(s *Scope, id uint64, rev int) (StudioView, error) {
+func (*questionService) Studio(s *Scope, id uint64, rev int) (StudioView, error) {
 	row, e := s.studioRow(id, false)
 	if e != nil {
 		return StudioView{}, e
@@ -198,7 +205,7 @@ func checkStudio(row *model.QuestionGeneration, rev int) error {
 	return nil
 }
 
-func (*trainingService) StudioAction(s *Scope, id uint64, op string, in StudioAction) error {
+func (*questionService) StudioAction(s *Scope, id uint64, op string, in StudioAction) error {
 	return s.Tx(func(tx *Scope) error {
 		row, e := tx.studioRow(id, true)
 		if e != nil {
@@ -395,4 +402,58 @@ func (s *Scope) publishStudio(row *model.QuestionGeneration, in StudioAction) er
 	g := s.Q.QuestionGeneration
 	_, e = g.Where(g.ID.Eq(row.ID)).Updates(row)
 	return e
+}
+
+// The generic task sweeper also closes expired jobs which no worker claimed.
+func CleanupQuestionStudios(ctx context.Context, db *gorm.DB) error {
+	ctx = logging.PrivateSQL(ctx)
+	q := repositories.Use(db.WithContext(ctx))
+	g, t := q.QuestionGeneration, q.AITask
+	if _, e := g.Where(g.ActiveTaskID.IsNotNull(), gormgen.Exists(t.Where(t.ID.EqCol(g.ActiveTaskID), t.OrganizationID.EqCol(g.OrganizationID), t.Status.Eq("cancelled")))).UpdateSimple(g.Status.Value("failed"), g.ActiveTaskID.Null()); e != nil {
+		return e
+	}
+	rows, e := g.Where(g.ExpiresAt.Lte(time.Now()), g.CleanedAt.IsNull(), g.ActiveTaskID.IsNull()).
+		Select(g.ID, g.OrganizationID).
+		Limit(100).
+		Find()
+	if e != nil {
+		return e
+	}
+	for _, r := range rows {
+		s := NewScope(tenant.DB(db, tenant.WithOrganization(ctx, r.OrganizationID)), "")
+		if e = s.Tx(func(tx *Scope) error {
+			a, b, c := tx.Q.QuestionGeneration, tx.Q.QuestionGenerationTurn, tx.Q.QuestionGenerationItem
+			row, err := a.Clauses(lock).Where(a.ID.Eq(r.ID), a.ExpiresAt.Lte(time.Now()), a.CleanedAt.IsNull(), a.ActiveTaskID.IsNull()).First()
+			if missing(err) {
+				return nil
+			}
+			if err != nil {
+				return err
+			}
+			var sources []studioSource
+			if err = json.Unmarshal([]byte(row.Sources), &sources); err != nil {
+				return err
+			}
+			if err = tx.discardSources(sources); err != nil {
+				return err
+			}
+			if _, err = b.Where(b.GenerationID.Eq(row.ID)).Delete(); err != nil {
+				return err
+			}
+			if _, err = c.Where(c.GenerationID.Eq(row.ID), c.QuestionID.IsNull()).Delete(); err != nil {
+				return err
+			}
+			if _, err = c.Where(c.GenerationID.Eq(row.ID)).UpdateSimple(c.Content.Value("{}")); err != nil {
+				return err
+			}
+			if row.PublishedAt == nil {
+				row.Status = "expired"
+			}
+			_, err = a.Where(a.ID.Eq(row.ID)).UpdateSimple(a.Sources.Value("[]"), a.CleanedAt.Value(time.Now()), a.Status.Value(row.Status))
+			return err
+		}); e != nil {
+			return e
+		}
+	}
+	return nil
 }

@@ -7,13 +7,13 @@ import (
 	"strings"
 	"time"
 
-	"gorm.io/gen"
-	"gorm.io/gorm"
-	"gorm.io/gorm/clause"
-
 	"learnify/server/internal/model"
 	"learnify/server/internal/pkg/dto"
 	content "learnify/shared/question/content"
+
+	"gorm.io/gen"
+	"gorm.io/gorm"
+	"gorm.io/gorm/clause"
 )
 
 type reviewEntry struct {
@@ -181,7 +181,7 @@ func (s *Scope) reviewEntries(f dto.ReviewFilter, out *dto.ReviewList) ([]review
 	return entries, nil
 }
 
-func (*trainingService) Reviews(
+func (*practiceService) Reviews(
 	s *Scope,
 	f dto.ReviewFilter,
 	session bool,
@@ -288,7 +288,7 @@ func (s *Scope) reviewQuestion(itemID uint64) (dto.ReviewItem, error) {
 	return v, nil
 }
 
-func (*trainingService) ReviewDetail(s *Scope, itemID uint64) (dto.ReviewDetail, error) {
+func (*practiceService) ReviewDetail(s *Scope, itemID uint64) (dto.ReviewDetail, error) {
 	var detail dto.ReviewDetail
 	err := s.Tx(func(tx *Scope) error {
 		v, err := tx.reviewQuestion(itemID)
@@ -341,7 +341,7 @@ func (*trainingService) ReviewDetail(s *Scope, itemID uint64) (dto.ReviewDetail,
 	return detail, err
 }
 
-func (*trainingService) UpdateReview(s *Scope, itemID uint64, action string) error {
+func (*practiceService) UpdateReview(s *Scope, itemID uint64, action string) error {
 	return s.Tx(func(tx *Scope) error {
 		fav, m := tx.Q.QuestionFavorite, tx.Q.QuestionMistake
 		if action == "discard-favorite" {
@@ -376,7 +376,7 @@ func (*trainingService) UpdateReview(s *Scope, itemID uint64, action string) err
 	})
 }
 
-func (*trainingService) SubmitReview(s *Scope, in dto.ReviewSubmission) (bool, error) {
+func (*practiceService) SubmitReview(s *Scope, in dto.ReviewSubmission) (bool, error) {
 	var correct bool
 	if !answered(in.Answer) {
 		return false, invalid("请填写答案后提交")

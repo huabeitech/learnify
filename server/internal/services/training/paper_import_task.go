@@ -3,12 +3,10 @@ package training
 import (
 	"encoding/json"
 	"errors"
+	"fmt"
 	"slices"
 	"strconv"
 	"time"
-
-	"github.com/google/uuid"
-	"gorm.io/gorm"
 
 	"learnify/server/internal/config"
 	"learnify/server/internal/model"
@@ -18,6 +16,9 @@ import (
 	"learnify/shared/agentapi"
 	"learnify/shared/paperimport"
 	questioncontent "learnify/shared/question/content"
+
+	"github.com/google/uuid"
+	"gorm.io/gorm"
 )
 
 // The association is immutable. Always take the task lock before the business lock.
@@ -228,7 +229,7 @@ func paperInput(tx *gorm.DB, t *model.AITask) (json.RawMessage, error) {
 	if e != nil {
 		return nil, e
 	}
-	inputs, e := TrainingService.ImportMaterials(s, row.ID)
+	inputs, e := PaperService.ImportMaterials(s, row.ID)
 	if e != nil {
 		return nil, e
 	}
@@ -390,4 +391,113 @@ func assemblePaperDraft(taskID uint64, batch paperimport.Batch) (*dto.PaperImpor
 		}
 	}
 	return draft, nil
+}
+
+var PaperAgentKey = paperimport.Key
+
+func checkPaperWorker(db *gorm.DB, t *model.AITask) error {
+	workers, err := aitask.Available(db, t.TaskKey())
+	if err != nil {
+		return err
+	}
+	needs, valid := t.CapabilityList()
+	if valid && workers.Supports(needs...) {
+		return nil
+	}
+	if valid && slices.Contains(needs, agentapi.CapabilityDOCX) &&
+		workers.Supports(agentapi.CapabilityPDF) {
+		return conflict("当前无法处理该 Word 文档，请稍后重试或转换为 PDF 后导入。")
+	}
+	return conflict("AI 识别服务暂不可用，请稍后重试。")
+}
+
+// Only fetch worker availability for live tasks on this page. Never return
+// machine names or internal capability details to organization users.
+func (s *Scope) paperWaiting(rows []*model.PaperImport, out []dto.PaperImportSummary) error {
+	var ids []uint64
+	for i, r := range rows {
+		if !out[i].Expired && (r.Status == "queued" || r.Status == "running") {
+			ids = append(ids, r.AITaskID)
+		}
+	}
+	if len(ids) == 0 {
+		return nil
+	}
+	a := s.Q.AITask
+	tasks, err := a.Where(a.ID.In(ids...), a.CreatedBy.Eq(s.User)).
+		Select(a.ID, a.Status, a.Version, a.RequiredCapabilities, a.NextRunAt).
+		Find()
+	if err != nil {
+		return err
+	}
+	workers, err := aitask.Available(s.DB, PaperAgentKey)
+	if err != nil {
+		return err
+	}
+	waiting := make(map[uint64]bool)
+	for _, t := range tasks {
+		if t.Status == model.AIRunning && !t.NextRunAt.After(time.Now()) {
+			waiting[t.ID] = true
+			continue
+		}
+		needs, valid := t.CapabilityList()
+		waiting[t.ID] = t.Version != PaperAgentKey.Version || !valid || !workers.Supports(needs...)
+	}
+	for i, r := range rows {
+		out[i].Progress.WaitingForWorker = waiting[r.AITaskID]
+	}
+	return nil
+}
+
+// Store only user-facing milestones. Adjacent page and batch updates replace
+// their previous counts, so rereading a page never inflates the timeline.
+func importEvents(raw string) []dto.PaperImportEvent {
+	var events []dto.PaperImportEvent
+	if raw != "" && json.Unmarshal([]byte(raw), &events) != nil {
+		return nil
+	}
+	return events
+}
+
+func addImportEvent(raw, kind, text string) string {
+	events := importEvents(raw)
+	next := dto.PaperImportEvent{Kind: kind, Text: text, At: time.Now()}
+	if n := len(events); n > 0 && kind != "retry" && events[n-1].Kind == kind {
+		if events[n-1].Text == text {
+			return raw
+		}
+		events[n-1] = next
+	} else {
+		events = append(events, next)
+	}
+	data, err := json.Marshal(events)
+	if err != nil {
+		return raw
+	}
+	return string(data)
+}
+
+func batchEvents(
+	row *model.PaperImport,
+	p dto.PaperImportProgress,
+	draft *dto.PaperImportDraft,
+) string {
+	raw := row.ProgressEvents
+	if p.TotalPages > 0 && p.TotalPages != row.TotalPages && !p.CanIgnoreUnreadable {
+		raw = addImportEvent(raw, "pages", fmt.Sprintf("已识别出 %d 页原件", p.TotalPages))
+	}
+	if p.PagesRead > row.PagesRead {
+		text := fmt.Sprintf("已读 %d 页原件", p.PagesRead)
+		if p.PagesRead == p.TotalPages {
+			text = fmt.Sprintf("已读完 %d 页原件", p.TotalPages)
+		}
+		raw = addImportEvent(raw, "read", text)
+	}
+	if draft != nil && len(draft.Items) != row.ItemCount {
+		raw = addImportEvent(raw, "saved", fmt.Sprintf("校对稿已保存 %d 道题", len(draft.Items)))
+	}
+	if p.Activity == "已核对跨附件题号" && p.Activity != row.Activity {
+		raw = addImportEvent(raw, "alignment", p.Activity)
+	}
+	return raw
 }

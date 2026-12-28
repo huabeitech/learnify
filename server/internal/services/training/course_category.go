@@ -11,7 +11,7 @@ import (
 	"learnify/server/internal/pkg/httpx"
 )
 
-func (*trainingService) CourseCategories(s *Scope) (dto.CourseCategoryOverview, error) {
+func (*courseService) Categories(s *Scope) (dto.CourseCategoryOverview, error) {
 	q, c := s.Q.CourseCategory, s.Q.Course
 	result := dto.CourseCategoryOverview{Categories: []dto.CourseCategory{}}
 	categories, err := q.Order(q.SortOrder, q.ID).Find()
@@ -44,7 +44,7 @@ func (*trainingService) CourseCategories(s *Scope) (dto.CourseCategoryOverview, 
 	return result, nil
 }
 
-func (*trainingService) SaveCourseCategory(s *Scope, id uint64, name string) error {
+func (*courseService) SaveCategory(s *Scope, id uint64, name string) error {
 	name = strings.TrimSpace(name)
 	switch name {
 	case "":
@@ -99,7 +99,7 @@ func (s *Scope) lockCourseCategory(id uint64) error {
 	return err
 }
 
-func (*trainingService) DeleteCourseCategory(s *Scope, id uint64) error {
+func (*courseService) DeleteCategory(s *Scope, id uint64) error {
 	return s.Tx(func(tx *Scope) error {
 		if err := tx.lockOrganizationTreeWrites(); err != nil {
 			return err
@@ -120,7 +120,7 @@ func (*trainingService) DeleteCourseCategory(s *Scope, id uint64) error {
 	})
 }
 
-func (*trainingService) MoveCourseCategory(s *Scope, id uint64, in dto.TreeMove) error {
+func (*courseService) MoveCategory(s *Scope, id uint64, in dto.TreeMove) error {
 	if in.TargetID == 0 || in.TargetID == id ||
 		(in.Placement != "before" && in.Placement != "after") {
 		return invalid("课程分类排序位置无效")
@@ -164,7 +164,7 @@ func (*trainingService) MoveCourseCategory(s *Scope, id uint64, in dto.TreeMove)
 	})
 }
 
-func (*trainingService) SetCourseCategory(
+func (*courseService) SetCategory(
 	s *Scope,
 	courseID, categoryID uint64,
 	updated time.Time,

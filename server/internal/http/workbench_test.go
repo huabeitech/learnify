@@ -15,7 +15,7 @@ func TestWorkbenchScope(t *testing.T) {
 	f.call("GET", path, "", "", httpx.CodeUnauthorized, nil)
 	f.call("GET", path, f.peerToken, "", httpx.CodeForbidden, nil)
 	f.input.Publish = true
-	id, err := tr.TrainingService.SaveExam(f.svc, "", f.input)
+	id, err := tr.ExamService.Save(f.svc, "", f.input)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -25,10 +25,10 @@ func TestWorkbenchScope(t *testing.T) {
 		t.Fatal(err)
 	}
 	draft := f.courseDraft(t, "课程")
-	if err = tr.TrainingService.PublishCourse(f.svc, draft.CourseID, draft.UpdatedAt); err != nil {
+	if err = tr.CourseService.Publish(f.svc, draft.CourseID, draft.UpdatedAt); err != nil {
 		t.Fatal(err)
 	}
-	if _, err = tr.TrainingService.JoinCourse(f.svc, draft.CourseID); err != nil {
+	if _, err = tr.LearningService.JoinCourse(f.svc, draft.CourseID); err != nil {
 		t.Fatal(err)
 	}
 	progress := model.PracticeProgress{
@@ -66,7 +66,7 @@ func TestWorkbenchScope(t *testing.T) {
 		len(other.Courses) != 0 {
 		t.Fatal(other)
 	}
-	restricted, err := tr.TrainingService.Workbench(
+	restricted, err := tr.Workbench(
 		f.svc,
 		func(code string) bool { return code == "course:manage" },
 	)
@@ -80,7 +80,7 @@ func TestWorkbenchRecentCourses(t *testing.T) {
 	for _, title := range []string{"一", "二", "三", "四", "五", "六", "七", "草稿"} {
 		draft := f.courseDraft(t, title)
 		if title != "草稿" {
-			if err := tr.TrainingService.PublishCourse(f.svc, draft.CourseID, draft.UpdatedAt); err != nil {
+			if err := tr.CourseService.Publish(f.svc, draft.CourseID, draft.UpdatedAt); err != nil {
 				t.Fatal(err)
 			}
 		}

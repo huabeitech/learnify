@@ -22,7 +22,7 @@ func QuestionStudios(c *gin.Context) error {
 		if e != nil {
 			return e
 		}
-		data, e := tr.TrainingService.Studios(s, page)
+		data, e := tr.QuestionService.Studios(s, page)
 		if e != nil {
 			return e
 		}
@@ -36,7 +36,7 @@ func QuestionStudios(c *gin.Context) error {
 	if json.Unmarshal([]byte(c.PostForm("message")), &req) != nil {
 		return httpx.NewError(httpx.CodeInvalidParam, "请检查出题要求")
 	}
-	id, e := tr.TrainingService.GenerateQuestions(s, req, files)
+	id, e := tr.QuestionService.Generate(s, req, files)
 	if e != nil {
 		return e
 	}
@@ -57,7 +57,7 @@ func QuestionStudio(c *gin.Context) error {
 		if e != nil || rev < 0 {
 			return httpx.NewError(httpx.CodeInvalidParam, "版本无效")
 		}
-		v, e := tr.TrainingService.Studio(s, id, rev)
+		v, e := tr.QuestionService.Studio(s, id, rev)
 		if e != nil {
 			return e
 		}
@@ -74,7 +74,7 @@ func QuestionStudio(c *gin.Context) error {
 		}{v, preview, questions})
 	}
 	if path.Base(c.FullPath()) == "cancel" {
-		if e = tr.TrainingService.CancelQuestions(s, id); e != nil {
+		if e = tr.QuestionService.Cancel(s, id); e != nil {
 			return e
 		}
 		return httpx.WriteJSON(c, nil)
@@ -84,7 +84,7 @@ func QuestionStudio(c *gin.Context) error {
 	if c.ShouldBindJSON(&action) != nil {
 		return httpx.NewError(httpx.CodeInvalidParam, "请检查操作内容")
 	}
-	if e = tr.TrainingService.StudioAction(s, id, path.Base(c.FullPath()), action); e != nil {
+	if e = tr.QuestionService.StudioAction(s, id, path.Base(c.FullPath()), action); e != nil {
 		return e
 	}
 	return httpx.WriteJSON(c, nil)

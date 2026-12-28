@@ -3,11 +3,12 @@ package training
 import (
 	"encoding/json"
 	"fmt"
-	"learnify/server/internal/model"
-	"learnify/server/internal/tenant"
 	"strconv"
 	"strings"
 	"time"
+
+	"learnify/server/internal/model"
+	"learnify/server/internal/tenant"
 
 	"github.com/google/uuid"
 )
@@ -310,7 +311,7 @@ func (s *Scope) candidates(source string, in AwardInput) ([]achievement, error) 
 	}
 	return entries, nil
 }
-func (*trainingService) Award(s *Scope, id uint64, in AwardInput) ([]Candidate, error) {
+func (*certificateService) Award(s *Scope, id uint64, in AwardInput) ([]Candidate, error) {
 	out := []Candidate{}
 	err := s.Tx(func(tx *Scope) error {
 		c := tx.Q.Certificate
@@ -356,7 +357,7 @@ func (*trainingService) Award(s *Scope, id uint64, in AwardInput) ([]Candidate, 
 	})
 	return out, err
 }
-func (*trainingService) RevokeCertificate(s *Scope, id uint64, reason string) error {
+func (*certificateService) Revoke(s *Scope, id uint64, reason string) error {
 	if !requiredText(reason, 500) {
 		return invalid("请填写撤销原因（最多 500 字）")
 	}

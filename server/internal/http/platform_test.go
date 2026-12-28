@@ -16,10 +16,6 @@ import (
 	"testing"
 	"time"
 
-	"github.com/glebarez/sqlite"
-	"github.com/google/uuid"
-	"gorm.io/gorm"
-
 	"learnify/server/internal/config"
 	"learnify/server/internal/model"
 	"learnify/server/internal/pkg/dto"
@@ -32,6 +28,10 @@ import (
 	"learnify/server/internal/tenant"
 	questioncontent "learnify/shared/question/content"
 	qkind "learnify/shared/question/enums"
+
+	"github.com/glebarez/sqlite"
+	"github.com/google/uuid"
+	"gorm.io/gorm"
 )
 
 func TestPlatformAuthenticationAndTenantManagement(t *testing.T) {
@@ -61,11 +61,11 @@ func TestPlatformAuthenticationAndTenantManagement(t *testing.T) {
 	}
 	cfg.Auth.InitialAdmin = initial
 	config.SetCurrent(&cfg)
-	if err := services.UserService.EnsurePlatformAdmin(ctx); err != nil {
+	if err := services.PlatformService.EnsurePlatformAdmin(ctx); err != nil {
 		t.Fatal(err)
 	}
 	// Startup is idempotent and cannot promote an existing tenant user.
-	if err := services.UserService.EnsurePlatformAdmin(ctx); err != nil {
+	if err := services.PlatformService.EnsurePlatformAdmin(ctx); err != nil {
 		t.Fatal(err)
 	}
 	org, err := services.OrganizationService.Create(
@@ -87,23 +87,21 @@ func TestPlatformAuthenticationAndTenantManagement(t *testing.T) {
 		Username: "tenant-admin",
 		Password: "Platform-123!",
 	}
-	if err := services.UserService.EnsurePlatformAdmin(ctx); err != nil {
+	if err := services.PlatformService.EnsurePlatformAdmin(ctx); err != nil {
 		t.Fatal(err)
 	}
 	cfg.Auth.InitialAdmin = initial
-	if _, err := services.UserService.LoginForType(ctx, "tenant-admin", "Tenant-123!", dto.RequestMeta{}, enums.UserTypeAdmin); err == nil {
+	if _, err := services.AuthService.Login(ctx, "tenant-admin", "Tenant-123!", dto.RequestMeta{}, enums.UserTypeAdmin); err == nil {
 		t.Fatal("tenant account was promoted")
 	}
-	tenantLogin, err := services.UserService.Login(
-		ctx,
+	tenantLogin, err := services.AuthService.Login(ctx,
 		"tenant-admin",
 		"Tenant-123!",
-		dto.RequestMeta{},
-	)
+		dto.RequestMeta{}, enums.UserTypeUser)
 	if err != nil {
 		t.Fatal(err)
 	}
-	root, err := services.UserService.LoginForType(
+	root, err := services.AuthService.Login(
 		ctx,
 		initial.Username,
 		initial.Password,
@@ -831,26 +829,26 @@ func TestPlatformAuthenticationAndTenantManagement(t *testing.T) {
 		tenantLogin.User.ID,
 	)
 
-	if err := training.TrainingService.SaveQuestions(paperService, []dto.Question{{
+	if err := training.QuestionService.Save(paperService, []dto.Question{{
 		Kind: qkind.QuestionKindSingleChoice, Stem: questioncontent.FromText("请选择正确选项"), Explanation: questioncontent.FromText("参考材料"),
 		AnswerKey: dto.AnswerKey{OptionIDs: []uint64{1}}, Options: []dto.Choice{{Content: questioncontent.FromText("选项甲"), ClientID: 1}, {Content: questioncontent.FromText("选项乙")}},
 	}}); err != nil {
 		t.Fatal(err)
 	}
-	questions, err := training.TrainingService.Questions(paperService)
+	questions, err := training.QuestionService.List(paperService, "", 0)
 	if err != nil || len(questions) != 1 {
 		t.Fatalf("question fixture: %+v, %v", questions, err)
 	}
-	if err := training.TrainingService.SavePaper(paperService, dto.Material{
+	if err := training.PaperService.Save(paperService, dto.Material{
 		NamedItem: dto.NamedItem{Name: "培训试卷"},
 		Items:     []dto.MaterialItem{{QuestionID: questions[0].ID, Points: 10}},
 	}); err != nil {
 		t.Fatal(err)
 	}
-	papers, err := training.TrainingService.Papers(
+	papers, err := training.PaperService.List(
 		paperService,
 		dto.PageQuery{Page: 1, PageSize: 10},
-		"",
+		"", nil,
 	)
 	if err != nil || len(papers.Items) != 1 {
 		t.Fatalf("paper fixture: %+v, %v", papers, err)
@@ -984,17 +982,17 @@ func TestPlatformAuthenticationAndTenantManagement(t *testing.T) {
 			tenant.DB(db, tenant.WithOrganization(ctx, org.ID+100)),
 			tenantLogin.User.ID,
 		)
-		if err := training.TrainingService.SavePaperCategory(foreign, 0, "力学"); err != nil {
+		if err := training.PaperService.SaveCategory(foreign, 0, "力学"); err != nil {
 			t.Fatal(err)
 		}
-		other, err := training.TrainingService.PaperCategories(foreign)
+		other, err := training.PaperService.Categories(foreign)
 		if err != nil || other.Total != 0 || len(other.Categories) != 1 {
 			t.Fatalf("foreign overview: %+v %v", other, err)
 		}
-		if err := training.TrainingService.SetPaperCategory(paperService, paper.ID, other.Categories[0].ID); err == nil {
+		if err := training.PaperService.SetCategories(paperService, []uint64{paper.ID}, other.Categories[0].ID); err == nil {
 			t.Fatal("accepted foreign category")
 		}
-		if err := training.TrainingService.SetPaperCategory(foreign, paper.ID, 0); err == nil {
+		if err := training.PaperService.SetCategories(foreign, []uint64{paper.ID}, 0); err == nil {
 			t.Fatal("updated foreign paper")
 		}
 		call("PUT", movePath, token, `{"categoryId":0}`, 200, httpx.CodeOK)
@@ -1142,12 +1140,10 @@ func TestPlatformAuthenticationAndTenantManagement(t *testing.T) {
 	call("PATCH", orgPath+"/status", root.AccessToken, `{"enabled":true}`, 200, 0)
 	// Re-enabling a tenant never restores revoked sessions.
 	call("GET", "/api/v1/org/auth/me", tenantLogin.AccessToken, "", 401, httpx.CodeUnauthorized)
-	tenantLogin, err = services.UserService.Login(
-		ctx,
+	tenantLogin, err = services.AuthService.Login(ctx,
 		"tenant-admin",
 		"Tenant-123!",
-		dto.RequestMeta{},
-	)
+		dto.RequestMeta{}, enums.UserTypeUser)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -1212,7 +1208,7 @@ func TestPlatformAuthenticationAndTenantManagement(t *testing.T) {
 			`{"tenantKey":"test","appId":%q,"appSecret":"test-secret"}`,
 			tenant.appID,
 		)
-		if err := services.UserService.SaveExternalLoginProvider(ctx, tenant.id, provider, credentials, true); err != nil {
+		if err := services.AuthService.SaveExternalLoginProvider(ctx, tenant.id, provider, credentials, true); err != nil {
 			t.Fatal(err)
 		}
 		optionsData := call(
@@ -1230,7 +1226,7 @@ func TestPlatformAuthenticationAndTenantManagement(t *testing.T) {
 		if len(options) != 1 || options[0].Provider != provider || !options[0].Enabled {
 			t.Fatalf("unexpected external login options for %q: %s", tenant.code, optionsData)
 		}
-		target, err := services.UserService.BeginExternalLogin(
+		target, err := services.AuthService.BeginExternalLogin(
 			ctx,
 			tenant.code,
 			provider,
@@ -1246,12 +1242,10 @@ func TestPlatformAuthenticationAndTenantManagement(t *testing.T) {
 			t.Fatalf("unexpected authorization URL for %q: %q", tenant.code, target)
 		}
 	}
-	otherTenantLogin, err := services.UserService.Login(
-		ctx,
+	otherTenantLogin, err := services.AuthService.Login(ctx,
 		"admin-b",
 		"Tenant-123!",
-		dto.RequestMeta{},
-	)
+		dto.RequestMeta{}, enums.UserTypeUser)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -1283,12 +1277,10 @@ func TestPlatformAuthenticationAndTenantManagement(t *testing.T) {
 		401,
 		httpx.CodeUnauthorized,
 	)
-	otherTenantLogin, err = services.UserService.Login(
-		ctx,
+	otherTenantLogin, err = services.AuthService.Login(ctx,
 		"admin-b",
 		"Updated-456!",
-		dto.RequestMeta{},
-	)
+		dto.RequestMeta{}, enums.UserTypeUser)
 	if err != nil || otherTenantLogin.User.MustChangePassword {
 		t.Fatal("password challenge not cleared", err)
 	}
@@ -1392,7 +1384,7 @@ func TestPlatformAuthenticationAndTenantManagement(t *testing.T) {
 			200,
 			0,
 		)
-		if err := services.UserService.EnsurePlatformAdmin(ctx); err != nil {
+		if err := services.PlatformService.EnsurePlatformAdmin(ctx); err != nil {
 			t.Fatal(err)
 		}
 		if free, err := services.UserService.UsernameAvailable("", initial.Username); err != nil ||
@@ -1401,7 +1393,7 @@ func TestPlatformAuthenticationAndTenantManagement(t *testing.T) {
 		}
 		login := func(password string) string {
 			t.Helper()
-			result, err := services.UserService.LoginByEmailForType(
+			result, err := services.AuthService.LoginByEmail(
 				ctx,
 				"new@example.test",
 				password,
@@ -1418,7 +1410,7 @@ func TestPlatformAuthenticationAndTenantManagement(t *testing.T) {
 		call("GET", "/api/v1/admin/auth/me", old, "", 401, httpx.CodeUnauthorized)
 		latest := login("Updated123")
 		call("PATCH", target+"/status", token, `{"status":2}`, 200, 0)
-		if _, err := services.UserService.LoginByEmailForType(ctx, "new@example.test", "Updated123", dto.RequestMeta{}, enums.UserTypeAdmin); err == nil {
+		if _, err := services.AuthService.LoginByEmail(ctx, "new@example.test", "Updated123", dto.RequestMeta{}, enums.UserTypeAdmin); err == nil {
 			t.Fatal("disabled administrator logged in")
 		}
 		call("PATCH", target+"/status", token, `{"status":1}`, 200, 0)
@@ -1690,12 +1682,10 @@ func TestPlatformAdminWithTenantUsesEntryPermissions(t *testing.T) {
 			updated.Description != "Training staff" {
 			t.Fatalf("updated role: %+v, %v", updated, err)
 		}
-		member, err := services.UserService.Login(
-			ctx,
+		member, err := services.AuthService.Login(ctx,
 			colleague.Username,
 			"Password-123!",
-			dto.RequestMeta{},
-		)
+			dto.RequestMeta{}, enums.UserTypeUser)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -1798,12 +1788,10 @@ func TestPlatformAdminWithTenantUsesEntryPermissions(t *testing.T) {
 	if err := scoped.UserRole.Create(&model.UserRole{UserID: colleague.ID, RoleID: role.ID}); err != nil {
 		t.Fatal(err)
 	}
-	colleagueLogin, err := services.UserService.Login(
-		ctx,
+	colleagueLogin, err := services.AuthService.Login(ctx,
 		colleague.Username,
 		"Password-123!",
-		dto.RequestMeta{},
-	)
+		dto.RequestMeta{}, enums.UserTypeUser)
 	if err != nil {
 		t.Fatal(err)
 	}

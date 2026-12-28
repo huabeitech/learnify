@@ -3,18 +3,16 @@ package services
 import (
 	"context"
 	"errors"
-	"learnify/server/internal/pkg/enums"
+	"testing"
+	"time"
 
 	"learnify/server/internal/config"
 	"learnify/server/internal/model"
 	"learnify/server/internal/pkg/constant"
 	"learnify/server/internal/pkg/dto"
+	"learnify/server/internal/pkg/enums"
 	"learnify/server/internal/pkg/sqls"
 	"learnify/server/internal/repositories"
-
-	"testing"
-	"time"
-
 	"learnify/server/internal/tenant"
 
 	"github.com/glebarez/sqlite"
@@ -61,13 +59,11 @@ func TestLoginAndPasswordChangeRevokesSession(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	service := UserService
-	result, err := service.Login(
-		context.Background(),
+	service := AuthService
+	result, err := service.Login(context.Background(),
 		"admin",
 		"original-password-123",
-		dto.RequestMeta{ClientIP: "127.0.0.1"},
-	)
+		dto.RequestMeta{ClientIP: "127.0.0.1"}, enums.UserTypeUser)
 	if err != nil {
 		t.Fatalf("Login() error = %v", err)
 	}
@@ -78,13 +74,13 @@ func TestLoginAndPasswordChangeRevokesSession(t *testing.T) {
 		t.Fatalf("permissions = %#v", result.User.Permissions)
 	}
 
-	if err := service.ChangePassword(user.ID, "original-password-123", "updated-password-123"); err != nil {
+	if err := UserService.ChangePassword(user.ID, "original-password-123", "updated-password-123"); err != nil {
 		t.Fatalf("ChangePassword() error = %v", err)
 	}
-	if _, _, err := service.CurrentUser(result.AccessToken); !errors.Is(err, ErrUnauthorized) {
+	if _, _, err := service.CurrentUser(result.AccessToken, ""); !errors.Is(err, ErrUnauthorized) {
 		t.Fatalf("CurrentUser() error = %v, want ErrUnauthorized", err)
 	}
-	if _, err := service.Login(context.Background(), "admin", "updated-password-123", dto.RequestMeta{}); err != nil {
+	if _, err := service.Login(context.Background(), "admin", "updated-password-123", dto.RequestMeta{}, enums.UserTypeUser); err != nil {
 		t.Fatalf("Login() with updated password error = %v", err)
 	}
 
@@ -101,8 +97,8 @@ func TestLoginFailureCreatesCredentialLog(t *testing.T) {
 	setAuthTestConfig(t)
 	db := openAuthTestDB(t)
 	sqls.SetDB(db)
-	service := UserService
-	if _, err := service.Login(context.Background(), "missing", "wrong-password", dto.RequestMeta{}); !errors.Is(
+	service := AuthService
+	if _, err := service.Login(context.Background(), "missing", "wrong-password", dto.RequestMeta{}, enums.UserTypeUser); !errors.Is(
 		err,
 		ErrInvalidCredentials,
 	) {
@@ -128,7 +124,7 @@ func TestUpdateUserUpdatesProfileWithoutUsername(t *testing.T) {
 	if user.Email != nil {
 		original.Email = *user.Email
 	}
-	updated, err := UserService.UpdateUser(user.ID, user.ID, dto.UpdateUserRequest{
+	updated, err := UserService.Update(user.ID, user.ID, dto.UpdateUserRequest{
 		Expected:    original,
 		DisplayName: "系统管理员",
 		Email:       "admin@example.com",
@@ -143,7 +139,7 @@ func TestUpdateUserUpdatesProfileWithoutUsername(t *testing.T) {
 		t.Fatalf("updated user = %+v", updated)
 	}
 
-	if _, err := UserService.UpdateUser(user.ID, user.ID, dto.UpdateUserRequest{
+	if _, err := UserService.Update(user.ID, user.ID, dto.UpdateUserRequest{
 		Expected: original, DisplayName: "旧页面保存",
 	}); err == nil {
 		t.Fatal("stale profile edit cleared the new phone number")
@@ -165,7 +161,7 @@ func TestSetUserStatusProtectsCurrentAndLastAdmin(t *testing.T) {
 	sqls.SetDB(db)
 	admin := createAuthTestUser(t, db, "admin", constant.UserStatusEnabled)
 
-	if err := UserService.SetUserStatus(admin.ID, admin.ID, constant.UserStatusDisabled); !errors.Is(
+	if err := UserService.SetStatus(admin.ID, admin.ID, constant.UserStatusDisabled); !errors.Is(
 		err,
 		ErrCannotDisableSelf,
 	) {
@@ -194,7 +190,7 @@ func TestSetUserStatusDisablesUserAndRevokesSessions(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	if err := UserService.SetUserStatus(admin.ID, user.ID, constant.UserStatusDisabled); err != nil {
+	if err := UserService.SetStatus(admin.ID, user.ID, constant.UserStatusDisabled); err != nil {
 		t.Fatalf("SetUserStatus() error = %v", err)
 	}
 
@@ -205,10 +201,10 @@ func TestSetUserStatusDisablesUserAndRevokesSessions(t *testing.T) {
 	if stored.Status != constant.UserStatusDisabled {
 		t.Fatalf("status = %v, want disabled", stored.Status)
 	}
-	if err := UserService.SetUserStatus(admin.ID, user.ID, constant.UserStatusPendingActivation); err == nil {
+	if err := UserService.SetStatus(admin.ID, user.ID, constant.UserStatusPendingActivation); err == nil {
 		t.Fatal("ordinary account moved to pending activation")
 	}
-	if err := UserService.SetUserStatus(admin.ID, user.ID, constant.UserStatusEnabled); err != nil {
+	if err := UserService.SetStatus(admin.ID, user.ID, constant.UserStatusEnabled); err != nil {
 		t.Fatal(err)
 	}
 	if err := db.First(&stored, "id = ?", user.ID).Error; err != nil ||
@@ -243,7 +239,7 @@ func TestCreateRoleListPermissionsAndUpdateRolePermissions(t *testing.T) {
 		}
 	}
 
-	role, err := UserService.CreateRole(actor.ID, dto.CreateRoleRequest{
+	role, err := RoleService.Create(actor.ID, dto.CreateRoleRequest{
 		Name:        "运维人员",
 		Description: "维护账号",
 	})
@@ -254,7 +250,7 @@ func TestCreateRoleListPermissionsAndUpdateRolePermissions(t *testing.T) {
 		t.Fatalf("role = %+v", role)
 	}
 
-	listed, err := UserService.ListPermissions()
+	listed, err := RoleService.ListPermissions()
 	if err != nil {
 		t.Fatalf("ListPermissions() error = %v", err)
 	}
@@ -263,18 +259,18 @@ func TestCreateRoleListPermissionsAndUpdateRolePermissions(t *testing.T) {
 		t.Fatalf("permissions = %+v", listed)
 	}
 
-	err = UserService.UpdateRolePermissions(actor.ID, role.ID, dto.UpdateRolePermissionsRequest{
+	err = RoleService.UpdatePermissions(actor.ID, role.ID, dto.UpdateRolePermissionsRequest{
 		PermissionCodes: []string{"role:view", "role:view"}, ExpectedPermissionCodes: []string{},
 	})
 	if err != nil {
 		t.Fatalf("UpdateRolePermissions() error = %v", err)
 	}
-	if err := UserService.UpdateRolePermissions(actor.ID, role.ID, dto.UpdateRolePermissionsRequest{
+	if err := RoleService.UpdatePermissions(actor.ID, role.ID, dto.UpdateRolePermissionsRequest{
 		PermissionCodes: []string{}, ExpectedPermissionCodes: []string{},
 	}); err == nil {
 		t.Fatal("accepted stale role permissions")
 	}
-	codes, err := UserService.RolePermissionCodes(role.ID)
+	codes, err := RoleService.PermissionCodes(role.ID)
 	if err != nil {
 		t.Fatalf("RolePermissionCodes() error = %v", err)
 	}
@@ -301,20 +297,20 @@ func TestRolePermissionValidation(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	if _, err := UserService.CreateRole(actor.ID, dto.CreateRoleRequest{Name: " "}); err == nil {
+	if _, err := RoleService.Create(actor.ID, dto.CreateRoleRequest{Name: " "}); err == nil {
 		t.Fatal("accepted blank role name")
 	}
-	custom, err := UserService.CreateRole(actor.ID, dto.CreateRoleRequest{Name: admin.Name})
+	custom, err := RoleService.Create(actor.ID, dto.CreateRoleRequest{Name: admin.Name})
 	if err != nil || custom.RoleType != enums.RoleTypeCustom {
 		t.Fatalf("custom role with administrator name: %+v, %v", custom, err)
 	}
-	if err := UserService.UpdateRolePermissions(actor.ID, admin.ID, dto.UpdateRolePermissionsRequest{PermissionCodes: []string{"role:view"}}); !errors.Is(
+	if err := RoleService.UpdatePermissions(actor.ID, admin.ID, dto.UpdateRolePermissionsRequest{PermissionCodes: []string{"role:view"}}); !errors.Is(
 		err,
 		ErrAdminPermission,
 	) {
 		t.Fatalf("UpdateRolePermissions() error = %v, want ErrAdminPermission", err)
 	}
-	if err := UserService.UpdateRolePermissions(actor.ID, admin.ID, dto.UpdateRolePermissionsRequest{PermissionCodes: []string{"unknown:permission"}}); !errors.Is(
+	if err := RoleService.UpdatePermissions(actor.ID, admin.ID, dto.UpdateRolePermissionsRequest{PermissionCodes: []string{"unknown:permission"}}); !errors.Is(
 		err,
 		ErrInvalidPermission,
 	) {
@@ -382,19 +378,17 @@ func TestLoginByEmail(t *testing.T) {
 		t.Fatal(err)
 	}
 	for _, account := range []string{user.Username, "missing@example.com"} {
-		if _, err := UserService.LoginByEmail(context.Background(), account, "password-123", dto.RequestMeta{}); !errors.Is(
+		if _, err := AuthService.LoginByEmail(context.Background(), account, "password-123", dto.RequestMeta{}, enums.UserTypeUser); !errors.Is(
 			err,
 			ErrInvalidCredentials,
 		) {
 			t.Fatalf("LoginByEmail(%q) error = %v", account, err)
 		}
 	}
-	result, err := UserService.LoginByEmail(
-		context.Background(),
+	result, err := AuthService.LoginByEmail(context.Background(),
 		" "+email+" ",
 		"password-123",
-		dto.RequestMeta{},
-	)
+		dto.RequestMeta{}, enums.UserTypeUser)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -411,7 +405,7 @@ func TestTenantLoginAccountPrecedence(t *testing.T) {
 	ctx := context.Background()
 	q := repositories.Use(db)
 	user := createAuthTestUser(t, db, "learner", constant.UserStatusEnabled)
-	if result, err := UserService.Login(ctx, user.Username, "password-123", dto.RequestMeta{}); err != nil ||
+	if result, err := AuthService.Login(ctx, user.Username, "password-123", dto.RequestMeta{}, enums.UserTypeUser); err != nil ||
 		result.User.ID != user.ID {
 		t.Fatalf("username without email: user=%s err=%v", result.User.ID, err)
 	}
@@ -420,7 +414,13 @@ func TestTenantLoginAccountPrecedence(t *testing.T) {
 		t.Fatal(err)
 	}
 	for _, account := range []string{" learner ", " " + email + " "} {
-		result, err := UserService.Login(ctx, account, "password-123", dto.RequestMeta{})
+		result, err := AuthService.Login(
+			ctx,
+			account,
+			"password-123",
+			dto.RequestMeta{},
+			enums.UserTypeUser,
+		)
 		if err != nil || result.User.ID != user.ID {
 			t.Fatalf("login %q: user=%s err=%v", account, result.User.ID, err)
 		}
@@ -431,11 +431,17 @@ func TestTenantLoginAccountPrecedence(t *testing.T) {
 	if err := UserService.ChangePassword(other.ID, "password-123", "other-password-123"); err != nil {
 		t.Fatal(err)
 	}
-	result, err := UserService.Login(ctx, email, "other-password-123", dto.RequestMeta{})
+	result, err := AuthService.Login(
+		ctx,
+		email,
+		"other-password-123",
+		dto.RequestMeta{},
+		enums.UserTypeUser,
+	)
 	if err != nil || result.User.ID != other.ID {
 		t.Fatalf("username did not take precedence: user=%s err=%v", result.User.ID, err)
 	}
-	if _, err := UserService.Login(ctx, email, "password-123", dto.RequestMeta{}); !errors.Is(
+	if _, err := AuthService.Login(ctx, email, "password-123", dto.RequestMeta{}, enums.UserTypeUser); !errors.Is(
 		err,
 		ErrInvalidCredentials,
 	) {
@@ -444,13 +450,19 @@ func TestTenantLoginAccountPrecedence(t *testing.T) {
 	if _, err := q.User.Where(q.User.ID.Eq(other.ID)).UpdateSimple(q.User.Status.Value(int16(constant.UserStatusDisabled))); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := UserService.Login(ctx, email, "password-123", dto.RequestMeta{}); !errors.Is(
+	if _, err := AuthService.Login(ctx, email, "password-123", dto.RequestMeta{}, enums.UserTypeUser); !errors.Is(
 		err,
 		ErrAccountDisabled,
 	) {
 		t.Fatalf("disabled username fell through to email: %v", err)
 	}
-	result, err = UserService.LoginByEmail(ctx, email, "password-123", dto.RequestMeta{})
+	result, err = AuthService.LoginByEmail(
+		ctx,
+		email,
+		"password-123",
+		dto.RequestMeta{},
+		enums.UserTypeUser,
+	)
 	if err != nil || result.User.ID != user.ID {
 		t.Fatalf("explicit email: user=%s err=%v", result.User.ID, err)
 	}

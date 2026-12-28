@@ -35,14 +35,14 @@ func submitChoice(
 	answer bool,
 ) dto.ExamAttemptDetail {
 	t.Helper()
-	gradeCheck(t, training.TrainingService.StartLearnerExam(f.svc, id, no))
-	data, err := training.TrainingService.LearnerExam(f.svc, id)
+	gradeCheck(t, training.ExamAttemptService.Start(f.svc, id, no))
+	data, err := training.ExamAttemptService.Detail(f.svc, id)
 	gradeCheck(t, err)
 	p := data.Active
 	item := p.Items[0]
 	option := item.Options[0].ID
 	if answer {
-		_, err = training.TrainingService.SaveLearnerExamAnswer(f.svc,
+		_, err = training.ExamAttemptService.SaveAnswer(f.svc,
 			id,
 			p.ID,
 			item.ID,
@@ -50,9 +50,9 @@ func submitChoice(
 		)
 		gradeCheck(t, err)
 	}
-	gradeCheck(t, training.TrainingService.SubmitLearnerExam(f.svc, id, p.ID))
-	gradeCheck(t, training.TrainingService.SubmitLearnerExam(f.svc, id, p.ID))
-	detail, err := training.TrainingService.ExamAttemptDetail(f.grader, id, p.ID)
+	gradeCheck(t, training.ExamAttemptService.Submit(f.svc, id, p.ID))
+	gradeCheck(t, training.ExamAttemptService.Submit(f.svc, id, p.ID))
+	detail, err := training.ExamService.AttemptDetail(f.grader, id, p.ID)
 	gradeCheck(t, err)
 	return detail
 }
@@ -69,7 +69,7 @@ func TestExamGradingOptIn(t *testing.T) {
 	f := newExamTestSetup(t)
 	f.input.Publish = true
 	f.input.Rule.AIGrading = true
-	id, err := training.TrainingService.SaveExam(f.svc, "", f.input)
+	id, err := training.ExamService.Save(f.svc, "", f.input)
 	gradeCheck(t, err)
 	d := submitChoice(t, f, id, 1, true)
 	if d.GradingState != "done" || d.Items[0].GradeSource != "rule" || d.Score == nil ||
@@ -77,21 +77,21 @@ func TestExamGradingOptIn(t *testing.T) {
 		t.Fatalf("keyed choice %+v", d)
 	}
 	removeChoiceKey(t, f)
-	id, err = training.TrainingService.SaveExam(f.svc, "", f.input)
+	id, err = training.ExamService.Save(f.svc, "", f.input)
 	gradeCheck(t, err)
 	d = submitChoice(t, f, id, 1, false)
 	if d.Score == nil || *d.Score != 0 || d.Items[0].GradeSource != "rule" {
 		t.Fatal(d)
 	}
 	f.input.Rule.AIGrading = false
-	id, err = training.TrainingService.SaveExam(f.svc, "", f.input)
+	id, err = training.ExamService.Save(f.svc, "", f.input)
 	gradeCheck(t, err)
 	d = submitChoice(t, f, id, 1, true)
 	if d.Score == nil || *d.Score != 2 || d.GradingState != "" || d.Items[0].GradeSource != "" {
 		t.Fatalf("legacy unkeyed choice %+v", d)
 	}
 	f.input.Rule.Config.Groups[0].PointsPerQuestion = 0
-	if _, err = training.TrainingService.SaveExam(f.svc, "", f.input); err == nil {
+	if _, err = training.ExamService.Save(f.svc, "", f.input); err == nil {
 		t.Fatal("legacy exam accepted unscored questions")
 	}
 	count, err := f.svc.Q.AITask.Count()
@@ -108,7 +108,7 @@ func TestUnscoredExamManualReview(t *testing.T) {
 	f.input.Rule.AIGrading = true
 	f.input.Rule.Config.Groups[0].PointsPerQuestion = 0
 	f.input.PassScore = nil
-	id, err := training.TrainingService.SaveExam(f.svc, "", f.input)
+	id, err := training.ExamService.Save(f.svc, "", f.input)
 	gradeCheck(t, err)
 	d := submitChoice(t, f, id, 1, true)
 	if d.GradingState != "running" || d.Items[0].ReviewReason != "" {
@@ -120,15 +120,15 @@ func TestUnscoredExamManualReview(t *testing.T) {
 		Complete: true,
 		Items:    []dto.ExamReviewItem{{ID: d.Items[0].ID, Correct: &correct}},
 	}
-	if err = training.TrainingService.SaveExamReview(f.grader, id, d.ID, review); err == nil {
+	if err = training.GradingService.SaveReview(f.grader, id, d.ID, review); err == nil {
 		t.Fatal("missing unscored feedback")
 	}
 	review.Items[0].ReviewComment = "正确"
-	gradeCheck(t, training.TrainingService.SaveExamReview(f.grader, id, d.ID, review))
-	if err = training.TrainingService.SaveExamReview(f.grader, id, d.ID, review); err == nil {
+	gradeCheck(t, training.GradingService.SaveReview(f.grader, id, d.ID, review))
+	if err = training.GradingService.SaveReview(f.grader, id, d.ID, review); err == nil {
 		t.Fatal("overwrote final result")
 	}
-	d, err = training.TrainingService.ExamAttemptDetail(f.grader, id, d.ID)
+	d, err = training.ExamService.AttemptDetail(f.grader, id, d.ID)
 	gradeCheck(t, err)
 	if d.GradingState != "done" || d.Score != nil || d.Passed != nil ||
 		d.Items[0].AwardedPoints != nil ||
@@ -136,13 +136,13 @@ func TestUnscoredExamManualReview(t *testing.T) {
 		!*d.Items[0].Correct {
 		t.Fatal(d)
 	}
-	if _, err = training.TrainingService.LearnerExamResults(f.svc, id, d.ID); err == nil {
+	if _, err = training.ExamAttemptService.Results(f.svc, id, d.ID); err == nil {
 		t.Fatal("released early")
 	}
 	e := f.svc.Q.Exam
 	_, err = e.Where(e.ID.Eq(id)).UpdateSimple(e.EndAt.Value(time.Now().Add(-time.Second)))
 	gradeCheck(t, err)
-	results, err := training.TrainingService.LearnerExamResults(f.svc, id, d.ID)
+	results, err := training.ExamAttemptService.Results(f.svc, id, d.ID)
 	gradeCheck(t, err)
 	if len(results.Graded) != 1 || results.Graded[0].ReviewComment == "" {
 		t.Fatal(results)
@@ -162,7 +162,7 @@ func TestScoredExamManualReview(t *testing.T) {
 	removeChoiceKey(t, f)
 	f.input.Rule.AIGrading = true
 	f.input.Publish = true
-	id, err := training.TrainingService.SaveExam(f.svc, "", f.input)
+	id, err := training.ExamService.Save(f.svc, "", f.input)
 	gradeCheck(t, err)
 	d := submitChoice(t, f, id, 1, true)
 	zero := 0
@@ -171,8 +171,8 @@ func TestScoredExamManualReview(t *testing.T) {
 		Complete: true,
 		Items:    []dto.ExamReviewItem{{ID: d.Items[0].ID, AwardedPoints: &zero}},
 	}
-	gradeCheck(t, training.TrainingService.SaveExamReview(f.grader, id, d.ID, review))
-	d, err = training.TrainingService.ExamAttemptDetail(f.grader, id, d.ID)
+	gradeCheck(t, training.GradingService.SaveReview(f.grader, id, d.ID, review))
+	d, err = training.ExamService.AttemptDetail(f.grader, id, d.ID)
 	gradeCheck(t, err)
 	if d.GradingState != "done" || d.Score == nil || *d.Score != 0 ||
 		d.Items[0].GradeSource != "human" {
@@ -186,7 +186,7 @@ func TestExamSharedStandard(t *testing.T) {
 	f.input.Rule.AIGrading = true
 	f.input.Publish = true
 	f.input.MaxAttempts = 3
-	id, err := training.TrainingService.SaveExam(f.svc, "", f.input)
+	id, err := training.ExamService.Save(f.svc, "", f.input)
 	gradeCheck(t, err)
 	first := submitChoice(t, f, id, 1, true)
 	second := submitChoice(t, f, id, 2, true)
@@ -194,7 +194,7 @@ func TestExamSharedStandard(t *testing.T) {
 	zero := 0
 	gradeCheck(
 		t,
-		training.TrainingService.SaveExamReview(f.grader,
+		training.GradingService.SaveReview(f.grader,
 			id,
 			third.ID,
 			dto.ExamReviewInput{
@@ -205,7 +205,7 @@ func TestExamSharedStandard(t *testing.T) {
 		),
 	)
 	detail := func(key string) dto.ExamAttemptDetail {
-		d, err := training.TrainingService.ExamAttemptDetail(f.grader, id, key)
+		d, err := training.ExamService.AttemptDetail(f.grader, id, key)
 		gradeCheck(t, err)
 		return d
 	}
@@ -221,12 +221,12 @@ func TestExamSharedStandard(t *testing.T) {
 			StandardItemID: d.Items[0].ID,
 			Standard:       standard,
 		}
-		if err = training.TrainingService.SaveExamReview(f.grader, id, second.ID, change); err == nil {
+		if err = training.GradingService.SaveReview(f.grader, id, second.ID, change); err == nil {
 			t.Fatal("cross-attempt edit")
 		}
-		gradeCheck(t, training.TrainingService.SaveExamReview(f.grader, id, d.ID, change))
+		gradeCheck(t, training.GradingService.SaveReview(f.grader, id, d.ID, change))
 		change.Standard = "stale"
-		if err = training.TrainingService.SaveExamReview(f.grader, id, d.ID, change); err == nil {
+		if err = training.GradingService.SaveReview(f.grader, id, d.ID, change); err == nil {
 			t.Fatal("stale change accepted")
 		}
 		for _, row := range []dto.ExamAttemptDetail{first, second} {
@@ -292,7 +292,7 @@ func (w gradingWorker) tick() {
 	_, err := a.Where(a.GradingState.Eq("running")).
 		UpdateSimple(a.SkillGradingDueAt.Value(time.Now().Add(-time.Second)))
 	gradeCheck(w.t, err)
-	gradeCheck(w.t, training.ProcessExamGrading(w.t.Context(), w.f.db))
+	gradeCheck(w.t, training.GradingService.Process(w.t.Context(), w.f.db))
 }
 
 func (w gradingWorker) claim(skill string) (*aitask.Runtime, json.RawMessage) {
@@ -341,7 +341,7 @@ func TestGradingSkills(t *testing.T) {
 			f.input.Rule.AIGrading = true
 			f.input.Rule.Config.Groups[0].PointsPerQuestion = 0
 			f.input.PassScore = nil
-			id, err := training.TrainingService.SaveExam(f.svc, "", f.input)
+			id, err := training.ExamService.Save(f.svc, "", f.input)
 			gradeCheck(t, err)
 			d := submitChoice(t, f, id, 1, true)
 			w := startGradingWorker(t, f)
@@ -354,7 +354,7 @@ func TestGradingSkills(t *testing.T) {
 					UpdateSimple(a.CreatedAt.Value(time.Now().Add(-2 * time.Minute)))
 				gradeCheck(t, err)
 				w.tick()
-				d, err = training.TrainingService.ExamAttemptDetail(f.grader, id, d.ID)
+				d, err = training.ExamService.AttemptDetail(f.grader, id, d.ID)
 				gradeCheck(t, err)
 				if d.GradingState != "manual" || d.Items[0].ReviewReason == "" {
 					t.Fatal(d)
@@ -365,7 +365,7 @@ func TestGradingSkills(t *testing.T) {
 				correct := true
 				gradeCheck(
 					t,
-					training.TrainingService.SaveExamReview(f.grader,
+					training.GradingService.SaveReview(f.grader,
 						id,
 						d.ID,
 						dto.ExamReviewInput{
@@ -395,19 +395,19 @@ func TestGradingSkills(t *testing.T) {
 			}
 			rt, _ := w.claim("exam-solve")
 			if mode == "ok" {
-				detail, err := training.TrainingService.ExamAttemptDetail(f.grader, id, d.ID)
+				detail, err := training.ExamService.AttemptDetail(f.grader, id, d.ID)
 				gradeCheck(t, err)
 				if detail.Items[0].GradingStage != "正在独立解题" {
 					t.Fatal(detail.Items[0].GradingStage)
 				}
-				view, err := training.TrainingService.LearnerExam(f.svc, id)
+				view, err := training.ExamAttemptService.Detail(f.svc, id)
 				gradeCheck(t, err)
 				if len(view.Attempts) != 1 || view.Attempts[0].GradingTotal != 1 ||
 					view.Attempts[0].Score != nil ||
 					view.Attempts[0].GradingState != "" {
 					t.Fatal(view.Attempts)
 				}
-				roster, err := training.TrainingService.ExamRoster(
+				roster, err := training.ExamService.Roster(
 					f.grader,
 					id,
 					dto.PageQuery{Page: 1, PageSize: 10},
@@ -471,7 +471,7 @@ func TestGradingSkills(t *testing.T) {
 			case "limit":
 				w.tick()
 			}
-			d, err = training.TrainingService.ExamAttemptDetail(f.grader, id, d.ID)
+			d, err = training.ExamService.AttemptDetail(f.grader, id, d.ID)
 			gradeCheck(t, err)
 			if mode != "ok" {
 				if d.GradingState != "manual" || d.Items[0].ReviewReason == "" ||
@@ -506,7 +506,7 @@ func TestExamGradingTokenQuota(t *testing.T) {
 			)
 			f.input.Publish = true
 			f.input.Rule.AIGrading = true
-			id, err := training.TrainingService.SaveExam(f.svc, "", f.input)
+			id, err := training.ExamService.Save(f.svc, "", f.input)
 			gradeCheck(t, err)
 			d := submitChoice(t, f, id, 1, true)
 			w := startGradingWorker(t, f)
@@ -537,7 +537,7 @@ func TestExamGradingTokenQuota(t *testing.T) {
 					t.Fatal("enqueued without quota")
 				}
 			}
-			d, err = training.TrainingService.ExamAttemptDetail(f.grader, id, d.ID)
+			d, err = training.ExamService.AttemptDetail(f.grader, id, d.ID)
 			gradeCheck(t, err)
 			if d.GradingState != "manual" || d.Items[0].ReviewReason != "组织 AI Token 额度不足，请人工评阅" {
 				t.Fatal(d.GradingState, d.Items[0].ReviewReason)
@@ -550,7 +550,7 @@ func TestExamGradingTokenQuota(t *testing.T) {
 			points := 2
 			gradeCheck(
 				t,
-				training.TrainingService.SaveExamReview(
+				training.GradingService.SaveReview(
 					f.grader,
 					id,
 					d.ID,
@@ -561,7 +561,7 @@ func TestExamGradingTokenQuota(t *testing.T) {
 					},
 				),
 			)
-			d, err = training.TrainingService.ExamAttemptDetail(f.grader, id, d.ID)
+			d, err = training.ExamService.AttemptDetail(f.grader, id, d.ID)
 			gradeCheck(t, err)
 			if d.GradingState != "done" || d.Items[0].GradeSource != "human" || d.Score == nil ||
 				*d.Score != points {

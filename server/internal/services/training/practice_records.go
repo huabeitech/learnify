@@ -5,15 +5,15 @@ import (
 	"strings"
 	"time"
 
+	"learnify/server/internal/pkg/dto"
+	"learnify/server/internal/repositories"
+
 	"gorm.io/gen"
 	"gorm.io/gen/field"
 	"gorm.io/gorm"
-
-	"learnify/server/internal/pkg/dto"
-	"learnify/server/internal/repositories"
 )
 
-func (*trainingService) PracticeRecords(
+func (*practiceService) Records(
 	s *Scope,
 	page dto.PageQuery,
 	keyword string,

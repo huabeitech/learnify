@@ -31,7 +31,7 @@ func QuestionSource(c *gin.Context) error {
 	if err != nil {
 		return err
 	}
-	q, err := tr.TrainingService.QuestionSource(trainingScope(c), id)
+	q, err := tr.QuestionService.Source(trainingScope(c), id)
 	if err != nil {
 		return err
 	}

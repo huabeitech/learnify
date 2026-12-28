@@ -62,7 +62,7 @@ func SubmitPaperImport(c *gin.Context) error {
 	if text := c.PostForm("text"); strings.TrimSpace(text) != "" {
 		files = append(files, paperimport.File{Name: paperimport.PastedName, Data: []byte(text)})
 	}
-	id, e := tr.TrainingService.SubmitPaperImport(
+	id, e := tr.PaperService.SubmitImport(
 		paperImportScope(c),
 		c.PostForm("requestKey"),
 		files...)
@@ -83,7 +83,7 @@ func PaperImports(c *gin.Context) error {
 		return e
 	}
 	scope := paperImportScope(c)
-	data, e := tr.TrainingService.PaperImports(
+	data, e := tr.PaperService.Imports(
 		scope,
 		page,
 		query.Get("keyword"),
@@ -102,7 +102,7 @@ func PaperImport(c *gin.Context) error {
 		return httpx.NewError(httpx.CodeInvalidParam, "任务 ID 无效")
 	}
 	scope := paperImportScope(c)
-	data, e := tr.TrainingService.PaperImport(scope, id)
+	data, e := tr.PaperService.Import(scope, id)
 	if e != nil {
 		return e
 	}
@@ -143,7 +143,7 @@ func PaperImportSource(c *gin.Context) error {
 	if e != nil || id == 0 {
 		return httpx.NewError(httpx.CodeInvalidParam, "任务 ID 无效")
 	}
-	file, e := tr.TrainingService.PaperImportFile(paperImportScope(c), id, c.Query("source"))
+	file, e := tr.PaperService.ImportFile(paperImportScope(c), id, c.Query("source"))
 	if e != nil {
 		return e
 	}
@@ -175,7 +175,7 @@ func SavePaperImport(c *gin.Context) error {
 	if e = params.ReadJSON(c, &in); e != nil {
 		return e
 	}
-	data, e := tr.TrainingService.SavePaperImport(
+	data, e := tr.PaperService.SaveImport(
 		paperImportScope(c),
 		id,
 		in.Revision,
@@ -193,7 +193,7 @@ func RetryPaperImport(c *gin.Context) error {
 	if e != nil || id == 0 {
 		return httpx.NewError(httpx.CodeInvalidParam, "任务 ID 无效")
 	}
-	if e = tr.TrainingService.RetryPaperImport(paperImportScope(c), id, c.Query("ignoreUnreadable") == "true"); e != nil {
+	if e = tr.PaperService.RetryImport(paperImportScope(c), id, c.Query("ignoreUnreadable") == "true"); e != nil {
 		return e
 	}
 	return httpx.WriteJSON(c, nil)
@@ -210,7 +210,7 @@ func PublishPaperImport(c *gin.Context) error {
 	if e = params.ReadJSON(c, &in); e != nil {
 		return e
 	}
-	data, e := tr.TrainingService.PublishPaperImport(paperImportScope(c), id, in.Revision)
+	data, e := tr.PaperService.PublishImport(paperImportScope(c), id, in.Revision)
 	if e != nil {
 		return e
 	}
@@ -231,7 +231,7 @@ func PaperImportItems(c *gin.Context) error {
 	if e != nil {
 		return httpx.NewError(httpx.CodeInvalidParam, "待处理筛选无效")
 	}
-	result, e := tr.TrainingService.PagePaperImportItems(paperImportScope(c), id, page, pending)
+	result, e := tr.PaperService.PageImportItems(paperImportScope(c), id, page, pending)
 	if e != nil {
 		return e
 	}

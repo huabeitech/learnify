@@ -1,27 +1,28 @@
 package services
 
 import (
+	"bytes"
 	"context"
-	"crypto/rand"
-	"crypto/sha256"
-	"encoding/base64"
 	"errors"
-	"fmt"
+	"image/png"
+	"io"
+	"log/slog"
+	"net/mail"
 	"strings"
 	"time"
 	"unicode"
 	"unicode/utf8"
 
-	"learnify/server/internal/config"
 	"learnify/server/internal/model"
 	"learnify/server/internal/pkg/constant"
 	"learnify/server/internal/pkg/dto"
 	"learnify/server/internal/pkg/enums"
 	"learnify/server/internal/pkg/httpx"
-	"learnify/server/internal/pkg/sqls"
 	"learnify/server/internal/repositories"
+	"learnify/server/internal/storage"
 	"learnify/server/internal/tenant"
 
+	"github.com/google/uuid"
 	"golang.org/x/crypto/bcrypt"
 	"gorm.io/gen"
 	"gorm.io/gen/field"
@@ -30,15 +31,6 @@ import (
 )
 
 var (
-	ErrInvalidCredentials = errors.New("invalid credentials")
-	ErrAccountDisabled    = errors.New("account disabled")
-	ErrUnauthorized       = errors.New("unauthorized")
-	ErrInvalidRole        = httpx.NewError(httpx.CodeInvalidParam, "invalid role ID")
-	ErrInvalidPermission  = httpx.NewError(httpx.CodeInvalidParam, "invalid permission code")
-	ErrAdminPermission    = httpx.NewError(
-		httpx.CodeInvalidParam,
-		"admin role permissions cannot be modified",
-	)
 	ErrCannotDisableSelf = httpx.NewError(httpx.CodeInvalidParam, "cannot disable current user")
 	ErrLastEnabledAdmin  = httpx.NewError(
 		httpx.CodeInvalidParam,
@@ -46,231 +38,40 @@ var (
 	)
 )
 
-var UserService = newUserService()
+var UserService = &userService{}
 
-type userService struct{ database *gorm.DB }
+type userService struct{ accountScope }
 
-func (s *userService) db() *gorm.DB {
-	if s.database != nil {
-		return s.database
-	}
-	return sqls.DB()
-}
-func (s *userService) query() *repositories.Query { return repositories.Use(s.db()) }
-
-func newUserService() *userService {
-	return &userService{}
+func (s *userService) WithContext(ctx context.Context) *userService {
+	return s.WithDB(tenant.DB(s.db(), ctx))
 }
 
-func (s *userService) Login(
-	ctx context.Context,
-	account, password string,
-	meta dto.RequestMeta,
-) (dto.LoginResponse, error) {
-	return s.LoginForType(ctx, account, password, meta, enums.UserTypeUser)
+func (s *userService) WithDB(db *gorm.DB) *userService {
+	return &userService{accountScope{database: db}}
 }
 
-// LoginByEmail authenticates tenant users using their bound email address.
-func (s *userService) LoginByEmail(
-	ctx context.Context,
-	email, password string,
-	meta dto.RequestMeta,
-) (dto.LoginResponse, error) {
-	return s.LoginByEmailForType(ctx, email, password, meta, enums.UserTypeUser)
-}
-
-// LoginByEmailForType authenticates an email for the requested entry type.
-func (s *userService) LoginByEmailForType(
-	ctx context.Context,
-	email, password string,
-	meta dto.RequestMeta,
-	userType enums.UserType,
-) (dto.LoginResponse, error) {
-	return s.loginWithAccount(ctx, email, password, meta, userType, true)
-}
-
-func (s *userService) LoginForType(
-	ctx context.Context,
-	account, password string,
-	meta dto.RequestMeta,
-	userType enums.UserType,
-) (dto.LoginResponse, error) {
-	return s.loginWithAccount(ctx, account, password, meta, userType, false)
-}
-
-func (s *userService) loginWithAccount(
-	ctx context.Context,
-	account, password string,
-	meta dto.RequestMeta,
-	userType enums.UserType,
-	byEmail bool,
-) (dto.LoginResponse, error) {
-	if !enums.IsValidUserType(string(userType)) {
-		return dto.LoginResponse{}, ErrInvalidCredentials
-	}
-	account = strings.TrimSpace(account)
-	q := s.query()
-	entry := userEntryConditions(q, userType)
-	match := q.User.Username.Eq(account)
-	if byEmail {
-		match = q.User.Email.Eq(account)
-	}
-	user, err := q.User.Where(match).Where(entry...).First()
-	// Resolve a username first, even when it looks like an email address.
-	// Never retry another identity after a status or password failure.
-	if !byEmail && strings.Contains(account, "@") && errors.Is(err, gorm.ErrRecordNotFound) {
-		user, err = q.User.Where(q.User.Email.Eq(account)).Where(entry...).First()
-	}
-	if userType == enums.UserTypeAdmin {
-		l := q.LoginCredentialLog
-		attempts := l.Where(l.Account.Eq(account))
-		// Username and email attempts share the same limit for a matched administrator.
-		if err == nil {
-			attempts = attempts.Or(l.UserID.Eq(user.ID))
-		}
-		failures, e := l.Where(attempts, l.Success.Is(false), l.CreatedAt.Gt(time.Now().Add(-time.Minute))).
-			Count()
-		if e != nil {
-			return dto.LoginResponse{}, e
-		}
-		if failures >= 8 {
-			return dto.LoginResponse{}, httpx.NewError(httpx.CodeTooManyRequests, "尝试次数过多，请一分钟后重试")
-		}
-	}
+func (s *userService) List(
+	actorID string,
+	page dto.PageQuery,
+	keyword string,
+	departmentID, roleID uint64,
+	excludeRole bool,
+) (dto.PageResult[dto.UserResponse], error) {
+	actor, err := s.actor(actorID, "user:view")
 	if err != nil {
-		s.logCredential(nil, account, false, constant.CredentialFailureInvalidCredentials, meta)
-		if errors.Is(err, gorm.ErrRecordNotFound) {
-			return dto.LoginResponse{}, ErrInvalidCredentials
-		}
-		return dto.LoginResponse{}, err
+		return dto.PageResult[dto.UserResponse]{}, err
 	}
-	if !s.accountEnabledForEntry(*user, userType) {
-		s.logCredential(&user.ID, account, false, constant.CredentialFailureAccountDisabled, meta)
-		return dto.LoginResponse{}, ErrAccountDisabled
+	users, err := s.pageUsers(page, keyword, departmentID, roleID, excludeRole)
+	if err != nil {
+		return dto.PageResult[dto.UserResponse]{}, err
 	}
-	if bcrypt.CompareHashAndPassword([]byte(user.PasswordHash), []byte(password)) != nil {
-		s.logCredential(
-			&user.ID,
-			account,
-			false,
-			constant.CredentialFailureInvalidCredentials,
-			meta,
-		)
-		return dto.LoginResponse{}, ErrInvalidCredentials
+	for i := range users.Items {
+		users.Items[i].Manageable = s.targetUser(actor, users.Items[i].ID) == nil
 	}
-
-	return s.issueSession(ctx, user, meta, userType, "password", nil)
+	return users, nil
 }
 
-func (s *userService) issueSession(
-	ctx context.Context,
-	user *model.User,
-	meta dto.RequestMeta,
-	userType enums.UserType,
-	method string,
-	externalIdentityID *uint64,
-) (dto.LoginResponse, error) {
-	token, err := newToken()
-	if err != nil {
-		return dto.LoginResponse{}, err
-	}
-	now := time.Now()
-	expiresAt := now.Add(config.Current().SessionTTL())
-	err = s.db().WithContext(ctx).Transaction(func(tx *gorm.DB) error {
-		q := repositories.Use(tx)
-		session := model.LoginSession{Entry: string(userType),
-			ExternalIdentityID: externalIdentityID, UserID: user.ID, TokenHash: hashToken(token), UserAgent: meta.UserAgent,
-			ClientIP: meta.ClientIP, ExpiresAt: expiresAt,
-		}
-		if err := q.LoginSession.Create(&session); err != nil {
-			return err
-		}
-		if _, err := q.User.Where(q.User.ID.Eq(user.ID)).Update(q.User.LastLoginAt, now); err != nil {
-			return err
-		}
-		return q.LoginCredentialLog.Create(
-			&model.LoginCredentialLog{
-				UserID:    &user.ID,
-				Account:   user.Username,
-				Method:    method,
-				Success:   true,
-				ClientIP:  meta.ClientIP,
-				UserAgent: meta.UserAgent,
-				CreatedAt: now,
-			},
-		)
-	})
-	if err != nil {
-		return dto.LoginResponse{}, err
-	}
-	user.LastLoginAt = &now
-	detail, err := s.userDetailForEntry(*user, userType)
-	if err != nil {
-		return dto.LoginResponse{}, err
-	}
-	return dto.LoginResponse{AccessToken: token, ExpiresAt: expiresAt, User: detail}, nil
-}
-
-func (s *userService) CurrentUser(token string) (dto.UserResponse, *model.LoginSession, error) {
-	return s.CurrentUserForType(token, "")
-}
-
-// CurrentUserForType renders permissions for the requested entry without mutating service scope.
-func (s *userService) CurrentUserForType(
-	token string,
-	userType enums.UserType,
-) (dto.UserResponse, *model.LoginSession, error) {
-	q := s.query()
-	session, err := q.LoginSession.Where(q.LoginSession.TokenHash.Eq(hashToken(token)), q.LoginSession.RevokedAt.IsNull(), q.LoginSession.ExpiresAt.Gt(time.Now())).
-		First()
-	if err != nil {
-		if errors.Is(err, gorm.ErrRecordNotFound) {
-			return dto.UserResponse{}, nil, ErrUnauthorized
-		}
-		return dto.UserResponse{}, nil, err
-	}
-	if session.Entry == "" || userType == enums.UserTypeAdmin && session.ExternalIdentityID != nil {
-		return dto.UserResponse{}, nil, ErrUnauthorized
-	}
-	user, err := q.User.Where(q.User.ID.Eq(session.UserID)).First()
-	if err != nil {
-		return dto.UserResponse{}, nil, ErrUnauthorized
-	}
-	if !s.accountEnabled(*user) ||
-		(userType == enums.UserTypeUser && user.TenantID() != 0 && !s.organizationEnabled(user.TenantID())) {
-		return dto.UserResponse{}, nil, ErrUnauthorized
-	}
-	detail, err := s.userDetailForEntry(*user, userType)
-	return detail, session, err
-}
-
-func (s *userService) Logout(sessionID uint64) error {
-	now := time.Now()
-	q := s.query()
-	_, err := q.LoginSession.Where(q.LoginSession.ID.Eq(sessionID), q.LoginSession.RevokedAt.IsNull()).
-		Update(q.LoginSession.RevokedAt, now)
-	return err
-}
-
-func (s *userService) ChangePassword(userID string, currentPassword, newPassword string) error {
-	if err := validatePassword(newPassword); err != nil {
-		return err
-	}
-	q := s.query()
-	user, err := q.User.Where(q.User.ID.Eq(userID)).First()
-	if err != nil {
-		return err
-	}
-	if bcrypt.CompareHashAndPassword([]byte(user.PasswordHash), []byte(currentPassword)) != nil {
-		return ErrInvalidCredentials
-	}
-	if user.MustChangePassword && newPassword == currentPassword {
-		return httpx.NewError(httpx.CodeInvalidParam, "新密码不能与初始密码相同")
-	}
-	return s.updatePassword(userID, newPassword, false)
-}
-
-func (s *userService) ListUsers() ([]dto.UserResponse, error) {
+func (s *userService) listAll() ([]dto.UserResponse, error) {
 	items, err := s.query().User.Order(s.query().User.ID).Find()
 	if err != nil {
 		return nil, err
@@ -287,7 +88,7 @@ func (s *userService) pageUsers(
 	u := s.query().User
 	query := u.Order(u.ID)
 	if roleID != 0 {
-		if _, err := s.GetRole(roleID); err != nil {
+		if _, err := (&roleService{s.accountScope}).Get(roleID); err != nil {
 			return dto.PageResult[dto.UserResponse]{}, err
 		}
 		link := s.query().UserRole
@@ -335,6 +136,24 @@ func (s *userService) renderUsers(items []*model.User) ([]dto.UserResponse, erro
 	return result, nil
 }
 
+func (s *userService) Create(
+	actorID string,
+	input dto.CreateUserRequest,
+) (result dto.UserResponse, err error) {
+	err = s.govern(
+		actorID,
+		"user:create",
+		0,
+		func(scope accountScope, actor dto.UserResponse) error {
+			scoped := &userService{scope}
+			var createErr error
+			result, createErr = scoped.createUser(input)
+			return createErr
+		},
+	)
+	return result, s.userWriteError(err, "", input.Username, httpx.CodeConflict)
+}
+
 func (s *userService) createUser(input dto.CreateUserRequest) (dto.UserResponse, error) {
 	input.Username = strings.TrimSpace(input.Username)
 	input.Email = strings.TrimSpace(input.Email)
@@ -380,6 +199,27 @@ func (s *userService) createUser(input dto.CreateUserRequest) (dto.UserResponse,
 		return dto.UserResponse{}, err
 	}
 	return s.userDetail(user, false)
+}
+
+func (s *userService) Update(
+	actorID, userID string,
+	input dto.UpdateUserRequest,
+) (result dto.UserResponse, err error) {
+	err = s.govern(
+		actorID,
+		"user:update",
+		userID,
+		func(scope accountScope, actor dto.UserResponse) error {
+			scoped := &userService{scope}
+			if err := scoped.targetUser(actor, userID); err != nil {
+				return err
+			}
+			var updateErr error
+			result, updateErr = scoped.updateUser(userID, input)
+			return updateErr
+		},
+	)
+	return result, s.userWriteError(err, userID, "", httpx.CodeConflict)
 }
 
 func (s *userService) updateUser(
@@ -449,6 +289,21 @@ func (s *userService) updateUser(
 	return s.userDetail(*user, false)
 }
 
+func (s *userService) SetStatus(actorID, userID string, status constant.UserStatus) error {
+	return s.govern(
+		actorID,
+		"user:status_update",
+		userID,
+		func(scope accountScope, actor dto.UserResponse) error {
+			scoped := &userService{scope}
+			if err := scoped.targetUser(actor, userID); err != nil {
+				return err
+			}
+			return scoped.setUserStatus(actorID, userID, status)
+		},
+	)
+}
+
 func (s *userService) setUserStatus(actorID, userID string, status constant.UserStatus) error {
 	if status != constant.UserStatusEnabled && status != constant.UserStatusDisabled {
 		return httpx.NewError(httpx.CodeInvalidParam, "invalid user status")
@@ -477,40 +332,19 @@ func (s *userService) setUserStatus(actorID, userID string, status constant.User
 	return nil
 }
 
-func (s *userService) ensureCanDisableUser(q *repositories.Query, userID string) error {
-	user, err := q.User.Where(q.User.ID.Eq(userID)).First()
-	if err != nil {
-		return err
-	}
-	roles, err := q.Role.Select(q.Role.RoleType).
-		Join(q.UserRole, q.UserRole.RoleID.EqCol(q.Role.ID)).
-		Where(q.UserRole.UserID.Eq(user.ID), q.UserRole.OrganizationID.Eq(user.TenantID())).
-		Find()
-	if err != nil {
-		return err
-	}
-	isAdmin := false
-	for _, role := range roles {
-		if role.RoleType == enums.RoleTypeOrgAdmin {
-			isAdmin = true
-			break
-		}
-	}
-	if !isAdmin {
-		return nil
-	}
-	count, err := q.User.
-		Join(q.UserRole, q.UserRole.UserID.EqCol(q.User.ID)).
-		Join(q.Role, q.Role.ID.EqCol(q.UserRole.RoleID)).
-		Where(q.User.Status.Eq(int16(constant.UserStatusEnabled)), q.Role.RoleType.Eq(string(enums.RoleTypeOrgAdmin))).
-		Count()
-	if err != nil {
-		return err
-	}
-	if count <= 1 {
-		return ErrLastEnabledAdmin
-	}
-	return nil
+func (s *userService) ResetPassword(actorID, userID string, password string) error {
+	return s.govern(
+		actorID,
+		"user:password_reset",
+		userID,
+		func(scope accountScope, actor dto.UserResponse) error {
+			scoped := &userService{scope}
+			if err := scoped.targetUser(actor, userID); err != nil {
+				return err
+			}
+			return scoped.resetPassword(userID, password)
+		},
+	)
 }
 
 func (s *userService) resetPassword(userID string, password string) error {
@@ -528,142 +362,265 @@ func (s *userService) resetPassword(userID string, password string) error {
 	return s.updatePassword(userID, password, true)
 }
 
-func (s *userService) GetRole(id uint64) (*model.Role, error) {
-	q := s.query().Role
-	return q.Where(q.ID.Eq(id)).First()
-}
-
-func (s *userService) ListRoles() ([]model.Role, error) {
-	items, err := s.query().Role.Order(s.query().Role.ID).Find()
-	if err != nil {
-		return nil, err
+func (s *userService) ChangePassword(userID string, currentPassword, newPassword string) error {
+	if err := validatePassword(newPassword); err != nil {
+		return err
 	}
-	roles := make([]model.Role, 0, len(items))
-	for _, item := range items {
-		roles = append(roles, *item)
-	}
-	return roles, nil
-}
-
-func (s *userService) createRole(input dto.CreateRoleRequest) (model.Role, error) {
-	name := strings.TrimSpace(input.Name)
-	if name == "" || utf8.RuneCountInString(name) > 128 {
-		return model.Role{}, httpx.NewError(httpx.CodeInvalidParam, "角色名称须为 1 至 128 个字符")
-	}
-	role := model.Role{
-		RoleType:    enums.RoleTypeCustom,
-		Name:        name,
-		Description: strings.TrimSpace(input.Description),
-	}
-	err := s.query().Role.Create(&role)
-	return role, err
-}
-
-func (s *userService) ListPermissions() ([]model.Permission, error) {
-	items, err := s.query().
-		Permission.Order(s.query().Permission.Module, s.query().Permission.Code).
-		Find()
-	if err != nil {
-		return nil, err
-	}
-	permissions := make([]model.Permission, 0, len(items))
-	for _, definition := range constant.BuiltinPermissions() {
-		for _, item := range items {
-			if item.Code == definition.Code {
-				permissions = append(permissions, *item)
-				break
-			}
-		}
-	}
-	return permissions, nil
-}
-
-func (s *userService) RolePermissionCodes(roleID uint64) ([]string, error) {
 	q := s.query()
-	role, err := q.Role.Where(q.Role.ID.Eq(roleID)).First()
+	user, err := q.User.Where(q.User.ID.Eq(userID)).First()
 	if err != nil {
-		return nil, err
+		return err
 	}
-	if role.RoleType == enums.RoleTypeOrgAdmin {
-		return constant.PermissionCodes(), nil
+	if bcrypt.CompareHashAndPassword([]byte(user.PasswordHash), []byte(currentPassword)) != nil {
+		return ErrInvalidCredentials
 	}
-	codes := make([]string, 0)
-	err = q.Permission.Select(q.Permission.Code).
-		Join(q.RolePermission, q.RolePermission.PermissionID.EqCol(q.Permission.ID)).
-		Where(q.RolePermission.RoleID.Eq(roleID)).
-		Order(q.Permission.Code).
-		Scan(&codes)
-	return constant.EffectivePermissions(false, codes), err
+	if user.MustChangePassword && newPassword == currentPassword {
+		return httpx.NewError(httpx.CodeInvalidParam, "新密码不能与初始密码相同")
+	}
+	return s.updatePassword(userID, newPassword, false)
 }
 
-func (s *userService) updateRolePermissions(roleID uint64, permissionCodes []string) error {
-	permissionCodes = uniqueTrimmedValues(permissionCodes)
+func (s *userService) updatePassword(userID string, password string, force bool) error {
+	hash, err := bcrypt.GenerateFromPassword([]byte(password), bcrypt.DefaultCost)
+	if err != nil {
+		return err
+	}
+	now := time.Now()
 	return s.db().Transaction(func(tx *gorm.DB) error {
 		q := repositories.Use(tx)
-		role, err := q.Role.Where(q.Role.ID.Eq(roleID)).First()
-		if err != nil {
+		if _, err := q.User.Where(q.User.ID.Eq(userID)).UpdateSimple(
+			q.User.PasswordHash.Value(string(hash)), q.User.MustChangePassword.Value(force),
+			q.User.PasswordChangedAt.Value(now),
+		); err != nil {
 			return err
 		}
-		if role.RoleType == enums.RoleTypeOrgAdmin {
-			return ErrAdminPermission
-		}
-		if _, err := q.RolePermission.Where(q.RolePermission.RoleID.Eq(roleID)).Delete(); err != nil {
-			return err
-		}
-		if len(permissionCodes) == 0 {
-			return nil
-		}
-		permissions, err := q.Permission.Where(q.Permission.Code.In(permissionCodes...)).Find()
-		if err != nil {
-			return err
-		}
-		if len(permissions) != len(permissionCodes) {
-			return ErrInvalidPermission
-		}
-		bindings := make([]*model.RolePermission, 0, len(permissions))
-		for _, permission := range permissions {
-			bindings = append(bindings, &model.RolePermission{
-				RoleID:       roleID,
-				PermissionID: permission.ID,
-			})
-		}
-		return q.RolePermission.CreateInBatches(bindings, len(bindings))
+		_, err := q.LoginSession.Where(q.LoginSession.UserID.Eq(userID), q.LoginSession.RevokedAt.IsNull()).
+			Update(q.LoginSession.RevokedAt, now)
+		return err
 	})
 }
 
-func (s *userService) assignRoles(userID string, roles []*model.Role) error {
-	q := s.query()
-	hasAdmin := false
-	for _, role := range roles {
-		if role.RoleType == enums.RoleTypeOrgAdmin {
-			hasAdmin = true
-			break
+func validatePassword(password string) error {
+	if len(password) > 72 {
+		return httpx.NewError(httpx.CodeInvalidParam, "password cannot exceed 72 bytes")
+	}
+	if len(password) < 8 {
+		return httpx.NewError(httpx.CodeInvalidParam, "password must contain at least 8 characters")
+	}
+	hasLetter := false
+	hasDigit := false
+	for _, value := range password {
+		if unicode.IsLetter(value) {
+			hasLetter = true
+		}
+		if unicode.IsDigit(value) {
+			hasDigit = true
 		}
 	}
-	if !hasAdmin {
-		if err := s.ensureCanDisableUser(q, userID); err != nil {
-			return err
-		}
+	if !hasLetter || !hasDigit {
+		return httpx.NewError(
+			httpx.CodeInvalidParam,
+			"password must contain at least one letter and one number",
+		)
 	}
-	if _, err := q.UserRole.Where(q.UserRole.UserID.Eq(userID)).Delete(); err != nil {
+	return nil
+}
+
+func (s *userService) UsernameAvailable(userID, username string) (bool, error) {
+	username = strings.TrimSpace(username)
+	if username == "" || utf8.RuneCountInString(username) > 64 ||
+		strings.ContainsFunc(username, unicode.IsSpace) {
+		return false, httpx.NewError(httpx.CodeInvalidParam, "登录账号需为 1–64 个字符，且不能包含空白字符")
+	}
+	// Account names are globally unique, so this availability-only query intentionally crosses tenants.
+	q := repositories.Use(s.db().WithContext(tenant.WithOrganization(s.db().Statement.Context, 0)))
+	query := q.User.Where(q.User.Username.Eq(username))
+	if userID != "" {
+		query = query.Where(q.User.ID.Neq(userID))
+	}
+	count, err := query.Count()
+	return count == 0, err
+}
+
+func (s *userService) UpdateProfile(userID string, input dto.UpdateProfileRequest) error {
+	input.Username = strings.TrimSpace(input.Username)
+	input.DisplayName = strings.TrimSpace(input.DisplayName)
+	input.Email = strings.TrimSpace(input.Email)
+	input.Phone = strings.TrimSpace(input.Phone)
+	if err := s.checkUsername(userID, input.Username); err != nil {
 		return err
 	}
-	for _, role := range roles {
-		if err := q.UserRole.Create(&model.UserRole{UserID: userID, RoleID: role.ID}); err != nil {
+	if err := validateProfileFields(input.DisplayName, input.Email, input.Phone); err != nil {
+		return err
+	}
+	err := s.db().Transaction(func(tx *gorm.DB) error {
+		scoped := s.WithDB(tx)
+		if _, err := scoped.updateUser(userID, dto.UpdateUserRequest{DisplayName: input.DisplayName, Email: input.Email, Phone: input.Phone}); err != nil {
 			return err
+		}
+		q := scoped.query()
+		return affected(
+			q.User.Where(q.User.ID.Eq(userID)).UpdateSimple(q.User.Username.Value(input.Username)),
+		)
+	})
+	return s.userWriteError(err, userID, input.Username, httpx.CodeInvalidParam)
+}
+
+func (s *userService) userWriteError(err error, userID, username string, code int) error {
+	if err == nil {
+		return nil
+	}
+	// Check availability after rollback, when the transaction is usable again.
+	if errors.Is(err, gorm.ErrDuplicatedKey) || strings.Contains(err.Error(), "23505") ||
+		strings.Contains(strings.ToLower(err.Error()), "unique constraint") ||
+		strings.Contains(err.Error(), "duplicate key") {
+		if username != "" {
+			available, checkErr := s.UsernameAvailable(userID, username)
+			if checkErr != nil {
+				return httpx.NewError(code, "用户名或邮箱已被使用")
+			}
+			if !available {
+				return httpx.NewError(code, "该登录账号已被使用")
+			}
+		}
+		return httpx.NewError(code, "该邮箱已被使用")
+	}
+	return err
+}
+
+func validateProfileFields(name, email, phone string) error {
+	if name == "" || utf8.RuneCountInString(name) > 64 ||
+		utf8.RuneCountInString(phone) > 32 ||
+		len(email) > 128 {
+		return httpx.NewError(httpx.CodeInvalidParam, "姓名不能为空，姓名、邮箱或手机号长度超出限制")
+	}
+	if email != "" {
+		address, err := mail.ParseAddress(email)
+		if err != nil || address.Address != email {
+			return httpx.NewError(httpx.CodeInvalidParam, "邮箱格式错误")
 		}
 	}
 	return nil
 }
 
-func (s *userService) userDetail(user model.User, withPermissions bool) (dto.UserResponse, error) {
+func (s *userService) checkUsername(userID, username string) error {
+	available, err := s.UsernameAvailable(userID, username)
+	if err != nil {
+		return err
+	}
+	if !available {
+		return httpx.NewError(httpx.CodeInvalidParam, "该登录账号已被使用")
+	}
+	return nil
+}
+
+const avatarPath = "/api/v1/org/auth/avatar/"
+
+// The portal crops photos before upload. Re-encode the bounded PNG to store only pixels.
+func (s *userService) UpdateAvatar(user dto.UserResponse, data []byte) (string, error) {
+	format, err := png.DecodeConfig(bytes.NewReader(data))
+	if err != nil || format.Width > 512 || format.Height > 512 {
+		return "", httpx.NewError(httpx.CodeInvalidParam, "头像必须为不超过 512 × 512 的 PNG 图片")
+	}
+	img, err := png.Decode(bytes.NewReader(data))
+	if err != nil {
+		return "", httpx.NewError(httpx.CodeInvalidParam, "头像图片损坏")
+	}
+	var encoded bytes.Buffer
+	if err := png.Encode(&encoded, img); err != nil {
+		return "", err
+	}
+	previous, err := s.avatarUser(user.ID, user.AvatarURL)
+	if errors.Is(err, gorm.ErrRecordNotFound) {
+		return "", httpx.NewError(httpx.CodeConflict, "头像已变更，请刷新后重试")
+	}
+	if err != nil {
+		return "", err
+	}
+	ctx := s.db().Statement.Context
+	location, err := storage.Upload(
+		ctx,
+		encoded.Bytes(),
+		storage.UploadOptions{Purpose: storage.UserAvatar, Extension: "png"},
+	)
+	if err != nil {
+		return "", err
+	}
+	url := avatarPath + uuid.NewString()
+	q := s.query().User
+	result, err := q.Where(q.ID.Eq(user.ID), q.AvatarURL.Eq(user.AvatarURL)).UpdateSimple(
+		q.AvatarURL.Value(url),
+		q.AvatarStorageType.Value(location.Provider),
+		q.AvatarObjectKey.Value(location.ObjectKey),
+	)
+	if err == nil && result.RowsAffected == 0 {
+		err = httpx.NewError(httpx.CodeConflict, "头像已变更，请刷新后重试")
+	}
+	if err != nil {
+		return "", errors.Join(err, location.Delete(context.WithoutCancel(ctx)))
+	}
+	if old, ok := avatarLocation(previous); ok {
+		if err := old.Delete(context.WithoutCancel(ctx)); err != nil {
+			slog.Warn("obsolete avatar cleanup failed", "error", err)
+		}
+	}
+	return url, nil
+}
+
+func (s *userService) OpenAvatar(user dto.UserResponse, id string) (io.ReadCloser, error) {
+	if uuid.Validate(id) != nil {
+		return nil, httpx.NewError(httpx.CodeNotFound, "头像不存在")
+	}
+	url := avatarPath + id
+	q := s.query()
+	u := q.User
+	query := u.Select(u.AvatarURL, u.AvatarStorageType, u.AvatarObjectKey).
+		Where(u.AvatarURL.Eq(url))
+	if user.AvatarURL == url {
+		query = query.Where(u.ID.Eq(user.ID))
+	} else {
+		if !constant.HasPermission(user.IsOrgAdmin, user.Permissions, "course:manage") || user.OrganizationID == nil {
+			return nil, httpx.NewError(httpx.CodeNotFound, "头像不存在")
+		}
+		e := q.CourseEnrollment
+		query = query.Join(e, e.UserID.EqCol(u.ID), e.OrganizationID.EqCol(u.OrganizationID)).
+			Where(e.OrganizationID.Eq(*user.OrganizationID))
+	}
+	current, err := query.First()
+	if errors.Is(err, gorm.ErrRecordNotFound) {
+		return nil, httpx.NewError(httpx.CodeNotFound, "头像不存在")
+	}
+	if err != nil {
+		return nil, err
+	}
+	location, ok := avatarLocation(current)
+	if !ok {
+		return nil, httpx.NewError(httpx.CodeNotFound, "头像不存在")
+	}
+	return location.Open(s.db().Statement.Context)
+}
+
+func (s *userService) avatarUser(id, url string) (*model.User, error) {
+	q := s.query().User
+	return q.Select(q.AvatarURL, q.AvatarStorageType, q.AvatarObjectKey).
+		Where(q.ID.Eq(id), q.AvatarURL.Eq(url)).First()
+}
+
+func avatarLocation(user *model.User) (storage.Location, bool) {
+	if user.AvatarStorageType != "" && user.AvatarObjectKey != "" {
+		return storage.Location{
+			Provider:  user.AvatarStorageType,
+			ObjectKey: user.AvatarObjectKey,
+		}, true
+	}
+	return storage.Location{}, false
+}
+
+func (s *accountScope) userDetail(user model.User, withPermissions bool) (dto.UserResponse, error) {
 	if user.TenantID() != 0 {
-		s = s.WithDB(
-			tenant.DB(
-				s.db(),
-				tenant.WithOrganization(s.db().Statement.Context, user.TenantID()),
-			),
-		)
+		db := s.db()
+		ctx := tenant.WithOrganization(db.Statement.Context, user.TenantID())
+		s = &accountScope{database: tenant.DB(db, ctx)}
 	}
 	if user.UserType == enums.UserTypeAdmin && user.TenantID() == 0 {
 		return dto.UserResponse{
@@ -734,156 +691,4 @@ func (s *userService) userDetail(user model.User, withPermissions bool) (dto.Use
 		detail.Permissions = constant.EffectivePermissions(detail.IsOrgAdmin, permissions)
 	}
 	return detail, nil
-}
-
-func uniqueTrimmedValues(values []string) []string {
-	result := make([]string, 0, len(values))
-	seen := make(map[string]struct{}, len(values))
-	for _, value := range values {
-		value = strings.TrimSpace(value)
-		if value == "" {
-			continue
-		}
-		if _, ok := seen[value]; ok {
-			continue
-		}
-		seen[value] = struct{}{}
-		result = append(result, value)
-	}
-	return result
-}
-
-func (s *userService) updatePassword(userID string, password string, force bool) error {
-	hash, err := bcrypt.GenerateFromPassword([]byte(password), bcrypt.DefaultCost)
-	if err != nil {
-		return err
-	}
-	now := time.Now()
-	return s.db().Transaction(func(tx *gorm.DB) error {
-		q := repositories.Use(tx)
-		if _, err := q.User.Where(q.User.ID.Eq(userID)).UpdateSimple(
-			q.User.PasswordHash.Value(string(hash)), q.User.MustChangePassword.Value(force),
-			q.User.PasswordChangedAt.Value(now),
-		); err != nil {
-			return err
-		}
-		_, err := q.LoginSession.Where(q.LoginSession.UserID.Eq(userID), q.LoginSession.RevokedAt.IsNull()).
-			Update(q.LoginSession.RevokedAt, now)
-		return err
-	})
-}
-
-func (s *userService) logCredential(
-	userID *string,
-	account string,
-	success bool,
-	failureReason string,
-	meta dto.RequestMeta,
-) {
-	_ = s.query().LoginCredentialLog.Create(
-		&model.LoginCredentialLog{
-			UserID:        userID,
-			Account:       account,
-			Success:       success,
-			FailureReason: failureReason,
-			ClientIP:      meta.ClientIP,
-			UserAgent:     meta.UserAgent,
-			CreatedAt:     time.Now(),
-		},
-	)
-}
-
-func validatePassword(password string) error {
-	if len(password) > 72 {
-		return httpx.NewError(httpx.CodeInvalidParam, "password cannot exceed 72 bytes")
-	}
-	if len(password) < 8 {
-		return httpx.NewError(httpx.CodeInvalidParam, "password must contain at least 8 characters")
-	}
-	hasLetter := false
-	hasDigit := false
-	for _, value := range password {
-		if unicode.IsLetter(value) {
-			hasLetter = true
-		}
-		if unicode.IsDigit(value) {
-			hasDigit = true
-		}
-	}
-	if !hasLetter || !hasDigit {
-		return httpx.NewError(
-			httpx.CodeInvalidParam,
-			"password must contain at least one letter and one number",
-		)
-	}
-	return nil
-}
-
-func newToken() (string, error) {
-	bytes := make([]byte, 32)
-	if _, err := rand.Read(bytes); err != nil {
-		return "", fmt.Errorf("generate session token: %w", err)
-	}
-	return base64.RawURLEncoding.EncodeToString(bytes), nil
-}
-
-func hashToken(token string) string {
-	digest := sha256.Sum256([]byte(token))
-	return fmt.Sprintf("%x", digest[:])
-}
-
-func (s *userService) organizationEnabled(id uint64) bool {
-	if id == 0 {
-		return false
-	}
-	q := s.query()
-	org, err := q.Organization.Where(q.Organization.ID.Eq(id), q.Organization.Enabled.Is(true)).
-		First()
-	return err == nil && org != nil
-}
-
-func (s *userService) accountEnabled(user model.User) bool {
-	if user.Status != constant.UserStatusEnabled {
-		return false
-	}
-	switch user.UserType {
-	case enums.UserTypeAdmin:
-		return user.OrganizationID == nil || user.TenantID() > 0
-	case enums.UserTypeUser:
-		return s.organizationEnabled(user.TenantID())
-	default:
-		return false
-	}
-}
-
-// userEntryConditions separates platform privilege from tenant membership.
-func userEntryConditions(q *repositories.Query, entry enums.UserType) []gen.Condition {
-	if entry == enums.UserTypeAdmin {
-		return []gen.Condition{q.User.UserType.Eq(string(enums.UserTypeAdmin))}
-	}
-	return []gen.Condition{
-		q.User.UserType.In(string(enums.UserTypeUser), string(enums.UserTypeAdmin)),
-		q.User.OrganizationID.Gt(0),
-	}
-}
-
-func (s *userService) accountEnabledForEntry(user model.User, entry enums.UserType) bool {
-	if !s.accountEnabled(user) {
-		return false
-	}
-	if entry == enums.UserTypeAdmin {
-		return user.UserType == enums.UserTypeAdmin
-	}
-	return s.organizationEnabled(user.TenantID())
-}
-
-func (s *userService) userDetailForEntry(
-	user model.User,
-	entry enums.UserType,
-) (dto.UserResponse, error) {
-	if entry == enums.UserTypeAdmin && user.UserType == enums.UserTypeAdmin {
-		// Platform responses do not load tenant roles or inject a tenant scope.
-		user.OrganizationID = nil
-	}
-	return s.userDetail(user, true)
 }

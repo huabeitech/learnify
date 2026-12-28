@@ -5,12 +5,12 @@ import (
 	"strings"
 	"time"
 
-	"gorm.io/gen"
-
 	"learnify/server/internal/model"
 	"learnify/server/internal/pkg/dto"
 	"learnify/server/internal/pkg/enums"
 	"learnify/server/internal/repositories"
+
+	"gorm.io/gen"
 )
 
 func examAttemptSummary(row *model.ExamAttempt) dto.ExamAttemptSummary {
@@ -23,7 +23,7 @@ func examAttemptSummary(row *model.ExamAttempt) dto.ExamAttemptSummary {
 	}
 }
 
-func (*trainingService) ExamRoster(
+func (*examService) Roster(
 	s *Scope,
 	id string,
 	page dto.PageQuery,
@@ -140,7 +140,7 @@ func (*trainingService) ExamRoster(
 	return out, nil
 }
 
-func (*trainingService) ExamAttemptDetail(
+func (*examService) AttemptDetail(
 	s *Scope,
 	id, attemptID string,
 ) (dto.ExamAttemptDetail, error) {
@@ -227,7 +227,7 @@ func (*trainingService) ExamAttemptDetail(
 	return out, nil
 }
 
-func (*trainingService) ManagedExamRecords(
+func (*examService) ManagedRecords(
 	s *Scope,
 	page dto.PageQuery,
 	f dto.ExamRecordFilter,

@@ -12,9 +12,6 @@ import (
 	"strings"
 	"time"
 
-	"github.com/google/uuid"
-	"gorm.io/gen"
-
 	"learnify/server/internal/config"
 	"learnify/server/internal/model"
 	"learnify/server/internal/pkg/dto"
@@ -24,11 +21,14 @@ import (
 	"learnify/server/internal/services/aitask"
 	"learnify/server/internal/storage"
 	"learnify/shared/paperimport"
+
+	"github.com/google/uuid"
+	"gorm.io/gen"
 )
 
 func importExpiry() time.Time { return time.Now().AddDate(0, 0, 30) }
 
-func (*trainingService) SubmitPaperImport(
+func (*paperService) SubmitImport(
 	s *Scope,
 	key string,
 	files ...paperimport.File,
@@ -182,7 +182,7 @@ func summary(r *model.PaperImport, materials []dto.PaperMaterial) dto.PaperImpor
 	}
 }
 
-func (*trainingService) PaperImports(
+func (*paperService) Imports(
 	s *Scope,
 	page dto.PageQuery,
 	keyword, status string,
@@ -226,7 +226,7 @@ func (*trainingService) PaperImports(
 	for i, r := range rows {
 		ids[i] = r.ID
 	}
-	materials, err := TrainingService.ImportMaterials(s, ids...)
+	materials, err := PaperService.ImportMaterials(s, ids...)
 	if err != nil {
 		return dto.PageResult[dto.PaperImportSummary]{}, err
 	}
@@ -256,14 +256,14 @@ func available(r *model.PaperImport) error {
 	return nil
 }
 
-func (*trainingService) PaperImport(s *Scope, id uint64) (dto.PaperImportDetail, error) {
+func (*paperService) Import(s *Scope, id uint64) (dto.PaperImportDetail, error) {
 	var d dto.PaperImportDetail
 	err := s.Tx(func(tx *Scope) error {
 		r, e := tx.ownedImport(id, true)
 		if e != nil {
 			return e
 		}
-		materials, e := TrainingService.ImportMaterials(tx, id)
+		materials, e := PaperService.ImportMaterials(tx, id)
 		if e != nil {
 			return e
 		}
@@ -292,7 +292,7 @@ func (*trainingService) PaperImport(s *Scope, id uint64) (dto.PaperImportDetail,
 	return d, err
 }
 
-func (*trainingService) PaperImportFile(s *Scope, id uint64, key string) (paperimport.File, error) {
+func (*paperService) ImportFile(s *Scope, id uint64, key string) (paperimport.File, error) {
 	r, e := s.ownedImport(id, false)
 	if e != nil {
 		return paperimport.File{}, e
@@ -331,7 +331,7 @@ func (s *Scope) importFile(id uint64) (paperimport.File, error) {
 	return paperimport.File{Name: a.Name, Data: data}, e
 }
 
-func (*trainingService) RetryPaperImport(s *Scope, id uint64, ignoreUnreadable bool) error {
+func (*paperService) RetryImport(s *Scope, id uint64, ignoreUnreadable bool) error {
 	return s.Tx(func(tx *Scope) error {
 		r, task, err := tx.lockImportAndTask(id)
 		if err != nil {
@@ -419,7 +419,7 @@ func checkImportRevision(r *model.PaperImport, revision int) error {
 	return nil
 }
 
-func (*trainingService) SavePaperImport(
+func (*paperService) SaveImport(
 	s *Scope,
 	id uint64,
 	rev int,
@@ -470,13 +470,13 @@ func (*trainingService) SavePaperImport(
 		if err = aitask.Retain(tx.DB, r.AITaskID, expires); err != nil {
 			return err
 		}
-		out, err = TrainingService.PaperImport(tx, id)
+		out, err = PaperService.Import(tx, id)
 		return err
 	})
 	return out, err
 }
 
-func (*trainingService) PublishPaperImport(s *Scope, id uint64, rev int) (uint64, error) {
+func (*paperService) PublishImport(s *Scope, id uint64, rev int) (uint64, error) {
 	var paperID uint64
 	var released bool
 	err := s.Tx(func(tx *Scope) error {

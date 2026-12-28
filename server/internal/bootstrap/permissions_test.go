@@ -2,6 +2,8 @@ package bootstrap
 
 import (
 	"context"
+	"errors"
+	"testing"
 
 	"learnify/server/internal/config"
 	"learnify/server/internal/model"
@@ -10,8 +12,6 @@ import (
 	"learnify/server/internal/pkg/sqls"
 	"learnify/server/internal/repositories"
 	"learnify/server/internal/services"
-
-	"testing"
 
 	"github.com/glebarez/sqlite"
 	"gorm.io/gorm"
@@ -40,7 +40,22 @@ func TestInitializePermissionsWithPlatformAdminOnly(t *testing.T) {
 	if err := db.Transaction(ensureBuiltinPermissions); err != nil {
 		t.Fatal(err)
 	}
-	if err := services.UserService.EnsurePlatformAdmin(context.Background()); err != nil {
+	rollback := errors.New("rollback bootstrap")
+	if err := db.Transaction(func(tx *gorm.DB) error {
+		if err := services.PlatformService.WithDB(tx).EnsurePlatformAdmin(t.Context()); err != nil {
+			return err
+		}
+		if count, err := repositories.Use(tx).User.Count(); err != nil || count != 1 {
+			t.Fatalf("administrator missing inside bootstrap transaction: count=%d err=%v", count, err)
+		}
+		return rollback
+	}); !errors.Is(err, rollback) {
+		t.Fatal(err)
+	}
+	if count, err := repositories.Use(db).User.Count(); err != nil || count != 0 {
+		t.Fatalf("administrator persisted after rollback: count=%d err=%v", count, err)
+	}
+	if err := services.PlatformService.EnsurePlatformAdmin(context.Background()); err != nil {
 		t.Fatal(err)
 	}
 	q := repositories.Use(db)

@@ -13,7 +13,7 @@ import (
 
 const closingWindow = 72 * time.Hour
 
-func (*trainingService) Workbench(s *Scope, can func(string) bool) (dto.Workbench, error) {
+func Workbench(s *Scope, can func(string) bool) (dto.Workbench, error) {
 	out := dto.Workbench{
 		Totals:   map[string]int64{},
 		Courses:  []dto.CourseListItem{},
@@ -55,7 +55,7 @@ func (*trainingService) Workbench(s *Scope, can func(string) bool) (dto.Workbenc
 		if err != nil {
 			return out, err
 		}
-		records, err := TrainingService.CourseEnrollments(s,
+		records, err := CourseService.Enrollments(s,
 			dto.PageQuery{Page: 1, PageSize: 3},
 			dto.CourseEnrollmentFilter{},
 		)

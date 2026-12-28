@@ -10,9 +10,6 @@ import (
 	"time"
 	"unicode/utf8"
 
-	"github.com/google/uuid"
-	"golang.org/x/net/html"
-
 	"learnify/server/internal/config"
 	"learnify/server/internal/model"
 	"learnify/server/internal/services"
@@ -20,6 +17,9 @@ import (
 	"learnify/shared/agentapi"
 	kind "learnify/shared/question/enums"
 	gen "learnify/shared/questiongen"
+
+	"github.com/google/uuid"
+	"golang.org/x/net/html"
 )
 
 var QuestionKey = agentapi.ProjectSkill("question-generate")
@@ -87,7 +87,7 @@ func (s *Scope) chapterSource(id uint64) (studioSource, error) {
 	return studioSource{Name: row.Title, Text: body}, nil
 }
 
-func (*trainingService) GenerateQuestions(
+func (*questionService) Generate(
 	s *Scope,
 	req StudioRequest,
 	files []Material,
@@ -318,7 +318,7 @@ func (s *Scope) discardSources(sources []studioSource) error {
 	return nil
 }
 
-func (*trainingService) CancelQuestions(s *Scope, id uint64) error {
+func (*questionService) Cancel(s *Scope, id uint64) error {
 	row, err := s.studioRow(id, false)
 	if err != nil {
 		return err

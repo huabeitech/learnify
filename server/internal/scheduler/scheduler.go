@@ -52,8 +52,8 @@ func newScheduler(ctx context.Context, db *gorm.DB) *cron.Cron {
 		run(ctx, db, "clean expired imports", task.Cleanup)
 	}))
 	c.Schedule(cron.Every(5*time.Second), serial(&exams, func() {
-		run(ctx, db, "settle expired exams", training.SettleExpiredExams)
-		run(ctx, db, "process exam grading", training.ProcessExamGrading)
+		run(ctx, db, "settle expired exams", training.ExamAttemptService.SettleExpired)
+		run(ctx, db, "process exam grading", training.GradingService.Process)
 	}))
 	c.Schedule(cron.Every(time.Hour), serial(&exams, func() {
 		run(ctx, db, "clear exam events", training.ClearExamEvents)

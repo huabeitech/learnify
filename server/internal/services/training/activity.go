@@ -5,9 +5,9 @@ import (
 	"errors"
 	"time"
 
-	"gorm.io/gorm"
-
 	"learnify/shared/agentapi"
+
+	"gorm.io/gorm"
 )
 
 type DisplayEvent struct {
@@ -28,7 +28,7 @@ type ActivityFeed struct {
 
 // Resolve through the business object on every read, including reconnects.
 // Never return raw audit records (tool names may be supplied by workers).
-func (*trainingService) Activity(
+func Activity(
 	s *Scope,
 	id uint64,
 	questions bool,

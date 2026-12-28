@@ -88,7 +88,7 @@ func TestConcurrentPaperSubmission(t *testing.T) {
 		group.Go(
 			func() {
 				<-start
-				ids[i], errs[i] = training.TrainingService.SubmitPaperImport(
+				ids[i], errs[i] = training.PaperService.SubmitImport(
 					training.NewScope(scope, user),
 					key,
 					files...)
@@ -103,7 +103,7 @@ func TestConcurrentPaperSubmission(t *testing.T) {
 	if ids[0] == 0 || ids[0] != ids[1] {
 		t.Fatal("different business IDs", ids)
 	}
-	if _, e = training.TrainingService.SubmitPaperImport(training.NewScope(scope, user), key, files[1], files[0]); e == nil {
+	if _, e = training.PaperService.SubmitImport(training.NewScope(scope, user), key, files[1], files[0]); e == nil {
 		t.Fatal("changed request accepted")
 	}
 	q := repositories.Use(scope)

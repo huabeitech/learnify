@@ -10,9 +10,6 @@ import (
 	"testing"
 	"time"
 
-	"github.com/glebarez/sqlite"
-	"gorm.io/gorm"
-
 	"learnify/server/internal/config"
 	"learnify/server/internal/model"
 	"learnify/server/internal/pkg/dto"
@@ -24,6 +21,9 @@ import (
 	"learnify/server/internal/tenant"
 	questioncontent "learnify/shared/question/content"
 	qkind "learnify/shared/question/enums"
+
+	"github.com/glebarez/sqlite"
+	"gorm.io/gorm"
 )
 
 type examTestSetup struct {
@@ -59,7 +59,13 @@ func newExamTestSetup(t *testing.T) examTestSetup {
 	org, err := services.OrganizationService.Create(ctx, "exam", "考试测试",
 		dto.CreateUserRequest{Username: username, Password: password})
 	check(err)
-	login, err := services.UserService.Login(ctx, username, password, dto.RequestMeta{})
+	login, err := services.AuthService.Login(
+		ctx,
+		username,
+		password,
+		dto.RequestMeta{},
+		enums.UserTypeUser,
+	)
 	check(err)
 	scoped := tenant.DB(db, tenant.WithOrganization(ctx, org.ID))
 	svc := training.NewScope(scoped, login.User.ID)
@@ -72,19 +78,37 @@ func newExamTestSetup(t *testing.T) examTestSetup {
 	role, err := svc.Q.Role.Where(svc.Q.Role.RoleType.Eq("org_admin")).First()
 	check(err)
 	check(svc.Q.UserRole.Create(&model.UserRole{UserID: grader.ID, RoleID: role.ID}))
-	graded, err := services.UserService.Login(ctx, grader.Username, password, dto.RequestMeta{})
+	graded, err := services.AuthService.Login(
+		ctx,
+		grader.Username,
+		password,
+		dto.RequestMeta{},
+		enums.UserTypeUser,
+	)
 	check(err)
 	peer := model.User{Username: "exam-peer", PasswordHash: owner.PasswordHash}
 	check(u.Create(&peer))
-	peerLogin, err := services.UserService.Login(ctx, peer.Username, password, dto.RequestMeta{})
+	peerLogin, err := services.AuthService.Login(
+		ctx,
+		peer.Username,
+		password,
+		dto.RequestMeta{},
+		enums.UserTypeUser,
+	)
 	check(err)
 	_, err = services.OrganizationService.Create(ctx, "other-exam", "其他组织",
 		dto.CreateUserRequest{Username: otherUsername, Password: password})
 	check(err)
-	other, err := services.UserService.Login(ctx, otherUsername, password, dto.RequestMeta{})
+	other, err := services.AuthService.Login(
+		ctx,
+		otherUsername,
+		password,
+		dto.RequestMeta{},
+		enums.UserTypeUser,
+	)
 	check(err)
 
-	check(training.TrainingService.SaveQuestions(svc, []dto.Question{{
+	check(training.QuestionService.Save(svc, []dto.Question{{
 		Kind: qkind.QuestionKindSingleChoice, Stem: questioncontent.FromText("发布时题干"), Explanation: questioncontent.FromText("私有解析"),
 		AnswerKey: dto.AnswerKey{
 			OptionIDs: []uint64{1},
@@ -153,10 +177,10 @@ func TestLearnerExamAPI(t *testing.T) {
 		}
 	}
 	const list = "/api/v1/org/exams"
-	draft, err := training.TrainingService.SaveExam(svc, "", input)
+	draft, err := training.ExamService.Save(svc, "", input)
 	check(err)
 	input.Publish = true
-	id, err := training.TrainingService.SaveExam(svc, "", input)
+	id, err := training.ExamService.Save(svc, "", input)
 	check(err)
 	token, path := setup.token, list+"/"+id
 	call(http.MethodGet, list, "", "", httpx.CodeUnauthorized, nil)
@@ -387,7 +411,7 @@ func TestLearnerExamAPI(t *testing.T) {
 	}
 	_, err = e.Where(e.ID.Eq(id)).UpdateSimple(e.EndAt.Value(closed))
 	check(err)
-	check(training.SettleExpiredExams(t.Context(), setup.db))
+	check(training.ExamAttemptService.SettleExpired(t.Context(), setup.db))
 	read()
 	if detail.Active != nil || detail.NextAttempt != 0 || len(detail.Attempts) != 2 ||
 		detail.Attempts[0].SubmitType == nil || *detail.Attempts[0].SubmitType != enums.ExamSubmitTypeTimeout ||

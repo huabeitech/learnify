@@ -1,15 +1,15 @@
 package middleware
 
 import (
-	"learnify/server/internal/pkg/sqls"
-	"learnify/server/internal/services/entitlement"
 	"strings"
 
 	"learnify/server/internal/model"
 	"learnify/server/internal/pkg/dto"
 	"learnify/server/internal/pkg/enums"
 	"learnify/server/internal/pkg/httpx"
+	"learnify/server/internal/pkg/sqls"
 	"learnify/server/internal/services"
+	"learnify/server/internal/services/entitlement"
 	"learnify/server/internal/tenant"
 
 	"github.com/gin-gonic/gin"
@@ -34,7 +34,7 @@ func authenticateType(c *gin.Context, userType enums.UserType) {
 		httpx.Abort(c, httpx.NewError(httpx.CodeUnauthorized, "未登录或登录已过期"))
 		return
 	}
-	user, session, err := services.UserService.CurrentUserForType(parts[1], userType)
+	user, session, err := services.AuthService.CurrentUser(parts[1], userType)
 	if err != nil {
 		httpx.Abort(c, httpx.NewError(httpx.CodeUnauthorized, "未登录或登录已过期"))
 		return

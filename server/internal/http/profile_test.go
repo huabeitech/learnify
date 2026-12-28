@@ -14,6 +14,7 @@ import (
 	"learnify/server/internal/config"
 	"learnify/server/internal/model"
 	"learnify/server/internal/pkg/dto"
+	"learnify/server/internal/pkg/enums"
 	"learnify/server/internal/pkg/httpx"
 	"learnify/server/internal/pkg/sqls"
 	"learnify/server/internal/repositories"
@@ -51,12 +52,10 @@ func TestSelfProfileAPI(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	login, err := services.UserService.Login(
-		context.Background(),
+	login, err := services.AuthService.Login(context.Background(),
 		"profile-user",
 		"password123",
-		dto.RequestMeta{},
-	)
+		dto.RequestMeta{}, enums.UserTypeUser)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -174,12 +173,10 @@ func testSelfAvatar(t *testing.T, router http.Handler, token, userID string) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	other, err := services.UserService.Login(
-		context.Background(),
+	other, err := services.AuthService.Login(context.Background(),
 		"avatar-other",
 		"test-password123",
-		dto.RequestMeta{},
-	)
+		dto.RequestMeta{}, enums.UserTypeUser)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -195,18 +192,16 @@ func testSelfAvatar(t *testing.T, router http.Handler, token, userID string) {
 	t.Run("course manager reads an enrolled learner avatar", func(t *testing.T) {
 		ctx := tenant.WithOrganization(context.Background(), *stored.OrganizationID)
 		member, err := services.UserService.WithContext(ctx).
-			CreateUser(userID, dto.CreateUserRequest{
+			Create(userID, dto.CreateUserRequest{
 				Username: "avatar-learner", Password: "test-password123",
 			})
 		if err != nil {
 			t.Fatal(err)
 		}
-		login, err := services.UserService.Login(
-			ctx,
+		login, err := services.AuthService.Login(ctx,
 			member.Username,
 			"test-password123",
-			dto.RequestMeta{},
-		)
+			dto.RequestMeta{}, enums.UserTypeUser)
 		if err != nil {
 			t.Fatal(err)
 		}

@@ -17,7 +17,7 @@ import (
 
 func CoursewareList(c *gin.Context) error {
 	before, _ := strconv.ParseUint(c.Query("before"), 10, 64)
-	rows, e := tr.TrainingService.Coursewares(trainingScope(c), before)
+	rows, e := tr.CoursewareService.List(trainingScope(c), before)
 	if e != nil {
 		return e
 	}
@@ -67,7 +67,7 @@ func GenerateCourseware(c *gin.Context) error {
 			keep = append(keep, id)
 		}
 	}
-	id, e := tr.TrainingService.StartCourseware(
+	id, e := tr.CoursewareService.Start(
 		trainingScope(c),
 		restart,
 		keep,
@@ -104,11 +104,11 @@ func Courseware(c *gin.Context) error {
 	var files []tr.Material
 	switch {
 	case c.Request.Method == "GET":
-		result, e = tr.TrainingService.Courseware(s, id)
+		result, e = tr.CoursewareService.Get(s, id)
 	case c.Request.Method == "DELETE":
-		e = tr.TrainingService.DeleteCourseware(s, id)
+		e = tr.CoursewareService.Delete(s, id)
 	case op == "cancel":
-		e = tr.TrainingService.CancelCourseware(s, id)
+		e = tr.CoursewareService.Cancel(s, id)
 	default:
 		var body io.Reader = http.MaxBytesReader(c.Writer, c.Request.Body, 2<<20)
 		if op == "chat" && c.ContentType() == "multipart/form-data" {
@@ -125,9 +125,9 @@ func Courseware(c *gin.Context) error {
 		}
 		switch op {
 		case "preview":
-			result, e = tr.TrainingService.PreviewCourseware(s, id, in.Revision, in.DraftID)
+			result, e = tr.CoursewareService.Preview(s, id, in.Revision, in.DraftID)
 		case "chat":
-			e = tr.TrainingService.ChatCourseware(s,
+			e = tr.CoursewareService.Chat(s,
 				id,
 				in.Revision,
 				in.Instruction,
@@ -136,9 +136,9 @@ func Courseware(c *gin.Context) error {
 				files,
 			)
 		case "rename":
-			e = tr.TrainingService.RenameCourseware(s, id, in.Name)
+			e = tr.CoursewareService.Rename(s, id, in.Name)
 		case "package":
-			result, e = tr.TrainingService.PackCourseware(s, id, in.Revision)
+			result, e = tr.CoursewareService.Pack(s, id, in.Revision)
 		}
 	}
 	if e != nil {

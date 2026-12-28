@@ -28,7 +28,7 @@ type CertificateRuleView struct {
 	EffectiveAt        time.Time `json:"effectiveAt"`
 }
 
-func (*trainingService) CertificateRules(
+func (*certificateService) Rules(
 	s *Scope,
 	page dto.PageQuery,
 	f RuleFilter,
@@ -60,7 +60,7 @@ func (*trainingService) CertificateRules(
 	default:
 		return out, invalid("规则状态无效")
 	}
-	options, err := TrainingService.CertificateOptions(s, false)
+	options, err := CertificateService.Options(s, false)
 	if err != nil {
 		return out, err
 	}
@@ -127,7 +127,7 @@ func (*trainingService) CertificateRules(
 }
 
 // Sources are immutable after creation. A batch creates independent rules atomically.
-func (*trainingService) SaveCertificateRules(
+func (*certificateService) SaveRules(
 	s *Scope,
 	id uint64,
 	in CertificateRuleInput,
@@ -209,7 +209,7 @@ func (*trainingService) SaveCertificateRules(
 	}
 	return ids, nil
 }
-func (*trainingService) DeleteCertificateRule(s *Scope, id uint64) error {
+func (*certificateService) DeleteRule(s *Scope, id uint64) error {
 	r := s.Q.CertificateRule
 	res, err := r.Where(r.ID.Eq(id)).Delete()
 	if err == nil && res.RowsAffected == 0 {

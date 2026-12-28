@@ -51,7 +51,7 @@ func examDraftRule(in dto.ExamRuleInput) (dto.ExamRuleConfig, error) {
 	}
 }
 
-func (*trainingService) CheckExamRule(s *Scope, in dto.ExamRuleInput) (dto.ExamRuleCheck, error) {
+func (*examService) CheckRule(s *Scope, in dto.ExamRuleInput) (dto.ExamRuleCheck, error) {
 	check, _, err := s.buildExamSources("", in)
 	return check, err
 }
@@ -93,12 +93,12 @@ func (s *Scope) examPaperVersion(id uint64) (*model.PaperVersion, error) {
 	return version, err
 }
 
-func (*trainingService) ExamPaperOption(s *Scope, id uint64) (dto.ExamPaperOption, error) {
+func (*examService) PaperOption(s *Scope, id uint64) (dto.ExamPaperOption, error) {
 	version, err := s.examPaperVersion(id)
 	if err != nil {
 		return dto.ExamPaperOption{}, err
 	}
-	paper, err := TrainingService.Paper(s, id, false)
+	paper, err := PaperService.Get(s, id, false)
 	if err == nil && paper.VersionID != version.ID {
 		return dto.ExamPaperOption{}, conflict("试卷版本已更新，请重新选择")
 	}
@@ -439,12 +439,12 @@ func (s *Scope) freezeExamQuestions(
 	return result, nil
 }
 
-func (*trainingService) ExamPaperOptions(
+func (*examService) PaperOptions(
 	s *Scope,
 	page dto.PageQuery,
 	keyword string,
 ) (dto.PageResult[dto.ExamPaperOption], error) {
-	papers, err := TrainingService.Papers(s, page, keyword)
+	papers, err := PaperService.List(s, page, keyword, nil)
 	if err != nil || len(papers.Items) == 0 {
 		return dto.NewPageResult[dto.ExamPaperOption](nil, papers.Total), err
 	}

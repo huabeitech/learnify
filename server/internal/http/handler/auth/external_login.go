@@ -29,7 +29,7 @@ func ExternalLoginOptions(c *gin.Context) error {
 	if code == "" || len(code) > 64 {
 		return httpx.NewError(httpx.CodeInvalidParam, "请输入组织编码")
 	}
-	result, err := services.UserService.ExternalLoginOptions(c.Request.Context(), code)
+	result, err := services.AuthService.ExternalLoginOptions(c.Request.Context(), code)
 	if err != nil {
 		return internalError(err)
 	}
@@ -62,7 +62,7 @@ func StartExternalLogin(c *gin.Context) error {
 		}
 		browser = base64.RawURLEncoding.EncodeToString(key)
 	}
-	target, err := services.UserService.BeginExternalLogin(
+	target, err := services.AuthService.BeginExternalLogin(
 		c.Request.Context(),
 		input.OrganizationCode,
 		input.Provider,
@@ -93,7 +93,7 @@ func ExternalLoginCallback(c *gin.Context) error {
 	if code == "" {
 		code = c.Query("authCode")
 	}
-	entry, token, err := services.UserService.CompleteExternalLogin(
+	entry, token, err := services.AuthService.CompleteExternalLogin(
 		ctx,
 		c.Query("state"),
 		externalBrowser(c),
@@ -124,7 +124,7 @@ func ExchangeExternalLogin(c *gin.Context) error {
 		len(input.Password) > 256 {
 		return httpx.NewError(httpx.CodeInvalidParam, "登录参数无效")
 	}
-	result, err := services.UserService.ExchangeExternalLogin(
+	result, err := services.AuthService.ExchangeExternalLogin(
 		c.Request.Context(),
 		input.Code,
 		externalBrowser(c),
@@ -140,7 +140,7 @@ func ExchangeExternalLogin(c *gin.Context) error {
 
 func ExternalLoginSettings(c *gin.Context) error {
 	user, _ := middleware.CurrentUser(c)
-	result, err := services.UserService.ExternalLoginSettings(
+	result, err := services.AuthService.ExternalLoginSettings(
 		c.Request.Context(),
 		*user.OrganizationID,
 	)
@@ -163,7 +163,7 @@ func SaveExternalLoginProvider(c *gin.Context) error {
 		return httpx.NewError(httpx.CodeInvalidParam, "登录平台无效")
 	}
 	user, _ := middleware.CurrentUser(c)
-	if err := services.UserService.SaveExternalLoginProvider(
+	if err := services.AuthService.SaveExternalLoginProvider(
 		c.Request.Context(), *user.OrganizationID, kind, input.Config, *input.Enabled,
 	); err != nil {
 		return externalLoginError(err)
@@ -177,7 +177,7 @@ func UserExternalIdentities(c *gin.Context) error {
 		return err
 	}
 	user, _ := middleware.CurrentUser(c)
-	result, err := services.UserService.ExternalIdentities(
+	result, err := services.AuthService.ExternalIdentities(
 		c.Request.Context(),
 		*user.OrganizationID,
 		id,
@@ -194,7 +194,7 @@ func UnbindUserExternalIdentity(c *gin.Context) error {
 		return err
 	}
 	user, _ := middleware.CurrentUser(c)
-	if err := services.UserService.UnbindExternalIdentity(c.Request.Context(), *user.OrganizationID, id, c.Param("provider")); err != nil {
+	if err := services.AuthService.UnbindExternalIdentity(c.Request.Context(), *user.OrganizationID, id, c.Param("provider")); err != nil {
 		return externalLoginError(err)
 	}
 	return httpx.WriteJSON(c, nil)

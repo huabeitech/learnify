@@ -18,7 +18,7 @@ func CourseAssignments(c *gin.Context) error {
 	if err != nil {
 		return err
 	}
-	result, err := tr.TrainingService.Assignments(
+	result, err := tr.CourseService.Assignments(
 		trainingScope(c),
 		page,
 		strings.TrimSpace(q.Get("keyword")),
@@ -40,7 +40,7 @@ func AssignmentMembers(c *gin.Context) error {
 	if err != nil {
 		return err
 	}
-	result, err := tr.TrainingService.AssignmentMembers(trainingScope(c),
+	result, err := tr.CourseService.AssignmentMembers(trainingScope(c),
 		id, page, strings.TrimSpace(q.Get("keyword")), strings.TrimSpace(q.Get("department")),
 		q.Get("state"), q.Get("timing"),
 	)
@@ -67,7 +67,7 @@ func PreviewAssignment(c *gin.Context) error {
 	if err := q.ReadFilters(params.Filter("id", &id, params.PositiveUint64("任务无效"))); err != nil {
 		return err
 	}
-	result, err := tr.TrainingService.PreviewAssignment(trainingScope(c), id, in)
+	result, err := tr.CourseService.PreviewAssignment(trainingScope(c), id, in)
 	if err != nil {
 		return err
 	}
@@ -87,7 +87,7 @@ func AssignCourse(c *gin.Context) error {
 	if err := params.ReadJSON(c, &in); err != nil {
 		return err
 	}
-	result, err := tr.TrainingService.AssignCourse(trainingScope(c), id, in)
+	result, err := tr.CourseService.Assign(trainingScope(c), id, in)
 	if err != nil {
 		return err
 	}
@@ -103,7 +103,7 @@ func UpdateAssignment(c *gin.Context) error {
 	if err = params.ReadJSON(c, &in); err != nil {
 		return err
 	}
-	if err = tr.TrainingService.UpdateAssignment(trainingScope(c), id, in); err != nil {
+	if err = tr.CourseService.UpdateAssignment(trainingScope(c), id, in); err != nil {
 		return err
 	}
 	return httpx.WriteJSON(c, nil)
@@ -114,7 +114,7 @@ func RevokeAssignment(c *gin.Context) error {
 	if err != nil {
 		return err
 	}
-	if err = tr.TrainingService.RevokeAssignment(trainingScope(c), id); err != nil {
+	if err = tr.CourseService.RevokeAssignment(trainingScope(c), id); err != nil {
 		return err
 	}
 	return httpx.WriteJSON(c, nil)
@@ -129,7 +129,7 @@ func RemoveAssignmentMember(c *gin.Context) error {
 	if err != nil {
 		return err
 	}
-	if err = tr.TrainingService.RemoveAssignmentMember(trainingScope(c), id, member); err != nil {
+	if err = tr.CourseService.RemoveAssignmentMember(trainingScope(c), id, member); err != nil {
 		return err
 	}
 	return httpx.WriteJSON(c, nil)

@@ -29,7 +29,7 @@ func SyncExamWindow(c *gin.Context) error {
 	if err = params.ReadJSON(c, &in); err != nil {
 		return err
 	}
-	out, err := tr.TrainingService.SyncExamWindow(trainingScope(c), id, attempt, in)
+	out, err := tr.ExamAttemptService.SyncWindow(trainingScope(c), id, attempt, in)
 	if err != nil {
 		return err
 	}
@@ -41,7 +41,7 @@ func ExamIntegrity(c *gin.Context) error {
 	if err != nil {
 		return err
 	}
-	out, err := tr.TrainingService.ExamIntegrity(trainingScope(c), id, attempt)
+	out, err := tr.ExamService.Integrity(trainingScope(c), id, attempt)
 	if err != nil {
 		return err
 	}
@@ -57,7 +57,7 @@ func DecideExamIntegrity(c *gin.Context) error {
 	if err = params.ReadJSON(c, &in); err != nil {
 		return err
 	}
-	if err = tr.TrainingService.DecideExamIntegrity(trainingScope(c), id, attempt, in); err != nil {
+	if err = tr.ExamService.DecideIntegrity(trainingScope(c), id, attempt, in); err != nil {
 		return err
 	}
 	return httpx.WriteJSON(c, nil)

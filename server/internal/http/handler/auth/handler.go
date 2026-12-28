@@ -43,7 +43,7 @@ func login(c *gin.Context, userType enums.UserType) error {
 			request.Password == "" {
 			return httpx.NewError(httpx.CodeInvalidParam, "请输入用户名或邮箱和密码")
 		}
-		result, err = services.UserService.LoginForType(
+		result, err = services.AuthService.Login(
 			c.Request.Context(), account, request.Password, requestMeta(c), userType,
 		)
 	} else {
@@ -52,7 +52,7 @@ func login(c *gin.Context, userType enums.UserType) error {
 		if parseErr != nil || address.Address != email || request.Password == "" {
 			return httpx.NewError(httpx.CodeInvalidParam, "请输入有效的邮箱和密码")
 		}
-		result, err = services.UserService.LoginByEmailForType(
+		result, err = services.AuthService.LoginByEmail(
 			c.Request.Context(), email, request.Password, requestMeta(c), userType,
 		)
 	}
@@ -77,7 +77,7 @@ func Logout(c *gin.Context) error {
 	if !ok {
 		return httpx.NewError(httpx.CodeUnauthorized, "未登录或登录已过期")
 	}
-	if err := services.UserService.WithContext(c.Request.Context()).
+	if err := services.AuthService.WithContext(c.Request.Context()).
 		Logout(sessionID); err != nil {
 		return internalError(err)
 	}
@@ -130,7 +130,7 @@ func ListUsers(c *gin.Context) error {
 		return err
 	}
 	users, err := services.UserService.WithContext(c.Request.Context()).
-		ListUsersAuthorized(actorID(c), page, query.Get("keyword"), departmentID, roleID, excludeRole)
+		List(actorID(c), page, query.Get("keyword"), departmentID, roleID, excludeRole)
 	if errors.Is(err, gorm.ErrRecordNotFound) {
 		return httpx.NewError(httpx.CodeNotFound, "角色不存在")
 	}
@@ -149,8 +149,8 @@ func SetRoleMember(c *gin.Context) error {
 	if err != nil || roleID == 0 {
 		return httpx.NewError(httpx.CodeInvalidParam, "角色 ID 无效")
 	}
-	err = services.UserService.WithContext(c.Request.Context()).
-		SetRoleMember(actorID(c), userID, roleID, c.Request.Method == http.MethodPut)
+	err = services.RoleService.WithContext(c.Request.Context()).
+		SetMember(actorID(c), userID, roleID, c.Request.Method == http.MethodPut)
 	if errors.Is(err, gorm.ErrRecordNotFound) {
 		return httpx.NewError(httpx.CodeNotFound, "用户或角色不存在")
 	}
@@ -166,7 +166,7 @@ func CreateUser(c *gin.Context) error {
 		return err
 	}
 	user, err := services.UserService.WithContext(c.Request.Context()).
-		CreateUser(actorID(c), request)
+		Create(actorID(c), request)
 	if err != nil {
 		return err
 	}
@@ -183,7 +183,7 @@ func UpdateUser(c *gin.Context) error {
 		return err
 	}
 	user, err := services.UserService.WithContext(c.Request.Context()).
-		UpdateUser(actorID(c), userID, request)
+		Update(actorID(c), userID, request)
 	if err != nil {
 		return err
 	}
@@ -204,7 +204,7 @@ func UpdateUserStatus(c *gin.Context) error {
 		return httpx.NewError(httpx.CodeUnauthorized, "未登录或登录已过期")
 	}
 	if err := services.UserService.WithContext(c.Request.Context()).
-		SetUserStatus(currentUser.ID, userID, request.Status); err != nil {
+		SetStatus(currentUser.ID, userID, request.Status); err != nil {
 		return err
 	}
 	return httpx.WriteJSON(c, nil)
@@ -227,8 +227,8 @@ func ResetPassword(c *gin.Context) error {
 }
 
 func ListRoles(c *gin.Context) error {
-	roles, err := services.UserService.WithContext(c.Request.Context()).
-		ListRoles()
+	roles, err := services.RoleService.WithContext(c.Request.Context()).
+		List()
 	if err != nil {
 		return internalError(err)
 	}
@@ -240,8 +240,8 @@ func CreateRole(c *gin.Context) error {
 	if err := params.ReadBody(c, &request); err != nil {
 		return err
 	}
-	role, err := services.UserService.WithContext(c.Request.Context()).
-		CreateRole(actorID(c), request)
+	role, err := services.RoleService.WithContext(c.Request.Context()).
+		Create(actorID(c), request)
 	if err != nil {
 		return err
 	}
@@ -257,7 +257,7 @@ func GetRole(c *gin.Context) error {
 	if err != nil {
 		return httpx.NewError(httpx.CodeInvalidParam, "角色 ID 错误")
 	}
-	role, err := services.UserService.WithContext(c.Request.Context()).GetRole(id)
+	role, err := services.RoleService.WithContext(c.Request.Context()).Get(id)
 	if errors.Is(err, gorm.ErrRecordNotFound) {
 		return httpx.NewError(httpx.CodeNotFound, "角色不存在")
 	}
@@ -276,8 +276,8 @@ func UpdateRole(c *gin.Context) error {
 	if err := params.ReadBody(c, &request); err != nil {
 		return err
 	}
-	role, err := services.UserService.WithContext(c.Request.Context()).
-		UpdateRole(actorID(c), roleID, request)
+	role, err := services.RoleService.WithContext(c.Request.Context()).
+		Update(actorID(c), roleID, request)
 	if errors.Is(err, gorm.ErrRecordNotFound) {
 		return httpx.NewError(httpx.CodeNotFound, "角色不存在")
 	}
@@ -288,7 +288,7 @@ func UpdateRole(c *gin.Context) error {
 }
 
 func ListPermissions(c *gin.Context) error {
-	permissions, err := services.UserService.WithContext(c.Request.Context()).
+	permissions, err := services.RoleService.WithContext(c.Request.Context()).
 		ListPermissions()
 	if err != nil {
 		return internalError(err)
@@ -301,8 +301,8 @@ func RolePermissions(c *gin.Context) error {
 	if err != nil {
 		return httpx.NewError(httpx.CodeInvalidParam, "角色 ID 错误")
 	}
-	permissionCodes, err := services.UserService.WithContext(c.Request.Context()).
-		RolePermissionCodes(roleID)
+	permissionCodes, err := services.RoleService.WithContext(c.Request.Context()).
+		PermissionCodes(roleID)
 	if err != nil {
 		if errors.Is(err, gorm.ErrRecordNotFound) {
 			return httpx.NewError(httpx.CodeNotFound, "角色不存在")
@@ -321,8 +321,8 @@ func UpdateRolePermissions(c *gin.Context) error {
 	if err := params.ReadBody(c, &request); err != nil {
 		return err
 	}
-	if err := services.UserService.WithContext(c.Request.Context()).
-		UpdateRolePermissions(actorID(c), roleID, request); err != nil {
+	if err := services.RoleService.WithContext(c.Request.Context()).
+		UpdatePermissions(actorID(c), roleID, request); err != nil {
 		if errors.Is(err, gorm.ErrRecordNotFound) {
 			return httpx.NewError(httpx.CodeNotFound, "角色不存在")
 		}
@@ -340,8 +340,8 @@ func AssignRoles(c *gin.Context) error {
 	if err := params.ReadBody(c, &request); err != nil {
 		return err
 	}
-	if err := services.UserService.WithContext(c.Request.Context()).
-		AssignRoles(actorID(c), userID, request); err != nil {
+	if err := services.RoleService.WithContext(c.Request.Context()).
+		Assign(actorID(c), userID, request); err != nil {
 		return err
 	}
 	return httpx.WriteJSON(c, nil)
@@ -358,8 +358,8 @@ func internalError(err error) error {
 func actorID(c *gin.Context) string { user, _ := middleware.CurrentUser(c); return user.ID }
 
 func RoleOptions(c *gin.Context) error {
-	roles, err := services.UserService.WithContext(c.Request.Context()).
-		RoleOptions(actorID(c))
+	roles, err := services.RoleService.WithContext(c.Request.Context()).
+		Options(actorID(c))
 	if err != nil {
 		return err
 	}
@@ -374,7 +374,7 @@ func auditAccount(c *gin.Context, user dto.UserResponse, action string) {
 func AdminLogout(c *gin.Context) error {
 	user, _ := middleware.CurrentUser(c)
 	id, _ := middleware.CurrentSessionID(c)
-	if err := services.UserService.Logout(id); err != nil {
+	if err := services.AuthService.Logout(id); err != nil {
 		return internalError(err)
 	}
 	auditAccount(c, user, "logout")

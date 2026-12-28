@@ -8,22 +8,22 @@ import (
 	"strings"
 	"time"
 
-	"github.com/google/uuid"
-	"gorm.io/gorm"
-
 	"learnify/server/internal/config"
 	"learnify/server/internal/model"
 	"learnify/server/internal/services"
 	"learnify/server/internal/services/aitask"
 	"learnify/shared/agentapi"
 	cw "learnify/shared/courseware"
+
+	"github.com/google/uuid"
+	"gorm.io/gorm"
 )
 
 var CoursewareKey = agentapi.ProjectSkill("courseware")
 
 const coursewareReady = "ready"
 
-func (*trainingService) StartCourseware(
+func (*coursewareService) Start(
 	s *Scope,
 	id uint64, keep []uint64,
 	prompt string,

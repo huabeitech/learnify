@@ -4,9 +4,6 @@ import (
 	"testing"
 	"time"
 
-	"github.com/glebarez/sqlite"
-	"gorm.io/gorm"
-
 	"learnify/server/internal/model"
 	"learnify/server/internal/pkg/dto"
 	"learnify/server/internal/pkg/enums"
@@ -14,6 +11,9 @@ import (
 	"learnify/server/internal/tenant"
 	questioncontent "learnify/shared/question/content"
 	qkind "learnify/shared/question/enums"
+
+	"github.com/glebarez/sqlite"
+	"gorm.io/gorm"
 )
 
 func TestOptionalAnswerScoring(t *testing.T) {
@@ -36,7 +36,7 @@ func TestOptionalAnswerScoring(t *testing.T) {
 	blank := questioncontent.Document(
 		`{"schemaVersion":2,"doc":{"type":"doc","content":[{"type":"paragraph","content":[{"type":"blank","attrs":{"id":"a"}},{"type":"blank","attrs":{"id":"b"}}]}]}}`,
 	)
-	must(TrainingService.SaveQuestions(svc, []dto.Question{
+	must(QuestionService.Save(svc, []dto.Question{
 		{
 			Kind:         qkind.QuestionKindSingleChoice,
 			Stem:         text("单选"),
@@ -58,7 +58,7 @@ func TestOptionalAnswerScoring(t *testing.T) {
 		},
 		{Kind: qkind.QuestionKindEssay, Stem: text("问答")},
 	}))
-	bank, err := TrainingService.Questions(svc)
+	bank, err := QuestionService.List(svc, "", 0)
 	must(err)
 	var ids []string
 	var items []dto.MaterialItem
@@ -71,7 +71,7 @@ func TestOptionalAnswerScoring(t *testing.T) {
 		items = append(items, dto.MaterialItem{QuestionID: q.ID, Points: points})
 	}
 	page := dto.PageQuery{Page: 1, PageSize: 10}
-	id, err := TrainingService.SavePractice(svc,
+	id, err := PracticeService.Save(svc,
 		0,
 		dto.PracticeInput{
 			Title:       "练习",
@@ -81,8 +81,8 @@ func TestOptionalAnswerScoring(t *testing.T) {
 		},
 	)
 	must(err)
-	must(TrainingService.StartPractice(svc, id))
-	detail, err := TrainingService.PracticeDetail(svc, id, true)
+	must(PracticeService.Start(svc, id))
+	detail, err := PracticeService.Detail(svc, id, true)
 	must(err)
 	for _, item := range detail.Items {
 		var answer dto.Answer
@@ -95,7 +95,7 @@ func TestOptionalAnswerScoring(t *testing.T) {
 			answer.OptionIDs = []uint64{item.Options[0].ID}
 		}
 		must(
-			TrainingService.SubmitPractice(svc,
+			PracticeService.Submit(svc,
 				id,
 				dto.PracticeSubmission{
 					ItemID:    item.ItemID,
@@ -106,7 +106,7 @@ func TestOptionalAnswerScoring(t *testing.T) {
 			),
 		)
 	}
-	detail, err = TrainingService.PracticeDetail(svc, id, true)
+	detail, err = PracticeService.Detail(svc, id, true)
 	must(err)
 	if !detail.Completed || detail.Answered != 6 || detail.Correct != 1 {
 		t.Fatal("incorrect practice totals")
@@ -116,26 +116,26 @@ func TestOptionalAnswerScoring(t *testing.T) {
 			t.Fatalf("unexpected verdict for %s", item.Stem.Text())
 		}
 	}
-	roster, err := TrainingService.PracticeRoster(svc, id, page)
+	roster, err := PracticeService.Roster(svc, id, page)
 	must(err)
 	if len(roster.Items) != 1 || roster.Items[0].ObjectiveCount != 1 ||
 		roster.Items[0].Correct != 1 {
 		t.Fatalf("unexpected practice rate: %+v", roster)
 	}
 	must(
-		TrainingService.SavePaper(
+		PaperService.Save(
 			svc,
 			dto.Material{NamedItem: dto.NamedItem{Name: "混合试卷"}, Items: items},
 		),
 	)
-	papers, err := TrainingService.Papers(svc, page, "")
+	papers, err := PaperService.List(svc, page, "", nil)
 	must(err)
 	paper := papers.Items[0]
 	fixed := dto.ExamRuleInput{
 		RuleType: ptr(enums.ExamRuleTypeFixedPaper),
 		Config:   dto.ExamRuleConfig{PaperID: paper.ID, PaperVersionID: paper.VersionID},
 	}
-	check, err := TrainingService.CheckExamRule(svc, fixed)
+	check, err := ExamService.CheckRule(svc, fixed)
 	must(err)
 	if check.ShuffleEligible != 1 || check.UnkeyedObjectiveCount != 4 ||
 		check.UnkeyedObjectivePoints != 17 {
@@ -146,7 +146,7 @@ func TestOptionalAnswerScoring(t *testing.T) {
 	}
 	overlap := group
 	overlap.ID, overlap.PointsPerQuestion = 2, 3
-	check, err = TrainingService.CheckExamRule(svc, dto.ExamRuleInput{
+	check, err = ExamService.CheckRule(svc, dto.ExamRuleInput{
 		RuleType: ptr(enums.ExamRuleTypeRandomRules),
 		Config:   dto.ExamRuleConfig{Groups: []dto.ExamRuleGroup{group, overlap}},
 	})
@@ -157,7 +157,7 @@ func TestOptionalAnswerScoring(t *testing.T) {
 	}
 
 	now := time.Now()
-	exam, err := TrainingService.SaveExam(svc,
+	exam, err := ExamService.Save(svc,
 		"",
 		dto.ExamInput{
 			Title:           "考试",
@@ -173,8 +173,8 @@ func TestOptionalAnswerScoring(t *testing.T) {
 	)
 	must(err)
 	svc.ExamWindow = "85f8081b-a66e-4e04-bfeb-d3bd36fdd5a8"
-	must(TrainingService.StartLearnerExam(svc, exam, 1))
-	view, err := TrainingService.LearnerExam(svc, exam)
+	must(ExamAttemptService.Start(svc, exam, 1))
+	view, err := ExamAttemptService.Detail(svc, exam)
 	must(err)
 	attempt := view.Active
 	for _, item := range attempt.Items {
@@ -189,7 +189,7 @@ func TestOptionalAnswerScoring(t *testing.T) {
 		default:
 			answer.OptionIDs = []uint64{item.Options[1].ID}
 		}
-		_, err = TrainingService.SaveLearnerExamAnswer(svc,
+		_, err = ExamAttemptService.SaveAnswer(svc,
 			exam,
 			attempt.ID,
 			item.ID,
@@ -197,8 +197,8 @@ func TestOptionalAnswerScoring(t *testing.T) {
 		)
 		must(err)
 	}
-	must(TrainingService.SubmitLearnerExam(svc, exam, attempt.ID))
-	review, err := TrainingService.ExamAttemptDetail(NewScope(svc.DB, "author"), exam, attempt.ID)
+	must(ExamAttemptService.Submit(svc, exam, attempt.ID))
+	review, err := ExamService.AttemptDetail(NewScope(svc.DB, "author"), exam, attempt.ID)
 	must(err)
 	if review.Score != nil {
 		t.Fatal("answered essay must wait for manual grading")
@@ -221,7 +221,7 @@ func TestOptionalAnswerScoring(t *testing.T) {
 		}
 	}
 	must(
-		TrainingService.SaveExamReview(
+		GradingService.SaveReview(
 			NewScope(svc.DB, "author"),
 			exam,
 			attempt.ID,
@@ -232,7 +232,7 @@ func TestOptionalAnswerScoring(t *testing.T) {
 			},
 		),
 	)
-	final, err := TrainingService.ExamAttemptDetail(NewScope(svc.DB, "author"), exam, attempt.ID)
+	final, err := ExamService.AttemptDetail(NewScope(svc.DB, "author"), exam, attempt.ID)
 	must(err)
 	if final.Score == nil || *final.Score != 18 {
 		t.Fatalf("expected three full-credit answers and three manual points: %+v", final.Score)

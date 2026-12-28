@@ -59,7 +59,7 @@ func (s *Scope) integrityAttempt(
 	return p, row, err
 }
 
-func (*trainingService) ExamIntegrity(
+func (*examService) Integrity(
 	s *Scope,
 	id, attemptID string,
 ) (dto.ExamIntegrityDetail, error) {
@@ -87,7 +87,7 @@ func (*trainingService) ExamIntegrity(
 	return out, err
 }
 
-func (*trainingService) DecideExamIntegrity(
+func (*examService) DecideIntegrity(
 	s *Scope,
 	id, attemptID string,
 	in dto.IntegrityDecision,

@@ -47,7 +47,7 @@ func examWatermark(name, code string) string {
 }
 
 // Window changes, answer writes and all submission paths serialize on the attempt.
-func (*trainingService) SyncExamWindow(
+func (*examAttemptService) SyncWindow(
 	s *Scope,
 	id, attemptID string,
 	in dto.ExamWindowRequest,

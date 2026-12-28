@@ -26,7 +26,7 @@ func TestProfileGlobalUsernameAndAtomicUpdate(t *testing.T) {
 	if err := global.Create(&model.User{Username: "other-taken", OrganizationID: &id, UserType: enums.UserTypeUser, DisplayName: "Other", PasswordHash: "hash", Status: constant.UserStatusEnabled}).Error; err != nil {
 		t.Fatal(err)
 	}
-	service := &userService{database: db}
+	service := UserService.WithDB(db)
 	for _, name := range []string{"platform-taken", "other-taken"} {
 		available, err := service.UsernameAvailable(user.ID, name)
 		if err != nil || available {

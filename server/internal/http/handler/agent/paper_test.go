@@ -41,12 +41,12 @@ func TestPaperImportLifecycle(t *testing.T) {
 	}
 	api.call("POST", "/workers/register", "", w, 200, nil)
 	file := paperimport.File{Name: paperimport.PastedName, Data: []byte("1. 请简述水循环。")}
-	if _, err := tr.TrainingService.SubmitPaperImport(svc, uuid.NewString(), file); err == nil {
+	if _, err := tr.PaperService.SubmitImport(svc, uuid.NewString(), file); err == nil {
 		t.Fatal("accepted worker without the Skill")
 	}
 	w.Agents = []agentapi.Key{paperimport.Key}
 	api.call("POST", "/workers/register", "", w, 200, nil)
-	id, err := tr.TrainingService.SubmitPaperImport(svc, uuid.NewString(), file)
+	id, err := tr.PaperService.SubmitImport(svc, uuid.NewString(), file)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -129,7 +129,7 @@ func TestPaperImportLifecycle(t *testing.T) {
 		t.Fatal(cp)
 	}
 	api.call("POST", "/finish", uuid.NewString(), agentapi.Finish{Status: "succeeded"}, 200, nil)
-	d, err := tr.TrainingService.PaperImport(svc, id)
+	d, err := tr.PaperService.Import(svc, id)
 	if err != nil || d.Status != "review" || d.Revision != 1 || d.ItemCount != 1 {
 		t.Fatalf("review: %+v %v", d, err)
 	}
@@ -137,7 +137,7 @@ func TestPaperImportLifecycle(t *testing.T) {
 		d.Draft.Items[0].Question.AnswerKey.Reference != "" {
 		t.Fatal("expected UUID and unresolved conflicting answers")
 	}
-	paperID, err := tr.TrainingService.PublishPaperImport(svc, id, d.Revision)
+	paperID, err := tr.PaperService.PublishImport(svc, id, d.Revision)
 	if err != nil || paperID == 0 {
 		t.Fatalf("publish: %v", err)
 	}

@@ -3,11 +3,8 @@ package bootstrap
 import (
 	"context"
 	"errors"
-	"learnify/server/internal/services/entitlement"
 	"log/slog"
 	"time"
-
-	"gorm.io/gorm"
 
 	"learnify/server/internal/config"
 	"learnify/server/internal/logging"
@@ -15,6 +12,9 @@ import (
 	"learnify/server/internal/model"
 	"learnify/server/internal/pkg/sqls"
 	"learnify/server/internal/services"
+	"learnify/server/internal/services/entitlement"
+
+	"gorm.io/gorm"
 )
 
 func InitConfig(configPath string) error {
@@ -82,7 +82,7 @@ func InitMigrations() error {
 			// Each step runs in a savepoint. Commit its failure record so startup can retry it.
 			return nil
 		}
-		return services.UserService.WithDB(tx).EnsurePlatformAdmin(context.Background())
+		return services.PlatformService.WithDB(tx).EnsurePlatformAdmin(context.Background())
 	})
 	return errors.Join(migrationErr, err)
 }
