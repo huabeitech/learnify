@@ -3,13 +3,13 @@ package middleware
 import (
 	"strings"
 
+	"learnify/server/internal/entitlement"
 	"learnify/server/internal/model"
 	"learnify/server/internal/pkg/dto"
 	"learnify/server/internal/pkg/enums"
 	"learnify/server/internal/pkg/httpx"
 	"learnify/server/internal/pkg/sqls"
 	"learnify/server/internal/services"
-	"learnify/server/internal/services/entitlement"
 	"learnify/server/internal/tenant"
 
 	"github.com/gin-gonic/gin"

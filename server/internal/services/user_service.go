@@ -57,7 +57,7 @@ func (s *userService) List(
 	departmentID, roleID uint64,
 	excludeRole bool,
 ) (dto.PageResult[dto.UserResponse], error) {
-	actor, err := s.actor(actorID, "user:view")
+	actor, err := authorizedActor(s.db(), actorID, "user:view")
 	if err != nil {
 		return dto.PageResult[dto.UserResponse]{}, err
 	}
@@ -66,7 +66,7 @@ func (s *userService) List(
 		return dto.PageResult[dto.UserResponse]{}, err
 	}
 	for i := range users.Items {
-		users.Items[i].Manageable = s.targetUser(actor, users.Items[i].ID) == nil
+		users.Items[i].Manageable = checkTargetUser(s.db(), actor, users.Items[i].ID) == nil
 	}
 	return users, nil
 }
@@ -127,7 +127,7 @@ func (s *userService) pageUsers(
 func (s *userService) renderUsers(items []*model.User) ([]dto.UserResponse, error) {
 	result := make([]dto.UserResponse, 0, len(items))
 	for _, user := range items {
-		detail, err := s.userDetail(*user, false)
+		detail, err := userDetail(s.db(), *user, false)
 		if err != nil {
 			return nil, err
 		}
@@ -140,7 +140,8 @@ func (s *userService) Create(
 	actorID string,
 	input dto.CreateUserRequest,
 ) (result dto.UserResponse, err error) {
-	err = s.govern(
+	err = govern(
+		s.db(),
 		actorID,
 		"user:create",
 		0,
@@ -198,20 +199,21 @@ func (s *userService) createUser(input dto.CreateUserRequest) (dto.UserResponse,
 	if err != nil {
 		return dto.UserResponse{}, err
 	}
-	return s.userDetail(user, false)
+	return userDetail(s.db(), user, false)
 }
 
 func (s *userService) Update(
 	actorID, userID string,
 	input dto.UpdateUserRequest,
 ) (result dto.UserResponse, err error) {
-	err = s.govern(
+	err = govern(
+		s.db(),
 		actorID,
 		"user:update",
 		userID,
 		func(scope accountScope, actor dto.UserResponse) error {
 			scoped := &userService{scope}
-			if err := scoped.targetUser(actor, userID); err != nil {
+			if err := checkTargetUser(scoped.db(), actor, userID); err != nil {
 				return err
 			}
 			var updateErr error
@@ -286,17 +288,18 @@ func (s *userService) updateUser(
 	user.DisplayName = input.DisplayName
 	user.Phone = input.Phone
 	user.Email = email
-	return s.userDetail(*user, false)
+	return userDetail(s.db(), *user, false)
 }
 
 func (s *userService) SetStatus(actorID, userID string, status constant.UserStatus) error {
-	return s.govern(
+	return govern(
+		s.db(),
 		actorID,
 		"user:status_update",
 		userID,
 		func(scope accountScope, actor dto.UserResponse) error {
 			scoped := &userService{scope}
-			if err := scoped.targetUser(actor, userID); err != nil {
+			if err := checkTargetUser(scoped.db(), actor, userID); err != nil {
 				return err
 			}
 			return scoped.setUserStatus(actorID, userID, status)
@@ -313,7 +316,7 @@ func (s *userService) setUserStatus(actorID, userID string, status constant.User
 	}
 	q := s.query()
 	if status == constant.UserStatusDisabled {
-		if err := s.ensureCanDisableUser(q, userID); err != nil {
+		if err := ensureCanDisableUser(q, userID); err != nil {
 			return err
 		}
 	}
@@ -333,13 +336,14 @@ func (s *userService) setUserStatus(actorID, userID string, status constant.User
 }
 
 func (s *userService) ResetPassword(actorID, userID string, password string) error {
-	return s.govern(
+	return govern(
+		s.db(),
 		actorID,
 		"user:password_reset",
 		userID,
 		func(scope accountScope, actor dto.UserResponse) error {
 			scoped := &userService{scope}
-			if err := scoped.targetUser(actor, userID); err != nil {
+			if err := checkTargetUser(scoped.db(), actor, userID); err != nil {
 				return err
 			}
 			return scoped.resetPassword(userID, password)
@@ -616,11 +620,10 @@ func avatarLocation(user *model.User) (storage.Location, bool) {
 	return storage.Location{}, false
 }
 
-func (s *accountScope) userDetail(user model.User, withPermissions bool) (dto.UserResponse, error) {
+func userDetail(db *gorm.DB, user model.User, withPermissions bool) (dto.UserResponse, error) {
 	if user.TenantID() != 0 {
-		db := s.db()
 		ctx := tenant.WithOrganization(db.Statement.Context, user.TenantID())
-		s = &accountScope{database: tenant.DB(db, ctx)}
+		db = tenant.DB(db, ctx)
 	}
 	if user.UserType == enums.UserTypeAdmin && user.TenantID() == 0 {
 		return dto.UserResponse{
@@ -639,7 +642,7 @@ func (s *accountScope) userDetail(user model.User, withPermissions bool) (dto.Us
 			Permissions:  []string{},
 		}, nil
 	}
-	q := s.query()
+	q := repositories.Use(db)
 	roles, err := q.Role.Select(q.Role.ID, q.Role.RoleType, q.Role.Name).
 		Join(q.UserRole, q.UserRole.RoleID.EqCol(q.Role.ID)).
 		Where(q.UserRole.UserID.Eq(user.ID), q.UserRole.OrganizationID.Eq(user.TenantID())).

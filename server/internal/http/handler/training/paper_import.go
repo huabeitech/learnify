@@ -16,13 +16,13 @@ import (
 	"learnify/server/internal/pkg/httpx"
 	"learnify/server/internal/pkg/httpx/params"
 	"learnify/server/internal/renders"
-	tr "learnify/server/internal/services/training"
+	"learnify/server/internal/services"
 	"learnify/shared/paperimport"
 )
 
-func paperImportScope(c *gin.Context) *tr.Scope {
+func paperImportScope(c *gin.Context) *services.Scope {
 	s := trainingScope(c)
-	return tr.NewScope(s.DB.WithContext(logging.PrivateSQL(c.Request.Context())), s.User)
+	return services.NewScope(s.DB.WithContext(logging.PrivateSQL(c.Request.Context())), s.User)
 }
 
 func importUpload(h *multipart.FileHeader) (paperimport.File, error) {
@@ -62,7 +62,7 @@ func SubmitPaperImport(c *gin.Context) error {
 	if text := c.PostForm("text"); strings.TrimSpace(text) != "" {
 		files = append(files, paperimport.File{Name: paperimport.PastedName, Data: []byte(text)})
 	}
-	id, e := tr.PaperService.SubmitImport(
+	id, e := services.PaperService.SubmitImport(
 		paperImportScope(c),
 		c.PostForm("requestKey"),
 		files...)
@@ -83,7 +83,7 @@ func PaperImports(c *gin.Context) error {
 		return e
 	}
 	scope := paperImportScope(c)
-	data, e := tr.PaperService.Imports(
+	data, e := services.PaperService.Imports(
 		scope,
 		page,
 		query.Get("keyword"),
@@ -102,12 +102,17 @@ func PaperImport(c *gin.Context) error {
 		return httpx.NewError(httpx.CodeInvalidParam, "任务 ID 无效")
 	}
 	scope := paperImportScope(c)
-	data, e := tr.PaperService.Import(scope, id)
+	data, e := services.PaperService.Import(scope, id)
 	if e != nil {
 		return e
 	}
 	c.Header("Cache-Control", "no-store")
-	images, e := renders.ImportImages(scope.DB, scope.User, id, tr.PaperAssetRefs(data.Draft, true))
+	images, e := renders.ImportImages(
+		scope.DB,
+		scope.User,
+		id,
+		services.PaperAssetRefs(data.Draft, true),
+	)
 	if e != nil {
 		return e
 	}
@@ -143,7 +148,7 @@ func PaperImportSource(c *gin.Context) error {
 	if e != nil || id == 0 {
 		return httpx.NewError(httpx.CodeInvalidParam, "任务 ID 无效")
 	}
-	file, e := tr.PaperService.ImportFile(paperImportScope(c), id, c.Query("source"))
+	file, e := services.PaperService.ImportFile(paperImportScope(c), id, c.Query("source"))
 	if e != nil {
 		return e
 	}
@@ -175,7 +180,7 @@ func SavePaperImport(c *gin.Context) error {
 	if e = params.ReadJSON(c, &in); e != nil {
 		return e
 	}
-	data, e := tr.PaperService.SaveImport(
+	data, e := services.PaperService.SaveImport(
 		paperImportScope(c),
 		id,
 		in.Revision,
@@ -193,7 +198,7 @@ func RetryPaperImport(c *gin.Context) error {
 	if e != nil || id == 0 {
 		return httpx.NewError(httpx.CodeInvalidParam, "任务 ID 无效")
 	}
-	if e = tr.PaperService.RetryImport(paperImportScope(c), id, c.Query("ignoreUnreadable") == "true"); e != nil {
+	if e = services.PaperService.RetryImport(paperImportScope(c), id, c.Query("ignoreUnreadable") == "true"); e != nil {
 		return e
 	}
 	return httpx.WriteJSON(c, nil)
@@ -210,7 +215,7 @@ func PublishPaperImport(c *gin.Context) error {
 	if e = params.ReadJSON(c, &in); e != nil {
 		return e
 	}
-	data, e := tr.PaperService.PublishImport(paperImportScope(c), id, in.Revision)
+	data, e := services.PaperService.PublishImport(paperImportScope(c), id, in.Revision)
 	if e != nil {
 		return e
 	}
@@ -231,7 +236,7 @@ func PaperImportItems(c *gin.Context) error {
 	if e != nil {
 		return httpx.NewError(httpx.CodeInvalidParam, "待处理筛选无效")
 	}
-	result, e := tr.PaperService.PageImportItems(paperImportScope(c), id, page, pending)
+	result, e := services.PaperService.PageImportItems(paperImportScope(c), id, page, pending)
 	if e != nil {
 		return e
 	}

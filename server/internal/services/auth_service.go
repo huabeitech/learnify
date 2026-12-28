@@ -297,5 +297,5 @@ func (s *authService) userDetailForEntry(
 		// Platform responses do not load tenant roles or inject a tenant scope.
 		user.OrganizationID = nil
 	}
-	return s.userDetail(user, true)
+	return userDetail(s.db(), user, true)
 }

@@ -10,9 +10,9 @@ import (
 
 	"github.com/gin-gonic/gin"
 
+	"learnify/server/internal/aitask"
 	"learnify/server/internal/model"
-	"learnify/server/internal/services/aitask"
-	"learnify/server/internal/services/training"
+	"learnify/server/internal/services"
 	"learnify/shared/agentapi"
 )
 
@@ -71,5 +71,5 @@ func previewPath(data []byte, attempt int) (string, error) {
 	if !bytes.HasPrefix(data, []byte("%PDF-")) || !bytes.Contains(data, []byte("%%EOF")) {
 		return "", aitask.ErrConflict
 	}
-	return training.CoursePreviewPath(attempt), nil
+	return services.CoursePreviewPath(attempt), nil
 }

@@ -7,12 +7,12 @@ import (
 	"strings"
 	"time"
 
+	"learnify/server/internal/entitlement"
 	"learnify/server/internal/mail"
 	"learnify/server/internal/model"
 	"learnify/server/internal/pkg/dto"
 	"learnify/server/internal/pkg/sqls"
 	"learnify/server/internal/repositories"
-	"learnify/server/internal/services/entitlement"
 )
 
 type MailQuery struct {

@@ -9,13 +9,13 @@ import (
 	"time"
 
 	"learnify/server/internal/config"
+	"learnify/server/internal/entitlement"
 	"learnify/server/internal/model"
 	"learnify/server/internal/pkg/constant"
 	"learnify/server/internal/pkg/dto"
 	"learnify/server/internal/pkg/enums"
 	"learnify/server/internal/pkg/httpx"
 	"learnify/server/internal/repositories"
-	"learnify/server/internal/services/entitlement"
 	"learnify/server/internal/tenant"
 
 	"golang.org/x/crypto/bcrypt"
@@ -201,7 +201,7 @@ func (s *platformService) Member(
 	if err != nil {
 		return dto.UserResponse{}, err
 	}
-	detail, err := scoped.userDetail(*user, false)
+	detail, err := userDetail(scoped.db(), *user, false)
 	if err == nil && user.DepartmentID != nil {
 		d := scoped.query().Department
 		dept, e := d.Where(d.ID.Eq(*user.DepartmentID)).First()

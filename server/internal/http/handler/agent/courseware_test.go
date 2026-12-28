@@ -10,7 +10,7 @@ import (
 	"github.com/google/uuid"
 
 	"learnify/server/internal/config"
-	"learnify/server/internal/services/training"
+	"learnify/server/internal/services"
 	"learnify/shared/agentapi"
 )
 
@@ -20,7 +20,7 @@ func TestCoursewareProjectVerification(t *testing.T) {
 	config.SetCurrent(&config.Config{Agent: config.AgentConfig{Token: api.token}})
 	Routes(api.router)
 	api.call("POST", "/workers/register", "", agentapi.Worker{
-		ID: api.worker, Agents: []agentapi.Key{training.CoursewareKey}, Status: agentapi.WorkerReady,
+		ID: api.worker, Agents: []agentapi.Key{services.CoursewareKey}, Status: agentapi.WorkerReady,
 		Capacity: 1, StartedAt: time.Now(), Capabilities: []string{agentapi.CapabilityText},
 	}, 200, nil)
 	claim := func() agentapi.ProjectCandidate {
@@ -29,7 +29,7 @@ func TestCoursewareProjectVerification(t *testing.T) {
 		var task agentapi.Task
 		api.call("POST", "/tasks/claim", uuid.NewString(), nil, 200, &task)
 		var in agentapi.ProjectInput
-		if task.Key != training.CoursewareKey || json.Unmarshal(task.Input, &in) != nil ||
+		if task.Key != services.CoursewareKey || json.Unmarshal(task.Input, &in) != nil ||
 			len(in.Files) != 4 {
 			t.Fatal("invalid project input")
 		}
@@ -39,7 +39,7 @@ func TestCoursewareProjectVerification(t *testing.T) {
 			Output: json.RawMessage(`{"intent":"generate","reply":"已制作","steps":["finish"]}`),
 		}
 	}
-	id, err := training.CoursewareService.Start(svc, 0, nil, "制作演练", nil, uuid.NewString())
+	id, err := services.CoursewareService.Start(svc, 0, nil, "制作演练", nil, uuid.NewString())
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -81,12 +81,12 @@ func TestCoursewareProjectVerification(t *testing.T) {
 	c.Files["style.css"] = ""
 	submit(pass, 200)
 	finish(agentapi.FinishSucceeded)
-	first, err := training.CoursewareService.Get(svc, id)
+	first, err := services.CoursewareService.Get(svc, id)
 	if err != nil || first.Revision != 1 || len(first.Turns) != 1 || first.DraftID != 0 {
 		t.Fatalf("missing verified revision %+v %v", first, err)
 	}
 
-	if err := training.CoursewareService.Chat(svc, id, 1, "调整按钮", uuid.NewString(), nil, first.Turns[0].ID, nil); err != nil {
+	if err := services.CoursewareService.Chat(svc, id, 1, "调整按钮", uuid.NewString(), nil, first.Turns[0].ID, nil); err != nil {
 		t.Fatal(err)
 	}
 	c = claim()
@@ -96,20 +96,20 @@ func TestCoursewareProjectVerification(t *testing.T) {
 	c.Output = original
 	submit(&agentapi.BrowserReport{Summary: "无法点击按钮", Path: true}, 200)
 	finish(agentapi.FinishSucceeded)
-	draft, err := training.CoursewareService.Get(svc, id)
+	draft, err := services.CoursewareService.Get(svc, id)
 	if err != nil || draft.DraftID == 0 || draft.Revision != 1 {
 		t.Fatalf("expected a separate draft %+v %v", draft, err)
 	}
-	saved, err := training.CoursewareService.Snapshot(svc, id, 1)
+	saved, err := services.CoursewareService.Snapshot(svc, id, 1)
 	if err != nil || !saved.Verified() || saved.CSS != "" {
 		t.Fatalf("checked version changed: %v", err)
 	}
-	if _, err = training.CoursewareService.Pack(svc, id, 2); err == nil {
+	if _, err = services.CoursewareService.Pack(svc, id, 2); err == nil {
 		t.Fatal("exported unchecked draft")
 	}
 
 	// A failed repair must preserve the last playable draft, including on a first turn.
-	id, err = training.CoursewareService.Start(svc, 0, nil, "再做一份演练", nil, uuid.NewString())
+	id, err = services.CoursewareService.Start(svc, 0, nil, "再做一份演练", nil, uuid.NewString())
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -125,14 +125,14 @@ func TestCoursewareProjectVerification(t *testing.T) {
 	}
 	api.call("POST", "/commit", uuid.NewString(), agentapi.Commit{Payload: payload}, 200, nil)
 	finish(agentapi.FinishFailed)
-	draft, err = training.CoursewareService.Get(svc, id)
+	draft, err = services.CoursewareService.Get(svc, id)
 	if err != nil || draft.DraftID == 0 || draft.Status != "ready" || draft.Revision != 0 {
 		t.Fatalf("lost draft after failed repair: %+v %v", draft, err)
 	}
-	if _, err = training.CoursewareService.Preview(svc, id, 0, draft.DraftID); err != nil {
+	if _, err = services.CoursewareService.Preview(svc, id, 0, draft.DraftID); err != nil {
 		t.Fatal(err)
 	}
-	if _, err = training.CoursewareService.Pack(svc, id, 0); err == nil {
+	if _, err = services.CoursewareService.Pack(svc, id, 0); err == nil {
 		t.Fatal("exported draft before first verification")
 	}
 }

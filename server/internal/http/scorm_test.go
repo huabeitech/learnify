@@ -21,7 +21,7 @@ import (
 	"learnify/server/internal/pkg/dto"
 	"learnify/server/internal/pkg/enums"
 	"learnify/server/internal/pkg/scorm"
-	"learnify/server/internal/services/training"
+	"learnify/server/internal/services"
 	"learnify/server/internal/task"
 	cw "learnify/shared/courseware"
 )
@@ -150,7 +150,7 @@ func TestScormLifecycle(t *testing.T) {
 		400,
 		nil,
 	)
-	preview, e := training.LearningService.LaunchScorm(f.svc, 0, 0, pkg.ID, "", app)
+	preview, e := services.LearningService.LaunchScorm(f.svc, 0, 0, pkg.ID, "", app)
 	check(e)
 	request(router, "GET", preview.URL+"files/index.html", "", nil, "", 200, nil)
 	request(
@@ -181,38 +181,38 @@ func TestScormLifecycle(t *testing.T) {
 	}
 	single := in
 	single.Standalone = true
-	if _, err := training.CourseService.SaveDraft(f.svc, 0, single, nil, nil); err == nil {
+	if _, err := services.CourseService.SaveDraft(f.svc, 0, single, nil, nil); err == nil {
 		t.Fatal("accepted mixed standalone course")
 	}
 	single.Lessons = single.Lessons[:1]
 	single.Lessons = append([]dto.CourseLessonInput(nil), single.Lessons...)
 	single.Lessons[0].ScormPackageID = upload().ID
-	solo, err := training.CourseService.SaveDraft(f.svc, 0, single, nil, nil)
+	solo, err := services.CourseService.SaveDraft(f.svc, 0, single, nil, nil)
 	check(err)
 	if !solo.Standalone || solo.Sequential {
 		t.Fatal("standalone settings")
 	}
-	draft, e := training.CourseService.SaveDraft(f.svc, 0, in, nil, nil)
+	draft, e := services.CourseService.SaveDraft(f.svc, 0, in, nil, nil)
 	check(e)
-	check(training.CourseService.Publish(f.svc, draft.CourseID, draft.UpdatedAt))
-	id, e := training.LearningService.JoinCourse(f.svc, draft.CourseID)
+	check(services.CourseService.Publish(f.svc, draft.CourseID, draft.UpdatedAt))
+	id, e := services.LearningService.JoinCourse(f.svc, draft.CourseID)
 	check(e)
 	ch := draft.Lessons[0].ID
 	next := draft.Lessons[1].ID
-	check(training.LearningService.OpenChapter(f.svc, id, ch))
-	if _, e = training.LearningService.StudyChapter(f.svc, id, ch, dto.StudyInput{Complete: true}); e == nil {
+	check(services.LearningService.OpenChapter(f.svc, id, ch))
+	if _, e = services.LearningService.StudyChapter(f.svc, id, ch, dto.StudyInput{Complete: true}); e == nil {
 		t.Fatal("manual completion")
 	}
-	if e = training.LearningService.OpenChapter(f.svc, id, next); e == nil {
+	if e = services.LearningService.OpenChapter(f.svc, id, next); e == nil {
 		t.Fatal("sequence bypassed")
 	}
 	launch := func(item string) dto.ScormLaunch {
-		l, e := training.LearningService.LaunchScorm(f.svc, id, ch, pkg.ID, item, app)
+		l, e := services.LearningService.LaunchScorm(f.svc, id, ch, pkg.ID, item, app)
 		check(e)
 		return l
 	}
 	save := func(l dto.ScormLaunch, success string) (dto.StudyResult, error) {
-		return training.LearningService.SaveScorm(f.svc,
+		return services.LearningService.SaveScorm(f.svc,
 			id,
 			ch,
 			dto.ScormSave{
@@ -248,7 +248,7 @@ func TestScormLifecycle(t *testing.T) {
 	if res.CompletedAt != nil {
 		t.Fatal("first item alone completed chapter")
 	}
-	_, e = training.LearningService.SaveScorm(f.svc, id, ch, dto.ScormSave{
+	_, e = services.LearningService.SaveScorm(f.svc, id, ch, dto.ScormSave{
 		Session: a.Session, Revision: a.Revision,
 		Data: json.RawMessage(
 			`{"cmi": {"score": {"raw": "84"}, "success_status": "unknown", "suspend_data": "abc", "location": "3", "completion_status": "completed"}}`,
@@ -280,30 +280,30 @@ func TestScormLifecycle(t *testing.T) {
 	if replay.CompletedAt == nil || !replay.CompletedAt.Equal(*res.CompletedAt) {
 		t.Fatalf("completion retry lost its result: %+v", replay)
 	}
-	check(training.LearningService.OpenChapter(f.svc, id, next))
+	check(services.LearningService.OpenChapter(f.svc, id, next))
 	if _, e = save(launch("a"), "failed"); e == nil {
 		t.Fatal("review overwrote progress")
 	}
 	second := upload()
-	edit, e := training.CourseService.Editable(f.svc, draft.CourseID)
+	edit, e := services.CourseService.Editable(f.svc, draft.CourseID)
 	check(e)
 	in.BaseUpdatedAt = edit.UpdatedAt
 	in.Lessons[0].ID = ch
 	in.Lessons[1].ID = next
 	in.Lessons[0].ScormPackageID = second.ID
-	changed, e := training.CourseService.SaveDraft(f.svc, draft.CourseID, in, nil, nil)
+	changed, e := services.CourseService.SaveDraft(f.svc, draft.CourseID, in, nil, nil)
 	check(e)
-	check(training.CourseService.Publish(f.svc, draft.CourseID, changed.UpdatedAt))
+	check(services.CourseService.Publish(f.svc, draft.CourseID, changed.UpdatedAt))
 	final.Revision++
 	if _, e = save(final, "passed"); e == nil {
 		t.Fatal("old package updated new chapter")
 	}
-	fresh, e := training.LearningService.LaunchScorm(f.svc, id, ch, second.ID, "", app)
+	fresh, e := services.LearningService.LaunchScorm(f.svc, id, ch, second.ID, "", app)
 	check(e)
 	if !fresh.Review || len(fresh.Data) > 0 {
 		t.Fatal("replacement inherited old resume data")
 	}
-	rows, e := training.LearningService.EnrollmentDetail(f.svc, id)
+	rows, e := services.LearningService.EnrollmentDetail(f.svc, id)
 	check(e)
 	if len(rows[0].ScormResults) != 2 || !rows[0].ScormResults[0].Previous {
 		t.Fatal("missing old results")
@@ -312,11 +312,11 @@ func TestScormLifecycle(t *testing.T) {
 	_, e = p.Where(p.ID.In(pkg.ID, second.ID)).
 		UpdateColumn(p.UpdatedAt, time.Now().Add(-48*time.Hour))
 	check(e)
-	check(training.CleanupScorm(t.Context(), f.db))
-	if _, _, e = training.CourseService.ScormFile(f.svc, pkg.ID); e == nil {
+	check(services.CleanupScorm(t.Context(), f.db))
+	if _, _, e = services.CourseService.ScormFile(f.svc, pkg.ID); e == nil {
 		t.Fatal("orphan package retained")
 	}
-	_, _, e = training.CourseService.ScormFile(f.svc, second.ID)
+	_, _, e = services.CourseService.ScormFile(f.svc, second.ID)
 	check(e)
 }
 
@@ -376,22 +376,22 @@ func TestCoursewareLegacyPendingEdit(t *testing.T) {
 	if err := f.svc.Q.CoursewareTurn.Create(&draft); err != nil {
 		t.Fatal(err)
 	}
-	got, err := training.CoursewareService.Get(f.svc, row.ID)
+	got, err := services.CoursewareService.Get(f.svc, row.ID)
 	if err != nil || got.Status != "ready" || got.DraftID != draft.ID || got.Revision != 1 ||
 		len(got.Turns) != 2 {
 		t.Fatal(err, got)
 	}
-	if _, err = training.CoursewareService.Preview(f.svc, row.ID, 0, draft.ID); err != nil {
+	if _, err = services.CoursewareService.Preview(f.svc, row.ID, 0, draft.ID); err != nil {
 		t.Fatal(err)
 	}
-	if _, err = training.CoursewareService.Preview(f.svc, row.ID, 0, first.ID); err == nil {
+	if _, err = services.CoursewareService.Preview(f.svc, row.ID, 0, first.ID); err == nil {
 		t.Fatal("stale draft")
 	}
-	other := training.NewScope(f.svc.DB, "11111111-1111-4111-8111-111111111111")
-	if _, err = training.CoursewareService.Snapshot(other, row.ID, 1); err == nil {
+	other := services.NewScope(f.svc.DB, "11111111-1111-4111-8111-111111111111")
+	if _, err = services.CoursewareService.Snapshot(other, row.ID, 1); err == nil {
 		t.Fatal("another author accessed snapshot")
 	}
-	if _, err = training.CoursewareService.Preview(other, row.ID, 0, draft.ID); err == nil {
+	if _, err = services.CoursewareService.Preview(other, row.ID, 0, draft.ID); err == nil {
 		t.Fatal("another author accessed draft")
 	}
 }
@@ -435,31 +435,31 @@ func TestCoursewareConversation(t *testing.T) {
 	if err := f.svc.Q.CoursewareTurn.Create(&turn); err != nil {
 		t.Fatal(err)
 	}
-	other := training.NewScope(f.svc.DB, "11111111-1111-4111-8111-111111111111")
-	if training.CoursewareService.Rename(other, row.ID, "他人改名") == nil ||
-		training.CoursewareService.Delete(other, row.ID) == nil {
+	other := services.NewScope(f.svc.DB, "11111111-1111-4111-8111-111111111111")
+	if services.CoursewareService.Rename(other, row.ID, "他人改名") == nil ||
+		services.CoursewareService.Delete(other, row.ID) == nil {
 		t.Fatal("another author changed the project")
 	}
-	if e := training.CoursewareService.Rename(f.svc, row.ID, "拿铁实验"); e != nil {
+	if e := services.CoursewareService.Rename(f.svc, row.ID, "拿铁实验"); e != nil {
 		t.Fatal(e)
 	}
-	if rows, e := training.CoursewareService.List(other, 0); e != nil || len(rows) > 0 {
+	if rows, e := services.CoursewareService.List(other, 0); e != nil || len(rows) > 0 {
 		t.Fatal("cross-author history", e)
 	}
-	if rows, e := training.CoursewareService.List(f.svc, 0); e != nil || len(rows) != 1 {
+	if rows, e := services.CoursewareService.List(f.svc, 0); e != nil || len(rows) != 1 {
 		t.Fatal("history", e)
 	}
-	got, e := training.CoursewareService.Get(f.svc, row.ID)
+	got, e := services.CoursewareService.Get(f.svc, row.ID)
 	if e != nil || got.Title != "拿铁实验" || len(got.Turns) != 1 ||
 		got.Turns[0].Activities[0] != step ||
 		got.Turns[0].Files[0] != "讲义.txt" ||
 		got.Turns[0].CreatedAt.IsZero() {
 		t.Fatal(got, e)
 	}
-	if e = training.CoursewareService.Delete(f.svc, row.ID); e != nil {
+	if e = services.CoursewareService.Delete(f.svc, row.ID); e != nil {
 		t.Fatal(e)
 	}
-	if _, e = training.CoursewareService.Get(f.svc, row.ID); e == nil {
+	if _, e = services.CoursewareService.Get(f.svc, row.ID); e == nil {
 		t.Fatal("record still exists")
 	}
 }
@@ -488,11 +488,11 @@ func TestLegacyCoursewareKeptReadOnly(t *testing.T) {
 	if err := f.svc.Q.CoursewareTurn.Create(&turn); err != nil {
 		t.Fatal(err)
 	}
-	view, err := training.CoursewareService.Get(f.svc, row.ID)
+	view, err := services.CoursewareService.Get(f.svc, row.ID)
 	if err != nil || !view.Legacy || len(view.Turns) != 1 || view.Turns[0].Reply != "已完成" {
 		t.Fatal(view, err)
 	}
-	if _, err = training.CoursewareService.Preview(f.svc, row.ID, 1, 0); err == nil {
+	if _, err = services.CoursewareService.Preview(f.svc, row.ID, 1, 0); err == nil {
 		t.Fatal("unexpected legacy preview")
 	}
 }
@@ -503,13 +503,13 @@ func TestCoursewareDraftAndTrial(t *testing.T) {
 	if err := s.Q.Courseware.Create(&row); err != nil {
 		t.Fatal(err)
 	}
-	saveTurn := func(turn model.CoursewareTurn) training.CoursewareView {
+	saveTurn := func(turn model.CoursewareTurn) services.CoursewareView {
 		t.Helper()
 		turn.CoursewareID = row.ID
 		if err := s.Q.CoursewareTurn.Create(&turn); err != nil {
 			t.Fatal(err)
 		}
-		got, err := training.CoursewareService.Get(s, row.ID)
+		got, err := services.CoursewareService.Get(s, row.ID)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -519,7 +519,7 @@ func TestCoursewareDraftAndTrial(t *testing.T) {
 	if v.Revision != 0 || len(v.Turns) != 1 || v.Turns[0].Intent != "outline" {
 		t.Fatal(v)
 	}
-	if _, err := training.CoursewareService.Pack(s, row.ID, 0); err == nil {
+	if _, err := services.CoursewareService.Pack(s, row.ID, 0); err == nil {
 		t.Fatal("exported an outline")
 	}
 	draft := sampleCourseware()
@@ -533,11 +533,11 @@ func TestCoursewareDraftAndTrial(t *testing.T) {
 	if id == 0 || v.DraftIssue != draft.Verification.Issue {
 		t.Fatal(v)
 	}
-	if preview, err := training.CoursewareService.Preview(s, row.ID, 0, id); err != nil ||
+	if preview, err := services.CoursewareService.Preview(s, row.ID, 0, id); err != nil ||
 		strings.Contains(preview, draft.Verification.Detail) {
 		t.Fatal("draft preview", err)
 	}
-	if _, err = training.CoursewareService.Pack(s, row.ID, 0); err == nil {
+	if _, err = services.CoursewareService.Pack(s, row.ID, 0); err == nil {
 		t.Fatal("exported an unchecked draft")
 	}
 	if v = saveTurn(model.CoursewareTurn{Reply: "说明原因"}); v.DraftID != id {
@@ -556,10 +556,10 @@ func TestCoursewareDraftAndTrial(t *testing.T) {
 	if v.DraftID != 0 || v.Revision != 1 || v.Issue != "" {
 		t.Fatal(v)
 	}
-	if _, err = training.CoursewareService.Preview(s, row.ID, 0, id); err == nil {
+	if _, err = services.CoursewareService.Preview(s, row.ID, 0, id); err == nil {
 		t.Fatal("superseded draft")
 	}
-	if snapshot, err := training.CoursewareService.Snapshot(s, row.ID, 1); err != nil ||
+	if snapshot, err := services.CoursewareService.Snapshot(s, row.ID, 1); err != nil ||
 		!snapshot.Verified() ||
 		snapshot.HTML != draft.HTML {
 		t.Fatal(snapshot, err)

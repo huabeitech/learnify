@@ -13,12 +13,12 @@ import (
 	"github.com/gin-gonic/gin"
 	"gorm.io/gorm"
 
+	"learnify/server/internal/aitask"
 	"learnify/server/internal/http/middleware"
 	"learnify/server/internal/logging"
 	"learnify/server/internal/pkg/httpx"
 	"learnify/server/internal/pkg/sqls"
-	"learnify/server/internal/services/aitask"
-	"learnify/server/internal/services/training"
+	"learnify/server/internal/services"
 	"learnify/shared/agentapi"
 )
 
@@ -26,13 +26,13 @@ var registry = taskRegistry()
 
 func taskRegistry() aitask.Registry {
 	tasks := aitask.Registry{
-		training.QuestionKey:     training.QuestionTask(),
-		training.CoursewareKey:   training.CoursewareTask(),
-		training.PaperAgentKey:   training.PaperTask(),
-		agentapi.DocumentConvert: training.CourseDocumentTask(),
+		services.QuestionKey:     services.QuestionTask(),
+		services.CoursewareKey:   services.CoursewareTask(),
+		services.PaperAgentKey:   services.PaperTask(),
+		agentapi.DocumentConvert: services.CourseDocumentTask(),
 	}
 	skills := aitask.SkillTask(map[string]aitask.SkillPolicy{
-		training.ExamGradingBusiness: training.ExamGradingPolicy(),
+		services.ExamGradingBusiness: services.ExamGradingPolicy(),
 	})
 	for key := range agentapi.SkillKeys() {
 		tasks[key] = skills

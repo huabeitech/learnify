@@ -1,7 +1,7 @@
 package training
 
 import (
-	tr "learnify/server/internal/services/training"
+	"learnify/server/internal/services"
 	"net/http"
 
 	"learnify/server/internal/pkg/httpx"
@@ -11,7 +11,7 @@ import (
 )
 
 func PaperCategories(c *gin.Context) error {
-	result, err := tr.PaperService.Categories(trainingScope(c))
+	result, err := services.PaperService.Categories(trainingScope(c))
 	if err != nil {
 		return err
 	}
@@ -37,7 +37,7 @@ func savePaperCategory(c *gin.Context, id uint64, status int) error {
 	if err := params.ReadJSON(c, &input); err != nil {
 		return err
 	}
-	if err := tr.PaperService.SaveCategory(trainingScope(c), id, input.Name); err != nil {
+	if err := services.PaperService.SaveCategory(trainingScope(c), id, input.Name); err != nil {
 		return err
 	}
 	return httpx.WriteHTTPStatusJSON(c, status, nil)
@@ -48,7 +48,7 @@ func DeletePaperCategory(c *gin.Context) error {
 	if id == 0 {
 		return httpx.NewError(httpx.CodeInvalidParam, "分类 ID 无效")
 	}
-	if err := tr.PaperService.DeleteCategory(trainingScope(c), id); err != nil {
+	if err := services.PaperService.DeleteCategory(trainingScope(c), id); err != nil {
 		return err
 	}
 	return httpx.WriteJSON(c, nil)
@@ -68,7 +68,7 @@ func SetPaperCategory(c *gin.Context) error {
 	if input.CategoryID == nil {
 		return httpx.NewError(httpx.CodeInvalidParam, "请选择试卷分类")
 	}
-	if err := tr.PaperService.SetCategories(trainingScope(c), []uint64{id}, *input.CategoryID); err != nil {
+	if err := services.PaperService.SetCategories(trainingScope(c), []uint64{id}, *input.CategoryID); err != nil {
 		return err
 	}
 	return httpx.WriteJSON(c, nil)
@@ -85,7 +85,7 @@ func SetPaperCategories(c *gin.Context) error {
 	if input.CategoryID == nil {
 		return httpx.NewError(httpx.CodeInvalidParam, "请选择试卷分类")
 	}
-	if err := tr.PaperService.SetCategories(trainingScope(c), input.PaperIDs, *input.CategoryID); err != nil {
+	if err := services.PaperService.SetCategories(trainingScope(c), input.PaperIDs, *input.CategoryID); err != nil {
 		return err
 	}
 	return httpx.WriteJSON(c, nil)

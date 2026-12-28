@@ -58,7 +58,8 @@ func (s *roleService) Create(
 	actorID string,
 	input dto.CreateRoleRequest,
 ) (result model.Role, err error) {
-	err = s.govern(
+	err = govern(
+		s.db(),
 		actorID,
 		"role:create",
 		0,
@@ -91,7 +92,8 @@ func (s *roleService) Update(
 	roleID uint64,
 	input dto.UpdateRoleRequest,
 ) (result model.Role, err error) {
-	err = s.govern(
+	err = govern(
+		s.db(),
 		actorID,
 		constant.Permission_RoleUpdate.Code,
 		roleID,
@@ -185,7 +187,8 @@ func (s *roleService) UpdatePermissions(
 			}
 		}
 	}
-	return s.govern(
+	return govern(
+		s.db(),
 		actorID,
 		"role:permission_assign",
 		roleID,
@@ -275,7 +278,8 @@ func (s *roleService) Assign(actorID, userID string, in dto.AssignRolesRequest) 
 	if ids == nil {
 		return fmt.Errorf("%w: roleIds array is required", ErrInvalidRole)
 	}
-	return s.govern(
+	return govern(
+		s.db(),
 		actorID,
 		"user:role_assign",
 		userID,
@@ -284,7 +288,7 @@ func (s *roleService) Assign(actorID, userID string, in dto.AssignRolesRequest) 
 			if !actor.IsOrgAdmin && actorID == userID {
 				return permissionDenied()
 			}
-			if err := scoped.targetUser(actor, userID); err != nil {
+			if err := checkTargetUser(scoped.db(), actor, userID); err != nil {
 				return err
 			}
 			q := scoped.query()
@@ -311,7 +315,7 @@ func (s *roleService) Assign(actorID, userID string, in dto.AssignRolesRequest) 
 			if err != nil {
 				return err
 			}
-			before, err := scoped.userDetail(*beforeUser, false)
+			before, err := userDetail(scoped.db(), *beforeUser, false)
 			if err != nil {
 				return err
 			}
@@ -347,7 +351,7 @@ func (s *roleService) assignRoles(userID string, roles []*model.Role) error {
 		}
 	}
 	if !hasAdmin {
-		if err := s.ensureCanDisableUser(q, userID); err != nil {
+		if err := ensureCanDisableUser(q, userID); err != nil {
 			return err
 		}
 	}
@@ -363,7 +367,8 @@ func (s *roleService) assignRoles(userID string, roles []*model.Role) error {
 }
 
 func (s *roleService) SetMember(actorID, userID string, roleID uint64, add bool) error {
-	return s.govern(
+	return govern(
+		s.db(),
 		actorID,
 		constant.Permission_UserRoleAssign.Code,
 		userID,
@@ -372,7 +377,7 @@ func (s *roleService) SetMember(actorID, userID string, roleID uint64, add bool)
 			if !actor.IsOrgAdmin && actorID == userID {
 				return permissionDenied()
 			}
-			if err := scoped.targetUser(actor, userID); err != nil {
+			if err := checkTargetUser(scoped.db(), actor, userID); err != nil {
 				return err
 			}
 			role, err := scoped.Get(roleID)
@@ -388,7 +393,7 @@ func (s *roleService) SetMember(actorID, userID string, roleID uint64, add bool)
 					Create(&model.UserRole{UserID: userID, RoleID: roleID})
 			}
 			if role.RoleType == enums.RoleTypeOrgAdmin {
-				if err := scoped.ensureCanDisableUser(scoped.query(), userID); err != nil {
+				if err := ensureCanDisableUser(scoped.query(), userID); err != nil {
 					return err
 				}
 			}
@@ -399,7 +404,7 @@ func (s *roleService) SetMember(actorID, userID string, roleID uint64, add bool)
 }
 
 func (s *roleService) Options(actorID string) ([]model.Role, error) {
-	actor, err := s.actor(actorID, "user:role_assign")
+	actor, err := authorizedActor(s.db(), actorID, "user:role_assign")
 	if err != nil {
 		return nil, err
 	}

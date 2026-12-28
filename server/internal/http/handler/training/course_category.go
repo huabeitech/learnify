@@ -1,7 +1,7 @@
 package training
 
 import (
-	tr "learnify/server/internal/services/training"
+	"learnify/server/internal/services"
 	"net/http"
 	"time"
 
@@ -13,7 +13,7 @@ import (
 )
 
 func CourseCategories(c *gin.Context) error {
-	result, err := tr.CourseService.Categories(trainingScope(c))
+	result, err := services.CourseService.Categories(trainingScope(c))
 	if err != nil {
 		return err
 	}
@@ -39,7 +39,7 @@ func saveCourseCategory(c *gin.Context, id uint64, status int) error {
 	if err := params.ReadJSON(c, &input); err != nil {
 		return err
 	}
-	if err := tr.CourseService.SaveCategory(trainingScope(c), id, input.Name); err != nil {
+	if err := services.CourseService.SaveCategory(trainingScope(c), id, input.Name); err != nil {
 		return err
 	}
 	return httpx.WriteHTTPStatusJSON(c, status, nil)
@@ -50,7 +50,7 @@ func DeleteCourseCategory(c *gin.Context) error {
 	if id == 0 {
 		return httpx.NewError(httpx.CodeInvalidParam, "课程分类 ID 无效")
 	}
-	if err := tr.CourseService.DeleteCategory(trainingScope(c), id); err != nil {
+	if err := services.CourseService.DeleteCategory(trainingScope(c), id); err != nil {
 		return err
 	}
 	return httpx.WriteJSON(c, nil)
@@ -65,7 +65,7 @@ func MoveCourseCategory(c *gin.Context) error {
 	if err := params.ReadJSON(c, &input); err != nil {
 		return err
 	}
-	if err := tr.CourseService.MoveCategory(trainingScope(c), id, input); err != nil {
+	if err := services.CourseService.MoveCategory(trainingScope(c), id, input); err != nil {
 		return err
 	}
 	return httpx.WriteJSON(c, nil)
@@ -86,7 +86,7 @@ func SetCourseCategory(c *gin.Context) error {
 	if input.CategoryID == nil {
 		return httpx.NewError(httpx.CodeInvalidParam, "请选择课程分类")
 	}
-	updated, err := tr.CourseService.SetCategory(
+	updated, err := services.CourseService.SetCategory(
 		trainingScope(c),
 		id,
 		*input.CategoryID,

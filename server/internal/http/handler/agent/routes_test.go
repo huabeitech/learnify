@@ -13,12 +13,12 @@ import (
 	"github.com/google/uuid"
 	"gorm.io/gorm"
 
+	"learnify/server/internal/aitask"
 	"learnify/server/internal/model"
 	"learnify/server/internal/pkg/enums"
 	"learnify/server/internal/pkg/sqls"
 	"learnify/server/internal/repositories"
-	"learnify/server/internal/services/aitask"
-	"learnify/server/internal/services/training"
+	"learnify/server/internal/services"
 	"learnify/server/internal/tenant"
 	"learnify/shared/agentapi"
 )
@@ -28,7 +28,7 @@ func testWorker(t *testing.T, db *gorm.DB) aitask.Worker {
 	w := aitask.Worker{
 		ID:           uuid.NewString(),
 		Capabilities: []string{"text", "pdf", "docx"},
-		Registry:     aitask.Registry{training.PaperAgentKey: training.PaperTask()},
+		Registry:     aitask.Registry{services.PaperAgentKey: services.PaperTask()},
 	}
 	if err := w.Report(db, model.AIWorker{StartedAt: time.Now(), Status: "ready", Capacity: 1}); err != nil {
 		t.Fatal(err)
@@ -36,7 +36,7 @@ func testWorker(t *testing.T, db *gorm.DB) aitask.Worker {
 	return w
 }
 
-func testOrganization(t *testing.T) (*gorm.DB, *training.Scope) {
+func testOrganization(t *testing.T) (*gorm.DB, *services.Scope) {
 	t.Helper()
 	must := func(e error) {
 		t.Helper()
@@ -63,7 +63,7 @@ func testOrganization(t *testing.T) (*gorm.DB, *training.Scope) {
 	role := model.Role{RoleType: enums.RoleTypeOrgAdmin}
 	must(q.Role.Create(&role))
 	must(q.UserRole.Create(&model.UserRole{UserID: actor.ID, RoleID: role.ID}))
-	return db, training.NewScope(scoped, actor.ID)
+	return db, services.NewScope(scoped, actor.ID)
 }
 
 type remoteTest struct {

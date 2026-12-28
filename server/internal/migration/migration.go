@@ -8,7 +8,7 @@ import (
 	"gorm.io/gorm"
 
 	"learnify/server/internal/model"
-	"learnify/server/internal/services"
+	"learnify/server/internal/repositories"
 )
 
 type step struct {
@@ -28,14 +28,14 @@ func register(version int64, remark string, apply func(*gorm.DB) error) {
 
 // Migrate runs inside the startup transaction after the database lock is held.
 func Migrate(db *gorm.DB) error {
-	history := services.NewMigrationService(db)
-	records, err := history.FindAllOrderByVersionAsc()
+	history := repositories.Use(db).Migration
+	records, err := history.Order(history.Version).Find()
 	if err != nil {
 		return err
 	}
 	byVersion := make(map[int64]model.Migration, len(records))
 	for _, record := range records {
-		byVersion[record.Version] = record
+		byVersion[record.Version] = *record
 	}
 	for _, step := range steps {
 		record := byVersion[step.version]
@@ -57,7 +57,7 @@ func Migrate(db *gorm.DB) error {
 			success := record
 			success.Success = true
 			success.ErrorInfo = ""
-			return services.NewMigrationService(tx).Save(&success)
+			return repositories.Use(tx).Migration.Save(&success)
 		})
 		if err != nil {
 			record.ErrorInfo = err.Error()

@@ -5,7 +5,7 @@ import (
 	"learnify/server/internal/pkg/httpx"
 	"learnify/server/internal/pkg/httpx/params"
 	"learnify/server/internal/renders"
-	tr "learnify/server/internal/services/training"
+	"learnify/server/internal/services"
 
 	"github.com/gin-gonic/gin"
 )
@@ -35,7 +35,7 @@ func Reviews(session bool) func(*gin.Context) error {
 		if err != nil {
 			return err
 		}
-		list, err := tr.PracticeService.Reviews(trainingScope(c), f, session)
+		list, err := services.PracticeService.Reviews(trainingScope(c), f, session)
 		if err != nil {
 			return err
 		}
@@ -57,7 +57,7 @@ func ReviewDetail(c *gin.Context) error {
 	if err != nil || id == 0 {
 		return httpx.NewError(httpx.CodeInvalidParam, "题目 ID 无效")
 	}
-	detail, err := tr.PracticeService.ReviewDetail(trainingScope(c), id)
+	detail, err := services.PracticeService.ReviewDetail(trainingScope(c), id)
 	if err != nil {
 		return err
 	}
@@ -69,7 +69,7 @@ func UpdateReview(c *gin.Context) error {
 	if err != nil || id == 0 {
 		return httpx.NewError(httpx.CodeInvalidParam, "题目 ID 无效")
 	}
-	if err = tr.PracticeService.UpdateReview(trainingScope(c), id, c.Param("action")); err != nil {
+	if err = services.PracticeService.UpdateReview(trainingScope(c), id, c.Param("action")); err != nil {
 		return err
 	}
 	return httpx.WriteJSON(c, nil)
@@ -85,7 +85,7 @@ func SubmitReview(c *gin.Context) error {
 		return err
 	}
 	in.SubmissionID = id
-	correct, err := tr.PracticeService.SubmitReview(trainingScope(c), in)
+	correct, err := services.PracticeService.SubmitReview(trainingScope(c), in)
 	if err != nil {
 		return err
 	}

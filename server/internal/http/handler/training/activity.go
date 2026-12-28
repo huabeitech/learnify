@@ -3,7 +3,7 @@ package training
 import (
 	"encoding/json"
 	"fmt"
-	tr "learnify/server/internal/services/training"
+	"learnify/server/internal/services"
 	"strconv"
 	"time"
 
@@ -24,7 +24,7 @@ func streamActivity(c *gin.Context, id uint64, questions bool) error {
 	stream := c.Query("activity") == "stream"
 	interrupted := false
 	for i := 0; i < 20; i++ {
-		feed, err := tr.Activity(s, id, questions, task, after)
+		feed, err := services.Activity(s, id, questions, task, after)
 		if err != nil {
 			if c.Writer.Written() {
 				return nil

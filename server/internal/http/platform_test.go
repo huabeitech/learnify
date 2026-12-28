@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"image"
 	"image/png"
+
 	"mime"
 	"net/http/httptest"
 	"net/url"
@@ -24,7 +25,6 @@ import (
 	"learnify/server/internal/pkg/sqls"
 	"learnify/server/internal/repositories"
 	"learnify/server/internal/services"
-	"learnify/server/internal/services/training"
 	"learnify/server/internal/tenant"
 	questioncontent "learnify/shared/question/content"
 	qkind "learnify/shared/question/enums"
@@ -824,28 +824,28 @@ func TestPlatformAuthenticationAndTenantManagement(t *testing.T) {
 	})
 
 	papersPath := "/api/v1/org/training/papers"
-	paperService := training.NewScope(
+	paperService := services.NewScope(
 		tenant.DB(db, tenant.WithOrganization(ctx, org.ID)),
 		tenantLogin.User.ID,
 	)
 
-	if err := training.QuestionService.Save(paperService, []dto.Question{{
+	if err := services.QuestionService.Save(paperService, []dto.Question{{
 		Kind: qkind.QuestionKindSingleChoice, Stem: questioncontent.FromText("请选择正确选项"), Explanation: questioncontent.FromText("参考材料"),
 		AnswerKey: dto.AnswerKey{OptionIDs: []uint64{1}}, Options: []dto.Choice{{Content: questioncontent.FromText("选项甲"), ClientID: 1}, {Content: questioncontent.FromText("选项乙")}},
 	}}); err != nil {
 		t.Fatal(err)
 	}
-	questions, err := training.QuestionService.List(paperService, "", 0)
+	questions, err := services.QuestionService.List(paperService, "", 0)
 	if err != nil || len(questions) != 1 {
 		t.Fatalf("question fixture: %+v, %v", questions, err)
 	}
-	if err := training.PaperService.Save(paperService, dto.Material{
+	if err := services.PaperService.Save(paperService, dto.Material{
 		NamedItem: dto.NamedItem{Name: "培训试卷"},
 		Items:     []dto.MaterialItem{{QuestionID: questions[0].ID, Points: 10}},
 	}); err != nil {
 		t.Fatal(err)
 	}
-	papers, err := training.PaperService.List(
+	papers, err := services.PaperService.List(
 		paperService,
 		dto.PageQuery{Page: 1, PageSize: 10},
 		"", nil,
@@ -978,21 +978,21 @@ func TestPlatformAuthenticationAndTenantManagement(t *testing.T) {
 			t.Fatal("paper filters ignored")
 		}
 		call("GET", papersPath+"?categoryId=-1", token, "", 400, httpx.CodeInvalidParam)
-		foreign := training.NewScope(
+		foreign := services.NewScope(
 			tenant.DB(db, tenant.WithOrganization(ctx, org.ID+100)),
 			tenantLogin.User.ID,
 		)
-		if err := training.PaperService.SaveCategory(foreign, 0, "力学"); err != nil {
+		if err := services.PaperService.SaveCategory(foreign, 0, "力学"); err != nil {
 			t.Fatal(err)
 		}
-		other, err := training.PaperService.Categories(foreign)
+		other, err := services.PaperService.Categories(foreign)
 		if err != nil || other.Total != 0 || len(other.Categories) != 1 {
 			t.Fatalf("foreign overview: %+v %v", other, err)
 		}
-		if err := training.PaperService.SetCategories(paperService, []uint64{paper.ID}, other.Categories[0].ID); err == nil {
+		if err := services.PaperService.SetCategories(paperService, []uint64{paper.ID}, other.Categories[0].ID); err == nil {
 			t.Fatal("accepted foreign category")
 		}
-		if err := training.PaperService.SetCategories(foreign, []uint64{paper.ID}, 0); err == nil {
+		if err := services.PaperService.SetCategories(foreign, []uint64{paper.ID}, 0); err == nil {
 			t.Fatal("updated foreign paper")
 		}
 		call("PUT", movePath, token, `{"categoryId":0}`, 200, httpx.CodeOK)

@@ -18,12 +18,12 @@ import (
 	"gorm.io/driver/postgres"
 	"gorm.io/gorm"
 
+	"learnify/server/internal/aitask"
 	"learnify/server/internal/config"
 	"learnify/server/internal/model"
 	"learnify/server/internal/pkg/sqls"
 	"learnify/server/internal/repositories"
-	"learnify/server/internal/services/aitask"
-	"learnify/server/internal/services/training"
+	"learnify/server/internal/services"
 	"learnify/server/internal/tenant"
 	"learnify/shared/paperimport"
 )
@@ -88,8 +88,8 @@ func TestConcurrentPaperSubmission(t *testing.T) {
 		group.Go(
 			func() {
 				<-start
-				ids[i], errs[i] = training.PaperService.SubmitImport(
-					training.NewScope(scope, user),
+				ids[i], errs[i] = services.PaperService.SubmitImport(
+					services.NewScope(scope, user),
 					key,
 					files...)
 			},
@@ -103,7 +103,7 @@ func TestConcurrentPaperSubmission(t *testing.T) {
 	if ids[0] == 0 || ids[0] != ids[1] {
 		t.Fatal("different business IDs", ids)
 	}
-	if _, e = training.PaperService.SubmitImport(training.NewScope(scope, user), key, files[1], files[0]); e == nil {
+	if _, e = services.PaperService.SubmitImport(services.NewScope(scope, user), key, files[1], files[0]); e == nil {
 		t.Fatal("changed request accepted")
 	}
 	q := repositories.Use(scope)
@@ -138,7 +138,7 @@ func TestConcurrentPaperSubmission(t *testing.T) {
 	}
 	limited := workers[0]
 	limited.Capabilities = []string{"text"}
-	reg := aitask.Registry{training.PaperAgentKey: {}}
+	reg := aitask.Registry{services.PaperAgentKey: {}}
 	limited.ID = uuid.NewString()
 	must(limited.Report(db, model.AIWorker{StartedAt: time.Now(), Status: "ready", Capacity: 1}))
 	r, e := reg.Claim(db, limited.ID, uuid.NewString())

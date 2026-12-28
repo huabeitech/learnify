@@ -3,6 +3,7 @@ package http
 import (
 	"context"
 	"encoding/json"
+
 	"net/http"
 	"net/http/httptest"
 	"strconv"
@@ -17,7 +18,6 @@ import (
 	"learnify/server/internal/pkg/httpx"
 	"learnify/server/internal/pkg/sqls"
 	"learnify/server/internal/services"
-	"learnify/server/internal/services/training"
 	"learnify/server/internal/tenant"
 	questioncontent "learnify/shared/question/content"
 	qkind "learnify/shared/question/enums"
@@ -28,10 +28,10 @@ import (
 
 type examTestSetup struct {
 	db                                        *gorm.DB
-	svc                                       *training.Scope
+	svc                                       *services.Scope
 	input                                     dto.ExamInput
 	token, peerToken, otherToken, graderToken string
-	grader                                    *training.Scope
+	grader                                    *services.Scope
 	call                                      func(method, path, token, body string, code int, data any)
 }
 
@@ -68,7 +68,7 @@ func newExamTestSetup(t *testing.T) examTestSetup {
 	)
 	check(err)
 	scoped := tenant.DB(db, tenant.WithOrganization(ctx, org.ID))
-	svc := training.NewScope(scoped, login.User.ID)
+	svc := services.NewScope(scoped, login.User.ID)
 	svc.ExamWindow = "63802c71-900e-4e43-8101-790e2b395c83"
 	u := svc.Q.User
 	owner, err := u.Where(u.ID.Eq(login.User.ID)).First()
@@ -108,7 +108,7 @@ func newExamTestSetup(t *testing.T) examTestSetup {
 	)
 	check(err)
 
-	check(training.QuestionService.Save(svc, []dto.Question{{
+	check(services.QuestionService.Save(svc, []dto.Question{{
 		Kind: qkind.QuestionKindSingleChoice, Stem: questioncontent.FromText("发布时题干"), Explanation: questioncontent.FromText("私有解析"),
 		AnswerKey: dto.AnswerKey{
 			OptionIDs: []uint64{1},
@@ -156,7 +156,7 @@ func newExamTestSetup(t *testing.T) examTestSetup {
 
 	return examTestSetup{
 		graderToken: graded.AccessToken,
-		grader:      training.NewScope(scoped, grader.ID),
+		grader:      services.NewScope(scoped, grader.ID),
 		db:          db,
 		svc:         svc,
 		input:       input,
@@ -177,10 +177,10 @@ func TestLearnerExamAPI(t *testing.T) {
 		}
 	}
 	const list = "/api/v1/org/exams"
-	draft, err := training.ExamService.Save(svc, "", input)
+	draft, err := services.ExamService.Save(svc, "", input)
 	check(err)
 	input.Publish = true
-	id, err := training.ExamService.Save(svc, "", input)
+	id, err := services.ExamService.Save(svc, "", input)
 	check(err)
 	token, path := setup.token, list+"/"+id
 	call(http.MethodGet, list, "", "", httpx.CodeUnauthorized, nil)
@@ -411,7 +411,7 @@ func TestLearnerExamAPI(t *testing.T) {
 	}
 	_, err = e.Where(e.ID.Eq(id)).UpdateSimple(e.EndAt.Value(closed))
 	check(err)
-	check(training.ExamAttemptService.SettleExpired(t.Context(), setup.db))
+	check(services.ExamAttemptService.SettleExpired(t.Context(), setup.db))
 	read()
 	if detail.Active != nil || detail.NextAttempt != 0 || len(detail.Attempts) != 2 ||
 		detail.Attempts[0].SubmitType == nil || *detail.Attempts[0].SubmitType != enums.ExamSubmitTypeTimeout ||

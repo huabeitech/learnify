@@ -8,19 +8,19 @@ import (
 	"strings"
 	"time"
 
-	"github.com/google/uuid"
-	"golang.org/x/crypto/bcrypt"
-	"gorm.io/gorm"
-	"gorm.io/gorm/clause"
-
 	"learnify/server/internal/config"
+	"learnify/server/internal/entitlement"
 	mailer "learnify/server/internal/mail"
 	"learnify/server/internal/model"
 	"learnify/server/internal/pkg/constant"
 	"learnify/server/internal/pkg/dto"
 	"learnify/server/internal/pkg/sqls"
 	"learnify/server/internal/repositories"
-	"learnify/server/internal/services/entitlement"
+
+	"github.com/google/uuid"
+	"golang.org/x/crypto/bcrypt"
+	"gorm.io/gorm"
+	"gorm.io/gorm/clause"
 )
 
 func issueActivation(

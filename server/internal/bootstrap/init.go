@@ -7,12 +7,12 @@ import (
 	"time"
 
 	"learnify/server/internal/config"
+	"learnify/server/internal/entitlement"
 	"learnify/server/internal/logging"
 	"learnify/server/internal/migration"
 	"learnify/server/internal/model"
 	"learnify/server/internal/pkg/sqls"
 	"learnify/server/internal/services"
-	"learnify/server/internal/services/entitlement"
 
 	"gorm.io/gorm"
 )

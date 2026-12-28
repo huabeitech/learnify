@@ -9,9 +9,9 @@ import (
 	"github.com/robfig/cron/v3"
 	"gorm.io/gorm"
 
+	"learnify/server/internal/aitask"
 	"learnify/server/internal/config"
-	"learnify/server/internal/services/aitask"
-	"learnify/server/internal/services/training"
+	"learnify/server/internal/services"
 	"learnify/server/internal/task"
 )
 
@@ -21,9 +21,9 @@ func Run(ctx context.Context, db *gorm.DB) {
 
 	sweep(ctx, func() {
 		run(ctx, db, "agent cleanup", aitask.Cleanup)
-		run(ctx, db, "clean unused SCORM resources", training.CleanupScorm)
-		run(ctx, db, "clean unused course documents", training.CleanupCourseDocuments)
-		run(ctx, db, "clean question studios", training.CleanupQuestionStudios)
+		run(ctx, db, "clean unused SCORM resources", services.CleanupScorm)
+		run(ctx, db, "clean unused course documents", services.CleanupCourseDocuments)
+		run(ctx, db, "clean question studios", services.CleanupQuestionStudios)
 		run(ctx, db, "clean expired paper drafts", task.CleanupPapers)
 	})
 	<-c.Stop().Done()
@@ -52,11 +52,11 @@ func newScheduler(ctx context.Context, db *gorm.DB) *cron.Cron {
 		run(ctx, db, "clean expired imports", task.Cleanup)
 	}))
 	c.Schedule(cron.Every(5*time.Second), serial(&exams, func() {
-		run(ctx, db, "settle expired exams", training.ExamAttemptService.SettleExpired)
-		run(ctx, db, "process exam grading", training.GradingService.Process)
+		run(ctx, db, "settle expired exams", services.ExamAttemptService.SettleExpired)
+		run(ctx, db, "process exam grading", services.GradingService.Process)
 	}))
 	c.Schedule(cron.Every(time.Hour), serial(&exams, func() {
-		run(ctx, db, "clear exam events", training.ClearExamEvents)
+		run(ctx, db, "clear exam events", services.ClearExamEvents)
 	}))
 	c.Schedule(cron.Every(2*time.Second), cron.FuncJob(func() {
 		run(ctx, db, "邮件任务处理失败", task.ExecuteMail)

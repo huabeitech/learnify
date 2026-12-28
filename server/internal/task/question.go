@@ -3,12 +3,13 @@ package task
 import (
 	"encoding/json"
 	"fmt"
+
 	"strings"
 
 	"gorm.io/gorm"
 
 	"learnify/server/internal/pkg/dto"
-	"learnify/server/internal/services/training"
+	"learnify/server/internal/services"
 	questioncontent "learnify/shared/question/content"
 	qkind "learnify/shared/question/enums"
 )
@@ -95,7 +96,7 @@ func saveQuestion(db *gorm.DB, user, options string, row Row) error {
 		}
 		q.KnowledgePointIDs = ids
 	}
-	return training.QuestionService.Import(training.NewScope(db, user), q)
+	return services.QuestionService.Import(services.NewScope(db, user), q)
 }
 
 func importChoices(q *dto.Question, v []string) error {

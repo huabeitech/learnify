@@ -15,7 +15,7 @@ import (
 	"learnify/server/internal/model"
 	"learnify/server/internal/pkg/httpx"
 	"learnify/server/internal/repositories"
-	"learnify/server/internal/services/attachments"
+	"learnify/server/internal/services"
 	"learnify/server/internal/storage"
 )
 
@@ -54,7 +54,7 @@ func Submit(db *gorm.DB, h Handler, user, key, name, options string, data []byte
 			return nil
 		}
 		var err error
-		file, err = attachments.Upload(
+		file, err = services.AttachmentService.Upload(
 			tx.Statement.Context,
 			q,
 			storage.QuestionImport,

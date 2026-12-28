@@ -6,7 +6,7 @@ import (
 	"learnify/server/internal/pkg/dto"
 	"learnify/server/internal/pkg/enums"
 	"learnify/server/internal/pkg/httpx"
-	tr "learnify/server/internal/services/training"
+	"learnify/server/internal/services"
 	"testing"
 	"time"
 )
@@ -35,19 +35,19 @@ func TestLearnerHome(t *testing.T) {
 		return data
 	}
 	f.input.Publish = true
-	id, err := tr.ExamService.Save(f.svc, "", f.input)
+	id, err := services.ExamService.Save(f.svc, "", f.input)
 	check(err)
 	if p := plan(f.token); len(p.Tasks) != 1 || p.Tasks[0].ID != id || p.OpenExams != 1 ||
 		p.Records {
 		t.Fatal(p)
 	}
-	check(tr.ExamAttemptService.Start(f.svc, id, 1))
+	check(services.ExamAttemptService.Start(f.svc, id, 1))
 	live := plan(f.token)
 	if live.OpenExams != 0 || len(live.Tasks) != 1 || live.Tasks[0].AttemptID == "" ||
 		live.RefreshAt == nil {
 		t.Fatal(live)
 	}
-	check(tr.ExamAttemptService.Submit(f.svc, id, live.Tasks[0].AttemptID))
+	check(services.ExamAttemptService.Submit(f.svc, id, live.Tasks[0].AttemptID))
 	if p := plan(f.token); len(p.Tasks) != 0 || !p.Records {
 		t.Fatal(p)
 	}
@@ -58,11 +58,11 @@ func TestLearnerHome(t *testing.T) {
 		t.Fatal(p)
 	}
 	draft := f.courseDraft(t, "课程")
-	check(tr.CourseService.Publish(f.svc, draft.CourseID, draft.UpdatedAt))
+	check(services.CourseService.Publish(f.svc, draft.CourseID, draft.UpdatedAt))
 	if c := catalog(f.peerToken); len(c.Items) != 1 || c.Mine {
 		t.Fatal(c)
 	}
-	enrollment, err := tr.LearningService.JoinCourse(f.svc, draft.CourseID)
+	enrollment, err := services.LearningService.JoinCourse(f.svc, draft.CourseID)
 	check(err)
 	if c := catalog(f.token); len(c.Items) != 1 || !c.Mine || c.Items[0].ID != enrollment {
 		t.Fatal(c)
@@ -70,7 +70,7 @@ func TestLearnerHome(t *testing.T) {
 	if c := catalog(f.otherToken); len(c.Items) != 0 {
 		t.Fatal(c)
 	}
-	check(tr.CourseService.SetListed(f.svc, draft.CourseID, false))
+	check(services.CourseService.SetListed(f.svc, draft.CourseID, false))
 	if c := catalog(f.token); len(c.Items) != 0 || c.Mine {
 		t.Fatal(c)
 	}
@@ -78,7 +78,7 @@ func TestLearnerHome(t *testing.T) {
 
 func (f examTestSetup) courseDraft(t *testing.T, title string) dto.SavedCourseDraft {
 	t.Helper()
-	draft, err := tr.CourseService.SaveDraft(f.svc, 0, dto.CourseDraftInput{
+	draft, err := services.CourseService.SaveDraft(f.svc, 0, dto.CourseDraftInput{
 		Title: title, Summary: "课程摘要",
 		Lessons: []dto.CourseLessonInput{
 			{Kind: enums.LessonKindText, Title: "第一章", Content: "内容"},
@@ -93,10 +93,10 @@ func (f examTestSetup) courseDraft(t *testing.T, title string) dto.SavedCourseDr
 func TestChapterCompletion(t *testing.T) {
 	f := newExamTestSetup(t)
 	draft := f.courseDraft(t, "学员进度")
-	if err := tr.CourseService.Publish(f.svc, draft.CourseID, draft.UpdatedAt); err != nil {
+	if err := services.CourseService.Publish(f.svc, draft.CourseID, draft.UpdatedAt); err != nil {
 		t.Fatal(err)
 	}
-	id, err := tr.LearningService.JoinCourse(f.svc, draft.CourseID)
+	id, err := services.LearningService.JoinCourse(f.svc, draft.CourseID)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -181,10 +181,10 @@ func TestLearnerChapterOpen(t *testing.T) {
 	create := func(title string) (uint64, uint64) {
 		t.Helper()
 		draft := f.courseDraft(t, title)
-		if err := tr.CourseService.Publish(f.svc, draft.CourseID, draft.UpdatedAt); err != nil {
+		if err := services.CourseService.Publish(f.svc, draft.CourseID, draft.UpdatedAt); err != nil {
 			t.Fatal(err)
 		}
-		id, err := tr.LearningService.JoinCourse(f.svc, draft.CourseID)
+		id, err := services.LearningService.JoinCourse(f.svc, draft.CourseID)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -257,15 +257,15 @@ func TestProgressFollowsPublishedOutline(t *testing.T) {
 			{Title: "乙", Kind: enums.LessonKindText, Content: "乙"},
 		},
 	}
-	draft, err := tr.CourseService.SaveDraft(f.svc, 0, input, nil, nil)
+	draft, err := services.CourseService.SaveDraft(f.svc, 0, input, nil, nil)
 	check(err)
 	course := draft.CourseID
-	check(tr.CourseService.Publish(f.svc, course, draft.UpdatedAt))
-	id, err := tr.LearningService.JoinCourse(f.svc, course)
+	check(services.CourseService.Publish(f.svc, course, draft.UpdatedAt))
+	id, err := services.LearningService.JoinCourse(f.svc, course)
 	check(err)
 	detail := func() dto.LearningDetail {
 		t.Helper()
-		d, err := tr.LearningService.Detail(f.svc, "learning", id)
+		d, err := services.LearningService.Detail(f.svc, "learning", id)
 		check(err)
 		return d
 	}
@@ -275,13 +275,13 @@ func TestProgressFollowsPublishedOutline(t *testing.T) {
 	if d := detail(); !d.Lessons[1].Locked || d.Lessons[1].Content != nil || d.StartedAt != nil {
 		t.Fatal(d)
 	}
-	if tr.LearningService.OpenChapter(f.svc, id, second) == nil {
+	if services.LearningService.OpenChapter(f.svc, id, second) == nil {
 		t.Fatal("opened locked chapter")
 	}
 	complete := func(chapter uint64) {
 		t.Helper()
-		check(tr.LearningService.OpenChapter(f.svc, id, chapter))
-		_, err := tr.LearningService.StudyChapter(
+		check(services.LearningService.OpenChapter(f.svc, id, chapter))
+		_, err := services.LearningService.StudyChapter(
 			f.svc,
 			id,
 			chapter,
@@ -299,10 +299,10 @@ func TestProgressFollowsPublishedOutline(t *testing.T) {
 	}
 	save := func() dto.SavedCourseDraft {
 		t.Helper()
-		edit, err := tr.CourseService.Editable(f.svc, course)
+		edit, err := services.CourseService.Editable(f.svc, course)
 		check(err)
 		input.BaseUpdatedAt = edit.UpdatedAt
-		saved, err := tr.CourseService.SaveDraft(f.svc, course, input, nil, nil)
+		saved, err := services.CourseService.SaveDraft(f.svc, course, input, nil, nil)
 		check(err)
 		return saved
 	}
@@ -317,20 +317,20 @@ func TestProgressFollowsPublishedOutline(t *testing.T) {
 	if detail().Progress != 100 {
 		t.Fatal("unpublished draft affected progress")
 	}
-	check(tr.CourseService.Publish(f.svc, course, next.UpdatedAt))
+	check(services.CourseService.Publish(f.svc, course, next.UpdatedAt))
 	d := detail()
 	if d.ChapterCount != 3 || d.CompletedChapterCount != 2 || d.CompletedAt != nil ||
 		d.Lessons[0].ID != second {
 		t.Fatal(d)
 	}
 	third := d.Lessons[2].ID
-	check(tr.LearningService.OpenChapter(f.svc, id, third))
-	if _, err = tr.LearningService.StudyChapter(f.svc, id, third, dto.StudyInput{Complete: true, Seconds: 30}); err == nil {
+	check(services.LearningService.OpenChapter(f.svc, id, third))
+	if _, err = services.LearningService.StudyChapter(f.svc, id, third, dto.StudyInput{Complete: true, Seconds: 30}); err == nil {
 		t.Fatal("early completion")
 	}
 	input.Lessons = input.Lessons[:2]
 	next = save()
-	check(tr.CourseService.Publish(f.svc, course, next.UpdatedAt))
+	check(services.CourseService.Publish(f.svc, course, next.UpdatedAt))
 	if d = detail(); d.CompletedAt == nil || d.Progress != 100 || d.ChapterCount != 2 {
 		t.Fatal(d)
 	}
@@ -341,7 +341,7 @@ func TestLearnerHomeOpenExamCount(t *testing.T) {
 	f.input.Publish = true
 	for i := 0; i < 7; i++ {
 		f.input.Title = fmt.Sprintf("考试 %d", i)
-		if _, err := tr.ExamService.Save(f.svc, "", f.input); err != nil {
+		if _, err := services.ExamService.Save(f.svc, "", f.input); err != nil {
 			t.Fatal(err)
 		}
 	}

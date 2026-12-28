@@ -9,7 +9,7 @@ import (
 	"strings"
 
 	"learnify/server/internal/pkg/httpx"
-	tr "learnify/server/internal/services/training"
+	"learnify/server/internal/services"
 	"learnify/shared/agentapi"
 
 	"github.com/gin-gonic/gin"
@@ -17,20 +17,20 @@ import (
 
 func CoursewareList(c *gin.Context) error {
 	before, _ := strconv.ParseUint(c.Query("before"), 10, 64)
-	rows, e := tr.CoursewareService.List(trainingScope(c), before)
+	rows, e := services.CoursewareService.List(trainingScope(c), before)
 	if e != nil {
 		return e
 	}
 	return httpx.WriteJSON(c, rows)
 }
-func readMaterials(c *gin.Context) ([]tr.Material, error) {
+func readMaterials(c *gin.Context) ([]services.Material, error) {
 	c.Request.Body = http.MaxBytesReader(c.Writer, c.Request.Body, 51<<20)
 	form, e := c.MultipartForm()
 
 	if e != nil || len(form.File["files"]) > 5 {
 		return nil, httpx.NewError(httpx.CodeInvalidParam, "请检查生成参数和资料大小")
 	}
-	var files []tr.Material
+	var files []services.Material
 	for _, h := range form.File["files"] {
 		if h.Size > agentapi.MaxInput {
 			return nil, httpx.NewError(httpx.CodeInvalidParam, "单份资料最多 10 MiB")
@@ -44,7 +44,7 @@ func readMaterials(c *gin.Context) ([]tr.Material, error) {
 		if e != nil {
 			return nil, e
 		}
-		files = append(files, tr.Material{Name: h.Filename, Data: b})
+		files = append(files, services.Material{Name: h.Filename, Data: b})
 	}
 	return files, nil
 }
@@ -67,7 +67,7 @@ func GenerateCourseware(c *gin.Context) error {
 			keep = append(keep, id)
 		}
 	}
-	id, e := tr.CoursewareService.Start(
+	id, e := services.CoursewareService.Start(
 		trainingScope(c),
 		restart,
 		keep,
@@ -101,14 +101,14 @@ func Courseware(c *gin.Context) error {
 	}
 	op := path.Base(c.FullPath())
 	var result any
-	var files []tr.Material
+	var files []services.Material
 	switch {
 	case c.Request.Method == "GET":
-		result, e = tr.CoursewareService.Get(s, id)
+		result, e = services.CoursewareService.Get(s, id)
 	case c.Request.Method == "DELETE":
-		e = tr.CoursewareService.Delete(s, id)
+		e = services.CoursewareService.Delete(s, id)
 	case op == "cancel":
-		e = tr.CoursewareService.Cancel(s, id)
+		e = services.CoursewareService.Cancel(s, id)
 	default:
 		var body io.Reader = http.MaxBytesReader(c.Writer, c.Request.Body, 2<<20)
 		if op == "chat" && c.ContentType() == "multipart/form-data" {
@@ -125,9 +125,9 @@ func Courseware(c *gin.Context) error {
 		}
 		switch op {
 		case "preview":
-			result, e = tr.CoursewareService.Preview(s, id, in.Revision, in.DraftID)
+			result, e = services.CoursewareService.Preview(s, id, in.Revision, in.DraftID)
 		case "chat":
-			e = tr.CoursewareService.Chat(s,
+			e = services.CoursewareService.Chat(s,
 				id,
 				in.Revision,
 				in.Instruction,
@@ -136,9 +136,9 @@ func Courseware(c *gin.Context) error {
 				files,
 			)
 		case "rename":
-			e = tr.CoursewareService.Rename(s, id, in.Name)
+			e = services.CoursewareService.Rename(s, id, in.Name)
 		case "package":
-			result, e = tr.CoursewareService.Pack(s, id, in.Revision)
+			result, e = services.CoursewareService.Pack(s, id, in.Revision)
 		}
 	}
 	if e != nil {

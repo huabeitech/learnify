@@ -9,8 +9,8 @@ import (
 
 	"github.com/robfig/cron/v3"
 
+	"learnify/server/internal/aitask"
 	"learnify/server/internal/config"
-	"learnify/server/internal/services/aitask"
 )
 
 func TestSchedules(t *testing.T) {

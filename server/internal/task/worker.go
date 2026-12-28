@@ -69,7 +69,7 @@ func Execute(ctx context.Context, db *gorm.DB) error {
 	return e
 }
 func process(db *gorm.DB, t *model.ImportTask, h Handler) error {
-	if e := services.CheckImportPermission(db, t.CreatedBy, h.Permission); e != nil {
+	if e := services.CheckPermission(db, t.CreatedBy, h.Permission); e != nil {
 		return e
 	}
 	sheet, e := source(db, t, h)

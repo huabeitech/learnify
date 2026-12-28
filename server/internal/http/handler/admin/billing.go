@@ -2,12 +2,12 @@ package admin
 
 import (
 	"encoding/json"
+	b "learnify/server/internal/entitlement"
 	"learnify/server/internal/http/middleware"
 	"learnify/server/internal/model"
 	"learnify/server/internal/pkg/httpx"
 	"learnify/server/internal/pkg/httpx/params"
 	"learnify/server/internal/pkg/sqls"
-	b "learnify/server/internal/services/entitlement"
 	"strings"
 	"time"
 

@@ -3,7 +3,7 @@ package http
 import (
 	"learnify/server/internal/pkg/dto"
 	"learnify/server/internal/pkg/enums"
-	tr "learnify/server/internal/services/training"
+	"learnify/server/internal/services"
 	"net/http/httptest"
 	"os"
 	"os/exec"
@@ -30,13 +30,13 @@ func TestBrowserTraining(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	qs, err := tr.QuestionService.List(s, "", 0)
+	qs, err := services.QuestionService.List(s, "", 0)
 	check(err)
 	if len(qs) != 1 {
 		t.Fatalf("expected one question, got %d", len(qs))
 	}
 	q := qs[0]
-	_, err = tr.PracticeService.Save(s,
+	_, err = services.PracticeService.Save(s,
 		0,
 		dto.PracticeInput{
 			Title:       "入职练习",
@@ -47,23 +47,23 @@ func TestBrowserTraining(t *testing.T) {
 	)
 	check(err)
 	f.input.Publish = true
-	_, err = tr.ExamService.Save(s, "", f.input)
+	_, err = services.ExamService.Save(s, "", f.input)
 	check(err)
 	check(
-		tr.PaperService.Save(s,
+		services.PaperService.Save(s,
 			dto.Material{
 				NamedItem: dto.NamedItem{Name: "结业试卷"},
 				Items:     []dto.MaterialItem{{QuestionID: q.ID, Points: 100}},
 			},
 		),
 	)
-	papers, err := tr.CourseService.FinalPapers(s, dto.PageQuery{Page: 1, PageSize: 10})
+	papers, err := services.CourseService.FinalPapers(s, dto.PageQuery{Page: 1, PageSize: 10})
 	check(err)
 	if len(papers.Items) != 1 {
 		t.Fatalf("expected one paper, got %d", len(papers.Items))
 	}
 	paper := papers.Items[0]
-	draft, err := tr.CourseService.SaveDraft(s,
+	draft, err := services.CourseService.SaveDraft(s,
 		0,
 		dto.CourseDraftInput{
 			Title:   "入职培训",
@@ -82,8 +82,8 @@ func TestBrowserTraining(t *testing.T) {
 		nil,
 	)
 	check(err)
-	check(tr.CourseService.Publish(s, draft.CourseID, draft.UpdatedAt))
-	_, err = tr.CourseService.Assign(s,
+	check(services.CourseService.Publish(s, draft.CourseID, draft.UpdatedAt))
+	_, err = services.CourseService.Assign(s,
 		0,
 		dto.AssignmentInput{
 			AssignmentFields: dto.AssignmentFields{Title: "全员培训"},

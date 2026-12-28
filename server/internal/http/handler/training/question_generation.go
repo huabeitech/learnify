@@ -10,7 +10,7 @@ import (
 	"learnify/server/internal/pkg/httpx"
 	"learnify/server/internal/pkg/httpx/params"
 	"learnify/server/internal/renders"
-	tr "learnify/server/internal/services/training"
+	"learnify/server/internal/services"
 
 	"github.com/gin-gonic/gin"
 )
@@ -22,7 +22,7 @@ func QuestionStudios(c *gin.Context) error {
 		if e != nil {
 			return e
 		}
-		data, e := tr.QuestionService.Studios(s, page)
+		data, e := services.QuestionService.Studios(s, page)
 		if e != nil {
 			return e
 		}
@@ -32,11 +32,11 @@ func QuestionStudios(c *gin.Context) error {
 	if e != nil {
 		return e
 	}
-	var req tr.StudioRequest
+	var req services.StudioRequest
 	if json.Unmarshal([]byte(c.PostForm("message")), &req) != nil {
 		return httpx.NewError(httpx.CodeInvalidParam, "请检查出题要求")
 	}
-	id, e := tr.QuestionService.Generate(s, req, files)
+	id, e := services.QuestionService.Generate(s, req, files)
 	if e != nil {
 		return e
 	}
@@ -57,7 +57,7 @@ func QuestionStudio(c *gin.Context) error {
 		if e != nil || rev < 0 {
 			return httpx.NewError(httpx.CodeInvalidParam, "版本无效")
 		}
-		v, e := tr.QuestionService.Studio(s, id, rev)
+		v, e := services.QuestionService.Studio(s, id, rev)
 		if e != nil {
 			return e
 		}
@@ -68,23 +68,23 @@ func QuestionStudio(c *gin.Context) error {
 		}
 		v.Edits = nil
 		return httpx.WriteJSON(c, struct {
-			tr.StudioView
+			services.StudioView
 			Preview  json.RawMessage `json:"preview"`
 			Editable []dto.Question  `json:"editable"`
 		}{v, preview, questions})
 	}
 	if path.Base(c.FullPath()) == "cancel" {
-		if e = tr.QuestionService.Cancel(s, id); e != nil {
+		if e = services.QuestionService.Cancel(s, id); e != nil {
 			return e
 		}
 		return httpx.WriteJSON(c, nil)
 	}
-	var action tr.StudioAction
+	var action services.StudioAction
 	c.Request.Body = http.MaxBytesReader(c.Writer, c.Request.Body, 2<<20)
 	if c.ShouldBindJSON(&action) != nil {
 		return httpx.NewError(httpx.CodeInvalidParam, "请检查操作内容")
 	}
-	if e = tr.QuestionService.StudioAction(s, id, path.Base(c.FullPath()), action); e != nil {
+	if e = services.QuestionService.StudioAction(s, id, path.Base(c.FullPath()), action); e != nil {
 		return e
 	}
 	return httpx.WriteJSON(c, nil)

@@ -10,7 +10,7 @@ import (
 	"github.com/google/uuid"
 
 	"learnify/server/internal/config"
-	"learnify/server/internal/services/training"
+	"learnify/server/internal/services"
 	"learnify/shared/agentapi"
 )
 
@@ -20,27 +20,27 @@ func TestQuestionProjectLifecycle(t *testing.T) {
 	config.SetCurrent(&config.Config{Agent: config.AgentConfig{Token: api.token}})
 	Routes(api.router)
 	api.call("POST", "/workers/register", "", agentapi.Worker{
-		ID: api.worker, Agents: []agentapi.Key{training.QuestionKey}, Status: agentapi.WorkerReady,
+		ID: api.worker, Agents: []agentapi.Key{services.QuestionKey}, Status: agentapi.WorkerReady,
 		Capacity: 1, StartedAt: time.Now(), Capabilities: []string{agentapi.CapabilityText},
 	}, 200, nil)
-	req := training.StudioRequest{Key: uuid.NewString(), Prompt: "一道单选题", Total: 5}
-	id, err := training.QuestionService.Generate(svc, req, nil)
+	req := services.StudioRequest{Key: uuid.NewString(), Prompt: "一道单选题", Total: 5}
+	id, err := services.QuestionService.Generate(svc, req, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if again, err := training.QuestionService.Generate(svc, req, nil); err != nil ||
+	if again, err := services.QuestionService.Generate(svc, req, nil); err != nil ||
 		again != id {
 		t.Fatalf("duplicate submission: %d %v", again, err)
 	}
 	var task agentapi.Task
 	api.call("POST", "/tasks/claim", uuid.NewString(), nil, 200, &task)
 	var in agentapi.ProjectInput
-	if task.Key != training.QuestionKey || json.Unmarshal(task.Input, &in) != nil ||
+	if task.Key != services.QuestionKey || json.Unmarshal(task.Input, &in) != nil ||
 		len(in.Files) != 1 {
 		t.Fatal("invalid input")
 	}
 	api.base, api.lease = "/tasks/"+strconv.FormatUint(task.ID, 10), task.LeaseToken
-	before, err := training.Activity(svc, id, true, 0, 0)
+	before, err := services.Activity(svc, id, true, 0, 0)
 	if err != nil || before.Status != "running" || before.Task != task.ID {
 		t.Fatal(before, err)
 	}
@@ -63,12 +63,12 @@ func TestQuestionProjectLifecycle(t *testing.T) {
 		400,
 		nil,
 	)
-	feed, err := training.Activity(svc, id, true, task.ID, before.Cursor)
+	feed, err := services.Activity(svc, id, true, task.ID, before.Cursor)
 	if err != nil || len(feed.Events) != 1 || feed.Events[0].Count != 1 ||
 		feed.Cursor <= before.Cursor {
 		t.Fatal(feed, err)
 	}
-	if _, err = training.Activity(training.NewScope(svc.DB, uuid.NewString()), id, true, task.ID, 0); err == nil {
+	if _, err = services.Activity(services.NewScope(svc.DB, uuid.NewString()), id, true, task.ID, 0); err == nil {
 		t.Fatal("another author accessed progress")
 	}
 	c := agentapi.ProjectCandidate{
@@ -100,26 +100,26 @@ func TestQuestionProjectLifecycle(t *testing.T) {
 		200,
 		nil,
 	)
-	v, err := training.QuestionService.Studio(svc, id, 0)
+	v, err := services.QuestionService.Studio(svc, id, 0)
 	if err != nil || v.Status != "review" || v.Revision != 1 || len(v.Items) != 1 ||
 		uuid.Validate(v.Items[0].Key) != nil ||
 		v.PaperID != nil {
 		t.Fatalf("invalid draft %+v %v", v, err)
 	}
-	req = training.StudioRequest{
+	req = services.StudioRequest{
 		ID:       id,
 		Key:      uuid.NewString(),
 		Prompt:   "重出",
 		Revision: 1,
 		Focus:    v.Items[0].Key,
 	}
-	if _, err = training.QuestionService.Generate(svc, req, nil); err != nil {
+	if _, err = services.QuestionService.Generate(svc, req, nil); err != nil {
 		t.Fatal(err)
 	}
-	if err = training.QuestionService.Cancel(svc, id); err != nil {
+	if err = services.QuestionService.Cancel(svc, id); err != nil {
 		t.Fatal(err)
 	}
-	after, err := training.QuestionService.Studio(svc, id, 0)
+	after, err := services.QuestionService.Studio(svc, id, 0)
 	if err != nil || after.Revision != 1 || after.Status == "generating" || len(after.Items) != 1 ||
 		after.Items[0].Key != req.Focus {
 		t.Fatalf("lost draft after cancellation: %+v %v", after, err)

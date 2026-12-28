@@ -167,7 +167,7 @@ func TestSetUserStatusProtectsCurrentAndLastAdmin(t *testing.T) {
 	) {
 		t.Fatalf("SetUserStatus() error = %v, want ErrCannotDisableSelf", err)
 	}
-	if err := UserService.ensureCanDisableUser(UserService.query(), admin.ID); !errors.Is(
+	if err := ensureCanDisableUser(UserService.query(), admin.ID); !errors.Is(
 		err,
 		ErrLastEnabledAdmin,
 	) {

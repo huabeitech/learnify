@@ -10,7 +10,7 @@ import (
 	"learnify/server/internal/pkg/httpx/params"
 	"learnify/server/internal/pkg/questioncontent/view"
 	"learnify/server/internal/renders"
-	tr "learnify/server/internal/services/training"
+	"learnify/server/internal/services"
 	questioncontent "learnify/shared/question/content"
 )
 
@@ -31,14 +31,17 @@ func QuestionSource(c *gin.Context) error {
 	if err != nil {
 		return err
 	}
-	q, err := tr.QuestionService.Source(trainingScope(c), id)
+	q, err := services.QuestionService.Source(trainingScope(c), id)
 	if err != nil {
 		return err
 	}
 	c.Header("Cache-Control", "no-store")
 	images, err := renders.PublishedImages(
 		c.Request.Context(),
-		tr.PaperAssetRefs(dto.PaperImportDraft{Items: []dto.PaperImportItem{{Question: q}}}, false),
+		services.PaperAssetRefs(
+			dto.PaperImportDraft{Items: []dto.PaperImportItem{{Question: q}}},
+			false,
+		),
 	)
 	if err != nil {
 		return err

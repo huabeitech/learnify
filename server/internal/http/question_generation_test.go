@@ -12,7 +12,7 @@ import (
 	"learnify/server/internal/model"
 	"learnify/server/internal/pkg/dto"
 	"learnify/server/internal/pkg/httpx"
-	"learnify/server/internal/services/training"
+	"learnify/server/internal/services"
 	"learnify/shared/question/answers"
 	content "learnify/shared/question/content"
 	gen "learnify/shared/questiongen"
@@ -53,7 +53,7 @@ func TestQuestionGenerationReviewAndPublish(t *testing.T) {
 		ExpiresAt: time.Now().Add(time.Hour),
 	}
 	check(f.svc.Q.QuestionGeneration.Create(&row))
-	draft := training.StudioDraft{Title: row.Title, Items: []gen.Item{
+	draft := services.StudioDraft{Title: row.Title, Items: []gen.Item{
 		{
 			Kind:    "single_choice",
 			Stem:    "单选",
@@ -99,7 +99,7 @@ func TestQuestionGenerationReviewAndPublish(t *testing.T) {
 	for _, token := range []string{f.graderToken, f.otherToken} {
 		f.call("GET", path, token, "", httpx.CodeNotFound, nil)
 	}
-	var v training.StudioView
+	var v services.StudioView
 	f.call("GET", path, f.token, "", httpx.CodeOK, &v)
 	if v.Revision != 1 || len(v.Items) != 6 || !v.Items[5].Excluded || v.Items[5].Issue == "" {
 		t.Fatal(v)
@@ -108,9 +108,9 @@ func TestQuestionGenerationReviewAndPublish(t *testing.T) {
 	f.call("POST", path+"/publish", f.token, `{"revision":1}`, httpx.CodeConflict, nil)
 	f.call("POST", path+"/edit", f.token, `{"revision":2,"restore":1}`, httpx.CodeOK, nil)
 	check(
-		training.KnowledgePointService.Save(f.svc, 0, dto.KnowledgePointInput{Name: "基础"}),
+		services.KnowledgePointService.Save(f.svc, 0, dto.KnowledgePointInput{Name: "基础"}),
 	)
-	points, err := training.KnowledgePointService.List(f.svc)
+	points, err := services.KnowledgePointService.List(f.svc)
 	check(err)
 	var response struct {
 		Editable []dto.Question          `json:"editable"`
@@ -137,7 +137,7 @@ func TestQuestionGenerationReviewAndPublish(t *testing.T) {
 	}
 	edit := func(code int) {
 		raw, err := json.Marshal(
-			training.StudioAction{
+			services.StudioAction{
 				Revision: 3,
 				Key:      draft.Items[0].Key,
 				Question: &edited,
@@ -175,7 +175,7 @@ func TestQuestionGenerationReviewAndPublish(t *testing.T) {
 	q := f.svc.Q.QuestionGenerationItem
 	item, e := q.Where(q.GenerationID.Eq(row.ID), q.ItemKey.Eq(draft.Items[0].Key)).First()
 	check(e)
-	saved, e := training.QuestionService.Source(f.svc, *item.QuestionID)
+	saved, e := services.QuestionService.Source(f.svc, *item.QuestionID)
 	check(e)
 	if !saved.AllowShuffle || !strings.Contains(string(saved.Stem), "bold") ||
 		len(saved.KnowledgePointIDs) != 1 ||

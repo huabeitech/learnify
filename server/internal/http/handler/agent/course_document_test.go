@@ -10,11 +10,11 @@ import (
 	"github.com/gin-gonic/gin"
 	"github.com/google/uuid"
 
+	"learnify/server/internal/aitask"
 	"learnify/server/internal/config"
 	"learnify/server/internal/pkg/dto"
 	"learnify/server/internal/pkg/enums"
-	"learnify/server/internal/services/aitask"
-	"learnify/server/internal/services/training"
+	"learnify/server/internal/services"
 	"learnify/server/internal/storage"
 	"learnify/server/internal/tenant"
 	"learnify/shared/agentapi"
@@ -48,11 +48,11 @@ func TestCourseConversionLifecycle(t *testing.T) {
 	}
 	must(z.Close())
 	for name, data := range map[string][]byte{"fake.docx": []byte("%PDF-"), "test.pptx": word.Bytes(), "broken.pdf": word.Bytes(), "empty.docx": nil, "large.pdf": make([]byte, 10<<20+1)} {
-		if _, e := training.CourseService.UploadDocument(svc, name, data); e == nil {
+		if _, e := services.CourseService.UploadDocument(svc, name, data); e == nil {
 			t.Fatalf("accepted %s", name)
 		}
 	}
-	doc, e := training.CourseService.UploadDocument(svc, "制度.DOCX", word.Bytes())
+	doc, e := services.CourseService.UploadDocument(svc, "制度.DOCX", word.Bytes())
 	must(e)
 	if doc.Status != "processing" {
 		t.Fatal(doc)
@@ -60,19 +60,19 @@ func TestCourseConversionLifecycle(t *testing.T) {
 	a := svc.Q.Attachment
 	_, e = a.Where(a.ID.Eq(doc.ID)).UpdateSimple(a.CreatedAt.Value(time.Now().Add(-time.Minute)))
 	must(e)
-	waiting, e := training.CourseService.Document(svc, doc.ID, false)
+	waiting, e := services.CourseService.Document(svc, doc.ID, false)
 	must(e)
 	if waiting.Status != "processing" || waiting.Hint == "" {
 		t.Fatal("missing offline conversion hint")
 	}
-	foreign := training.NewScope(
+	foreign := services.NewScope(
 		tenant.DB(db, tenant.WithOrganization(ctx, tenant.ID(svc.DB)+1)),
 		svc.User,
 	)
-	if _, e = training.CourseService.DocumentFile(foreign, doc.ID, true); e == nil {
+	if _, e = services.CourseService.DocumentFile(foreign, doc.ID, true); e == nil {
 		t.Fatal("cross tenant original")
 	}
-	if _, e = training.CourseService.DocumentFile(svc, doc.ID, false); e == nil {
+	if _, e = services.CourseService.DocumentFile(svc, doc.ID, false); e == nil {
 		t.Fatal("preview before processing")
 	}
 	in := dto.CourseDraftInput{
@@ -82,9 +82,9 @@ func TestCourseConversionLifecycle(t *testing.T) {
 			{Kind: enums.LessonKindPDF, Title: "文档", AttachmentID: doc.ID},
 		},
 	}
-	draft, e := training.CourseService.SaveDraft(svc, 0, in, nil, nil)
+	draft, e := services.CourseService.SaveDraft(svc, 0, in, nil, nil)
 	must(e)
-	publish := func() error { return training.CourseService.Publish(svc, draft.CourseID, draft.UpdatedAt) }
+	publish := func() error { return services.CourseService.Publish(svc, draft.CourseID, draft.UpdatedAt) }
 	if draft.PublishIssue == "" || publish() == nil {
 		t.Fatal("published pending document")
 	}
@@ -105,7 +105,7 @@ func TestCourseConversionLifecycle(t *testing.T) {
 		200,
 		nil,
 	)
-	waiting, e = training.CourseService.Document(svc, doc.ID, false)
+	waiting, e = services.CourseService.Document(svc, doc.ID, false)
 	must(e)
 	if waiting.Hint != "" {
 		t.Fatal("compatible agent online", waiting.Hint)
@@ -134,14 +134,14 @@ func TestCourseConversionLifecycle(t *testing.T) {
 		200,
 		nil,
 	)
-	failed, e := training.CourseService.Document(svc, doc.ID, false)
+	failed, e := services.CourseService.Document(svc, doc.ID, false)
 	must(e)
 	if failed.Error != "无法转换" || failed.Status != "failed" || publish() == nil {
 		t.Fatal(failed)
 	}
-	_, e = training.CourseService.Document(svc, doc.ID, true)
+	_, e = services.CourseService.Document(svc, doc.ID, true)
 	must(e)
-	if _, e = training.CourseService.Document(svc, doc.ID, true); e == nil {
+	if _, e = services.CourseService.Document(svc, doc.ID, true); e == nil {
 		t.Fatal("duplicate retry")
 	}
 	claim()
@@ -149,66 +149,66 @@ func TestCourseConversionLifecycle(t *testing.T) {
 	pdf := []byte("%PDF-1.4\n%%EOF")
 	api.call("PUT", "/assets/preview.pdf", "", pdf, 200, nil)
 	api.call("POST", "/finish", uuid.NewString(), agentapi.Finish{Status: "succeeded"}, 200, nil)
-	preview, e := training.CourseService.DocumentFile(svc, doc.ID, false)
+	preview, e := services.CourseService.DocumentFile(svc, doc.ID, false)
 	must(e)
 	if preview.Name != "制度.pdf" || preview.ID == doc.ID {
 		t.Fatal(preview)
 	}
 	must(publish())
-	enrolled, e := training.LearningService.JoinCourse(svc, draft.CourseID)
+	enrolled, e := services.LearningService.JoinCourse(svc, draft.CourseID)
 	must(e)
 	chapter := draft.Lessons[0].ID
-	visible, e := training.LearningService.PDF(svc, enrolled, chapter)
+	visible, e := services.LearningService.PDF(svc, enrolled, chapter)
 	must(e)
 	if visible.ID != preview.ID {
 		t.Fatal("learner received source")
 	}
 	pos := dto.ReadingPosition{Page: 3, Offset: .25, AttachmentID: doc.ID}
-	must(training.LearningService.SaveReadingPosition(svc, enrolled, chapter, pos))
-	other := training.NewScope(svc.DB, uuid.NewString())
-	if training.LearningService.SaveReadingPosition(other, enrolled, chapter, pos) == nil {
+	must(services.LearningService.SaveReadingPosition(svc, enrolled, chapter, pos))
+	other := services.NewScope(svc.DB, uuid.NewString())
+	if services.LearningService.SaveReadingPosition(other, enrolled, chapter, pos) == nil {
 		t.Fatal("other learner can change position")
 	}
-	detail, e := training.LearningService.Detail(svc, "learning", enrolled)
+	detail, e := services.LearningService.Detail(svc, "learning", enrolled)
 	must(e)
 	if detail.LastChapterID != chapter || detail.Lessons[0].Position == nil ||
 		*detail.Lessons[0].Position != pos {
 		t.Fatal(detail)
 	}
-	fresh, e := training.CourseService.UploadDocument(svc, "新版.pdf", pdf)
+	fresh, e := services.CourseService.UploadDocument(svc, "新版.pdf", pdf)
 	must(e)
-	draft, e = training.CourseService.Editable(svc, draft.CourseID)
+	draft, e = services.CourseService.Editable(svc, draft.CourseID)
 	must(e)
 	in.BaseUpdatedAt = draft.UpdatedAt
 	in.Lessons[0].ID = chapter
 	in.Lessons[0].AttachmentID = fresh.ID
-	draft, e = training.CourseService.SaveDraft(svc, draft.CourseID, in, nil, nil)
+	draft, e = services.CourseService.SaveDraft(svc, draft.CourseID, in, nil, nil)
 	must(e)
 	_, e = a.Where(a.ID.In(doc.ID, fresh.ID)).
 		UpdateSimple(a.CreatedAt.Value(time.Now().Add(-25 * time.Hour)))
 	must(e)
-	must(training.CleanupCourseDocuments(t.Context(), db))
-	visible, e = training.LearningService.PDF(svc, enrolled, chapter)
+	must(services.CleanupCourseDocuments(t.Context(), db))
+	visible, e = services.LearningService.PDF(svc, enrolled, chapter)
 	must(e)
 	if visible.ID != preview.ID {
 		t.Fatal("unpublished replacement visible")
 	}
 	must(publish())
-	if training.LearningService.SaveReadingPosition(svc, enrolled, chapter, pos) == nil {
+	if services.LearningService.SaveReadingPosition(svc, enrolled, chapter, pos) == nil {
 		t.Fatal("accepted stale position")
 	}
-	detail, e = training.LearningService.Detail(svc, "learning", enrolled)
+	detail, e = services.LearningService.Detail(svc, "learning", enrolled)
 	must(e)
 	if detail.LastChapterID != 0 || detail.Lessons[0].Position != nil {
 		t.Fatal("position was not reset")
 	}
-	must(training.CleanupCourseDocuments(t.Context(), db))
+	must(services.CleanupCourseDocuments(t.Context(), db))
 	count, e := a.Where(a.ID.In(doc.ID, preview.ID)).Count()
 	must(e)
 	if count != 0 {
 		t.Fatal("leaked replaced document")
 	}
-	visible, e = training.LearningService.PDF(svc, enrolled, chapter)
+	visible, e = services.LearningService.PDF(svc, enrolled, chapter)
 	must(e)
 	if visible.ID != fresh.ID {
 		t.Fatal("lost current document")
