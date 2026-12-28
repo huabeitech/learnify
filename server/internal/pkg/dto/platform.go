@@ -3,10 +3,11 @@ package dto
 import "time"
 
 type PlatformOrganizationRequest struct {
-	PlanID uint64            `json:"planId"`
-	Code   string            `json:"code"`
-	Name   string            `json:"name"`
-	Admin  CreateUserRequest `json:"admin"`
+	ActivationMode string            `json:"activationMode"`
+	PlanID         uint64            `json:"planId"`
+	Code           string            `json:"code"`
+	Name           string            `json:"name"`
+	Admin          CreateUserRequest `json:"admin"`
 }
 type PlatformOrganizationUpdate struct {
 	Name string `json:"name"`
@@ -15,6 +16,7 @@ type PlatformOrganizationStatus struct {
 	Enabled *bool `json:"enabled"`
 }
 type PlatformOrganizationResponse struct {
+	MailRecordID  uint64    `json:"mailRecordId,omitempty"`
 	PlanName      string    `json:"planName"`
 	MemberLimit   int64     `json:"memberLimit"`
 	ServiceEnd    string    `json:"serviceEnd"`

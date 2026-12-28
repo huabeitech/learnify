@@ -51,6 +51,7 @@ func run(path string) error {
 	defer stop()
 	if db := sqls.DB(); db != nil {
 		go scheduler.RunImports(ctx, db)
+		go scheduler.RunMail(ctx, db)
 		go scheduler.RunAgentCleanup(ctx, db)
 		go scheduler.RunExams(ctx, db)
 		if cfg.Scorm.PlayerOrigin != "" {

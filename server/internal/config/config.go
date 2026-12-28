@@ -33,7 +33,19 @@ type CertificateImageConfig struct {
 	APIKey   string `yaml:"apiKey"   env:"AI_IMAGE_API_KEY"  json:"-"`
 }
 
+type SMTPConfig struct {
+	Host     string `yaml:"host"     env:"SMTP_HOST"`
+	Port     int    `yaml:"port"     env:"SMTP_PORT"      default:"465"`
+	Username string `yaml:"username" env:"SMTP_USERNAME"`
+	Password string `yaml:"password" env:"SMTP_PASSWORD"                 json:"-"`
+	From     string `yaml:"from"     env:"SMTP_FROM"`
+	FromName string `yaml:"fromName" env:"SMTP_FROM_NAME" default:"青禾学院"`
+}
 type Config struct {
+	SMTP              SMTPConfig `yaml:"smtp"`
+	PublicWebURL      string     `yaml:"publicWebUrl"      env:"PUBLIC_WEB_URL"`
+	MailEncryptionKey string     `yaml:"mailEncryptionKey" env:"MAIL_ENCRYPTION_KEY" json:"-"`
+
 	CertificateImage CertificateImageConfig `yaml:"certificateImage"`
 	Scorm            ScormConfig            `yaml:"scorm"`
 	Agent            AgentConfig            `yaml:"agent"`

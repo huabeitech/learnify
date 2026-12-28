@@ -18,6 +18,7 @@ import { admin, adminAvatarSrc, write, type Person } from "./api"
 import { Directory, Unit, Audit } from "./records"
 import { Editor, type Edit } from "./editor"
 
+import { MailRecords } from "./mail-records"
 import { Plans, Stats } from "./billing"
 const home = { href: "/admin", title: "运营概览" }
 const sections = [
@@ -26,6 +27,7 @@ const sections = [
   { href: "/admin/organizations", title: "组织管理" },
   { href: "/admin/users", title: "用户管理" },
   { href: "/admin/administrators", title: "平台管理员" },
+  { href: "/admin/mail-records", title: "邮件记录" },
   { href: "/admin/logs", title: "操作日志" },
 ]
 const unit = /^\/admin\/organizations\/([1-9]\d*)$/
@@ -170,6 +172,8 @@ function Content({ path }: { path: string }) {
         <Overview edit={props.edit} revision={props.revision} />
       ) : path === "/admin/profile" ? (
         <Profile user={user} edit={props.edit} />
+      ) : path === "/admin/mail-records" ? (
+        <MailRecords />
       ) : path === "/admin/logs" ? (
         <Audit revision={props.revision} />
       ) : path === "/admin/plans" ? (

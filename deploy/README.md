@@ -305,3 +305,23 @@ server {
 已签发的资源链接无法单独撤销，保存进度时仍校验登录身份和学习权限。更换密钥会使旧凭证失效，请同步更新所有实例并通知学员重新打开章节。
 
 仅导入可信的 SCORM 1.2 或 2004 包，ZIP 根目录须包含 `imsmanifest.xml`。各课件共享播放器源。发布前验证完成状态、成绩上报和断点续学。成绩由课件脚本上报，不宜作为高风险考试的唯一凭据。
+
+### 组织管理员邮件激活（可选）
+
+在 Server 的环境变量中配置下列参数。本地使用 `server/config/.env`，Compose 可在仅供 Server 使用的环境文件中设置。请勿将密码和密钥放入公开仓库。未配置时仍可选择「设置初始密码」。
+
+```dotenv
+PUBLIC_WEB_URL=https://learnify-app.huabei.pro
+SMTP_HOST=smtp.purelymail.com
+SMTP_PORT=465
+SMTP_USERNAME=support@huabei.pro
+SMTP_PASSWORD=
+SMTP_FROM=support@huabei.pro
+SMTP_FROM_NAME=青禾学院
+MAIL_ENCRYPTION_KEY=
+```
+
+- SMTP 固定使用隐式 TLS 和密码认证。填写邮箱应用专用密码，允许 Server 访问发信服务器的 TCP 465 端口。
+- `PUBLIC_WEB_URL` 填写用户访问 Web 的 HTTPS 源地址，不含路径。开发环境可使用 `http://localhost:3000`。邮件链接在 72 小时内有效，人工重新发送会作废旧链接。试用期从组织创建当天起算。
+- 每个环境用 `openssl rand -base64 32` 生成一次 `MAIL_ENCRYPTION_KEY`，同一环境所有实例共用并持久保存。待发送链接以密文存储，投递结束后清除。更换密钥前先排空队列，否则旧任务需要重新签发。
+- 在平台「邮件记录」中查看 SMTP 处理结果。临时错误分别在 1、5、15、60 分钟后重试。已发送表示 SMTP 已接受邮件，收件结果以实际邮箱为准。

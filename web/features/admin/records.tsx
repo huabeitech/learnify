@@ -1,3 +1,4 @@
+import { userStatusLabels } from "@/lib/user-status"
 import { dataGridActionsColumn } from "@/components/data-grid/row-actions"
 import { OptionCombobox } from "@/components/option-combobox"
 import { useState } from "react"
@@ -30,6 +31,8 @@ function StatusSwitch({
   disabled: boolean
   reload: () => void
 }) {
+  if ("status" in target && target.status === 3)
+    return <span>{userStatusLabels[target.status]}</span>
   const checked = "enabled" in target ? target.enabled : target.status === 1
   const label =
     "enabled" in target
@@ -165,7 +168,7 @@ export function Directory({
       id: "state",
       header: "状态",
       size: 92,
-      accessorFn: (u) => (u.status === 1 ? "启用" : "停用"),
+      accessorFn: (u) => userStatusLabels[u.status],
       cell: ({ row }) => (
         <StatusSwitch
           target={row.original}
@@ -179,20 +182,37 @@ export function Directory({
       (user) => ({
         label: user.username,
         primary: {
-          label: "编辑",
+          label: user.status === 3 ? "重发邮件" : "编辑",
           onSelect: () =>
-            edit({ kind: administrators ? "adminEdit" : "memberEdit", user }),
+            edit({
+              kind:
+                user.status === 3
+                  ? "resend"
+                  : administrators
+                    ? "adminEdit"
+                    : "memberEdit",
+              user,
+            }),
         },
         items: [
+          user.status === 3 && {
+            label: "修改激活邮箱",
+            onSelect: () => edit({ kind: "activationEmail", user }),
+          },
+          user.status === 3 && {
+            label: "设置初始密码",
+            onSelect: () => edit({ kind: "activationPassword", user }),
+          },
           !administrators && {
             label: "详情",
             onSelect: () => edit({ kind: "member", user }),
           },
-          user.id !== currentAdminId && {
-            label: "重置密码",
-            onSelect: () =>
-              edit({ kind: administrators ? "adminReset" : "reset", user }),
-          },
+          user.status !== 3 &&
+            user.id !== currentAdminId && {
+              label: "重置密码",
+              onSelect: () =>
+                edit({ kind: administrators ? "adminReset" : "reset", user }),
+            },
         ],
       }),
       { inline: true }
@@ -286,6 +306,9 @@ export function Directory({
               <option value="">全部状态</option>
               <option value={organizations ? "enabled" : 1}>已启用</option>
               <option value={organizations ? "disabled" : 2}>已停用</option>
+              {!organizations && !administrators && (
+                <option value={3}>{userStatusLabels[3]}</option>
+              )}
             </select>
             <Button type="submit">查询</Button>
             <Button type="reset" variant="outline">
@@ -388,6 +411,9 @@ const actions: Record<string, string> = {
   "organization:enable": "启用组织",
   "organization:disable": "停用组织",
   "user:update": "编辑用户",
+  "activation:resend": "重发激活邮件",
+  "activation:email": "修改激活邮箱",
+  "activation:password": "改用初始密码",
   "user:reset-password": "重置密码",
   "user:enable": "启用用户",
   "user:disable": "停用用户",

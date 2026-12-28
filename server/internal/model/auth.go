@@ -24,7 +24,7 @@ type User struct {
 	AvatarURL          string              `gorm:"type:varchar(512);not null;default:''"`                                                                                                                          // 头像地址
 	AvatarStorageType  string              `gorm:"not null;default:''"`                                                                                                                                            // 头像存储类型
 	AvatarObjectKey    string              `gorm:"not null;default:''"`                                                                                                                                            // 头像对象存储键
-	Status             constant.UserStatus `gorm:"not null;default:1;index:idx_user_status"`                                                                                                                       // 账号状态（1启用，2停用）
+	Status             constant.UserStatus `gorm:"not null;default:1;index:idx_user_status"`                                                                                                                       // 账号状态（1启用，2停用，3待激活）
 	LastLoginAt        *time.Time          // 最近登录时间
 	PasswordChangedAt  *time.Time          // 最近修改密码的时间
 	CreatedAt          time.Time           // 创建时间
