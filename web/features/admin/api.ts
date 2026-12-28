@@ -1,4 +1,3 @@
-import type { UserStatus } from "@/lib/user-status"
 import { ApiError } from "@/api/client"
 export type Person = {
   userType: "admin" | "user"
@@ -12,7 +11,7 @@ export type Person = {
   roleNames?: string[]
   departmentName?: string
   avatarUrl?: string
-  status: UserStatus
+  status: number
   createdAt: string
   lastLoginAt?: string
 }

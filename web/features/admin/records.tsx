@@ -1,4 +1,3 @@
-import { userStatusLabels } from "@/lib/user-status"
 import { dataGridActionsColumn } from "@/components/data-grid/row-actions"
 import { OptionCombobox } from "@/components/option-combobox"
 import { useState } from "react"
@@ -31,8 +30,6 @@ function StatusSwitch({
   disabled: boolean
   reload: () => void
 }) {
-  if ("status" in target && target.status === 3)
-    return <span>{userStatusLabels[target.status]}</span>
   const checked = "enabled" in target ? target.enabled : target.status === 1
   const label =
     "enabled" in target
@@ -168,7 +165,7 @@ export function Directory({
       id: "state",
       header: "状态",
       size: 92,
-      accessorFn: (u) => userStatusLabels[u.status],
+      accessorFn: (u) => (u.status === 1 ? "启用" : "停用"),
       cell: ({ row }) => (
         <StatusSwitch
           target={row.original}
@@ -191,12 +188,11 @@ export function Directory({
             label: "详情",
             onSelect: () => edit({ kind: "member", user }),
           },
-          user.status !== 3 &&
-            user.id !== currentAdminId && {
-              label: "重置密码",
-              onSelect: () =>
-                edit({ kind: administrators ? "adminReset" : "reset", user }),
-            },
+          user.id !== currentAdminId && {
+            label: "重置密码",
+            onSelect: () =>
+              edit({ kind: administrators ? "adminReset" : "reset", user }),
+          },
         ],
       }),
       { inline: true }
@@ -290,9 +286,6 @@ export function Directory({
               <option value="">全部状态</option>
               <option value={organizations ? "enabled" : 1}>已启用</option>
               <option value={organizations ? "disabled" : 2}>已停用</option>
-              {!organizations && !administrators && (
-                <option value={3}>{userStatusLabels[3]}</option>
-              )}
             </select>
             <Button type="submit">查询</Button>
             <Button type="reset" variant="outline">

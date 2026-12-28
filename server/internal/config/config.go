@@ -33,16 +33,7 @@ type CertificateImageConfig struct {
 	APIKey   string `yaml:"apiKey"   env:"AI_IMAGE_API_KEY"  json:"-"`
 }
 
-type SMTPConfig struct {
-	Host     string `yaml:"host"     env:"SMTP_HOST"`
-	Port     int    `yaml:"port"     env:"SMTP_PORT"     default:"587"`
-	Username string `yaml:"username" env:"SMTP_USERNAME"`
-	Password string `yaml:"password" env:"SMTP_PASSWORD"               json:"-"`
-}
 type Config struct {
-	SMTP         SMTPConfig `yaml:"smtp"`
-	PublicWebURL string     `yaml:"publicWebUrl" env:"PUBLIC_WEB_URL"`
-
 	CertificateImage CertificateImageConfig `yaml:"certificateImage"`
 	Scorm            ScormConfig            `yaml:"scorm"`
 	Agent            AgentConfig            `yaml:"agent"`

@@ -1056,8 +1056,7 @@ func TestPlatformAuthenticationAndTenantManagement(t *testing.T) {
 	}
 	call("GET", "/api/v1/admin/users", "", "", 401, httpx.CodeUnauthorized)
 	call("GET", "/api/v1/admin/users", tenantLogin.AccessToken, "", 403, httpx.CodeForbidden)
-	call("GET", "/api/v1/admin/users?status=3", root.AccessToken, "", 200, httpx.CodeOK)
-	for _, query := range []string{"page=0", "pageSize=101", "organizationId=0", "userType=owner", "status=4", "userId=0", "userId=-1", "userId=abc", "userId=1.5", "userId=18446744073709551616"} {
+	for _, query := range []string{"page=0", "pageSize=101", "organizationId=0", "userType=owner", "status=3", "userId=0", "userId=-1", "userId=abc", "userId=1.5", "userId=18446744073709551616"} {
 		call("GET", "/api/v1/admin/users?"+query, root.AccessToken, "", 400, httpx.CodeInvalidParam)
 	}
 	call(
