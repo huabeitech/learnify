@@ -46,7 +46,6 @@ import {
 
 const icons: Record<string, LucideIcon> = {
   运营概览: LayoutDashboardIcon,
-  入驻申请: ClipboardListIcon,
   套餐管理: PackageIcon,
   "AI 用量": ChartNoAxesCombinedIcon,
   组织管理: Building2Icon,
@@ -74,12 +73,7 @@ const icons: Record<string, LucideIcon> = {
   权限管理: ShieldCheckIcon,
 }
 
-type MenuItem = {
-  count?: number
-  href: string
-  title: string
-  sidebarTitle?: string
-}
+type MenuItem = { href: string; title: string; sidebarTitle?: string }
 
 function NavigationItem({
   item,
@@ -123,11 +117,6 @@ function NavigationItem({
           />
         )}
         <span className="group-data-[collapsible=icon]:hidden">{label}</span>
-        {!!item.count && (
-          <span className="ml-auto rounded-full bg-primary px-2 text-xs text-primary-foreground group-data-[collapsible=icon]:hidden">
-            {item.count}
-          </span>
-        )}
       </SidebarMenuButton>
     </SidebarMenuItem>
   )

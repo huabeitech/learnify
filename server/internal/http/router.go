@@ -37,9 +37,6 @@ func NewRouter() http.Handler {
 
 	agent.Routes(router)
 	api := router.Group("/api/v1")
-	api.OPTIONS("/public/trial-applications", handle(admin.ApplyTrial))
-	api.POST("/public/trial-applications", middleware.BodyLimit(16<<10), handle(admin.ApplyTrial))
-	api.POST("/public/activation/:action", middleware.BodyLimit(4<<10), handle(admin.ActivateTrial))
 	api.GET("/system/health", handle(system.Health))
 	assets := api.Group("/assets")
 	assets.GET("/question-view.css", handle(training.QuestionStyles))
@@ -117,12 +114,6 @@ func NewRouter() http.Handler {
 		)
 		adminProtected.PATCH("/administrators/:userID/status", handle(admin.AdministratorStatus))
 		adminProtected.POST("/organizations/:id/reconcile", handle(admin.Reconcile))
-		adminProtected.GET("/trial-applications", handle(admin.Trials))
-		adminProtected.POST(
-			"/trial-applications/:id",
-			middleware.BodyLimit(16<<10),
-			handle(admin.ProcessTrial),
-		)
 		adminProtected.GET("/plans", handle(admin.Plans))
 		adminProtected.POST("/plans", handle(admin.Plans))
 		adminProtected.GET("/token-stats", handle(admin.TokenStats))

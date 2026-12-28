@@ -25,7 +25,6 @@ var (
 	AIWorkspace               *aIWorkspace
 	AIWorkspaceFile           *aIWorkspaceFile
 	AIWorkspaceState          *aIWorkspaceState
-	AccountActivation         *accountActivation
 	Attachment                *attachment
 	Certificate               *certificate
 	CertificateIssue          *certificateIssue
@@ -94,7 +93,6 @@ var (
 	RolePermission            *rolePermission
 	TokenGrant                *tokenGrant
 	TokenUsage                *tokenUsage
-	TrialApplication          *trialApplication
 	User                      *user
 	UserExternalIdentity      *userExternalIdentity
 	UserRole                  *userRole
@@ -110,7 +108,6 @@ func SetDefault(db *gorm.DB, opts ...gen.DOOption) {
 	AIWorkspace = &Q.AIWorkspace
 	AIWorkspaceFile = &Q.AIWorkspaceFile
 	AIWorkspaceState = &Q.AIWorkspaceState
-	AccountActivation = &Q.AccountActivation
 	Attachment = &Q.Attachment
 	Certificate = &Q.Certificate
 	CertificateIssue = &Q.CertificateIssue
@@ -179,7 +176,6 @@ func SetDefault(db *gorm.DB, opts ...gen.DOOption) {
 	RolePermission = &Q.RolePermission
 	TokenGrant = &Q.TokenGrant
 	TokenUsage = &Q.TokenUsage
-	TrialApplication = &Q.TrialApplication
 	User = &Q.User
 	UserExternalIdentity = &Q.UserExternalIdentity
 	UserRole = &Q.UserRole
@@ -196,7 +192,6 @@ func Use(db *gorm.DB, opts ...gen.DOOption) *Query {
 		AIWorkspace:               newAIWorkspace(db, opts...),
 		AIWorkspaceFile:           newAIWorkspaceFile(db, opts...),
 		AIWorkspaceState:          newAIWorkspaceState(db, opts...),
-		AccountActivation:         newAccountActivation(db, opts...),
 		Attachment:                newAttachment(db, opts...),
 		Certificate:               newCertificate(db, opts...),
 		CertificateIssue:          newCertificateIssue(db, opts...),
@@ -265,7 +260,6 @@ func Use(db *gorm.DB, opts ...gen.DOOption) *Query {
 		RolePermission:            newRolePermission(db, opts...),
 		TokenGrant:                newTokenGrant(db, opts...),
 		TokenUsage:                newTokenUsage(db, opts...),
-		TrialApplication:          newTrialApplication(db, opts...),
 		User:                      newUser(db, opts...),
 		UserExternalIdentity:      newUserExternalIdentity(db, opts...),
 		UserRole:                  newUserRole(db, opts...),
@@ -283,7 +277,6 @@ type Query struct {
 	AIWorkspace               aIWorkspace
 	AIWorkspaceFile           aIWorkspaceFile
 	AIWorkspaceState          aIWorkspaceState
-	AccountActivation         accountActivation
 	Attachment                attachment
 	Certificate               certificate
 	CertificateIssue          certificateIssue
@@ -352,7 +345,6 @@ type Query struct {
 	RolePermission            rolePermission
 	TokenGrant                tokenGrant
 	TokenUsage                tokenUsage
-	TrialApplication          trialApplication
 	User                      user
 	UserExternalIdentity      userExternalIdentity
 	UserRole                  userRole
@@ -373,7 +365,6 @@ func (q *Query) clone(db *gorm.DB) *Query {
 		AIWorkspace:               q.AIWorkspace.clone(db),
 		AIWorkspaceFile:           q.AIWorkspaceFile.clone(db),
 		AIWorkspaceState:          q.AIWorkspaceState.clone(db),
-		AccountActivation:         q.AccountActivation.clone(db),
 		Attachment:                q.Attachment.clone(db),
 		Certificate:               q.Certificate.clone(db),
 		CertificateIssue:          q.CertificateIssue.clone(db),
@@ -442,7 +433,6 @@ func (q *Query) clone(db *gorm.DB) *Query {
 		RolePermission:            q.RolePermission.clone(db),
 		TokenGrant:                q.TokenGrant.clone(db),
 		TokenUsage:                q.TokenUsage.clone(db),
-		TrialApplication:          q.TrialApplication.clone(db),
 		User:                      q.User.clone(db),
 		UserExternalIdentity:      q.UserExternalIdentity.clone(db),
 		UserRole:                  q.UserRole.clone(db),
@@ -468,7 +458,6 @@ func (q *Query) ReplaceDB(db *gorm.DB) *Query {
 		AIWorkspace:               q.AIWorkspace.replaceDB(db),
 		AIWorkspaceFile:           q.AIWorkspaceFile.replaceDB(db),
 		AIWorkspaceState:          q.AIWorkspaceState.replaceDB(db),
-		AccountActivation:         q.AccountActivation.replaceDB(db),
 		Attachment:                q.Attachment.replaceDB(db),
 		Certificate:               q.Certificate.replaceDB(db),
 		CertificateIssue:          q.CertificateIssue.replaceDB(db),
@@ -537,7 +526,6 @@ func (q *Query) ReplaceDB(db *gorm.DB) *Query {
 		RolePermission:            q.RolePermission.replaceDB(db),
 		TokenGrant:                q.TokenGrant.replaceDB(db),
 		TokenUsage:                q.TokenUsage.replaceDB(db),
-		TrialApplication:          q.TrialApplication.replaceDB(db),
 		User:                      q.User.replaceDB(db),
 		UserExternalIdentity:      q.UserExternalIdentity.replaceDB(db),
 		UserRole:                  q.UserRole.replaceDB(db),
@@ -553,7 +541,6 @@ type queryCtx struct {
 	AIWorkspace               IAIWorkspaceDo
 	AIWorkspaceFile           IAIWorkspaceFileDo
 	AIWorkspaceState          IAIWorkspaceStateDo
-	AccountActivation         IAccountActivationDo
 	Attachment                IAttachmentDo
 	Certificate               ICertificateDo
 	CertificateIssue          ICertificateIssueDo
@@ -622,7 +609,6 @@ type queryCtx struct {
 	RolePermission            IRolePermissionDo
 	TokenGrant                ITokenGrantDo
 	TokenUsage                ITokenUsageDo
-	TrialApplication          ITrialApplicationDo
 	User                      IUserDo
 	UserExternalIdentity      IUserExternalIdentityDo
 	UserRole                  IUserRoleDo
@@ -638,7 +624,6 @@ func (q *Query) WithContext(ctx context.Context) *queryCtx {
 		AIWorkspace:               q.AIWorkspace.WithContext(ctx),
 		AIWorkspaceFile:           q.AIWorkspaceFile.WithContext(ctx),
 		AIWorkspaceState:          q.AIWorkspaceState.WithContext(ctx),
-		AccountActivation:         q.AccountActivation.WithContext(ctx),
 		Attachment:                q.Attachment.WithContext(ctx),
 		Certificate:               q.Certificate.WithContext(ctx),
 		CertificateIssue:          q.CertificateIssue.WithContext(ctx),
@@ -707,7 +692,6 @@ func (q *Query) WithContext(ctx context.Context) *queryCtx {
 		RolePermission:            q.RolePermission.WithContext(ctx),
 		TokenGrant:                q.TokenGrant.WithContext(ctx),
 		TokenUsage:                q.TokenUsage.WithContext(ctx),
-		TrialApplication:          q.TrialApplication.WithContext(ctx),
 		User:                      q.User.WithContext(ctx),
 		UserExternalIdentity:      q.UserExternalIdentity.WithContext(ctx),
 		UserRole:                  q.UserRole.WithContext(ctx),

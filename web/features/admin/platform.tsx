@@ -19,10 +19,8 @@ import { Directory, Unit, Audit } from "./records"
 import { Editor, type Edit } from "./editor"
 
 import { Plans, Stats } from "./billing"
-import { Applications } from "./applications"
 const home = { href: "/admin", title: "运营概览" }
 const sections = [
-  { href: "/admin/applications", title: "入驻申请" },
   { href: "/admin/plans", title: "套餐管理" },
   { href: "/admin/token-stats", title: "AI 用量" },
   { href: "/admin/organizations", title: "组织管理" },
@@ -72,13 +70,6 @@ function Workspace({ path, children }: { path: string; children: ReactNode }) {
   const [loggingOut, setLoggingOut] = useState(false)
   const [edit, setEdit] = useState<Edit>()
   const [revision, setRevision] = useState(0)
-  const pending = useResource<{ total: number }>(
-    "trial-applications?status=pending&pageSize=1&v=" +
-      revision +
-      "&path=" +
-      encodeURIComponent(path),
-    admin
-  )
   const refresh = () => setRevision((v) => v + 1)
   async function logout() {
     setLoggingOut(true)
@@ -116,11 +107,7 @@ function Workspace({ path, children }: { path: string; children: ReactNode }) {
           <AppSidebar
             home={home}
             sections={[]}
-            items={sections.map((item) =>
-              item.href === "/admin/applications"
-                ? { ...item, count: pending.data?.total }
-                : item
-            )}
+            items={sections}
             pathname={unit.test(path) ? "/admin/organizations" : path}
           />
         }
@@ -185,8 +172,6 @@ function Content({ path }: { path: string }) {
         <Profile user={user} edit={props.edit} />
       ) : path === "/admin/logs" ? (
         <Audit revision={props.revision} />
-      ) : path === "/admin/applications" ? (
-        <Applications refresh={props.refresh} />
       ) : path === "/admin/plans" ? (
         <Plans />
       ) : path === "/admin/token-stats" ? (
