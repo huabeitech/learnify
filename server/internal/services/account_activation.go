@@ -30,8 +30,7 @@ func issueActivation(
 	a *model.AccountActivation,
 	actor dto.UserResponse,
 ) (uint64, error) {
-	cfg := config.Current()
-	if e := mailer.Validate(cfg); e != nil {
+	if e := mailer.Validate(); e != nil {
 		return 0, e
 	}
 	token, e := newToken()
@@ -67,17 +66,18 @@ func issueActivation(
 	if e != nil {
 		return 0, e
 	}
+	smtp := config.Current().SMTP
 	r := &model.MailRecord{
 		Type:             "activation",
 		BusinessID:       a.ID,
 		BusinessVersion:  a.Version,
 		OrganizationID:   org.ID,
 		OrganizationName: org.Name,
-		Sender:           cfg.SMTP.From,
-		SenderName:       cfg.SMTP.FromName,
+		Sender:           smtp.From,
+		SenderName:       smtp.FromName,
 		Recipient:        a.Email,
 		Subject:          "【青禾学院】您的组织已开通，请激活管理员账号",
-		MessageID:        "<" + uuid.NewString() + "@" + strings.SplitN(cfg.SMTP.From, "@", 2)[1] + ">",
+		MessageID:        "<" + uuid.NewString() + "@" + strings.SplitN(smtp.From, "@", 2)[1] + ">",
 		Status:           "pending",
 		NextAttemptAt:    time.Now(),
 		Content:          string(content),
@@ -87,7 +87,7 @@ func issueActivation(
 	if r.OperatorName == "" {
 		r.OperatorName = actor.Username
 	}
-	if e = mailer.Seal(cfg, r, token); e != nil {
+	if e = mailer.Seal(r, token); e != nil {
 		return 0, e
 	}
 	e = q.MailRecord.Create(r)

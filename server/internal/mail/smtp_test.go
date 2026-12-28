@@ -19,6 +19,8 @@ func TestActivationMessage(t *testing.T) {
 		MailEncryptionKey: base64.StdEncoding.EncodeToString(make([]byte, 32)),
 		PublicWebURL:      "https://app.example.com",
 	}
+	config.SetCurrent(&cfg)
+	t.Cleanup(func() { config.SetCurrent(nil) })
 	r := model.MailRecord{
 		Sender:    "from@example.com",
 		Recipient: "to@example.com",
@@ -27,13 +29,13 @@ func TestActivationMessage(t *testing.T) {
 		Content:   `{"title":"<示例>","action":"启用"}`,
 	}
 	const token = "test-credential"
-	if err := Seal(cfg, &r, token); err != nil {
+	if err := Seal(&r, token); err != nil {
 		t.Fatal(err)
 	}
 	if strings.Contains(r.PayloadEncrypted, token) {
 		t.Fatal("credential in plaintext")
 	}
-	raw, err := message(cfg, &r)
+	raw, err := message(&r)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -61,7 +63,7 @@ func TestActivationMessage(t *testing.T) {
 		}
 	}
 	r.Recipient = "different@example.com"
-	if _, err = message(cfg, &r); err == nil {
+	if _, err = message(&r); err == nil {
 		t.Fatal("recipient changed")
 	}
 	preview, _, err := Render(Content{Action: "启用"}, "")

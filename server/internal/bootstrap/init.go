@@ -85,8 +85,7 @@ func InitMigrations() error {
 			// Each step runs in a savepoint. Commit its failure record so startup can retry it.
 			return nil
 		}
-		return services.UserService.WithDB(tx).
-			EnsurePlatformAdmin(context.Background(), config.Current().Auth.InitialAdmin)
+		return services.UserService.WithDB(tx).EnsurePlatformAdmin(context.Background())
 	})
 	return errors.Join(migrationErr, err)
 }

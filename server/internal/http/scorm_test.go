@@ -330,7 +330,7 @@ func TestScormReplica(t *testing.T) {
 	cfg.Scorm.TokenKey = os.Getenv("TEST_SCORM_KEY")
 	cfg.Storage.Local.Dir = os.Getenv("TEST_SCORM_DIR")
 	config.SetCurrent(&cfg)
-	player := scorm.WithPlayer(http.NotFoundHandler(), cfg.Scorm.PlayerOrigin)
+	player := scorm.WithPlayer(http.NotFoundHandler())
 	w := httptest.NewRecorder()
 	player.ServeHTTP(w, httptest.NewRequest("GET", url+"files/index.html", nil))
 	if w.Code != 200 || w.Body.String() != "hello" {

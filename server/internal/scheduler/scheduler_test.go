@@ -14,6 +14,7 @@ import (
 )
 
 func TestSchedules(t *testing.T) {
+	t.Cleanup(func() { config.SetCurrent(nil) })
 	for _, tc := range []struct {
 		origin  string
 		workers int
@@ -21,7 +22,10 @@ func TestSchedules(t *testing.T) {
 		{"", 0},
 		{"https://player.example.com", 3},
 	} {
-		c := newScheduler(t.Context(), nil, config.ScormConfig{PlayerOrigin: tc.origin, Workers: 3})
+		config.SetCurrent(
+			&config.Config{Scorm: config.ScormConfig{PlayerOrigin: tc.origin, Workers: 3}},
+		)
+		c := newScheduler(t.Context(), nil)
 		want := map[time.Duration]int{
 			time.Second:     1,
 			2 * time.Second: 1 + tc.workers,
@@ -44,7 +48,7 @@ func TestSlowJobSkipsOverlappingRuns(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
 		ctx, cancel := context.WithCancel(t.Context())
 		cancel() // Disable database work on the regular schedule.
-		c := newScheduler(ctx, nil, config.ScormConfig{})
+		c := newScheduler(ctx, nil)
 		block := make(chan struct{})
 		calls := make(chan struct{}, 5)
 		c.Schedule(cron.Every(time.Second), cron.FuncJob(func() {
@@ -70,7 +74,7 @@ func TestSlowJobSkipsOverlappingRuns(t *testing.T) {
 func TestSweep(t *testing.T) {
 	ctx, cancel := context.WithTimeout(t.Context(), time.Second)
 	defer cancel()
-	c := newScheduler(ctx, nil, config.ScormConfig{})
+	c := newScheduler(ctx, nil)
 	var periodic cron.Job
 	for _, entry := range c.Entries() {
 		if entry.Schedule == cron.Every(5*time.Minute) {

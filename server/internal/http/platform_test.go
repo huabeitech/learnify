@@ -44,7 +44,7 @@ func TestPlatformAuthenticationAndTenantManagement(t *testing.T) {
 	}
 	sqls.SetDB(db)
 	t.Cleanup(func() { sqls.SetDB(nil) })
-	config.SetCurrent(&config.Config{
+	cfg := config.Config{
 		Auth: config.AuthConfig{
 			SessionTTLHours:     24,
 			ExternalLoginOrigin: "https://learnify.example",
@@ -52,18 +52,20 @@ func TestPlatformAuthenticationAndTenantManagement(t *testing.T) {
 		},
 		AppEnv:  "test",
 		Storage: config.StorageConfig{Local: config.LocalStorageConfig{Dir: t.TempDir()}},
-	})
+	}
 	ctx := context.Background()
 	initial := config.InitialAdminConfig{
 		Username: "platform-root",
 		Email:    "platform-root@example.com",
 		Password: "Platform-123!",
 	}
-	if err := services.UserService.EnsurePlatformAdmin(ctx, initial); err != nil {
+	cfg.Auth.InitialAdmin = initial
+	config.SetCurrent(&cfg)
+	if err := services.UserService.EnsurePlatformAdmin(ctx); err != nil {
 		t.Fatal(err)
 	}
 	// Startup is idempotent and cannot promote an existing tenant user.
-	if err := services.UserService.EnsurePlatformAdmin(ctx, initial); err != nil {
+	if err := services.UserService.EnsurePlatformAdmin(ctx); err != nil {
 		t.Fatal(err)
 	}
 	org, err := services.OrganizationService.Create(
@@ -81,9 +83,14 @@ func TestPlatformAuthenticationAndTenantManagement(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := services.UserService.EnsurePlatformAdmin(ctx, config.InitialAdminConfig{Username: "tenant-admin", Password: "Platform-123!"}); err != nil {
+	cfg.Auth.InitialAdmin = config.InitialAdminConfig{
+		Username: "tenant-admin",
+		Password: "Platform-123!",
+	}
+	if err := services.UserService.EnsurePlatformAdmin(ctx); err != nil {
 		t.Fatal(err)
 	}
+	cfg.Auth.InitialAdmin = initial
 	if _, err := services.UserService.LoginForType(ctx, "tenant-admin", "Tenant-123!", dto.RequestMeta{}, enums.UserTypeAdmin); err == nil {
 		t.Fatal("tenant account was promoted")
 	}
@@ -1385,7 +1392,7 @@ func TestPlatformAuthenticationAndTenantManagement(t *testing.T) {
 			200,
 			0,
 		)
-		if err := services.UserService.EnsurePlatformAdmin(ctx, initial); err != nil {
+		if err := services.UserService.EnsurePlatformAdmin(ctx); err != nil {
 			t.Fatal(err)
 		}
 		if free, err := services.UserService.UsernameAvailable("", initial.Username); err != nil ||

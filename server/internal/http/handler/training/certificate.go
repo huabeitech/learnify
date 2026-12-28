@@ -1,7 +1,6 @@
 package training
 
 import (
-	"learnify/server/internal/config"
 	"learnify/server/internal/http/middleware"
 	"learnify/server/internal/pkg/constant"
 	"learnify/server/internal/pkg/dto"
@@ -272,11 +271,7 @@ func CertificateBackground(c *gin.Context) error {
 	if err := params.ReadJSON(c, &in); err != nil {
 		return err
 	}
-	result, err := tr.CertificateBackground(
-		c.Request.Context(),
-		config.Current().CertificateImage,
-		in,
-	)
+	result, err := tr.CertificateBackground(c.Request.Context(), in)
 	if err != nil {
 		return err
 	}

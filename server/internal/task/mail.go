@@ -3,7 +3,6 @@ package task
 import (
 	"context"
 	"errors"
-	"learnify/server/internal/config"
 	"learnify/server/internal/mail"
 	"learnify/server/internal/model"
 	"learnify/server/internal/repositories"
@@ -22,7 +21,7 @@ func ExecuteMail(ctx context.Context, db *gorm.DB) error {
 func runMail(
 	ctx context.Context,
 	db *gorm.DB,
-	send func(context.Context, config.Config, *model.MailRecord) *mail.Failure,
+	send func(context.Context, *model.MailRecord) *mail.Failure,
 ) error {
 	db = db.WithContext(ctx)
 	var record *model.MailRecord
@@ -77,7 +76,7 @@ func runMail(
 	if err != nil || record == nil {
 		return err
 	}
-	failure := send(ctx, config.Current(), record)
+	failure := send(ctx, record)
 	now := time.Now()
 	return db.Transaction(func(tx *gorm.DB) error {
 		q := repositories.Use(tx)

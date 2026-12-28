@@ -2,7 +2,6 @@ package task
 
 import (
 	"context"
-	"learnify/server/internal/config"
 	"learnify/server/internal/mail"
 	"learnify/server/internal/model"
 	"learnify/server/internal/pkg/sqls"
@@ -21,7 +20,6 @@ func TestMailRetryAndFailure(t *testing.T) {
 	if e = db.AutoMigrate(&model.MailAttempt{}, &model.MailRecord{}, &model.AccountActivation{}); e != nil {
 		t.Fatal(e)
 	}
-	config.SetCurrent(&config.Config{})
 	a := model.AccountActivation{Version: 1, ExpiresAt: time.Now().Add(time.Hour)}
 	if e = db.Create(&a).Error; e != nil {
 		t.Fatal(e)
@@ -45,7 +43,7 @@ func TestMailRetryAndFailure(t *testing.T) {
 			if e = db.Model(&r).Update("next_attempt_at", time.Now().Add(-time.Hour)).Error; e != nil {
 				t.Fatal(e)
 			}
-			send := func(context.Context, config.Config, *model.MailRecord) *mail.Failure {
+			send := func(context.Context, *model.MailRecord) *mail.Failure {
 				if i == 0 && n == 2 {
 					return nil
 				}

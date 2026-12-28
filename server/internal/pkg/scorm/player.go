@@ -8,6 +8,8 @@ import (
 	"net/url"
 	"strings"
 	"time"
+
+	"learnify/server/internal/config"
 )
 
 //go:embed player/scorm-again.min.js
@@ -24,7 +26,8 @@ var shell []byte
 
 // Only the dedicated virtual host serves executable content. Never fall through
 // to organization APIs or the web app, even for an expired resource.
-func WithPlayer(app http.Handler, origin string) http.Handler {
+func WithPlayer(app http.Handler) http.Handler {
+	origin := config.Scorm().PlayerOrigin
 	if origin == "" {
 		return app
 	}

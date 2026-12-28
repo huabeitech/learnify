@@ -5,7 +5,6 @@ import (
 	"crypto/rand"
 	"encoding/base32"
 	"errors"
-	"learnify/server/internal/config"
 	mailer "learnify/server/internal/mail"
 	"learnify/server/internal/pkg/enums"
 	"learnify/server/internal/pkg/httpx"
@@ -100,7 +99,7 @@ func (s *organizationService) provision(
 		if admin.Email == "" || admin.Password != "" {
 			return nil, 0, entitlement.Invalid("邮件激活需要管理员邮箱且不能指定密码")
 		}
-		if e := mailer.Validate(config.Current()); e != nil {
+		if e := mailer.Validate(); e != nil {
 			return nil, 0, e
 		}
 		secret, e := newToken()

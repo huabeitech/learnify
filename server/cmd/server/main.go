@@ -50,7 +50,7 @@ func run(path string) error {
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
 	if db := sqls.DB(); db != nil {
-		go scheduler.Run(ctx, db, cfg.Scorm)
+		go scheduler.Run(ctx, db)
 	}
 	result := make(chan error, 1)
 	go func() { result <- srv.ListenAndServe() }()
