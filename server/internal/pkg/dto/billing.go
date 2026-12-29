@@ -63,19 +63,50 @@ type CreditBatch struct {
 	Available int64      `json:"available"`
 	End       *time.Time `json:"end,omitempty"`
 }
+type ServiceInquiry struct {
+	Trial   bool   `json:"trial"`
+	Members int    `json:"members"`
+	Contact string `json:"contact"`
+	Phone   string `json:"phone"`
+	Email   string `json:"email"`
+	Note    string `json:"note"`
+}
+
+type ServiceDecision struct {
+	ID       uint64 `json:"id"`
+	Accepted bool   `json:"accepted"`
+	Feedback string `json:"feedback"`
+}
+
+type ServiceRequest struct {
+	ServiceInquiry
+	ServiceDecision
+	CreatedAt  time.Time  `json:"createdAt"`
+	ResolvedAt *time.Time `json:"resolvedAt"`
+}
+
+type FirstTraining struct {
+	Published bool `json:"published"`
+	Assigned  bool `json:"assigned"`
+}
+
 type BillingSummary struct {
-	GraceEnd  string              `json:"graceEnd,omitempty"`
-	Batches   []CreditBatch       `json:"batches"`
-	Service   entitlement.Service `json:"service"`
-	Version   int64               `json:"version"`
-	Active    bool                `json:"active"`
-	Members   int64               `json:"members"`
-	Bytes     int64               `json:"bytes"`
-	Next      *time.Time          `json:"next,omitempty"`
-	Used      int64               `json:"used"`
-	Held      int64               `json:"held"`
-	Available int64               `json:"available"`
-	Usage     []TokenUsage        `json:"usage"`
+	Cloud          bool                `json:"cloud"`
+	TrialAvailable bool                `json:"trialAvailable"`
+	Requests       []ServiceRequest    `json:"requests,omitempty"`
+	FirstTraining  *FirstTraining      `json:"firstTraining,omitempty"`
+	GraceEnd       string              `json:"graceEnd,omitempty"`
+	Batches        []CreditBatch       `json:"batches"`
+	Service        entitlement.Service `json:"service"`
+	Version        int64               `json:"version"`
+	Active         bool                `json:"active"`
+	Members        int64               `json:"members"`
+	Bytes          int64               `json:"bytes"`
+	Next           *time.Time          `json:"next,omitempty"`
+	Used           int64               `json:"used"`
+	Held           int64               `json:"held"`
+	Available      int64               `json:"available"`
+	Usage          []TokenUsage        `json:"usage"`
 	// 组织端不返回日志，平台端无记录时返回空数组。
 	Logs []BillingLog `json:"logs,omitzero"`
 }

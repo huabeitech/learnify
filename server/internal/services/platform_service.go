@@ -21,6 +21,7 @@ import (
 	"learnify/server/internal/tenant"
 
 	"golang.org/x/crypto/bcrypt"
+
 	"gorm.io/gorm"
 	"gorm.io/gorm/clause"
 )
@@ -47,7 +48,13 @@ func (s *platformService) Organizations(
 				Or(q.Organization.Code.Like("%" + keyword + "%")),
 		)
 	}
-	if status != "" {
+	if status == "pending" {
+		r := q.ServiceRequest
+		query = query.Where(
+			q.Organization.Columns(q.Organization.ID).
+				In(r.WithContext(ctx).Select(r.OrganizationID).Where(r.ResolvedAt.IsNull())),
+		)
+	} else if status != "" {
 		if status != "enabled" && status != "disabled" {
 			return nil, 0, httpx.NewError(httpx.CodeInvalidParam, "组织状态错误")
 		}
@@ -463,6 +470,17 @@ func (s *platformService) OrganizationStats(
 		byID[id] = &items[i]
 	}
 	q := s.query()
+	req := q.ServiceRequest
+	pending, e2 := req.WithContext(ctx).
+		Select(req.OrganizationID).
+		Where(req.OrganizationID.In(ids...), req.ResolvedAt.IsNull()).
+		Find()
+	if e2 != nil {
+		return e2
+	}
+	for _, r := range pending {
+		byID[r.OrganizationID].PendingRequests++
+	}
 	ent := q.OrganizationEntitlement
 	rows, err := ent.WithContext(ctx).Where(ent.OrganizationID.In(ids...)).Find()
 	if err != nil {

@@ -64,6 +64,36 @@ func Billing(c *gin.Context) error {
 	return httpx.WriteJSON(c, nil)
 }
 
+func Inquire(c *gin.Context) error {
+	var in dto.ServiceInquiry
+	if e := params.ReadBody(c, &in); e != nil {
+		return e
+	}
+	user, _ := middleware.CurrentUser(c)
+	if e := services.BillingService.Inquire(c.Request.Context(), user, in); e != nil {
+		return e
+	}
+	return httpx.WriteJSON(c, nil)
+}
+
+func ResolveRequest(c *gin.Context) error {
+	id, e := organizationIDFromPath(c)
+	if e != nil {
+		return e
+	}
+	var in dto.ServiceDecision
+	if e = params.ReadBody(c, &in); e != nil {
+		return e
+	}
+	user, _ := middleware.CurrentUser(c)
+	e = services.BillingService.Resolve(c.Request.Context(), id, user.Username, in)
+	logPlatformAudit(c, "service:resolve", id, e)
+	if e != nil {
+		return e
+	}
+	return httpx.WriteJSON(c, nil)
+}
+
 func Mine(c *gin.Context) error {
 	user, _ := middleware.CurrentUser(c)
 	return billingSummary(c, *user.OrganizationID, false)

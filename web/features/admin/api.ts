@@ -21,6 +21,7 @@ export type Org = {
   memberLimit: number
   serviceEnd: string
   serviceStatus: string
+  pendingRequests?: number
   id: number
   name: string
   code: string

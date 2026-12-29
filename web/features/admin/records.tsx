@@ -103,7 +103,15 @@ export function Directory({
     col("code", "组织编码", (o) => o.code),
     col("admins", "管理员", (o) => o.admins?.join("、") || "—"),
     col("planName", "套餐", (o) => o.planName || "—"),
-    col("serviceStatus", "服务状态", (o) => o.serviceStatus || "—"),
+    col(
+      "serviceStatus",
+      "服务状态",
+      (o) =>
+        o.pendingRequests
+          ? o.pendingRequests + " 条待处理申请"
+          : o.serviceStatus || "—",
+      140
+    ),
     col("serviceEnd", "服务到期", (o) => o.serviceEnd || "永久有效", 126),
     col(
       "users",
@@ -278,6 +286,7 @@ export function Directory({
               className="h-8 rounded-sm border border-input bg-background px-2"
             >
               <option value="">全部状态</option>
+              {organizations && <option value="pending">待处理申请</option>}
               <option value={organizations ? "enabled" : 1}>已启用</option>
               <option value={organizations ? "disabled" : 2}>已停用</option>
               {!organizations && !administrators && (
@@ -301,8 +310,9 @@ export function Unit({ id, ...props }: Actions & { id: string }) {
     error,
     reload,
   } = useResource<Org>("organizations/" + id + "?v=" + props.revision, admin)
-  const [logs, setLogs] = useState(0)
+  const [logs, setLogs] = useState<number>()
   if (!o) return error ? <ReadError error={error} retry={reload} /> : "加载中…"
+  const activeTab = logs ?? (o.pendingRequests ? 2 : 0)
   return (
     <div className="flex h-full min-w-0 flex-col gap-3 md:gap-4">
       <div className="workspace-panel workspace-form shrink-0">
@@ -359,18 +369,27 @@ export function Unit({ id, ...props }: Actions & { id: string }) {
             <Button
               key={v}
               variant="ghost"
-              aria-pressed={logs === i}
+              aria-pressed={activeTab === i}
               onClick={() => setLogs(i)}
             >
               {v}
+              {i === 2 && o.pendingRequests
+                ? " (" + o.pendingRequests + ")"
+                : ""}
             </Button>
           ))}
         </div>
       </div>
       <div className="min-h-[400px] flex-1">
-        {logs === 2 ? (
-          <Billing id={id} />
-        ) : logs ? (
+        {activeTab === 2 ? (
+          <Billing
+            id={id}
+            refreshOrganization={() => {
+              setLogs(2)
+              reload()
+            }}
+          />
+        ) : activeTab ? (
           <Audit orgId={id} revision={props.revision} />
         ) : (
           <Directory orgId={id} {...props} />
@@ -391,6 +410,7 @@ const actions: Record<string, string> = {
   "user:reset-password": "重置密码",
   "user:enable": "启用用户",
   "user:disable": "停用用户",
+  "service:resolve": "处理套餐申请",
   "admin:create": "新增平台管理员",
   "admin:update": "编辑平台管理员",
   "admin:reset-password": "重置平台管理员密码",

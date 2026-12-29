@@ -148,6 +148,11 @@ func (*billingService) Update(
 			if err != nil {
 				return err
 			}
+			if current.Edition == enums.PlanEditionFree && next.Edition != enums.PlanEditionFree {
+				if err = closeTrial(tx, id, actor, next.Edition == enums.PlanEditionTrial); err != nil {
+					return err
+				}
+			}
 			if _, err = entitlement.SyncGrants(tx, id, next); err != nil {
 				return err
 			}
@@ -220,6 +225,9 @@ func (*billingService) Summary(
 		out.Members, err = u.Where(u.OrganizationID.Eq(id), u.UserType.Eq(string(enums.UserTypeUser)), u.Status.Eq(int16(constant.UserStatusEnabled))).
 			Count()
 		if err != nil {
+			return err
+		}
+		if err = serviceRequests(tx, id, &out, includeLogs); err != nil {
 			return err
 		}
 		a := q.Attachment
