@@ -13,7 +13,7 @@ services:
       timeout: 3s
       retries: 30
   server:
-    image: ghcr.io/huabeitech/learnify-server:${LEARNIFY_VERSION:-sha-26cc85a475cf}
+    image: ${SERVER_IMAGE:-docker.io/mlogclub/learnify-server:edge}
     env_file: ./app.env
     environment:
       AGENT_TOKEN: ${AGENT_TOKEN:-}
@@ -23,7 +23,7 @@ services:
     volumes:
       - attachments:/app/data/attachments
   web:
-    image: ghcr.io/huabeitech/learnify-web:${LEARNIFY_VERSION:-sha-26cc85a475cf}
+    image: ${WEB_IMAGE:-docker.io/mlogclub/learnify-web:edge}
     depends_on: [server]
   gateway:
     image: caddy:2.11-alpine

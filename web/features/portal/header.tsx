@@ -2,8 +2,9 @@
 
 import Link from "next/link"
 import { usePathname } from "next/navigation"
+import { ThemeDropdown } from "@/components/account-theme-menu"
 import { BrandLogo } from "@/components/brand-logo"
-import { PortalAccountMenu } from "./account-menu"
+import { PortalAccountMenu, PortalLogin } from "./account-menu"
 import { isCurrentPage, mobileNavigation, portalNavigation } from "./navigation"
 
 function PortalNavigation() {
@@ -27,20 +28,33 @@ function PortalNavigation() {
   )
 }
 
-export function PortalHeader() {
+export function PortalHeader({ guestLoginHref }: { guestLoginHref?: string }) {
   return (
     <header className="portal-header sticky top-0 z-50 w-full border-b">
       <div className="portal-header-inner portal-container flex h-12 items-center md:h-14">
-        <Link
-          href="/learn"
-          className="portal-brand flex h-full items-center"
-          aria-label="青禾学院首页"
-        >
-          <BrandLogo decorative className="max-md:w-28" />
-        </Link>
-        <PortalNavigation />
+        {guestLoginHref ? (
+          <BrandLogo className="max-md:w-28" />
+        ) : (
+          <>
+            <Link
+              href="/learn"
+              className="portal-brand flex h-full items-center"
+              aria-label="青禾学院首页"
+            >
+              <BrandLogo decorative className="max-md:w-28" />
+            </Link>
+            <PortalNavigation />
+          </>
+        )}
         <div className="portal-account ml-auto flex h-full items-center">
-          <PortalAccountMenu />
+          {guestLoginHref ? (
+            <div className="flex items-center gap-2">
+              <ThemeDropdown />
+              <PortalLogin href={guestLoginHref} />
+            </div>
+          ) : (
+            <PortalAccountMenu />
+          )}
         </div>
       </div>
     </header>

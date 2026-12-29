@@ -38,19 +38,19 @@ go install github.com/golangci/golangci-lint/v2/cmd/golangci-lint@v2.13.2
 
 ## 独立部署与升级
 
-三个镜像都支持 Linux AMD64 和 ARM64。使用 [Compose 示例](docker/compose.yaml)部署时，Server 和 Web 共用 `LEARNIFY_VERSION`，也可用 `SERVER_IMAGE` 和 `WEB_IMAGE` 指定完整地址或固定摘要。可选的 Agent 通过 `AGENT_IMAGE` 单独选版。线上部署应固定经验证的版本或摘要，升级前备份数据库和附件。
+三个镜像都支持 Linux AMD64 和 ARM64。使用 [Compose 示例](docker/compose.yaml)部署时，默认从 Docker Hub 拉取三个服务的 `edge` 镜像。线上部署应固定经验证的版本或摘要，升级前备份数据库和附件。
 
 从源码构建时，Server 使用 [server/Dockerfile](../server/Dockerfile) 和仓库根目录作为构建上下文，Web 使用 [web/Dockerfile](../web/Dockerfile) 和 `web/` 作为构建上下文。Agent 的 Dockerfile 位于独立 Agent 源码目录。
 
 | 镜像 | 用途 |
 | --- | --- |
 | `docker.io/mlogclub/learnify-server` | Go 业务服务，默认监听宿主机回环地址 8080 端口 |
-| `ghcr.io/huabeitech/learnify-web` | Next.js 服务，默认监听宿主机回环地址 3000 端口 |
+| `docker.io/mlogclub/learnify-web` | Next.js 服务，默认监听宿主机回环地址 3000 端口 |
 | `docker.io/mlogclub/learnify-agent` | 可选的文档转换和 AI 任务执行器，无需入站端口 |
 
-Server 和 Agent 的新版本发布到 Docker Hub。升级到这些版本时，在部署目录的 `.env` 中分别使用 `SERVER_IMAGE=docker.io/mlogclub/learnify-server:<标签>` 和 `AGENT_IMAGE=docker.io/mlogclub/learnify-agent:<标签>`，并为 Web 单独选定匹配版本。Compose 默认固定的历史镜像仍从原仓库拉取。
+在 `.env` 中通过 `SERVER_IMAGE`、`WEB_IMAGE` 和 `AGENT_IMAGE` 分别指定完整镜像地址，包含标签或摘要。
 
-Server 和 Agent 的 GitHub Actions 分别需要 `DOCKERHUB_USERNAME` 和 `DOCKERHUB_TOKEN` 两个 Secrets。凭证须有对应 `mlogclub` 镜像仓库的推送权限。
+Learnify 和 Agent 仓库的 GitHub Actions 分别需要 `DOCKERHUB_USERNAME` 和 `DOCKERHUB_TOKEN` 两个 Secrets。凭证须有对应 `mlogclub` 镜像仓库的推送权限。
 
 ### 部署目录
 
@@ -84,7 +84,7 @@ Compose 将整个 `app.env` 注入 Server 和启用的 Agent。文件里的注�
 
 | 目标文件 | 从旧配置迁入的变量 |
 | --- | --- |
-| `.env` | `LEARNIFY_VERSION`、`SERVER_IMAGE`、`WEB_IMAGE`、`AGENT_IMAGE`、`WEB_PORT`、`LEARNIFY_API_ORIGIN`；旧 `SERVER_PORT` 改名为 `SERVER_PUBLISHED_PORT` |
+| `.env` | `SERVER_IMAGE`、`WEB_IMAGE`、`AGENT_IMAGE`、`WEB_PORT`、`LEARNIFY_API_ORIGIN`；旧 `SERVER_PORT` 改名为 `SERVER_PUBLISHED_PORT` |
 | `app.env` 共享区 | `AGENT_TOKEN` |
 | `app.env` Server 区 | `DB_DSN`、`APP_ENV`、`SCORM_*`、`STORAGE_*`、`AUTH_*`、`AI_AGENT_*`。容器固定的 `STORAGE_LOCAL_DIR` 由 Compose 提供 |
 | `app.env` Agent 区 | `AI_ENDPOINT`、`AI_API_KEY`、`AI_MODEL`、`AI_TIMEOUT_SECONDS`、`AI_STREAM`、`AI_IMAGE_*`、`AGENT_NAME`、`AGENT_CONCURRENCY`、`AGENT_SKILLS_DIR`、`AGENT_SANDBOX_*`、`AGENT_DYNAMIC_PYTHON` |

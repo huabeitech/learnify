@@ -21,7 +21,7 @@
 
 ## 本机体验
 
-准备好 Git、Docker Compose 2.24.4 或更高版本、OpenSSL 和 POSIX Shell。Windows 可在 WSL 中运行。首次启动从 GHCR 拉取 Server 和 Web，从 Docker Hub 拉取 PostgreSQL 和 Caddy。无需登录 GitHub 或安装编译工具。
+准备好 Git、Docker Compose 2.24.4 或更高版本、OpenSSL 和 POSIX Shell。Windows 可在 WSL 中运行。首次启动从 Docker Hub 拉取 Server、Web、PostgreSQL 和 Caddy。无需登录或安装编译工具。
 
 ```sh
 git clone https://github.com/huabeitech/learnify.git

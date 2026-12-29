@@ -1,5 +1,5 @@
 x-agent: &agent
-  image: ${AGENT_IMAGE:-ghcr.io/huabeitech/learnify-agent:sha-f81787d81b53}
+  image: ${AGENT_IMAGE:-docker.io/mlogclub/learnify-agent:edge}
   depends_on: [server]
   restart: unless-stopped
   stop_grace_period: 30s
@@ -18,7 +18,7 @@ x-agent: &agent
 
 services:
   server:
-    image: ${SERVER_IMAGE:-ghcr.io/huabeitech/learnify-server:${LEARNIFY_VERSION:-sha-26cc85a475cf}}
+    image: ${SERVER_IMAGE:-docker.io/mlogclub/learnify-server:edge}
     restart: unless-stopped
     cap_drop: [ALL]
     security_opt: [no-new-privileges:true]
@@ -29,7 +29,7 @@ services:
       STORAGE_LOCAL_DIR: /app/data/attachments
     volumes: [attachments:/app/data/attachments]
   web:
-    image: ${WEB_IMAGE:-ghcr.io/huabeitech/learnify-web:${LEARNIFY_VERSION:-sha-26cc85a475cf}}
+    image: ${WEB_IMAGE:-docker.io/mlogclub/learnify-web:edge}
     depends_on: [server]
     restart: unless-stopped
     ports: ["127.0.0.1:${WEB_PORT:-3000}:3000"]

@@ -25,6 +25,18 @@ import { loginHref } from "@/lib/login-redirect"
 
 const userCenterHref = "/learn/user"
 
+export function PortalLogin({ href }: { href: string }) {
+  return (
+    <Button
+      nativeButton={false}
+      className="px-4 max-md:h-11"
+      render={<Link href={href} />}
+    >
+      登录
+    </Button>
+  )
+}
+
 export function PortalAccountMenu() {
   const { profile, avatar, loading, error, retry, logout, loggingOut } =
     useAccount()
@@ -49,17 +61,7 @@ export function PortalAccountMenu() {
         加载失败，重试
       </Button>
     )
-  if (!profile)
-    return (
-      <Button
-        variant="outline"
-        nativeButton={false}
-        className="portal-login h-8 rounded-md px-2.5 shadow-xs max-md:h-11"
-        render={<Link href={loginHref(returnTo)} />}
-      >
-        登录
-      </Button>
-    )
+  if (!profile) return <PortalLogin href={loginHref(returnTo)} />
 
   const name = profile.displayName.trim() || profile.username || "用户"
   return (
