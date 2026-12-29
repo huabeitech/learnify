@@ -12,6 +12,7 @@ import (
 	"learnify/server/internal/http/handler/system"
 	"learnify/server/internal/http/handler/training"
 	"learnify/server/internal/http/middleware"
+	"learnify/server/internal/pkg/constant"
 	"learnify/server/internal/pkg/httpx"
 
 	"github.com/gin-gonic/gin"
@@ -156,77 +157,10 @@ func NewRouter() http.Handler {
 	}
 
 	{
-		orgProtected := active.Group("", middleware.RequireOrgRoutePermission)
+		registerManagementRoutes(managementGroups(active))
 		learning.GET("/my-certificates", handle(training.MyCertificates))
 		learning.GET("/certificate-check/:token", handle(training.VerifyCertificate))
 		org.GET("/public-certificates/:token", handle(training.VerifyCertificate))
-		orgProtected.GET("/certificate-rules", handle(training.CertificateRules))
-		orgProtected.POST("/certificate-rules", handle(training.SaveCertificateRules))
-		orgProtected.PUT("/certificate-rules/:id", handle(training.SaveCertificateRules))
-		orgProtected.DELETE("/certificate-rules/:id", handle(training.DeleteCertificateRule))
-		orgProtected.POST(
-			"/certificates/background",
-			middleware.BodyLimit(8<<10),
-			handle(training.CertificateBackground),
-		)
-		orgProtected.GET("/certificates", handle(training.Certificates))
-		orgProtected.POST(
-			"/certificates",
-			middleware.BodyLimit(3<<20),
-			handle(training.SaveCertificate),
-		)
-		orgProtected.DELETE("/certificates/:id", handle(training.DeleteCertificate))
-		orgProtected.GET("/certificates/options", handle(training.CertificateOptions))
-		orgProtected.POST(
-			"/certificates/:id/award",
-			middleware.BodyLimit(512<<10),
-			handle(training.Award),
-		)
-		orgProtected.GET("/certificate-export", handle(training.ExportCertificates))
-		orgProtected.GET("/certificate-issues", handle(training.CertificateIssues))
-		orgProtected.POST(
-			"/certificate-issues/:id/revoke",
-			middleware.BodyLimit(512<<10),
-			handle(training.RevokeCertificate),
-		)
-		orgProtected.GET("/training/exams", handle(training.Exams))
-		orgProtected.POST("/training/exams", handle(training.SaveExam))
-		orgProtected.GET("/training/exams/:id", handle(training.Exam))
-		orgProtected.PUT("/training/exams/:id", handle(training.SaveExam))
-		orgProtected.PATCH("/training/exams/:id/enabled", handle(training.SetExamEnabled))
-		orgProtected.POST("/training/exams/audience-count", handle(training.ExamAudienceCount))
-		orgProtected.POST("/training/exams/check-rules", handle(training.CheckExamRule))
-		orgProtected.GET("/training/exams/people", handle(training.ExamPeople))
-		orgProtected.GET("/training/exams/departments", handle(training.Departments))
-		orgProtected.GET("/training/exams/knowledge-points", handle(training.KnowledgePoints))
-		orgProtected.GET("/training/courses/final-papers", handle(training.FinalPapers))
-		orgProtected.GET("/training/exams/papers", handle(training.ExamPaperOptions))
-		orgProtected.GET("/training/exams/papers/:paperId", handle(training.ExamPaperOption))
-		orgProtected.GET("/training/workbench", handle(training.Workbench))
-		orgProtected.GET("/training/exam-records", handle(training.ManagedExamRecords))
-		orgProtected.GET("/training/exams/:id/roster", handle(training.ExamRoster))
-		orgProtected.GET(
-			"/training/exams/:id/attempts/:attemptId/integrity",
-			handle(training.ExamIntegrity),
-		)
-		orgProtected.POST(
-			"/training/exams/:id/attempts/:attemptId/integrity",
-			handle(training.DecideExamIntegrity),
-		)
-		orgProtected.GET("/training/exams/:id/attempts/:attemptId", handle(training.ExamAttempt))
-		orgProtected.PUT(
-			"/training/exams/:id/attempts/:attemptId/review",
-			handle(training.SaveExamReview),
-		)
-		orgProtected.GET("/training/practices", handle(training.Practices(false)))
-		orgProtected.POST("/training/practices", handle(training.SavePractice))
-		orgProtected.GET("/training/practices/:id", handle(training.Practice(false)))
-		orgProtected.PUT("/training/practices/:id", handle(training.SavePractice))
-		orgProtected.POST("/training/practices/:id/invite", handle(training.InvitePractice))
-		orgProtected.GET("/training/practices/:id/roster", handle(training.PracticeRoster))
-		orgProtected.GET("/training/practice-questions", handle(training.Questions))
-		orgProtected.GET("/training/practice-people", handle(training.PracticePeople))
-		orgProtected.GET("/training/practice-departments", handle(training.Departments))
 		learning.GET("/learner-home/schedule", handle(training.HomeSchedule))
 		learning.GET("/learning-overview", handle(training.LearningOverview))
 		learning.GET("/learner-home/courses", handle(training.HomeCourses))
@@ -246,7 +180,6 @@ func NewRouter() http.Handler {
 			handle(training.SaveReadingPosition),
 		)
 		courseLearning.GET("/learning/:id/chapters/:chapter/pdf", handle(training.LearningPDF))
-		orgProtected.PUT("/training/courses/:id/listed", handle(training.SetCourseListed))
 		learnerExams := learning.Group("/exams")
 		learnerExams.GET("", handle(training.LearnerExams))
 		learnerExams.GET("/:id", handle(training.LearnerExam))
@@ -276,109 +209,7 @@ func NewRouter() http.Handler {
 		practices.POST("/:id/start", handle(training.StartPractice))
 		practices.POST("/:id/answers", handle(training.SubmitPractice))
 		practices.POST("/:id/rounds", handle(training.RestartPractice))
-		orgProtected.GET("/departments", handle(training.Departments))
-		orgProtected.GET("/departments/tree", handle(training.DepartmentTree))
-		orgProtected.PUT("/departments/:id", handle(training.RenameDepartment))
-		orgProtected.PUT("/departments/:id/move", handle(training.MoveDepartment))
-		orgProtected.POST("/departments", handle(training.NewDepartment))
-		orgProtected.GET("/training/question-generations", handle(training.QuestionStudios))
-		orgProtected.POST("/training/question-generations", handle(training.QuestionStudios))
-		orgProtected.GET("/training/question-generations/:id", handle(training.QuestionStudio))
-		orgProtected.POST(
-			"/training/question-generations/:id/edit",
-			handle(training.QuestionStudio),
-		)
-		orgProtected.POST(
-			"/training/question-generations/:id/publish",
-			handle(training.QuestionStudio),
-		)
-		orgProtected.POST(
-			"/training/question-generations/:id/cancel",
-			handle(training.QuestionStudio),
-		)
-		orgProtected.GET("/training/question-imports", handle(training.Imports))
-		orgProtected.POST("/training/question-imports", handle(training.SubmitImport))
-		orgProtected.GET("/training/question-imports/template", handle(training.ImportTemplate))
-		orgProtected.GET("/training/question-imports/:id/report", handle(training.ImportReport))
-		orgProtected.GET("/training/questions/:id/source", handle(training.QuestionSource))
-		orgProtected.POST("/training/questions/preview", handle(training.PreviewQuestion))
-		orgProtected.GET("/training/questions", handle(training.Questions))
-		orgProtected.GET("/training/knowledge-points", handle(training.KnowledgePoints))
-		orgProtected.POST("/training/knowledge-points", handle(training.CreateKnowledgePoint))
-		orgProtected.PUT("/training/knowledge-points/:id", handle(training.UpdateKnowledgePoint))
-		orgProtected.PUT("/training/knowledge-points/:id/move", handle(training.MoveKnowledgePoint))
-		orgProtected.DELETE("/training/knowledge-points/:id", handle(training.DeleteKnowledgePoint))
-		orgProtected.POST("/training/questions", handle(training.SaveQuestions))
-		orgProtected.GET("/training/course-assignments", handle(training.CourseAssignments))
-		orgProtected.GET("/training/course-assignments/people", handle(training.ExamPeople))
-		orgProtected.GET("/training/course-assignments/departments", handle(training.Departments))
-		orgProtected.POST(
-			"/training/course-assignments/preview",
-			handle(training.PreviewAssignment),
-		)
-		orgProtected.POST("/training/course-assignments", handle(training.AssignCourse))
-		orgProtected.PUT("/training/course-assignments/:id", handle(training.UpdateAssignment))
-		orgProtected.POST(
-			"/training/course-assignments/:id/revoke",
-			handle(training.RevokeAssignment),
-		)
-		orgProtected.GET(
-			"/training/course-assignments/:id/members",
-			handle(training.AssignmentMembers),
-		)
-		orgProtected.POST("/training/course-assignments/:id/members", handle(training.AssignCourse))
-		orgProtected.DELETE(
-			"/training/course-assignments/:id/members/:member",
-			handle(training.RemoveAssignmentMember),
-		)
-		orgProtected.GET("/training/course-enrollments/:id", handle(training.EnrollmentDetail))
-		orgProtected.GET("/training/course-enrollments", handle(training.CourseEnrollments))
-		orgProtected.GET("/training/course-categories", handle(training.CourseCategories))
-		orgProtected.POST("/training/course-categories", handle(training.CreateCourseCategory))
-		orgProtected.PUT("/training/course-categories/:id", handle(training.UpdateCourseCategory))
-		orgProtected.PUT(
-			"/training/course-categories/:id/move",
-			handle(training.MoveCourseCategory),
-		)
-		orgProtected.DELETE(
-			"/training/course-categories/:id",
-			handle(training.DeleteCourseCategory),
-		)
-		orgProtected.GET("/training/courses", handle(training.Courses))
-		orgProtected.POST("/training/courses", handle(training.CreateCourse))
-		orgProtected.DELETE("/training/courses/:id", handle(training.DeleteCourse))
-		orgProtected.GET("/training/courses/:id", handle(training.Course))
-		orgProtected.GET("/training/courses/:id/editable", handle(training.EditableCourse))
-		orgProtected.PUT("/training/courses/:id/draft", handle(training.SaveCourseDraft))
-		orgProtected.PUT("/training/courses/:id/category", handle(training.SetCourseCategory))
-		orgProtected.POST("/training/courses/:id/publish", handle(training.PublishCourse))
-		orgProtected.DELETE("/training/courses/:id/draft", handle(training.DiscardCourseDraft))
-		orgProtected.GET("/training/course-covers/:id", handle(training.CourseCover))
-		orgProtected.GET("/training/scorm-options", handle(training.ScormOptions))
 		if config.Scorm().PlayerOrigin != "" {
-			orgProtected.GET("/training/courseware", handle(training.CoursewareList))
-			orgProtected.POST("/training/courseware", handle(training.GenerateCourseware))
-			orgProtected.GET("/training/courseware/:id", handle(training.Courseware))
-			orgProtected.DELETE("/training/courseware/:id", handle(training.Courseware))
-			orgProtected.POST("/training/courseware/:id/preview", handle(training.Courseware))
-			orgProtected.POST("/training/courseware/:id/rename", handle(training.Courseware))
-			orgProtected.POST("/training/courseware/:id/chat", handle(training.Courseware))
-			orgProtected.POST("/training/courseware/:id/package", handle(training.Courseware))
-			orgProtected.POST("/training/courseware/:id/cancel", handle(training.Courseware))
-			orgProtected.POST("/training/course-scorm-packages", handle(training.UploadScorm))
-			orgProtected.GET("/training/course-scorm-packages/:id", handle(training.ScormPackage))
-			orgProtected.GET(
-				"/training/course-scorm-packages/:id/source",
-				handle(training.ScormPackage),
-			)
-			orgProtected.POST(
-				"/training/course-scorm-packages/:id/retry",
-				handle(training.ScormPackage),
-			)
-			orgProtected.POST(
-				"/training/course-scorm-packages/:id/preview",
-				handle(training.LaunchScorm),
-			)
 			courseLearning.POST(
 				"/learning/:id/chapters/:chapter/scorm/launch",
 				handle(training.LaunchScorm),
@@ -389,55 +220,283 @@ func NewRouter() http.Handler {
 				handle(training.SaveScorm),
 			)
 		}
-		orgProtected.POST("/training/course-documents", handle(training.UploadCourseDocument))
-		orgProtected.GET("/training/course-documents/:id", handle(training.CourseDocument))
-		orgProtected.POST(
-			"/training/course-documents/:id/retry",
-			handle(training.RetryCourseDocument),
-		)
-		orgProtected.GET("/training/course-documents/:id/pdf", handle(training.CourseDocumentPDF))
-		orgProtected.GET(
-			"/training/course-documents/:id/source",
-			handle(training.CourseDocumentSource),
-		)
-		orgProtected.GET("/training/course-lessons/:id/pdf", handle(training.CoursePDF))
-		orgProtected.POST("/training/paper-imports", handle(training.SubmitPaperImport))
-		orgProtected.GET("/training/paper-imports", handle(training.PaperImports))
-		orgProtected.GET("/training/paper-imports/:id", handle(training.PaperImport))
-		orgProtected.GET("/training/paper-imports/:id/items", handle(training.PaperImportItems))
-		orgProtected.GET("/training/paper-imports/:id/source", handle(training.PaperImportSource))
-		orgProtected.PATCH("/training/paper-imports/:id/draft", handle(training.SavePaperImport))
-		orgProtected.POST(
-			"/training/paper-imports/:id/publish",
-			handle(training.PublishPaperImport),
-		)
-		orgProtected.POST("/training/paper-imports/:id/retry", handle(training.RetryPaperImport))
-		orgProtected.GET("/training/paper-categories", handle(training.PaperCategories))
-		orgProtected.POST("/training/paper-categories", handle(training.CreatePaperCategory))
-		orgProtected.PUT("/training/paper-categories/:id", handle(training.UpdatePaperCategory))
-		orgProtected.DELETE("/training/paper-categories/:id", handle(training.DeletePaperCategory))
-		orgProtected.PUT("/training/papers/:id/category", handle(training.SetPaperCategory))
-		orgProtected.PUT("/training/papers/category", handle(training.SetPaperCategories))
-		orgProtected.GET("/training/papers", handle(training.Papers))
-		orgProtected.GET("/training/papers/:id", handle(training.Paper))
-		orgProtected.GET("/training/papers/:id/pdf", handle(training.PaperPDF))
-		orgProtected.POST("/training/papers", handle(training.SavePaper))
-		orgProtected.GET("/users", handle(auth.ListUsers))
-		orgProtected.POST("/users", handle(auth.CreateUser))
-		orgProtected.PATCH("/users/:id", handle(auth.UpdateUser))
-		orgProtected.PATCH("/users/:id/status", handle(auth.UpdateUserStatus))
-		orgProtected.POST("/users/:id/reset-password", handle(auth.ResetPassword))
-		orgProtected.PUT("/users/:id/roles/:roleId", handle(auth.SetRoleMember))
-		orgProtected.DELETE("/users/:id/roles/:roleId", handle(auth.SetRoleMember))
-		orgProtected.PUT("/users/:id/roles", handle(auth.AssignRoles))
-		orgProtected.GET("/roles", handle(auth.ListRoles))
-		orgProtected.GET("/roles/options", handle(auth.RoleOptions))
-		orgProtected.POST("/roles", handle(auth.CreateRole))
-		orgProtected.GET("/roles/:id", handle(auth.GetRole))
-		orgProtected.GET("/roles/:id/permissions", handle(auth.RolePermissions))
-		orgProtected.PUT("/roles/:id", handle(auth.UpdateRole))
-		orgProtected.PUT("/roles/:id/permissions", handle(auth.UpdateRolePermissions))
-		orgProtected.GET("/permissions", handle(auth.ListPermissions))
 	}
 	return scorm.WithPlayer(router)
+}
+
+type permissionGroup func(first constant.PermissionDefinition, others ...constant.PermissionDefinition) *gin.RouterGroup
+
+func managementGroups(active *gin.RouterGroup) permissionGroup {
+	return func(first constant.PermissionDefinition, others ...constant.PermissionDefinition) *gin.RouterGroup {
+		return active.Group("", middleware.RequireAnyPermission(first, others...))
+	}
+}
+
+// Management routes must select a permission group before registering handlers.
+func registerManagementRoutes(require permissionGroup) {
+	workbench := require(
+		constant.PermissionCertificateManage,
+		constant.PermissionUserView,
+		constant.PermissionRoleView,
+		constant.PermissionDepartmentManage,
+		constant.PermissionCourseManage,
+		constant.PermissionPracticeManage,
+		constant.PermissionTrainingContent,
+		constant.PermissionExamManage,
+		constant.PermissionExamResults,
+		constant.PermissionExamGrade,
+	)
+	workbench.GET("/training/workbench", handle(training.Workbench))
+
+	certificateManage := require(constant.PermissionCertificateManage)
+	certificateManage.GET("/certificate-rules", handle(training.CertificateRules))
+	certificateManage.POST("/certificate-rules", handle(training.SaveCertificateRules))
+	certificateManage.PUT("/certificate-rules/:id", handle(training.SaveCertificateRules))
+	certificateManage.DELETE("/certificate-rules/:id", handle(training.DeleteCertificateRule))
+	certificateManage.POST(
+		"/certificates/background",
+		middleware.BodyLimit(8<<10),
+		handle(training.CertificateBackground),
+	)
+	certificateManage.GET("/certificates", handle(training.Certificates))
+	certificateManage.POST(
+		"/certificates",
+		middleware.BodyLimit(3<<20),
+		handle(training.SaveCertificate),
+	)
+	certificateManage.DELETE("/certificates/:id", handle(training.DeleteCertificate))
+	certificateManage.GET("/certificates/options", handle(training.CertificateOptions))
+	certificateManage.POST(
+		"/certificates/:id/award",
+		middleware.BodyLimit(512<<10),
+		handle(training.Award),
+	)
+	certificateManage.GET("/certificate-export", handle(training.ExportCertificates))
+	certificateManage.GET("/certificate-issues", handle(training.CertificateIssues))
+	certificateManage.POST(
+		"/certificate-issues/:id/revoke",
+		middleware.BodyLimit(512<<10),
+		handle(training.RevokeCertificate),
+	)
+
+	examList := require(
+		constant.PermissionExamManage,
+		constant.PermissionExamResults,
+		constant.PermissionExamGrade,
+	)
+	examList.GET("/training/exams", handle(training.Exams))
+
+	examManage := require(constant.PermissionExamManage)
+	examManage.POST("/training/exams", handle(training.SaveExam))
+	examManage.GET("/training/exams/:id", handle(training.Exam))
+	examManage.PUT("/training/exams/:id", handle(training.SaveExam))
+	examManage.PATCH("/training/exams/:id/enabled", handle(training.SetExamEnabled))
+	examManage.POST("/training/exams/audience-count", handle(training.ExamAudienceCount))
+	examManage.POST("/training/exams/check-rules", handle(training.CheckExamRule))
+	examManage.GET("/training/exams/people", handle(training.ExamPeople))
+	examManage.GET("/training/exams/departments", handle(training.Departments))
+	examManage.GET("/training/exams/knowledge-points", handle(training.KnowledgePoints))
+	examManage.GET("/training/exams/papers", handle(training.ExamPaperOptions))
+	examManage.GET("/training/exams/papers/:paperId", handle(training.ExamPaperOption))
+
+	examRecords := require(constant.PermissionExamResults, constant.PermissionExamGrade)
+	examRecords.GET("/training/exam-records", handle(training.ManagedExamRecords))
+	examRecords.GET("/training/exams/:id/roster", handle(training.ExamRoster))
+	examRecords.GET("/training/exams/:id/attempts/:attemptId", handle(training.ExamAttempt))
+	require(constant.PermissionExamResults).GET(
+		"/training/exams/:id/attempts/:attemptId/integrity",
+		handle(training.ExamIntegrity),
+	)
+	require(constant.PermissionExamIntegrity).POST(
+		"/training/exams/:id/attempts/:attemptId/integrity",
+		handle(training.DecideExamIntegrity),
+	)
+	require(constant.PermissionExamGrade).PUT(
+		"/training/exams/:id/attempts/:attemptId/review",
+		handle(training.SaveExamReview),
+	)
+
+	courseManage := require(constant.PermissionCourseManage)
+	courseManage.GET("/training/courses/final-papers", handle(training.FinalPapers))
+	courseManage.PUT("/training/courses/:id/listed", handle(training.SetCourseListed))
+	courseManage.GET("/training/course-assignments", handle(training.CourseAssignments))
+	courseManage.GET("/training/course-assignments/people", handle(training.ExamPeople))
+	courseManage.GET("/training/course-assignments/departments", handle(training.Departments))
+	courseManage.POST(
+		"/training/course-assignments/preview",
+		handle(training.PreviewAssignment),
+	)
+	courseManage.POST("/training/course-assignments", handle(training.AssignCourse))
+	courseManage.PUT("/training/course-assignments/:id", handle(training.UpdateAssignment))
+	courseManage.POST(
+		"/training/course-assignments/:id/revoke",
+		handle(training.RevokeAssignment),
+	)
+	courseManage.GET(
+		"/training/course-assignments/:id/members",
+		handle(training.AssignmentMembers),
+	)
+	courseManage.POST("/training/course-assignments/:id/members", handle(training.AssignCourse))
+	courseManage.DELETE(
+		"/training/course-assignments/:id/members/:member",
+		handle(training.RemoveAssignmentMember),
+	)
+	courseManage.GET("/training/course-enrollments/:id", handle(training.EnrollmentDetail))
+	courseManage.GET("/training/course-enrollments", handle(training.CourseEnrollments))
+	courseManage.GET("/training/course-categories", handle(training.CourseCategories))
+	courseManage.POST("/training/course-categories", handle(training.CreateCourseCategory))
+	courseManage.PUT("/training/course-categories/:id", handle(training.UpdateCourseCategory))
+	courseManage.PUT(
+		"/training/course-categories/:id/move",
+		handle(training.MoveCourseCategory),
+	)
+	courseManage.DELETE(
+		"/training/course-categories/:id",
+		handle(training.DeleteCourseCategory),
+	)
+	courseManage.GET("/training/courses", handle(training.Courses))
+	courseManage.POST("/training/courses", handle(training.CreateCourse))
+	courseManage.DELETE("/training/courses/:id", handle(training.DeleteCourse))
+	courseManage.GET("/training/courses/:id", handle(training.Course))
+	courseManage.GET("/training/courses/:id/editable", handle(training.EditableCourse))
+	courseManage.PUT("/training/courses/:id/draft", handle(training.SaveCourseDraft))
+	courseManage.PUT("/training/courses/:id/category", handle(training.SetCourseCategory))
+	courseManage.POST("/training/courses/:id/publish", handle(training.PublishCourse))
+	courseManage.DELETE("/training/courses/:id/draft", handle(training.DiscardCourseDraft))
+	courseManage.GET("/training/course-covers/:id", handle(training.CourseCover))
+	courseManage.GET("/training/scorm-options", handle(training.ScormOptions))
+	if config.Scorm().PlayerOrigin != "" {
+		courseManage.GET("/training/courseware", handle(training.CoursewareList))
+		courseManage.POST("/training/courseware", handle(training.GenerateCourseware))
+		courseManage.GET("/training/courseware/:id", handle(training.Courseware))
+		courseManage.DELETE("/training/courseware/:id", handle(training.Courseware))
+		courseManage.POST("/training/courseware/:id/preview", handle(training.Courseware))
+		courseManage.POST("/training/courseware/:id/rename", handle(training.Courseware))
+		courseManage.POST("/training/courseware/:id/chat", handle(training.Courseware))
+		courseManage.POST("/training/courseware/:id/package", handle(training.Courseware))
+		courseManage.POST("/training/courseware/:id/cancel", handle(training.Courseware))
+		courseManage.POST("/training/course-scorm-packages", handle(training.UploadScorm))
+		courseManage.GET("/training/course-scorm-packages/:id", handle(training.ScormPackage))
+		courseManage.GET(
+			"/training/course-scorm-packages/:id/source",
+			handle(training.ScormPackage),
+		)
+		courseManage.POST(
+			"/training/course-scorm-packages/:id/retry",
+			handle(training.ScormPackage),
+		)
+		courseManage.POST(
+			"/training/course-scorm-packages/:id/preview",
+			handle(training.LaunchScorm),
+		)
+	}
+	courseManage.POST("/training/course-documents", handle(training.UploadCourseDocument))
+	courseManage.GET("/training/course-documents/:id", handle(training.CourseDocument))
+	courseManage.POST(
+		"/training/course-documents/:id/retry",
+		handle(training.RetryCourseDocument),
+	)
+	courseManage.GET("/training/course-documents/:id/pdf", handle(training.CourseDocumentPDF))
+	courseManage.GET(
+		"/training/course-documents/:id/source",
+		handle(training.CourseDocumentSource),
+	)
+	courseManage.GET("/training/course-lessons/:id/pdf", handle(training.CoursePDF))
+
+	practiceManage := require(constant.PermissionPracticeManage)
+	practiceManage.GET("/training/practices", handle(training.Practices(false)))
+	practiceManage.POST("/training/practices", handle(training.SavePractice))
+	practiceManage.GET("/training/practices/:id", handle(training.Practice(false)))
+	practiceManage.PUT("/training/practices/:id", handle(training.SavePractice))
+	practiceManage.POST("/training/practices/:id/invite", handle(training.InvitePractice))
+	practiceManage.GET("/training/practices/:id/roster", handle(training.PracticeRoster))
+	practiceManage.GET("/training/practice-questions", handle(training.Questions))
+	practiceManage.GET("/training/practice-people", handle(training.PracticePeople))
+	practiceManage.GET("/training/practice-departments", handle(training.Departments))
+
+	departmentRead := require(constant.PermissionDepartmentManage, constant.PermissionUserView)
+	departmentRead.GET("/departments", handle(training.Departments))
+	departmentRead.GET("/departments/tree", handle(training.DepartmentTree))
+
+	departmentManage := require(constant.PermissionDepartmentManage)
+	departmentManage.PUT("/departments/:id", handle(training.RenameDepartment))
+	departmentManage.PUT("/departments/:id/move", handle(training.MoveDepartment))
+	departmentManage.POST("/departments", handle(training.NewDepartment))
+
+	trainingContent := require(constant.PermissionTrainingContent)
+	trainingContent.GET("/training/question-generations", handle(training.QuestionStudios))
+	trainingContent.POST("/training/question-generations", handle(training.QuestionStudios))
+	trainingContent.GET("/training/question-generations/:id", handle(training.QuestionStudio))
+	trainingContent.POST(
+		"/training/question-generations/:id/edit",
+		handle(training.QuestionStudio),
+	)
+	trainingContent.POST(
+		"/training/question-generations/:id/publish",
+		handle(training.QuestionStudio),
+	)
+	trainingContent.POST(
+		"/training/question-generations/:id/cancel",
+		handle(training.QuestionStudio),
+	)
+	trainingContent.GET("/training/question-imports", handle(training.Imports))
+	trainingContent.POST("/training/question-imports", handle(training.SubmitImport))
+	trainingContent.GET("/training/question-imports/template", handle(training.ImportTemplate))
+	trainingContent.GET("/training/question-imports/:id/report", handle(training.ImportReport))
+	trainingContent.GET("/training/questions/:id/source", handle(training.QuestionSource))
+	trainingContent.POST("/training/questions/preview", handle(training.PreviewQuestion))
+	trainingContent.GET("/training/questions", handle(training.Questions))
+	trainingContent.GET("/training/knowledge-points", handle(training.KnowledgePoints))
+	trainingContent.POST("/training/knowledge-points", handle(training.CreateKnowledgePoint))
+	trainingContent.PUT("/training/knowledge-points/:id", handle(training.UpdateKnowledgePoint))
+	trainingContent.PUT("/training/knowledge-points/:id/move", handle(training.MoveKnowledgePoint))
+	trainingContent.DELETE("/training/knowledge-points/:id", handle(training.DeleteKnowledgePoint))
+	trainingContent.POST("/training/questions", handle(training.SaveQuestions))
+	trainingContent.POST("/training/paper-imports", handle(training.SubmitPaperImport))
+	trainingContent.GET("/training/paper-imports", handle(training.PaperImports))
+	trainingContent.GET("/training/paper-imports/:id", handle(training.PaperImport))
+	trainingContent.GET("/training/paper-imports/:id/items", handle(training.PaperImportItems))
+	trainingContent.GET("/training/paper-imports/:id/source", handle(training.PaperImportSource))
+	trainingContent.PATCH("/training/paper-imports/:id/draft", handle(training.SavePaperImport))
+	trainingContent.POST(
+		"/training/paper-imports/:id/publish",
+		handle(training.PublishPaperImport),
+	)
+	trainingContent.POST("/training/paper-imports/:id/retry", handle(training.RetryPaperImport))
+	trainingContent.GET("/training/paper-categories", handle(training.PaperCategories))
+	trainingContent.POST("/training/paper-categories", handle(training.CreatePaperCategory))
+	trainingContent.PUT("/training/paper-categories/:id", handle(training.UpdatePaperCategory))
+	trainingContent.DELETE("/training/paper-categories/:id", handle(training.DeletePaperCategory))
+	trainingContent.PUT("/training/papers/:id/category", handle(training.SetPaperCategory))
+	trainingContent.PUT("/training/papers/category", handle(training.SetPaperCategories))
+	trainingContent.GET("/training/papers", handle(training.Papers))
+	trainingContent.GET("/training/papers/:id", handle(training.Paper))
+	trainingContent.GET("/training/papers/:id/pdf", handle(training.PaperPDF))
+	trainingContent.POST("/training/papers", handle(training.SavePaper))
+	require(constant.PermissionUserView).GET("/users", handle(auth.ListUsers))
+	require(constant.PermissionUserCreate).POST("/users", handle(auth.CreateUser))
+	require(constant.PermissionUserUpdate).PATCH("/users/:id", handle(auth.UpdateUser))
+	require(
+		constant.PermissionUserStatusUpdate,
+	).PATCH("/users/:id/status", handle(auth.UpdateUserStatus))
+	require(
+		constant.PermissionUserPasswordReset,
+	).POST("/users/:id/reset-password", handle(auth.ResetPassword))
+
+	userRoleAssign := require(constant.PermissionUserRoleAssign)
+	userRoleAssign.PUT("/users/:id/roles/:roleId", handle(auth.SetRoleMember))
+	userRoleAssign.DELETE("/users/:id/roles/:roleId", handle(auth.SetRoleMember))
+	userRoleAssign.PUT("/users/:id/roles", handle(auth.AssignRoles))
+	userRoleAssign.GET("/roles/options", handle(auth.RoleOptions))
+
+	roleView := require(constant.PermissionRoleView)
+	roleView.GET("/roles", handle(auth.ListRoles))
+	roleView.GET("/roles/:id", handle(auth.GetRole))
+	roleView.GET("/roles/:id/permissions", handle(auth.RolePermissions))
+	roleView.GET("/permissions", handle(auth.ListPermissions))
+	require(constant.PermissionRoleCreate).POST("/roles", handle(auth.CreateRole))
+	require(constant.PermissionRoleUpdate).PUT("/roles/:id", handle(auth.UpdateRole))
+	require(
+		constant.PermissionRolePermissionAssign,
+	).PUT("/roles/:id/permissions", handle(auth.UpdateRolePermissions))
 }

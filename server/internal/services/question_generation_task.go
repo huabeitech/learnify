@@ -14,6 +14,7 @@ import (
 	"learnify/server/internal/aitask"
 	"learnify/server/internal/config"
 	"learnify/server/internal/model"
+	"learnify/server/internal/pkg/constant"
 	"learnify/server/internal/pkg/dto"
 	"learnify/shared/agentapi"
 	kind "learnify/shared/question/enums"
@@ -274,7 +275,7 @@ func (*questionService) prepareStudio(
 	}
 	in.CourseBased = row.CourseBased || len(in.Chapters) > 0
 	if len(in.Chapters) > 0 {
-		if err := CheckPermission(s.DB, s.User, "course:manage"); err != nil {
+		if err := CheckPermission(s.DB, s.User, constant.PermissionCourseManage); err != nil {
 			return nil, err
 		}
 		for _, id := range in.Chapters {

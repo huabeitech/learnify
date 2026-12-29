@@ -18,7 +18,11 @@ func permissionDenied() error {
 	return httpx.NewError(httpx.CodeForbidden, "没有操作权限或目标超出可委派范围")
 }
 
-func authorizedActor(db *gorm.DB, id string, permission string) (dto.UserResponse, error) {
+func authorizedActor(
+	db *gorm.DB,
+	id string,
+	permission constant.PermissionDefinition,
+) (dto.UserResponse, error) {
 	q := repositories.Use(db)
 	user, err := q.User.Where(q.User.ID.Eq(id)).First()
 	if err != nil {
@@ -29,7 +33,7 @@ func authorizedActor(db *gorm.DB, id string, permission string) (dto.UserRespons
 		return detail, err
 	}
 	if user.Status != constant.UserStatusEnabled ||
-		!constant.HasPermission(detail.IsOrgAdmin, detail.Permissions, permission) {
+		!detail.HasPermission(permission) {
 		return detail, permissionDenied()
 	}
 	return detail, nil
@@ -39,7 +43,7 @@ func authorizedActor(db *gorm.DB, id string, permission string) (dto.UserRespons
 func govern(
 	db *gorm.DB,
 	actorID string,
-	permission string,
+	permission constant.PermissionDefinition,
 	targetID any,
 	action func(accountScope, dto.UserResponse) error,
 ) error {
@@ -60,7 +64,7 @@ func govern(
 		"actorId",
 		actorID,
 		"operation",
-		permission,
+		permission.Code,
 		"targetId",
 		targetID,
 		"success",
@@ -76,7 +80,7 @@ func canDelegate(actor dto.UserResponse, codes []string) bool {
 	for _, code := range codes {
 		p, ok := constant.Permission(code)
 		if !ok || !p.Delegable ||
-			!constant.HasPermission(actor.IsOrgAdmin, actor.Permissions, code) {
+			!actor.HasPermission(p) {
 			return false
 		}
 	}
@@ -141,7 +145,7 @@ func ensureCanDisableUser(q *repositories.Query, userID string) error {
 }
 
 // CheckPermission 在后台任务执行时重新校验组织状态和操作人的当前权限。
-func CheckPermission(db *gorm.DB, user, permission string) error {
+func CheckPermission(db *gorm.DB, user string, permission constant.PermissionDefinition) error {
 	q := repositories.Use(db).Organization
 	org, err := q.Where(q.ID.Eq(tenant.ID(db))).First()
 	if err != nil {

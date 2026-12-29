@@ -8,6 +8,7 @@ import (
 
 	"gorm.io/gorm"
 
+	"learnify/server/internal/pkg/constant"
 	"learnify/server/internal/pkg/dto"
 	"learnify/server/internal/services"
 	questioncontent "learnify/shared/question/content"
@@ -29,7 +30,7 @@ var Questions = func() Handler {
 		Kind:       "question",
 		SheetName:  "试题",
 		Mode:       "per_item",
-		Permission: "training:content",
+		Permission: constant.PermissionTrainingContent,
 		Help:       "每行一题。选项从 A 起连续填写，知识点可留空，多个用分号分隔；同名知识点填写完整路径，如 安全/消防。",
 		Version:    1,
 		Limit:      500,

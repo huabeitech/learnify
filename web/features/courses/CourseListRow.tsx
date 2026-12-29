@@ -1,3 +1,4 @@
+import { Permission } from "@/src/generated/permissions"
 import { RuleDialog } from "@/features/certificates/rule-dialog"
 import { useState } from "react"
 import { useDashboardAccount } from "@/components/dashboard-account"
@@ -60,7 +61,8 @@ export function CourseListRow({
   const { profile } = useDashboardAccount()
   const [rule, setRule] = useState<string>()
   const certificates =
-    profile?.isOrgAdmin || profile?.permissions?.includes("certificate:manage")
+    profile?.isOrgAdmin ||
+    profile?.permissions?.includes(Permission.CertificateManage)
   const listed = course.status === "listed"
   const draft = course.status === "draft"
   const editing = draft || course.hasChanges

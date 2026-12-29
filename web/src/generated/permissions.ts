@@ -191,3 +191,25 @@ export const permissionDefinitions = [
   }
 ] as const;
 export type PermissionCode = (typeof permissionDefinitions)[number]['Code'];
+
+export const Permission = {
+  CertificateManage: "certificate:manage",
+  ExamManage: "exam:manage",
+  ExamResults: "exam:results",
+  ExamIntegrity: "exam:integrity",
+  ExamGrade: "exam:grade",
+  PracticeManage: "practice:manage",
+  CourseManage: "course:manage",
+  TrainingContent: "training:content",
+  DepartmentManage: "department:manage",
+  UserView: "user:view",
+  UserCreate: "user:create",
+  UserUpdate: "user:update",
+  UserStatusUpdate: "user:status_update",
+  UserPasswordReset: "user:password_reset",
+  UserRoleAssign: "user:role_assign",
+  RoleView: "role:view",
+  RoleCreate: "role:create",
+  RoleUpdate: "role:update",
+  RolePermissionAssign: "role:permission_assign",
+} as const satisfies Record<string, PermissionCode>;

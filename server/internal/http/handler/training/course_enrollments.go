@@ -60,6 +60,5 @@ func CourseEnrollments(c *gin.Context) error {
 
 func courseScoresVisible(c *gin.Context) bool {
 	user, _ := middleware.CurrentUser(c)
-	return constant.HasPermission(user.IsOrgAdmin, user.Permissions, "exam:results") ||
-		constant.HasPermission(user.IsOrgAdmin, user.Permissions, "exam:grade")
+	return user.HasAnyPermission(constant.PermissionExamResults, constant.PermissionExamGrade)
 }

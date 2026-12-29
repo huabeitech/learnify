@@ -2,6 +2,7 @@ package http
 
 import (
 	"learnify/server/internal/model"
+	"learnify/server/internal/pkg/constant"
 	"learnify/server/internal/pkg/dto"
 	"learnify/server/internal/pkg/httpx"
 	"learnify/server/internal/services"
@@ -68,7 +69,7 @@ func TestWorkbenchScope(t *testing.T) {
 	}
 	restricted, err := services.Workbench(
 		f.svc,
-		func(code string) bool { return code == "course:manage" },
+		dto.UserResponse{Permissions: []string{constant.PermissionCourseManage.Code}}.HasPermission,
 	)
 	if err != nil || len(restricted.Totals) != 1 || len(restricted.Schedule) != 0 {
 		t.Fatal(restricted, err)

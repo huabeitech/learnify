@@ -10,6 +10,7 @@ import (
 
 	"learnify/server/internal/logging"
 	"learnify/server/internal/model"
+	"learnify/server/internal/pkg/constant"
 	"learnify/server/internal/pkg/dto"
 	"learnify/server/internal/pkg/httpx"
 	"learnify/server/internal/pkg/questioncontent"
@@ -78,7 +79,7 @@ func (*questionService) studioRow(
 		return nil, httpx.NewError(httpx.CodeNotFound, "出题记录不存在或已过期")
 	}
 	if e == nil && row.CourseBased {
-		e = CheckPermission(s.DB, s.User, "course:manage")
+		e = CheckPermission(s.DB, s.User, constant.PermissionCourseManage)
 	}
 	return row, e
 }

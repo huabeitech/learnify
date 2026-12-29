@@ -1,5 +1,7 @@
 "use client"
 
+import { Permission, type PermissionCode } from "@/src/generated/permissions"
+
 import Link from "next/link"
 import { useState, type ReactNode } from "react"
 import {
@@ -322,21 +324,24 @@ function Dashboard({
   const [course, setCourse] = useState<Course>()
   const [item, setItem] = useState<Schedule>()
   const [header, setHeader] = useState<HTMLDivElement | null>(null)
-  const can = (permission: string) =>
+  const can = (permission: PermissionCode) =>
     !!(profile.isOrgAdmin || profile.permissions?.includes(permission))
-  const results = can("exam:results")
+  const results = can(Permission.ExamResults)
   const showSchedule =
     totals.exams !== undefined || totals.practices !== undefined
   const showCourses = totals.courses !== undefined
   const showEvents =
-    showCourses || results || can("exam:grade") || can("practice:manage")
+    showCourses ||
+    results ||
+    can(Permission.ExamGrade) ||
+    can(Permission.PracticeManage)
   const counts = Object.entries(metrics).filter(
     ([k]) => totals[k] !== undefined
   )
   const tasks = Object.entries(todos).filter(([k]) => totals[k] !== undefined)
   const actions = shortcuts.filter(([, url]) =>
     url.startsWith("exams/list")
-      ? can("exam:manage")
+      ? can(Permission.ExamManage)
       : canAccessDashboardPath(profile, "/dashboard/" + url.split("?")[0])
   )
   return (

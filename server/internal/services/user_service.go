@@ -58,7 +58,7 @@ func (s *userService) List(
 	departmentID, roleID uint64,
 	excludeRole bool,
 ) (dto.PageResult[dto.UserResponse], error) {
-	actor, err := authorizedActor(s.db(), actorID, "user:view")
+	actor, err := authorizedActor(s.db(), actorID, constant.PermissionUserView)
 	if err != nil {
 		return dto.PageResult[dto.UserResponse]{}, err
 	}
@@ -144,7 +144,7 @@ func (s *userService) Create(
 	err = govern(
 		s.db(),
 		actorID,
-		"user:create",
+		constant.PermissionUserCreate,
 		0,
 		func(scope accountScope, actor dto.UserResponse) error {
 			scoped := &userService{scope}
@@ -210,7 +210,7 @@ func (s *userService) Update(
 	err = govern(
 		s.db(),
 		actorID,
-		"user:update",
+		constant.PermissionUserUpdate,
 		userID,
 		func(scope accountScope, actor dto.UserResponse) error {
 			scoped := &userService{scope}
@@ -296,7 +296,7 @@ func (s *userService) SetStatus(actorID, userID string, status constant.UserStat
 	return govern(
 		s.db(),
 		actorID,
-		"user:status_update",
+		constant.PermissionUserStatusUpdate,
 		userID,
 		func(scope accountScope, actor dto.UserResponse) error {
 			scoped := &userService{scope}
@@ -340,7 +340,7 @@ func (s *userService) ResetPassword(actorID, userID string, password string) err
 	return govern(
 		s.db(),
 		actorID,
-		"user:password_reset",
+		constant.PermissionUserPasswordReset,
 		userID,
 		func(scope accountScope, actor dto.UserResponse) error {
 			scoped := &userService{scope}
@@ -584,7 +584,7 @@ func (s *userService) OpenAvatar(user dto.UserResponse, id string) (io.ReadClose
 	if user.AvatarURL == url {
 		query = query.Where(u.ID.Eq(user.ID))
 	} else {
-		if !constant.HasPermission(user.IsOrgAdmin, user.Permissions, "course:manage") || user.OrganizationID == nil {
+		if !user.HasPermission(constant.PermissionCourseManage) || user.OrganizationID == nil {
 			return nil, httpx.NewError(httpx.CodeNotFound, "头像不存在")
 		}
 		e := q.CourseEnrollment

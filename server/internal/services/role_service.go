@@ -61,7 +61,7 @@ func (s *roleService) Create(
 	err = govern(
 		s.db(),
 		actorID,
-		"role:create",
+		constant.PermissionRoleCreate,
 		0,
 		func(scope accountScope, actor dto.UserResponse) error {
 			scoped := &roleService{scope}
@@ -95,7 +95,7 @@ func (s *roleService) Update(
 	err = govern(
 		s.db(),
 		actorID,
-		constant.Permission_RoleUpdate.Code,
+		constant.PermissionRoleUpdate,
 		roleID,
 		func(scope accountScope, actor dto.UserResponse) error {
 			scoped := &roleService{scope}
@@ -190,7 +190,7 @@ func (s *roleService) UpdatePermissions(
 	return govern(
 		s.db(),
 		actorID,
-		"role:permission_assign",
+		constant.PermissionRolePermissionAssign,
 		roleID,
 		func(scope accountScope, actor dto.UserResponse) error {
 			scoped := &roleService{scope}
@@ -281,7 +281,7 @@ func (s *roleService) Assign(actorID, userID string, in dto.AssignRolesRequest) 
 	return govern(
 		s.db(),
 		actorID,
-		"user:role_assign",
+		constant.PermissionUserRoleAssign,
 		userID,
 		func(scope accountScope, actor dto.UserResponse) error {
 			scoped := &roleService{scope}
@@ -370,7 +370,7 @@ func (s *roleService) SetMember(actorID, userID string, roleID uint64, add bool)
 	return govern(
 		s.db(),
 		actorID,
-		constant.Permission_UserRoleAssign.Code,
+		constant.PermissionUserRoleAssign,
 		userID,
 		func(scope accountScope, actor dto.UserResponse) error {
 			scoped := &roleService{scope}
@@ -404,7 +404,7 @@ func (s *roleService) SetMember(actorID, userID string, roleID uint64, add bool)
 }
 
 func (s *roleService) Options(actorID string) ([]model.Role, error) {
-	actor, err := authorizedActor(s.db(), actorID, "user:role_assign")
+	actor, err := authorizedActor(s.db(), actorID, constant.PermissionUserRoleAssign)
 	if err != nil {
 		return nil, err
 	}

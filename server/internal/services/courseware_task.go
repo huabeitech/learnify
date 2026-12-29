@@ -11,6 +11,7 @@ import (
 	"learnify/server/internal/aitask"
 	"learnify/server/internal/config"
 	"learnify/server/internal/model"
+	"learnify/server/internal/pkg/constant"
 	"learnify/server/internal/pkg/dto"
 	"learnify/shared/agentapi"
 	cw "learnify/shared/courseware"
@@ -215,7 +216,7 @@ func (*coursewareService) generationTask(
 func CoursewareTask() aitask.Definition {
 	return aitask.Definition{
 		Authorize: func(tx *gorm.DB, t *model.AITask) error {
-			return CheckPermission(tx, t.CreatedBy, "course:manage")
+			return CheckPermission(tx, t.CreatedBy, constant.PermissionCourseManage)
 		},
 		Input:   projectInput,
 		Preview: previewCourseware,

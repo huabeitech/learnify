@@ -13,6 +13,7 @@ import (
 
 	"learnify/server/internal/aitask"
 	"learnify/server/internal/model"
+	"learnify/server/internal/pkg/constant"
 	"learnify/server/internal/pkg/dto"
 	"learnify/shared/agentapi"
 	content "learnify/shared/question/content"
@@ -53,7 +54,7 @@ type studioResult struct {
 func QuestionTask() aitask.Definition {
 	return aitask.Definition{
 		Authorize: func(db *gorm.DB, t *model.AITask) error {
-			if err := CheckPermission(db, t.CreatedBy, "training:content"); err != nil {
+			if err := CheckPermission(db, t.CreatedBy, constant.PermissionTrainingContent); err != nil {
 				return err
 			}
 			var in struct{ CourseBased bool }
@@ -61,7 +62,7 @@ func QuestionTask() aitask.Definition {
 				return aitask.ErrConflict
 			}
 			if in.CourseBased {
-				return CheckPermission(db, t.CreatedBy, "course:manage")
+				return CheckPermission(db, t.CreatedBy, constant.PermissionCourseManage)
 			}
 			return nil
 		},

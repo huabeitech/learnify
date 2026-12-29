@@ -1,6 +1,7 @@
 package dto
 
 import (
+	"slices"
 	"time"
 
 	"learnify/server/internal/pkg/constant"
@@ -61,6 +62,14 @@ type UserResponse struct {
 	IsOrgAdmin         bool                `json:"isOrgAdmin"`
 	Permissions        []string            `json:"permissions"`
 	CreatedAt          time.Time           `json:"createdAt"`
+}
+
+func (u UserResponse) HasPermission(permission constant.PermissionDefinition) bool {
+	return constant.HasPermission(u.IsOrgAdmin, u.Permissions, permission.Code)
+}
+
+func (u UserResponse) HasAnyPermission(permissions ...constant.PermissionDefinition) bool {
+	return slices.ContainsFunc(permissions, u.HasPermission)
 }
 
 // UpdateProfileRequest contains only self-service editable fields.

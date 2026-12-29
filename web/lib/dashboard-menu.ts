@@ -1,9 +1,11 @@
+import { Permission } from "../src/generated/permissions.ts"
+
 const dashboardPath = "/dashboard"
 
 export const courses = {
   title: "课程列表",
   href: `${dashboardPath}/courses`,
-  permissions: ["course:manage"],
+  permissions: [Permission.CourseManage],
 }
 
 export const courseRecords = {
@@ -34,13 +36,13 @@ export const examManagement = {
   title: "考试管理",
   sidebarTitle: "考试管理",
   href: `${dashboardPath}/exams/list`,
-  permissions: ["exam:manage", "exam:results"],
+  permissions: [Permission.ExamManage, Permission.ExamResults],
 }
 
 export const questionStudio = {
   title: "AI 出题",
   href: `${dashboardPath}/exams/studio`,
-  permissions: ["training:content"],
+  permissions: [Permission.TrainingContent],
 }
 
 export const examItems = [
@@ -48,33 +50,33 @@ export const examItems = [
   {
     title: "考试记录",
     href: `${dashboardPath}/exams/records`,
-    permissions: ["exam:results", "exam:grade"],
+    permissions: [Permission.ExamResults, Permission.ExamGrade],
   },
   {
     title: "题库管理",
     href: `${dashboardPath}/exams/questions`,
-    permissions: ["training:content"],
+    permissions: [Permission.TrainingContent],
   },
   questionStudio,
   {
     title: "知识点",
     href: `${dashboardPath}/exams/knowledge-points`,
-    permissions: ["training:content"],
+    permissions: [Permission.TrainingContent],
   },
   {
     title: "试卷管理",
     href: `${dashboardPath}/exams/papers`,
-    permissions: ["training:content"],
+    permissions: [Permission.TrainingContent],
   },
   {
     title: "试卷导入",
     href: `${dashboardPath}/exams/paper-imports`,
-    permissions: ["training:content"],
+    permissions: [Permission.TrainingContent],
   },
   {
     title: "练习管理",
     href: `${dashboardPath}/practices`,
-    permissions: ["practice:manage"],
+    permissions: [Permission.PracticeManage],
   },
 ]
 
@@ -82,12 +84,12 @@ export const personnelItems = [
   {
     title: "组织架构",
     href: `${dashboardPath}/settings/departments`,
-    permissions: ["department:manage", "user:view"],
+    permissions: [Permission.DepartmentManage, Permission.UserView],
   },
   {
     title: "权限管理",
     href: `${dashboardPath}/settings/permissions`,
-    permissions: ["role:view"],
+    permissions: [Permission.RoleView],
   },
 ]
 
@@ -96,17 +98,17 @@ export const certificateItems = [
   {
     title: "证书列表",
     href: "/dashboard/certificates",
-    permissions: ["certificate:manage"],
+    permissions: [Permission.CertificateManage],
   },
   {
     title: "发放规则",
     href: "/dashboard/certificate-rules",
-    permissions: ["certificate:manage"],
+    permissions: [Permission.CertificateManage],
   },
   {
     title: "发放记录",
     href: "/dashboard/certificate-issues",
-    permissions: ["certificate:manage"],
+    permissions: [Permission.CertificateManage],
   },
 ]
 export const dashboardPages = [

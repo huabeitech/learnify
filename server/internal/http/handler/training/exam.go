@@ -40,7 +40,7 @@ func Exams(c *gin.Context) error {
 		enabled = &flag
 	}
 	user, _ := middleware.CurrentUser(c)
-	publishedOnly := !constant.HasPermission(user.IsOrgAdmin, user.Permissions, "exam:manage")
+	publishedOnly := !user.HasPermission(constant.PermissionExamManage)
 	rows, err := services.ExamService.List(
 		trainingScope(c),
 		page,
@@ -261,7 +261,7 @@ func ManagedExamRecords(c *gin.Context) error {
 		Learner:         q.Get("learner"),
 		Title:           q.Get("title"),
 		Status:          enums.ExamAttemptStatus(q.Get("status")),
-		ShowIntegrity:   constant.HasPermission(user.IsOrgAdmin, user.Permissions, "exam:results"),
+		ShowIntegrity:   user.HasPermission(constant.PermissionExamResults),
 		TraceCode:       q.Get("traceCode"),
 		IntegrityStatus: q.Get("integrityStatus"),
 		SubmitType:      q.Get("submitType"),

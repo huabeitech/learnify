@@ -1,5 +1,7 @@
 "use client"
 
+import { Permission } from "@/src/generated/permissions"
+
 import { RuleDialog } from "@/features/certificates/rule-dialog"
 import { useDashboardAccount } from "@/components/dashboard-account"
 import { dialog } from "@/components/dialog"
@@ -46,7 +48,8 @@ export function ExamManagement({
   const { profile } = useDashboardAccount()
   const [rule, setRule] = useState<string>()
   const certificates =
-    profile?.isOrgAdmin || profile?.permissions?.includes("certificate:manage")
+    profile?.isOrgAdmin ||
+    profile?.permissions?.includes(Permission.CertificateManage)
   const [keyword, setKeyword] = useState("")
   const [phase, setPhase] = useState<keyof typeof phaseOptions>("any")
   const [enabled, setEnabled] = useState<keyof typeof enabledOptions>("any")

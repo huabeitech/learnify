@@ -1,5 +1,7 @@
 "use client"
 
+import { Permission } from "@/src/generated/permissions"
+
 import { userStatusLabels } from "@/lib/user-status"
 import { z } from "zod"
 import {
@@ -78,11 +80,11 @@ export function MemberList({
   const query = new URLSearchParams({ keyword: keyword.trim() })
   if (departmentId) query.set("departmentId", String(departmentId))
   const list = useDashboardPagedList<Member>(`/users?${query}`)
-  const canCreate = allows(user, "user:create")
-  const canUpdate = allows(user, "user:update")
-  const canStatus = allows(user, "user:status_update")
-  const canReset = allows(user, "user:password_reset")
-  const canAssign = allows(user, "user:role_assign")
+  const canCreate = allows(user, Permission.UserCreate)
+  const canUpdate = allows(user, Permission.UserUpdate)
+  const canStatus = allows(user, Permission.UserStatusUpdate)
+  const canReset = allows(user, Permission.UserPasswordReset)
+  const canAssign = allows(user, Permission.UserRoleAssign)
   const close = () => setDialog(undefined)
   const feedbackSuccess = (title: string) =>
     toast.add({ type: "success", title })

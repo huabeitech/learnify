@@ -3,6 +3,7 @@ package services
 import (
 	"bytes"
 	"encoding/json"
+	"learnify/server/internal/pkg/constant"
 
 	"learnify/server/internal/aitask"
 	"learnify/server/internal/config"
@@ -56,9 +57,9 @@ func authorizeGrading(tx *gorm.DB, t *model.AITask) error {
 	if err != nil {
 		return err
 	}
-	permission := "exam:manage"
+	permission := constant.PermissionExamManage
 	if exam.CourseID != nil {
-		permission = "course:manage"
+		permission = constant.PermissionCourseManage
 	}
 	if err := CheckPermission(tx, t.CreatedBy, permission); err != nil {
 		return err

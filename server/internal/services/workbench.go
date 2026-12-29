@@ -6,6 +6,7 @@ import (
 	"time"
 
 	"learnify/server/internal/model"
+	"learnify/server/internal/pkg/constant"
 	"learnify/server/internal/pkg/dto"
 	"learnify/server/internal/pkg/enums"
 	"learnify/server/internal/renders"
@@ -13,7 +14,7 @@ import (
 
 const closingWindow = 72 * time.Hour
 
-func Workbench(s *Scope, can func(string) bool) (dto.Workbench, error) {
+func Workbench(s *Scope, can func(constant.PermissionDefinition) bool) (dto.Workbench, error) {
 	out := dto.Workbench{
 		Totals:   map[string]int64{},
 		Courses:  []dto.CourseListItem{},
@@ -22,13 +23,13 @@ func Workbench(s *Scope, can func(string) bool) (dto.Workbench, error) {
 	}
 	q := s.Q
 	var err error
-	if can("user:view") {
+	if can(constant.PermissionUserView) {
 		out.Totals["users"], err = q.User.Where().Count()
 		if err != nil {
 			return out, err
 		}
 	}
-	if can("training:content") {
+	if can(constant.PermissionTrainingContent) {
 		out.Totals["questions"], err = q.Question.Where().Count()
 		if err != nil {
 			return out, err
@@ -38,7 +39,7 @@ func Workbench(s *Scope, can func(string) bool) (dto.Workbench, error) {
 			return out, err
 		}
 	}
-	if can("course:manage") {
+	if can(constant.PermissionCourseManage) {
 		c := q.Course
 		out.Totals["courses"], err = c.Where().Count()
 		if err != nil {
@@ -70,17 +71,17 @@ func Workbench(s *Scope, can func(string) bool) (dto.Workbench, error) {
 		}
 	}
 	now := time.Now()
-	if can("exam:manage") || can("exam:results") {
-		if err = workbenchExams(s, &out, now, can("exam:manage")); err != nil {
+	if can(constant.PermissionExamManage) || can(constant.PermissionExamResults) {
+		if err = workbenchExams(s, &out, now, can(constant.PermissionExamManage)); err != nil {
 			return out, err
 		}
 	}
-	if can("exam:results") || can("exam:grade") {
-		if err = examEvents(s, &out, can("exam:grade")); err != nil {
+	if can(constant.PermissionExamResults) || can(constant.PermissionExamGrade) {
+		if err = examEvents(s, &out, can(constant.PermissionExamGrade)); err != nil {
 			return out, err
 		}
 	}
-	if can("practice:manage") {
+	if can(constant.PermissionPracticeManage) {
 		if err = workbenchPractices(s, &out, now); err != nil {
 			return out, err
 		}

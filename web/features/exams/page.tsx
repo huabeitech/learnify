@@ -1,5 +1,7 @@
 "use client"
 
+import { Permission } from "@/src/generated/permissions"
+
 import { useDashboardAccount } from "@/components/dashboard-account"
 import { DashboardAccessNotice } from "@/components/dashboard-access-notice"
 import { ReadError } from "@/components/dashboard/list/list-feedback"
@@ -34,26 +36,26 @@ export function ExamPage({ path, editId }: { path: string; editId?: number }) {
     <ExamManagement
       canManage={
         profile.isOrgAdmin ||
-        Boolean(profile.permissions?.includes("exam:manage"))
+        Boolean(profile.permissions?.includes(Permission.ExamManage))
       }
       canReadResults={
         profile.isOrgAdmin ||
-        Boolean(profile.permissions?.includes("exam:results"))
+        Boolean(profile.permissions?.includes(Permission.ExamResults))
       }
     />
   ) : path.endsWith("/records") ? (
     <ManagedExamRecords
       canResults={
         profile.isOrgAdmin ||
-        Boolean(profile.permissions?.includes("exam:results"))
+        Boolean(profile.permissions?.includes(Permission.ExamResults))
       }
       canDecide={
         profile.isOrgAdmin ||
-        Boolean(profile.permissions?.includes("exam:integrity"))
+        Boolean(profile.permissions?.includes(Permission.ExamIntegrity))
       }
       canGrade={
         profile.isOrgAdmin ||
-        Boolean(profile.permissions?.includes("exam:grade"))
+        Boolean(profile.permissions?.includes(Permission.ExamGrade))
       }
     />
   ) : path.endsWith("/questions") ? (

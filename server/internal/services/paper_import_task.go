@@ -12,6 +12,7 @@ import (
 	"learnify/server/internal/aitask"
 	"learnify/server/internal/config"
 	"learnify/server/internal/model"
+	"learnify/server/internal/pkg/constant"
 	"learnify/server/internal/pkg/dto"
 	"learnify/shared/agentapi"
 	"learnify/shared/paperimport"
@@ -219,7 +220,7 @@ func (*paperService) adoptPaperAssets(s *Scope, task, paper uint64, d dto.PaperI
 func PaperTask() aitask.Definition {
 	return aitask.Definition{
 		Authorize: func(tx *gorm.DB, t *model.AITask) error {
-			return CheckPermission(tx, t.CreatedBy, "training:content")
+			return CheckPermission(tx, t.CreatedBy, constant.PermissionTrainingContent)
 		},
 		Project: projectPaperTask,
 		Input:   paperInput,

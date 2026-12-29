@@ -18,9 +18,14 @@ import { Checkbox } from "@/components/ui/checkbox"
 import { Field, FieldLabel } from "@/components/ui/field"
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import { Textarea } from "@/components/ui/textarea"
-import { permissionDefinitions } from "@/src/generated/permissions"
+import { Permission, permissionDefinitions } from "@/src/generated/permissions"
 import { profileUpdatedEvent, type CurrentUser } from "@/lib/profile"
-import { allows, write, type Permission, type Role } from "./api"
+import {
+  allows,
+  write,
+  type Permission as RolePermission,
+  type Role,
+} from "./api"
 import { RoleMembers } from "./role-members"
 import {
   ActionDialog,
@@ -38,7 +43,7 @@ type NextAction = { roleId: number } | { create: true }
 
 export function Permissions({ user }: { user: CurrentUser }) {
   const roles = useResource<Role[]>("/roles")
-  const permissions = useResource<Permission[]>("/permissions")
+  const permissions = useResource<RolePermission[]>("/permissions")
   const [selectedId, setSelectedId] = useState<number>()
   const [addedRole, setAddedRole] = useState<Role>()
   const [form, setForm] = useState<RoleForm>()
@@ -50,8 +55,8 @@ export function Permissions({ user }: { user: CurrentUser }) {
     entries.find((role) => role.id === selectedId) ??
     (addedRole?.id === selectedId ? addedRole : undefined) ??
     entries[0]
-  const canCreate = allows(user, "role:create")
-  const canEdit = allows(user, "role:update")
+  const canCreate = allows(user, Permission.RoleCreate)
+  const canEdit = allows(user, Permission.RoleUpdate)
   const systemRole = selected?.roleType === "org_admin"
 
   function apply(next: NextAction) {
@@ -318,7 +323,7 @@ function RoleAccess({
   onSaving,
 }: {
   role: Role
-  permissions: Permission[]
+  permissions: RolePermission[]
   user: CurrentUser
   onDirty: (dirty: boolean) => void
   onSaving: (saving: boolean) => void
@@ -352,7 +357,7 @@ function RoleAccessForm({
   onSaving,
 }: {
   role: Role
-  permissions: Permission[]
+  permissions: RolePermission[]
   user: CurrentUser
   initial: string[]
   reload: () => void
@@ -372,19 +377,19 @@ function RoleAccessForm({
     )
   const readOnly =
     system ||
-    !allows(user, "role:permission_assign") ||
+    !allows(user, Permission.RolePermissionAssign) ||
     (!user.isOrgAdmin &&
       (user.roleIds?.includes(role.id) ||
         baseline.some((code) => !mayDelegate(code))))
   const dirty = !sameSet(draft, baseline)
-  const groups = new Map<string, Permission[]>()
+  const groups = new Map<string, RolePermission[]>()
   for (const permission of permissions) {
     const items = groups.get(permission.module) ?? []
     items.push(permission)
     groups.set(permission.module, items)
   }
   const mayManageMembers =
-    allows(user, "user:role_assign") &&
+    allows(user, Permission.UserRoleAssign) &&
     Boolean(user.isOrgAdmin || (!system && baseline.every(mayDelegate)))
 
   function change(code: string, checked: boolean) {
@@ -448,7 +453,10 @@ function RoleAccessForm({
     <Tabs defaultValue="permissions" className="min-h-0 min-w-0 flex-1 gap-0">
       <TabsList variant="line" className="workspace-section-tabs border-b">
         <TabsTrigger value="permissions">权限分配</TabsTrigger>
-        <TabsTrigger value="members" disabled={!allows(user, "user:view")}>
+        <TabsTrigger
+          value="members"
+          disabled={!allows(user, Permission.UserView)}
+        >
           用户管理
         </TabsTrigger>
       </TabsList>
@@ -522,7 +530,7 @@ function RoleAccessForm({
           )}
         </div>
       </TabsContent>
-      {allows(user, "user:view") && (
+      {allows(user, Permission.UserView) && (
         <TabsContent value="members" className="min-h-0 pt-3">
           <RoleMembers role={role} editable={mayManageMembers} user={user} />
         </TabsContent>

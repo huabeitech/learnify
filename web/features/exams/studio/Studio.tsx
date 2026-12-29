@@ -1,5 +1,7 @@
 "use client"
 
+import { Permission } from "@/src/generated/permissions"
+
 import {
   AgentActivity,
   useActivity,
@@ -476,7 +478,9 @@ export function QuestionStudio({
                     上传文件
                   </DropdownMenuItem>
                   {(profile?.isOrgAdmin ||
-                    profile?.permissions?.includes("course:manage")) && (
+                    profile?.permissions?.includes(
+                      Permission.CourseManage
+                    )) && (
                     <DropdownMenuItem onClick={() => dialog("选择图文章节")}>
                       <BookOpen />
                       选择课程

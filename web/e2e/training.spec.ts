@@ -80,7 +80,7 @@ test("学员完成练习、独立考试、必修课程和补考，管理端核�
   await attempt.close()
   await detail.close()
   await learner.goto("/learn/courses?tab=mine")
-  await learner.getByText("查看课程", { exact: true }).click()
+  await learner.getByRole("link", { name: "查看课程 · 入职培训" }).click()
   const reader = await popup(learner, "开始学习")
   // Lose the response after the server commits the completion.
   await reader.route(
@@ -110,7 +110,9 @@ test("学员完成练习、独立考试、必修课程和补考，管理端核�
   await expect(reader.getByText("课程已完成", { exact: true })).toBeVisible()
   await learner.goto("/learn/user/practice-records")
   await expect(learner.getByText("入职练习", { exact: true })).toBeVisible()
-  await expect(learner.getByText("本轮首次答对 1 题")).toBeVisible()
+  await expect(
+    learner.getByText("首次答对 1 题", { exact: true })
+  ).toBeVisible()
   await learner.goto("/learn/user/exam-records?source=course")
   await expect(
     learner.getByText("已通过", { exact: true }).first()

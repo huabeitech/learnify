@@ -3,13 +3,16 @@ package main
 
 import (
 	"encoding/json"
+	"fmt"
 	"os"
+	"strings"
 
 	"learnify/server/internal/pkg/constant"
 )
 
 func main() {
-	data, err := json.MarshalIndent(constant.BuiltinPermissions(), "", "  ")
+	permissions := constant.BuiltinPermissions()
+	data, err := json.MarshalIndent(permissions, "", "  ")
 	if err != nil {
 		panic(err)
 	}
@@ -23,6 +26,15 @@ func main() {
 		[]byte(
 			" as const;\nexport type PermissionCode = (typeof permissionDefinitions)[number]['Code'];\n",
 		)...)
+	content = append(content, "\nexport const Permission = {\n"...)
+	for _, permission := range permissions {
+		parts := strings.Split(strings.ReplaceAll(permission.Code, ":", "_"), "_")
+		for i, part := range parts {
+			parts[i] = strings.ToUpper(part[:1]) + part[1:]
+		}
+		content = fmt.Appendf(content, "  %s: %q,\n", strings.Join(parts, ""), permission.Code)
+	}
+	content = append(content, "} as const satisfies Record<string, PermissionCode>;\n"...)
 	if err := os.WriteFile("../web/src/generated/permissions.ts", content, 0644); err != nil {
 		panic(err)
 	}

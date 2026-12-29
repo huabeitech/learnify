@@ -112,7 +112,7 @@ func VerifyCertificate(c *gin.Context) error {
 	manager := false
 	if ok {
 		scope = trainingScope(c)
-		manager = constant.HasPermission(user.IsOrgAdmin, user.Permissions, "certificate:manage")
+		manager = user.HasPermission(constant.PermissionCertificateManage)
 	} else {
 		scope = services.NewScope(sqls.DB().WithContext(c.Request.Context()), "")
 	}

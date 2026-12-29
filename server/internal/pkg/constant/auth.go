@@ -28,180 +28,188 @@ const (
 )
 
 var (
-	Permission_UserView = PermissionDefinition{
-		Code:         "user:view",
-		Name:         "查看用户",
-		Module:       "user",
-		ModuleName:   "用户管理",
-		Description:  "查看用户",
-		Dependencies: []string{},
-		Delegable:    false,
+	PermissionUserView = PermissionDefinition{
+		Code:        "user:view",
+		Name:        "查看用户",
+		Module:      "user",
+		ModuleName:  "用户管理",
+		Description: "查看用户",
+		Delegable:   false,
 	}
-	Permission_UserCreate = PermissionDefinition{
+	PermissionUserCreate = PermissionDefinition{
 		Code:         "user:create",
 		Name:         "新增用户",
 		Module:       "user",
 		ModuleName:   "用户管理",
 		Description:  "新增用户",
-		Dependencies: []string{"user:view"},
+		Dependencies: []string{PermissionUserView.Code},
 		Delegable:    false,
 	}
-	Permission_UserUpdate = PermissionDefinition{
+	PermissionUserUpdate = PermissionDefinition{
 		Code:         "user:update",
 		Name:         "编辑用户",
 		Module:       "user",
 		ModuleName:   "用户管理",
 		Description:  "编辑用户",
-		Dependencies: []string{"user:view"},
+		Dependencies: []string{PermissionUserView.Code},
 		Delegable:    false,
 	}
-	Permission_UserStatusUpdate = PermissionDefinition{
+	PermissionUserStatusUpdate = PermissionDefinition{
 		Code:         "user:status_update",
 		Name:         "启停用户",
 		Module:       "user",
 		ModuleName:   "用户管理",
 		Description:  "启停用户",
-		Dependencies: []string{"user:view"},
+		Dependencies: []string{PermissionUserView.Code},
 		Delegable:    false,
 	}
-	Permission_UserPasswordReset = PermissionDefinition{
+	PermissionUserPasswordReset = PermissionDefinition{
 		Code:         "user:password_reset",
 		Name:         "重置用户密码",
 		Module:       "user",
 		ModuleName:   "用户管理",
 		Description:  "重置用户密码",
-		Dependencies: []string{"user:view"},
+		Dependencies: []string{PermissionUserView.Code},
 		Delegable:    false,
 	}
-	Permission_UserRoleAssign = PermissionDefinition{
+	PermissionUserRoleAssign = PermissionDefinition{
 		Code:         "user:role_assign",
 		Name:         "分配用户角色",
 		Module:       "user",
 		ModuleName:   "用户管理",
 		Description:  "分配用户角色",
-		Dependencies: []string{"user:view"},
+		Dependencies: []string{PermissionUserView.Code},
 		Delegable:    false,
 	}
-	Permission_RoleView = PermissionDefinition{
-		Code:         "role:view",
-		Name:         "查看角色权限",
-		Module:       "role",
-		ModuleName:   "权限管理",
-		Description:  "查看角色权限",
-		Dependencies: []string{},
-		Delegable:    false,
+	PermissionRoleView = PermissionDefinition{
+		Code:        "role:view",
+		Name:        "查看角色权限",
+		Module:      "role",
+		ModuleName:  "权限管理",
+		Description: "查看角色权限",
+		Delegable:   false,
 	}
-	Permission_RoleCreate = PermissionDefinition{
+	PermissionRoleCreate = PermissionDefinition{
 		Code:         "role:create",
 		Name:         "新增角色",
 		Module:       "role",
 		ModuleName:   "权限管理",
 		Description:  "新增角色",
-		Dependencies: []string{"role:view"},
+		Dependencies: []string{PermissionRoleView.Code},
 		Delegable:    false,
 	}
-	Permission_RoleUpdate = PermissionDefinition{
+	PermissionRoleUpdate = PermissionDefinition{
 		Code:         "role:update",
 		Name:         "编辑角色",
 		Module:       "role",
 		ModuleName:   "权限管理",
 		Description:  "修改角色名称和描述",
-		Dependencies: []string{"role:view"},
+		Dependencies: []string{PermissionRoleView.Code},
 		Delegable:    false,
 	}
-	Permission_RolePermissionAssign = PermissionDefinition{
+	PermissionRolePermissionAssign = PermissionDefinition{
 		Code:         "role:permission_assign",
 		Name:         "分配角色权限",
 		Module:       "role",
 		ModuleName:   "权限管理",
 		Description:  "分配角色权限",
-		Dependencies: []string{"role:view"},
+		Dependencies: []string{PermissionRoleView.Code},
 		Delegable:    false,
 	}
-)
 
-var builtinPermissions = []PermissionDefinition{
-	{
+	PermissionCertificateManage = PermissionDefinition{
 		Code:        "certificate:manage",
 		Name:        "证书管理",
 		Module:      "certificate",
 		ModuleName:  "证书管理",
 		Description: "设计、配置、颁发、查验、导出及撤销本组织证书，查看相关成员与达标依据",
 		Delegable:   true,
-	},
-	{
+	}
+	PermissionExamManage = PermissionDefinition{
 		Code:        "exam:manage",
 		Name:        "管理考试",
 		Module:      "exam",
 		ModuleName:  "考试管理",
 		Description: "创建、发布和启停本组织考试",
 		Delegable:   true,
-	},
-	{
+	}
+	PermissionExamResults = PermissionDefinition{
 		Code:        "exam:results",
 		Name:        "查看考试成绩",
 		Module:      "exam",
 		ModuleName:  "考试管理",
 		Description: "查看本组织应考名单、成绩与答卷",
 		Delegable:   true,
-	},
-	{
+	}
+	PermissionExamIntegrity = PermissionDefinition{
 		Code:         "exam:integrity",
 		Name:         "复核考试异常",
 		Module:       "exam",
 		ModuleName:   "考试管理",
 		Description:  "核实本组织已交卷的异常记录并填写复核意见",
-		Dependencies: []string{"exam:results"},
+		Dependencies: []string{PermissionExamResults.Code},
 		Delegable:    true,
-	},
-	{
+	}
+	PermissionExamGrade = PermissionDefinition{
 		Code:        "exam:grade",
 		Name:        "阅卷评分",
 		Module:      "exam",
 		ModuleName:  "考试管理",
 		Description: "查看并评阅本组织已交卷的答卷",
 		Delegable:   true,
-	},
-	{
+	}
+	PermissionPracticeManage = PermissionDefinition{
 		Code:        "practice:manage",
 		Name:        "管理练习",
 		Module:      "practice",
 		ModuleName:  "练习管理",
 		Description: "选题、发布练习、配置参与范围及查看参与情况",
 		Delegable:   true,
-	},
-	{
+	}
+	PermissionCourseManage = PermissionDefinition{
 		Code:        "course:manage",
 		Name:        "管理课程",
 		Module:      "course",
 		ModuleName:  "课程管理",
 		Description: "编排和发布课程，管理课程上下架",
 		Delegable:   true,
-	},
-	{
+	}
+	PermissionTrainingContent = PermissionDefinition{
 		Code:        "training:content",
 		Name:        "维护题库与试卷",
 		Module:      "training",
 		ModuleName:  "题库管理",
 		Description: "管理题库和试卷",
-	},
-	{
+	}
+	PermissionDepartmentManage = PermissionDefinition{
 		Code:        "department:manage",
 		Name:        "维护部门",
 		Module:      "user",
 		ModuleName:  "用户管理",
 		Description: "维护本组织部门",
-	},
-	Permission_UserView,
-	Permission_UserCreate,
-	Permission_UserUpdate,
-	Permission_UserStatusUpdate,
-	Permission_UserPasswordReset,
-	Permission_UserRoleAssign,
-	Permission_RoleView,
-	Permission_RoleCreate,
-	Permission_RoleUpdate,
-	Permission_RolePermissionAssign,
+	}
+)
+
+var builtinPermissions = []PermissionDefinition{
+	PermissionCertificateManage,
+	PermissionExamManage,
+	PermissionExamResults,
+	PermissionExamIntegrity,
+	PermissionExamGrade,
+	PermissionPracticeManage,
+	PermissionCourseManage,
+	PermissionTrainingContent,
+	PermissionDepartmentManage,
+	PermissionUserView,
+	PermissionUserCreate,
+	PermissionUserUpdate,
+	PermissionUserStatusUpdate,
+	PermissionUserPasswordReset,
+	PermissionUserRoleAssign,
+	PermissionRoleView,
+	PermissionRoleCreate,
+	PermissionRoleUpdate,
+	PermissionRolePermissionAssign,
 }
 
 func BuiltinPermissions() []PermissionDefinition {

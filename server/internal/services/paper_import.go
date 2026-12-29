@@ -17,6 +17,7 @@ import (
 	"learnify/server/internal/aitask"
 	"learnify/server/internal/config"
 	"learnify/server/internal/model"
+	"learnify/server/internal/pkg/constant"
 	"learnify/server/internal/pkg/dto"
 	"learnify/server/internal/pkg/httpx"
 	"learnify/server/internal/repositories"
@@ -496,7 +497,7 @@ func (*paperService) PublishImport(s *Scope, id uint64, rev int) (uint64, error)
 		if err != nil {
 			return err
 		}
-		if err = CheckPermission(tx.DB, s.User, "training:content"); err != nil {
+		if err = CheckPermission(tx.DB, s.User, constant.PermissionTrainingContent); err != nil {
 			return err
 		}
 		if r.Status == enums.PaperImportStatusPublished {

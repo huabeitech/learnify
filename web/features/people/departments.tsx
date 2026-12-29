@@ -1,5 +1,7 @@
 "use client"
 
+import { Permission } from "@/src/generated/permissions"
+
 import { ScrollArea } from "@/components/ui/scroll-area"
 
 import { z } from "zod"
@@ -58,8 +60,8 @@ export function Departments({ user }: { user: CurrentUser }) {
   const byId = new Map(
     departments.map((department) => [department.id, department])
   )
-  const manage = allows(user, "department:manage")
-  const view = allows(user, "user:view")
+  const manage = allows(user, Permission.DepartmentManage)
+  const view = allows(user, Permission.UserView)
   const [selected, setSelected] = useState(0)
   const [search, setSearch] = useState("")
   const [expanded, setExpanded] = useState<Set<number>>()

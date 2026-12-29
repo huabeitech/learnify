@@ -23,7 +23,7 @@ export default async function Page({
   const page = dashboardPages.find((page) => page.href === href)
   if (!page) notFound()
 
-  if (examItems.includes(page))
+  if (examItems.some((item) => item === page))
     return (
       <WorkspacePage path={href}>
         <ExamPage path={href} />

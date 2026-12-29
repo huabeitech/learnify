@@ -17,6 +17,7 @@ import (
 
 	"learnify/server/internal/aitask"
 	"learnify/server/internal/model"
+	"learnify/server/internal/pkg/constant"
 	"learnify/server/internal/pkg/dto"
 	"learnify/server/internal/repositories"
 	"learnify/server/internal/storage"
@@ -282,7 +283,7 @@ func CoursePreviewPath(attempt int) string { return fmt.Sprintf("assets/preview-
 func CourseDocumentTask() aitask.Definition {
 	return aitask.Definition{
 		Authorize: func(tx *gorm.DB, t *model.AITask) error {
-			return CheckPermission(tx, t.CreatedBy, "course:manage")
+			return CheckPermission(tx, t.CreatedBy, constant.PermissionCourseManage)
 		},
 		Project: projectDocument,
 	}
