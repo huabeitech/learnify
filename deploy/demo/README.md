@@ -1,8 +1,8 @@
 # 本机演示
 
-使用 Docker Compose 2.24.4 或更新版本，保留相邻的 `deploy/docker/` 目录。在仓库根目录运行 `sh deploy/demo/start.sh`。默认入口为 <http://127.0.0.1:3100>。启动时拉取 Server、Web、PostgreSQL 和 Caddy 镜像，无需登录 GHCR。Caddy 仅监听本机端口，供浏览器访问演示后台和学员端。若需要本地编译，运行 `sh deploy/demo/start.sh --build`，构建时还需访问 Go 模块源、npm 和 Google Fonts。本地构建使用独立的镜像名，沿用同一套演示数据。无需安装 Go、Node.js 或 PostgreSQL。
+使用 Docker Compose 2.24.4 或更新版本，保留相邻的 `deploy/docker/` 目录。在仓库根目录运行 `sh deploy/demo/start.sh`。默认入口为 <http://127.0.0.1:3100>。启动时从 Docker Hub 拉取 Server、Web、PostgreSQL 和 Caddy 镜像。Caddy 仅监听本机端口，供浏览器访问演示后台和学员端。若需要本地编译，运行 `sh deploy/demo/start.sh --build`，构建时还需访问 Go 模块源、npm 和 Google Fonts。本地构建使用独立的镜像名，沿用同一套演示数据。无需安装 Go、Node.js 或 PostgreSQL。
 
-首次运行会生成权限为 600 的 `deploy/demo/app.env`，保存 PostgreSQL 和 Server 的连接配置。可选的 `.env` 只用于 Compose，可从 [.env.example](.env.example) 复制后设置端口、镜像版本或项目名，也可以用 `DEMO_PORT=3101 sh deploy/demo/start.sh` 临时指定端口。
+首次运行会生成权限为 600 的 `deploy/demo/app.env`，保存 PostgreSQL 和 Server 的连接配置。可选的 `.env` 只用于 Compose，可从 [.env.example](.env.example) 复制后设置端口、项目名，以及 `SERVER_IMAGE`、`WEB_IMAGE`、`AGENT_IMAGE` 各自的完整镜像地址和标签，也可以用 `DEMO_PORT=3101 sh deploy/demo/start.sh` 临时指定端口。
 
 首次启动时，在终端输入平台管理员的用户名、邮箱和密码，再输入组织名称以及组织管理员的用户名、邮箱和密码。两个账号的用户名和邮箱必须分别不同，输入重复时脚本会提示重输。密码输入不回显，登录凭据仅用于初始化，数据库保存密码哈希。平台管理员从 `/admin/login` 登录。组织管理员使用同一账号访问 `/dashboard` 和 `/learn`。
 
