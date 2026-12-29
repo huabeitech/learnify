@@ -14,6 +14,7 @@ import (
 	"gorm.io/gorm"
 
 	"learnify/server/internal/aitask"
+	"learnify/server/internal/http/internal/routing"
 	"learnify/server/internal/http/middleware"
 	"learnify/server/internal/logging"
 	"learnify/server/internal/pkg/httpx"
@@ -47,41 +48,50 @@ const (
 	maxUsageBody    = 4 << 10
 )
 
+// Routes 注册 Agent 专用接口，所有操作都需要验证 Worker 身份。
 func Routes(router *gin.Engine) {
-	group := router.Group(agentapi.Prefix, middleware.AuthenticateAgent)
-	group.POST("/workers/register", report(true))
-	group.POST("/workers/heartbeat", report(false))
-	group.POST("/tasks/claim", func(c *gin.Context) {
-		t, e := registry.Claim(
-			database(c),
-			c.GetHeader(agentapi.WorkerHeader),
-			c.GetHeader(agentapi.OperationHeader),
-		)
-		respond(c, t, e)
+	routing.New(router).Route(agentapi.Prefix, func(group *routing.Router) {
+		group.Use(middleware.AuthenticateAgent)
+		group.POST("/workers/register", report(true))
+		group.POST("/workers/heartbeat", report(false))
+		group.POST("/tasks/claim", func(c *gin.Context) {
+			t, e := registry.Claim(
+				database(c),
+				c.GetHeader(agentapi.WorkerHeader),
+				c.GetHeader(agentapi.OperationHeader),
+			)
+			respond(c, t, e)
+		})
+		// 领取后的任务操作还需校验任务租约。
+		group.Route("/tasks/:id", func(tasks *routing.Router) {
+			tasks.POST(
+				"/renew",
+				withTask(
+					func(c *gin.Context, r *aitask.Runtime) (any, error) { return nil, r.Renew() },
+				),
+			)
+			tasks.POST("/preview", withTask(func(c *gin.Context, r *aitask.Runtime) (any, error) {
+				var candidate agentapi.ProjectCandidate
+				if !decode(c, agentapi.MaxCheckpoint, &candidate) {
+					return nil, nil
+				}
+				return r.Preview(candidate)
+			}))
+			tasks.POST("/commit", command(agentapi.MaxCommit, (*aitask.Runtime).Commit))
+			tasks.POST("/finish", command(maxFinishBody, (*aitask.Runtime).Finish))
+			tasks.POST("/activity", command(32<<10, (*aitask.Runtime).Activity))
+			tasks.POST("/usage/reserve", command(maxUsageBody, (*aitask.Runtime).Reserve))
+			tasks.POST("/usage/report", command(maxUsageBody, (*aitask.Runtime).ReportUsage))
+			tasks.GET(
+				"/checkpoint",
+				withTask(
+					func(c *gin.Context, r *aitask.Runtime) (any, error) { return r.Checkpoint() },
+				),
+			)
+			tasks.GET("/inputs/:key", withTask(input))
+			tasks.PUT("/assets/:key", withTask(asset))
+		})
 	})
-	tasks := group.Group("/tasks/:id")
-	tasks.POST(
-		"/renew",
-		withTask(func(c *gin.Context, r *aitask.Runtime) (any, error) { return nil, r.Renew() }),
-	)
-	tasks.POST("/preview", withTask(func(c *gin.Context, r *aitask.Runtime) (any, error) {
-		var candidate agentapi.ProjectCandidate
-		if !decode(c, agentapi.MaxCheckpoint, &candidate) {
-			return nil, nil
-		}
-		return r.Preview(candidate)
-	}))
-	tasks.POST("/commit", command(agentapi.MaxCommit, (*aitask.Runtime).Commit))
-	tasks.POST("/finish", command(maxFinishBody, (*aitask.Runtime).Finish))
-	tasks.POST("/activity", command(32<<10, (*aitask.Runtime).Activity))
-	tasks.POST("/usage/reserve", command(maxUsageBody, (*aitask.Runtime).Reserve))
-	tasks.POST("/usage/report", command(maxUsageBody, (*aitask.Runtime).ReportUsage))
-	tasks.GET(
-		"/checkpoint",
-		withTask(func(c *gin.Context, r *aitask.Runtime) (any, error) { return r.Checkpoint() }),
-	)
-	tasks.GET("/inputs/:key", withTask(input))
-	tasks.PUT("/assets/:key", withTask(asset))
 }
 
 func database(c *gin.Context) *gorm.DB {

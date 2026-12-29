@@ -7,6 +7,7 @@ import (
 	"testing"
 
 	"learnify/server/internal/config"
+	"learnify/server/internal/http/internal/routing"
 	"learnify/server/internal/http/internal/testutil"
 	"learnify/server/internal/http/middleware"
 	"learnify/server/internal/model"
@@ -24,8 +25,9 @@ import (
 func TestManagementRoutesDenyLearner(t *testing.T) {
 	token := newLearnerSession(t)
 	router := gin.New()
-	group := router.Group("/api/v1/org", middleware.AuthenticateOrg)
-	registerManagementRoutes(group)
+	routing.New(router).
+		With(middleware.AuthenticateOrg).
+		Route("/api/v1/org", registerManagementRoutes)
 	routes := router.Routes()
 	if len(routes) == 0 {
 		t.Fatal("no management routes registered")
