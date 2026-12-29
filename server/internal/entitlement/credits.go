@@ -5,6 +5,7 @@ import (
 	"time"
 
 	"learnify/server/internal/model"
+	"learnify/server/internal/pkg/enums"
 
 	"gorm.io/gorm"
 	"gorm.io/gorm/clause"
@@ -31,13 +32,7 @@ func modelRate(db *gorm.DB, name string) (model.AIModelRate, error) {
 }
 
 // 调用方持有组织权益行锁。预占只冻结可用额度，实际收支才入账。
-func post(
-	db *gorm.DB,
-	g *model.CreditGrant,
-	target int64,
-	actor, reason string,
-	task uint64,
-) error {
+func post(db *gorm.DB, g *model.CreditGrant, target int64, entry model.CreditEntry) error {
 	delta := target - g.Posted
 	if delta == 0 {
 		return nil
@@ -46,7 +41,9 @@ func post(
 	if err := db.Where("organization_id=?", g.OrganizationID).Order("id DESC").Limit(1).Find(&last).Error; err != nil {
 		return err
 	}
-	if err := db.Create(&model.CreditEntry{OrganizationID: g.OrganizationID, GrantID: g.ID, Delta: delta, Balance: last.Balance + delta, Actor: actor, Reason: reason, TaskID: task}).Error; err != nil {
+	entry.OrganizationID, entry.GrantID = g.OrganizationID, g.ID
+	entry.Delta, entry.Balance = delta, last.Balance+delta
+	if err := db.Create(&entry).Error; err != nil {
 		return err
 	}
 	g.Posted = target
@@ -89,40 +86,46 @@ func loadGrants(db *gorm.DB, id uint64, key string, now time.Time) ([]model.Cred
 	return rows, err
 }
 
-// SyncGrants 在组织权益行锁内同步发放和失效，返回当前有效批次。
-func SyncGrants(tx *gorm.DB, id uint64, p Service) ([]model.CreditGrant, error) {
+type GrantSummary struct {
+	Active []model.CreditGrant
+	Held   int64 // 过期批次的预占在结算前仍需计入。
+}
+
+// SyncGrants 在组织权益行锁内同步发放和失效。
+func SyncGrants(tx *gorm.DB, id uint64, p Service) (GrantSummary, error) {
 	now := time.Now().In(zone)
 	key, err := syncPlanGrant(tx, id, p, now)
 	if err != nil {
-		return nil, err
+		return GrantSummary{}, err
 	}
 	rows, err := loadGrants(tx, id, key, now)
 	if err != nil {
-		return nil, err
+		return GrantSummary{}, err
 	}
-	active := rows[:0]
+	result := GrantSummary{Active: rows[:0]}
 	for _, g := range rows {
 		gift := strings.HasPrefix(g.Key, "gift:")
 		valid := (g.Key == key || gift) && (g.End == nil || g.End.After(now))
 		target := max(g.Held, g.Amount-g.Used)
-		reason := "套餐积分发放"
+		result.Held += g.Held
+		kind := enums.CreditEntryTypePlan
 		switch {
 		case !valid:
 			target = g.Held
-			reason = "批次到期或套餐变更"
+			kind = enums.CreditEntryTypeExpiry
 		case gift:
-			reason = "赠送积分"
+			kind = enums.CreditEntryTypeGift
 		case g.Used > 0 || g.Posted > 0:
-			reason = "积分余额调整"
+			kind = enums.CreditEntryTypeAdjustment
 		}
-		if err = post(tx, &g, target, "system", reason, 0); err != nil {
-			return nil, err
+		if err = post(tx, &g, target, model.CreditEntry{Type: kind}); err != nil {
+			return GrantSummary{}, err
 		}
 		if valid {
-			active = append(active, g)
+			result.Active = append(result.Active, g)
 		}
 	}
-	return active, nil
+	return result, nil
 }
 
 // Adjust 仅供运营手工发放、补偿或扣减，不能扣除其他任务的预占。
@@ -138,14 +141,19 @@ func Adjust(
 	if err != nil {
 		return err
 	}
+	entry := model.CreditEntry{Type: enums.CreditEntryTypeAdjustment, Actor: actor, Reason: reason}
 	if amount > 0 {
+		entry.Type = enums.CreditEntryTypeGift
+		if strings.HasPrefix(key, "paid:") {
+			entry.Type = enums.CreditEntryTypePurchase
+		}
 		g := model.CreditGrant{OrganizationID: id, Key: "gift:" + key, Amount: amount, End: end}
 		if err = tx.Create(&g).Error; err != nil {
 			return err
 		}
-		return post(tx, &g, amount, actor, reason, 0)
+		return post(tx, &g, amount, entry)
 	}
-	for _, g := range grants {
+	for _, g := range grants.Active {
 		n := min(-amount, Available(g))
 		if n <= 0 {
 			continue
@@ -153,7 +161,7 @@ func Adjust(
 		if err = tx.Model(&g).Update("used", g.Used+n).Error; err != nil {
 			return err
 		}
-		if err = post(tx, &g, g.Posted-n, actor, reason, 0); err != nil {
+		if err = post(tx, &g, g.Posted-n, entry); err != nil {
 			return err
 		}
 		amount += n

@@ -1,6 +1,10 @@
 package model
 
-import "time"
+import (
+	"time"
+
+	"learnify/server/internal/pkg/enums"
+)
 
 type Plan struct {
 	ID        uint64    `gorm:"primaryKey"`  // 套餐ID
@@ -65,13 +69,14 @@ type AIModelRate struct {
 
 // CreditEntry 不可变的积分流水。变动前余额 = Balance - Delta。
 type CreditEntry struct {
-	ID             uint64    `gorm:"primaryKey" json:"id"`
-	OrganizationID uint64    `gorm:"index"      json:"-"`
-	GrantID        uint64    `                  json:"grantId"`
-	TaskID         uint64    `                  json:"taskId"`
-	Actor          string    `                  json:"actor"`
-	Reason         string    `                  json:"reason"`
-	Delta          int64     `                  json:"delta"`
-	Balance        int64     `                  json:"balance"`
-	CreatedAt      time.Time `                  json:"createdAt"`
+	ID             uint64                `gorm:"primaryKey"` // 流水ID
+	OrganizationID uint64                `gorm:"index"`      // 组织ID
+	GrantID        uint64                // 积分批次ID
+	TaskID         uint64                // AI 任务ID，非 AI 变动为 0
+	Type           enums.CreditEntryType `gorm:"type:varchar(16);not null"` // 变动类型
+	Actor          string                // 操作人
+	Reason         string                // 调整备注或 AI 功能编码
+	Delta          int64                 // 变动金额，单位为万分之一积分
+	Balance        int64                 // 变动后余额，单位为万分之一积分
+	CreatedAt      time.Time             // 变动时间
 }

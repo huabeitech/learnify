@@ -1,5 +1,7 @@
 "use client"
-import { useState } from "react"
+import { useEffect, useState } from "react"
+import { ApiError, errorMessage } from "@/api/client"
+import { CreditEntryType, CreditEntryTypeLabels } from "@/src/generated/enums"
 import { useForm, useWatch } from "react-hook-form"
 import { z } from "zod"
 import { zodResolver } from "@hookform/resolvers/zod"
@@ -782,6 +784,9 @@ function Overview({ data: d, org }: { data: Summary; org?: string }) {
         <p className="text-destructive">存储超额，原文件保留，暂停新增上传。</p>
       )}
       <p>增值功能　{p.features.map((k) => names[k]).join("、") || "无"}</p>
+      {p.mode === "unlimited" && d.held > 0 && (
+        <p>预占 {credits(d.held)} 积分</p>
+      )}
       {p.mode !== "unlimited" && (
         <>
           <p>
@@ -813,9 +818,10 @@ function Overview({ data: d, org }: { data: Summary; org?: string }) {
 }
 type Entry = {
   id: number
+  type: CreditEntryType
   taskId: number
-  reason: string
-  actor: string
+  reason?: string
+  actor?: string
   createdAt: string
   delta: number
   balance: number
@@ -848,10 +854,10 @@ function Entries({ org }: { org?: string }) {
         columns={[
           col<Entry>("createdAt", "时间", (r) => date(r.createdAt), 184),
           col<Entry>(
-            "reason",
-            "变动原因",
-            (r) => names[r.reason] || r.reason,
-            170
+            "type",
+            "变动类型",
+            (r) => CreditEntryTypeLabels[r.type],
+            150
           ),
           col<Entry>(
             "taskId",
@@ -865,15 +871,19 @@ function Entries({ org }: { org?: string }) {
             (r) => (r.delta > 0 ? "+" : "") + credits(r.delta),
             110
           ),
+          col<Entry>(
+            "reason",
+            "说明",
+            (r) =>
+              r.type === CreditEntryType.Usage && r.reason
+                ? names[r.reason] || r.reason
+                : r.reason || "—",
+            170
+          ),
           ...(org
             ? [
                 col<Entry>("balance", "变动后余额", (r) => credits(r.balance)),
-                col<Entry>(
-                  "actor",
-                  "操作人",
-                  (r) => (r.actor === "system" ? "系统" : r.actor),
-                  180
-                ),
+                col<Entry>("actor", "操作人", (r) => r.actor || "系统", 180),
               ]
             : []),
         ]}
@@ -955,7 +965,9 @@ export function MyService() {
     </details>
   )
 }
-type Pending = Pick<Row, "id" | "taskId" | "model" | "createdAt">
+type Pending = Pick<Row, "id" | "taskId" | "model" | "createdAt"> & {
+  waitSeconds: number
+}
 
 function PendingUsage({ org, reload }: { org: string; reload: () => void }) {
   const list = useDashboardPagedList<Pending>(
@@ -964,6 +976,13 @@ function PendingUsage({ org, reload }: { org: string; reload: () => void }) {
     admin
   )
   const [selected, select] = useState<Pending>()
+  const { rows, reload: refresh } = list
+  useEffect(() => {
+    const next = rows.find((row) => row.waitSeconds > 0)
+    if (!next) return
+    const timer = setTimeout(refresh, next.waitSeconds * 1000)
+    return () => clearTimeout(timer)
+  }, [rows, refresh])
   if (list.error) return <Failure {...list} />
   if (list.data && !list.total) return null
   return (
@@ -983,31 +1002,42 @@ function PendingUsage({ org, reload }: { org: string; reload: () => void }) {
           }}
         />
       ) : (
-        <div className="mt-3 h-[380px] min-w-0 overflow-hidden">
-          <DataGrid<Pending>
-            label="未结算调用"
-            list={list}
-            rowKey={(r) => String(r.id)}
-            emptyText="暂无未结算调用"
-            columns={[
-              col<Pending>("id", "调用", (r) => "#" + r.id, 100),
-              col<Pending>(
-                "createdAt",
-                "预占时间",
-                (r) => date(r.createdAt),
-                184
-              ),
-              col<Pending>("taskId", "任务", (r) => "#" + r.taskId, 100),
-              col<Pending>("model", "模型", (r) => r.model),
-              dataGridActionsColumn<Pending>(
-                (r) => ({
-                  label: "调用 #" + r.id,
-                  items: [{ label: "核对", onSelect: () => select(r) }],
-                }),
-                { inline: true }
-              ),
-            ]}
-          />
+        <div className="mt-3 grid gap-2">
+          <p className="text-muted-foreground">
+            预占满 1 小时后，核对按钮会自动启用。
+          </p>
+          <div className="h-[380px] min-w-0 overflow-hidden">
+            <DataGrid<Pending>
+              label="未结算调用"
+              list={list}
+              rowKey={(r) => String(r.id)}
+              emptyText="暂无未结算调用"
+              columns={[
+                col<Pending>("id", "调用", (r) => "#" + r.id, 100),
+                col<Pending>(
+                  "createdAt",
+                  "预占时间",
+                  (r) => date(r.createdAt),
+                  184
+                ),
+                col<Pending>("taskId", "任务", (r) => "#" + r.taskId, 100),
+                col<Pending>("model", "模型", (r) => r.model),
+                dataGridActionsColumn<Pending>(
+                  (r) => ({
+                    label: "调用 #" + r.id,
+                    items: [
+                      {
+                        label: "核对",
+                        disabled: r.waitSeconds > 0,
+                        onSelect: () => select(r),
+                      },
+                    ],
+                  }),
+                  { inline: true }
+                ),
+              ]}
+            />
+          </div>
         </div>
       )}
     </details>
@@ -1042,9 +1072,7 @@ function Reconcile({
       <strong>
         核对调用 #{row.id} · {row.model} · {date(row.createdAt)}
       </strong>
-      <p className="py-2">
-        预占超过一小时后可核对。请确认请求已结束，按供应方记录填写实际用量。
-      </p>
+      <p className="py-2">请确认请求已结束，按供应方记录填写实际用量。</p>
       <form
         className={grid}
         onSubmit={handleSubmit(async (v) => {
@@ -1056,10 +1084,15 @@ function Reconcile({
             })
             toast.add({ type: "success", title: "已结算" })
             reload()
-          } catch {
+          } catch (error) {
+            if (error instanceof ApiError && error.status === 409) {
+              toast.add({ type: "info", title: "该调用已结算，无需重复核对" })
+              reload()
+              return
+            }
             toast.add({
               type: "error",
-              title: "核对失败，请检查预占时间与状态",
+              title: errorMessage(error, "核对失败，请重试"),
             })
           }
         })}

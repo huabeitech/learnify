@@ -6,6 +6,8 @@ import (
 	"time"
 
 	"learnify/server/internal/model"
+	"learnify/server/internal/pkg/enums"
+	"learnify/server/internal/pkg/httpx"
 	"learnify/server/internal/repositories"
 	"learnify/shared/agentapi"
 
@@ -68,7 +70,7 @@ func Preflight(db *gorm.DB, id uint64, f string) error {
 	if e != nil {
 		return e
 	}
-	for _, g := range gs {
+	for _, g := range gs.Active {
 		if Available(g) > 0 {
 			return nil
 		}
@@ -105,7 +107,7 @@ func Reserve(
 			return e
 		}
 		var available int64
-		for _, g := range gs {
+		for _, g := range gs.Active {
 			available += Available(g)
 		}
 		input, output := c.Budget-c.OutputLimit, c.OutputLimit
@@ -118,7 +120,7 @@ func Reserve(
 			left = charge(input, output, rate.InputRate, rate.OutputRate)
 		}
 		receipt.OutputLimit = output
-		for _, g := range gs {
+		for _, g := range gs.Active {
 			n := min(left, Available(g))
 			if n <= 0 {
 				continue
@@ -150,31 +152,42 @@ func Reserve(
 
 func Settle(tx *gorm.DB, org uint64, reservation string, in, out int64) error {
 	u := repositories.Use(tx).TokenUsage
-	return settle(
-		tx,
-		org,
-		u.Where(u.OrganizationID.Eq(org), u.Reservation.Eq(reservation)),
-		in,
-		out,
-	)
+	query := u.Where(u.OrganizationID.Eq(org), u.Reservation.Eq(reservation))
+	return settle(tx, org, query, in, out, false)
 }
 
-// Reconcile 使用与在线上报相同的锁顺序，只有超时且未结算的调用可人工核对。
+const ReconcileDelay = time.Hour
+
 func Reconcile(tx *gorm.DB, org, id uint64, in, out int64) error {
 	u := repositories.Use(tx).TokenUsage
-	query := u.Where(u.OrganizationID.Eq(org), u.ID.Eq(id), u.Settled.Is(false),
-		u.CreatedAt.Lt(time.Now().Add(-time.Hour)))
-	return settle(tx, org, query, in, out)
+	query := u.Where(u.OrganizationID.Eq(org), u.ID.Eq(id))
+	return settle(tx, org, query, in, out, true)
 }
 
-func settle(db *gorm.DB, org uint64, query repositories.ITokenUsageDo, in, out int64) error {
+// 人工核对和在线上报先锁组织权益，再锁调用记录。
+func settle(
+	db *gorm.DB,
+	org uint64,
+	query repositories.ITokenUsageDo,
+	in, out int64,
+	manual bool,
+) error {
 	service, _, e := Load(db, org, true)
 	if e != nil {
 		return e
 	}
 	u, e := query.Clauses(clause.Locking{Strength: "UPDATE"}).Take()
-	if e != nil || u.Settled {
+	if e != nil {
 		return e
+	}
+	if u.Settled {
+		if manual {
+			return httpx.NewError(httpx.CodeConflict, "该调用已结算")
+		}
+		return nil
+	}
+	if manual && time.Since(u.CreatedAt) < ReconcileDelay {
+		return Invalid("预占满一小时后才可核对")
 	}
 	var parts []Part
 	if e = json.Unmarshal([]byte(u.Allocation), &parts); e != nil {
@@ -200,7 +213,7 @@ func settle(db *gorm.DB, org uint64, query repositories.ITokenUsageDo, in, out i
 		if e = db.Model(&g).Updates(map[string]any{"held": g.Held, "used": g.Used}).Error; e != nil {
 			return e
 		}
-		if e = post(db, &g, g.Posted-n, u.Actor, u.Feature, u.TaskID); e != nil {
+		if e = post(db, &g, g.Posted-n, model.CreditEntry{Type: enums.CreditEntryTypeUsage, Actor: u.Actor, Reason: u.Feature, TaskID: u.TaskID}); e != nil {
 			return e
 		}
 		left -= n

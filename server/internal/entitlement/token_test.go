@@ -3,6 +3,8 @@ package entitlement
 import (
 	"errors"
 	"learnify/server/internal/model"
+	"learnify/server/internal/pkg/enums"
+	"learnify/server/internal/pkg/httpx"
 	"learnify/server/internal/pkg/sqls"
 	"learnify/shared/agentapi"
 	"testing"
@@ -101,10 +103,11 @@ func TestQuotaSettlement(t *testing.T) {
 	}
 	gs, e := SyncGrants(db, 1, p)
 	must(e)
-	if len(gs) != 2 || gs[0].Used != 20 || gs[1].Used != 10 || gs[1].Held != 50 {
+	if len(gs.Active) != 2 || gs.Active[0].Used != 20 || gs.Active[1].Used != 10 ||
+		gs.Active[1].Held != 50 {
 		t.Fatalf("incorrect balance: %+v", gs)
 	}
-	if Available(gs[0]) != 0 || Available(gs[1]) != 40 {
+	if Available(gs.Active[0]) != 0 || Available(gs.Active[1]) != 40 {
 		t.Fatal("held credits became available")
 	}
 	must(reserve("d", 40))
@@ -116,7 +119,9 @@ func TestQuotaSettlement(t *testing.T) {
 	}
 	var usage model.TokenUsage
 	must(db.Where("reservation=?", "d").Take(&usage).Error)
-	if err := Reconcile(db, 1, usage.ID, 0, 0); !errors.Is(err, gorm.ErrRecordNotFound) {
+	var invalid *httpx.CodeError
+	if err := Reconcile(db, 1, usage.ID, 0, 0); !errors.As(err, &invalid) ||
+		invalid.Code != httpx.CodeInvalidParam {
 		t.Fatal("premature reconciliation", err)
 	}
 	must(db.Model(&usage).Update("created_at", time.Now().Add(-2*time.Hour)).Error)
@@ -128,7 +133,7 @@ func TestQuotaSettlement(t *testing.T) {
 	}
 	gs, e = SyncGrants(db, 1, p)
 	must(e)
-	if gs[1].Held != 50 || gs[1].Used != 50 || Available(gs[1]) != 0 {
+	if gs.Active[1].Held != 50 || gs.Active[1].Used != 50 || Available(gs.Active[1]) != 0 {
 		t.Fatal(gs)
 	}
 }
@@ -201,7 +206,10 @@ func TestCreditRatesLedgerAndExpiry(t *testing.T) {
 	}
 	var entries []model.CreditEntry
 	must(db.Order("id").Find(&entries).Error)
-	if len(entries) != 2 || entries[1].Delta != -4*Unit || entries[1].Balance != 996*Unit {
+	if len(entries) != 2 || entries[0].Type != enums.CreditEntryTypePlan ||
+		entries[1].Type != enums.CreditEntryTypeUsage ||
+		entries[1].Delta != -4*Unit ||
+		entries[1].Balance != 996*Unit {
 		t.Fatal(entries)
 	}
 	must(
@@ -258,7 +266,53 @@ func TestCreditRatesLedgerAndExpiry(t *testing.T) {
 	}
 	var after model.CreditEntry
 	must(db.Last(&after).Error)
-	if after.Balance != 99*Unit {
+	if after.Balance != 99*Unit || after.Type != enums.CreditEntryTypeAdjustment {
 		t.Fatal(after)
+	}
+
+	// 增购批次过期后仅保留在途预占，结算差额不能重新变为可用积分。
+	current = free.Service(1, Today())
+	end := time.Now().Add(time.Hour)
+	must(Adjust(db, 1, current, 3*Unit, "paid:order", "system", "备注", &end))
+	var purchase model.CreditEntry
+	must(db.Last(&purchase).Error)
+	if purchase.Type != enums.CreditEntryTypePurchase {
+		t.Fatal(purchase)
+	}
+	must(
+		Reserve(
+			db,
+			&task,
+			"expires",
+			agentapi.Reserve{Model: "other", Budget: 70000, OutputLimit: 20000},
+			&agentapi.Receipt{},
+		),
+	)
+	must(
+		db.Model(&model.CreditGrant{}).
+			Where("id=?", purchase.GrantID).
+			Update("end", time.Now().Add(-time.Minute)).
+			Error,
+	)
+	grants, err := SyncGrants(db, 1, current)
+	must(err)
+	if grants.Held != 2*Unit || len(grants.Active) != 1 || Available(grants.Active[0]) != 99*Unit {
+		t.Fatal(grants)
+	}
+	must(Settle(db, 1, "expires", 50000, 0))
+	grants, err = SyncGrants(db, 1, current)
+	must(err)
+	var expiry model.CreditEntry
+	must(db.Last(&expiry).Error)
+	if grants.Held != 0 || expiry.Type != enums.CreditEntryTypeExpiry || expiry.Balance != 99*Unit {
+		t.Fatal(grants, expiry)
+	}
+	current.CreditUnits += Unit
+	_, err = SyncGrants(db, 1, current)
+	must(err)
+	var adjustment model.CreditEntry
+	must(db.Last(&adjustment).Error)
+	if adjustment.Type != enums.CreditEntryTypeAdjustment || adjustment.Delta != Unit {
+		t.Fatal(adjustment)
 	}
 }

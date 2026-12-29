@@ -128,7 +128,6 @@ func (*billingService) Update(
 					AddDate(1, 0, 0).
 					UTC()
 				end = &expiry
-				in.Reason = "线下增购 · " + in.Reason
 			} else if in.Until != "" {
 				expiry := entitlement.Date(in.Until).AddDate(0, 0, 1).UTC()
 				if !expiry.After(time.Now()) {
@@ -233,9 +232,9 @@ func (*billingService) Summary(
 		if err != nil {
 			return err
 		}
-		for _, g := range grants {
+		out.Held = grants.Held
+		for _, g := range grants.Active {
 			out.Used += g.Used
-			out.Held += g.Held
 			available := entitlement.Available(g)
 			out.Available += available
 			source := "套餐"
@@ -338,6 +337,13 @@ func (*billingService) PendingUsage(
 	out.Items = []dto.PendingUsage{}
 	err = query.Select(u.ID, u.TaskID, u.Model, u.CreatedAt).
 		Order(u.CreatedAt, u.ID).Offset(page.Offset()).Limit(page.PageSize).Scan(&out.Items)
+	now := time.Now()
+	for i := range out.Items {
+		row := &out.Items[i]
+		if wait := row.CreatedAt.Add(entitlement.ReconcileDelay).Sub(now); wait > 0 {
+			row.WaitSeconds = int64((wait + time.Second - 1) / time.Second)
+		}
+	}
 	return out, err
 }
 
@@ -412,8 +418,8 @@ func (*billingService) Entries(
 	id uint64,
 	page dto.PageQuery,
 	platform bool,
-) (dto.PageResult[model.CreditEntry], error) {
-	var out dto.PageResult[model.CreditEntry]
+) (dto.PageResult[dto.CreditEntry], error) {
+	var out dto.PageResult[dto.CreditEntry]
 	db := sqls.DB().WithContext(ctx).Model(&model.CreditEntry{}).Where("organization_id=?", id)
 	if !platform {
 		// 组织端合并同一业务任务的多次调用，不暴露运营备注。
@@ -423,15 +429,8 @@ func (*billingService) Entries(
 			WithContext(ctx).
 			Table("credit_entry AS e").
 			Joins("JOIN (?) AS g ON g.id=e.id", grouped).
-			Joins("JOIN credit_grant AS b ON b.id=e.grant_id AND b.organization_id=e.organization_id").
-			Select(`e.id,e.task_id,e.created_at,g.delta,
-				CASE
-				WHEN e.task_id<>0 THEN e.reason
-				WHEN e.actor='system' AND e.delta<0 THEN '批次到期或套餐变更'
-				WHEN e.delta<0 THEN '积分调整'
-				WHEN b.key LIKE 'gift:paid:%' THEN '增购积分'
-				WHEN b.key LIKE 'gift:%' THEN '赠送积分'
-				ELSE '套餐积分发放' END AS reason`).
+			Select(`e.id,e.type,e.task_id,e.created_at,g.delta,
+			CASE WHEN e.type=? THEN e.reason ELSE '' END AS reason`, enums.CreditEntryTypeUsage).
 			Where("e.organization_id=?", id)
 	}
 	if err := db.Count(&out.Total).Error; err != nil {

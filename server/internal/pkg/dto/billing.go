@@ -4,6 +4,7 @@ import (
 	"time"
 
 	"learnify/server/internal/entitlement"
+	"learnify/server/internal/pkg/enums"
 )
 
 type PlanQuery struct {
@@ -31,11 +32,23 @@ type UpdateBillingRequest struct {
 	Request   string              `json:"request"`
 }
 
+type CreditEntry struct {
+	ID        uint64                `json:"id"`
+	Type      enums.CreditEntryType `json:"type"`
+	TaskID    uint64                `json:"taskId"`
+	Actor     string                `json:"actor,omitempty"`
+	Reason    string                `json:"reason,omitempty"`
+	Delta     int64                 `json:"delta"`
+	Balance   int64                 `json:"balance"`
+	CreatedAt time.Time             `json:"createdAt"`
+}
+
 type PendingUsage struct {
-	ID        uint64    `json:"id"`
-	TaskID    uint64    `json:"taskId"`
-	Model     string    `json:"model"`
-	CreatedAt time.Time `json:"createdAt"`
+	WaitSeconds int64     `json:"waitSeconds"`
+	ID          uint64    `json:"id"`
+	TaskID      uint64    `json:"taskId"`
+	Model       string    `json:"model"`
+	CreatedAt   time.Time `json:"createdAt"`
 }
 
 type ReconcileTokensRequest struct {

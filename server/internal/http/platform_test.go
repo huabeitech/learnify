@@ -212,13 +212,14 @@ func TestPlatformAuthenticationAndTenantManagement(t *testing.T) {
 		if err := db.Create(&model.CreditEntry{OrganizationID: org.ID + 100, Delta: 123, Reason: "other"}).Error; err != nil {
 			t.Fatal(err)
 		}
-		var entries dto.PageResult[model.CreditEntry]
+		var entries dto.PageResult[dto.CreditEntry]
 		if err := json.Unmarshal(call("GET", "/api/v1/org/billing/credits?page=1&pageSize=10", tenantLogin.AccessToken, "", 200, 0), &entries); err != nil ||
 			entries.Total != 1 ||
 			len(entries.Items) != 1 ||
 			entries.Items[0].Delta != 21 ||
 			entries.Items[0].Actor != "" ||
-			entries.Items[0].Reason != "赠送积分" {
+			entries.Items[0].Type != enums.CreditEntryTypeGift ||
+			entries.Items[0].Reason != "" {
 			t.Fatal(entries, err)
 		}
 		call(
@@ -370,7 +371,7 @@ func TestPlatformAuthenticationAndTenantManagement(t *testing.T) {
 		data = call("GET", path+"?pageSize=1", token, "", 200, 0)
 		if err := json.Unmarshal(data, &page); err != nil || len(page.Items) != 1 ||
 			page.Items[0].ID != rows[0].ID ||
-			page.Items[0].Model != "old" {
+			page.Items[0].Model != "old" || page.Items[0].WaitSeconds != 0 {
 			t.Fatal(err, string(data))
 		}
 		confirm := func(id uint64, status, code int) {
@@ -379,13 +380,13 @@ func TestPlatformAuthenticationAndTenantManagement(t *testing.T) {
 		}
 		confirm(rows[1].ID, 404, httpx.CodeNotFound)
 		confirm(rows[0].ID, 200, 0)
-		confirm(rows[0].ID, 404, httpx.CodeNotFound)
+		confirm(rows[0].ID, 409, httpx.CodeConflict)
 		data = call("GET", path, token, "", 200, 0)
 		if err := json.Unmarshal(data, &page); err != nil {
 			t.Fatal(err)
 		}
 		for _, row := range page.Items {
-			if row.ID == rows[0].ID || row.ID == rows[1].ID {
+			if row.ID == rows[0].ID || row.ID == rows[1].ID || row.WaitSeconds <= 0 {
 				t.Fatal(string(data))
 			}
 		}

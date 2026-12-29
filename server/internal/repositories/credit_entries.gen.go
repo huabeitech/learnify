@@ -27,6 +27,7 @@ func newCreditEntry(db *gorm.DB, opts ...gen.DOOption) creditEntry {
 	_creditEntry.OrganizationID = field.NewUint64(tableName, "organization_id")
 	_creditEntry.GrantID = field.NewUint64(tableName, "grant_id")
 	_creditEntry.TaskID = field.NewUint64(tableName, "task_id")
+	_creditEntry.Type = field.NewString(tableName, "type")
 	_creditEntry.Actor = field.NewString(tableName, "actor")
 	_creditEntry.Reason = field.NewString(tableName, "reason")
 	_creditEntry.Delta = field.NewInt64(tableName, "delta")
@@ -46,6 +47,7 @@ type creditEntry struct {
 	OrganizationID field.Uint64
 	GrantID        field.Uint64
 	TaskID         field.Uint64
+	Type           field.String
 	Actor          field.String
 	Reason         field.String
 	Delta          field.Int64
@@ -71,6 +73,7 @@ func (c *creditEntry) updateTableName(table string) *creditEntry {
 	c.OrganizationID = field.NewUint64(table, "organization_id")
 	c.GrantID = field.NewUint64(table, "grant_id")
 	c.TaskID = field.NewUint64(table, "task_id")
+	c.Type = field.NewString(table, "type")
 	c.Actor = field.NewString(table, "actor")
 	c.Reason = field.NewString(table, "reason")
 	c.Delta = field.NewInt64(table, "delta")
@@ -92,11 +95,12 @@ func (c *creditEntry) GetFieldByName(fieldName string) (field.OrderExpr, bool) {
 }
 
 func (c *creditEntry) fillFieldMap() {
-	c.fieldMap = make(map[string]field.Expr, 9)
+	c.fieldMap = make(map[string]field.Expr, 10)
 	c.fieldMap["id"] = c.ID
 	c.fieldMap["organization_id"] = c.OrganizationID
 	c.fieldMap["grant_id"] = c.GrantID
 	c.fieldMap["task_id"] = c.TaskID
+	c.fieldMap["type"] = c.Type
 	c.fieldMap["actor"] = c.Actor
 	c.fieldMap["reason"] = c.Reason
 	c.fieldMap["delta"] = c.Delta
