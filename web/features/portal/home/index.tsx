@@ -293,7 +293,7 @@ function Home() {
       )}
       {plan && courses && !tasks.length && !hasCourses && (
         <EmptyState
-          className="border bg-card"
+          className="bg-card"
           text={plan.records ? "暂无新的学习安排" : "暂无学习内容"}
           description={
             plan.records

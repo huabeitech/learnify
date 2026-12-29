@@ -23,7 +23,7 @@ export function EmptyState({
       role="status"
       className={cn(
         "flex flex-col items-center justify-center rounded-md bg-muted/20 px-6 py-10 text-center",
-        compact && "border-0 bg-transparent px-4 py-6",
+        compact && "bg-transparent px-4 py-6",
         className
       )}
     >

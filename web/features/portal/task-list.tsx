@@ -214,7 +214,7 @@ export function LearnerTaskList<T extends TaskIdentity>({
           text={label === "考试" ? "暂无可参加的考试" : "暂无可查看的练习"}
           description={description}
           icon={<FileText aria-hidden="true" className="size-5" />}
-          className="min-h-50 border border-(--learner-border) bg-card md:min-h-56 [&>div:first-child]:border-0 [&>div:first-child]:bg-(--learner-tint) [&>div:first-child]:text-(--learner-accent) [&>p:first-of-type]:text-lg [&>p:first-of-type]:font-semibold"
+          className="min-h-50 bg-card md:min-h-56 [&>div:first-child]:border-0 [&>div:first-child]:bg-(--learner-tint) [&>div:first-child]:text-(--learner-accent) [&>p:first-of-type]:text-lg [&>p:first-of-type]:font-semibold"
         />
       ) : (
         <>

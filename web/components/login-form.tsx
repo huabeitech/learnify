@@ -14,7 +14,6 @@ import { FieldGroup, FieldLabel } from "@/components/ui/field"
 import { Input } from "@/components/ui/input"
 import { ValidatedField, ValidatedForm } from "@/components/validated-form"
 import { loginSchema } from "@/features/login/schema"
-import { canAccessDashboard } from "@/lib/dashboard-menu"
 import { resolveLoginRedirect } from "@/lib/login-redirect"
 import { cn } from "@/lib/utils"
 
@@ -30,8 +29,7 @@ export function LoginForm({
   useEffect(() => {
     if (!profile) return
     const target = new URLSearchParams(window.location.search).get("redirect")
-    const home = canAccessDashboard(profile) ? "/dashboard" : "/learn"
-    router.replace(resolveLoginRedirect(target, home))
+    router.replace(resolveLoginRedirect(target, "/learn"))
   }, [profile, router])
 
   async function submit(form: FormData) {
