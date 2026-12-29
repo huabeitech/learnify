@@ -23,7 +23,7 @@ func TestManagementRoutesDenyLearner(t *testing.T) {
 	config.SetCurrent(&cfg)
 	router := gin.New()
 	group := router.Group("/api/v1/org", middleware.AuthenticateOrg)
-	registerManagementRoutes(managementGroups(group))
+	registerManagementRoutes(group)
 	routes := router.Routes()
 	if len(routes) == 0 {
 		t.Fatal("no management routes registered")
