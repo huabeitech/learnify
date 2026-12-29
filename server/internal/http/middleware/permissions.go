@@ -24,7 +24,8 @@ var orgRoutePermissions = map[string][]string{
 	"GET /api/v1/org/certificate-issues":             {"certificate:manage"},
 	"POST /api/v1/org/certificate-issues/:id/revoke": {"certificate:manage"},
 	"GET /api/v1/org/training/workbench": {
-		"certificate:manage", "user:view",
+		"certificate:manage",
+		"user:view",
 		"role:view",
 		"department:manage",
 		"course:manage",
@@ -173,46 +174,22 @@ var orgRoutePermissions = map[string][]string{
 	"POST /api/v1/org/training/course-assignments/:id/members":           {"course:manage"},
 	"DELETE /api/v1/org/training/course-assignments/:id/members/:member": {"course:manage"},
 
-	"GET /api/v1/org/roles/options": {
-		constant.Permission_UserRoleAssign.Code,
-	},
-	"GET /api/v1/org/users": {
-		constant.Permission_UserView.Code,
-	},
-	"POST /api/v1/org/users": {
-		constant.Permission_UserCreate.Code,
-	},
-	"PATCH /api/v1/org/users/:id": {
-		constant.Permission_UserUpdate.Code,
-	},
-	"PATCH /api/v1/org/users/:id/status": {
-		constant.Permission_UserStatusUpdate.Code,
-	},
-	"POST /api/v1/org/users/:id/reset-password": {
-		constant.Permission_UserPasswordReset.Code,
-	},
+	"GET /api/v1/org/roles/options":              {constant.Permission_UserRoleAssign.Code},
+	"GET /api/v1/org/users":                      {constant.Permission_UserView.Code},
+	"POST /api/v1/org/users":                     {constant.Permission_UserCreate.Code},
+	"PATCH /api/v1/org/users/:id":                {constant.Permission_UserUpdate.Code},
+	"PATCH /api/v1/org/users/:id/status":         {constant.Permission_UserStatusUpdate.Code},
+	"POST /api/v1/org/users/:id/reset-password":  {constant.Permission_UserPasswordReset.Code},
 	"PUT /api/v1/org/users/:id/roles/:roleId":    {constant.Permission_UserRoleAssign.Code},
 	"DELETE /api/v1/org/users/:id/roles/:roleId": {constant.Permission_UserRoleAssign.Code},
-	"PUT /api/v1/org/users/:id/roles": {
-		constant.Permission_UserRoleAssign.Code,
-	},
-	"GET /api/v1/org/roles": {
-		constant.Permission_RoleView.Code,
-	},
-	"POST /api/v1/org/roles": {
-		constant.Permission_RoleCreate.Code,
-	},
-	"PUT /api/v1/org/roles/:id": {constant.Permission_RoleUpdate.Code},
-	"GET /api/v1/org/roles/:id": {constant.Permission_RoleView.Code},
-	"GET /api/v1/org/roles/:id/permissions": {
-		constant.Permission_RoleView.Code,
-	},
-	"PUT /api/v1/org/roles/:id/permissions": {
-		constant.Permission_RolePermissionAssign.Code,
-	},
-	"GET /api/v1/org/permissions": {
-		constant.Permission_RoleView.Code,
-	},
+	"PUT /api/v1/org/users/:id/roles":            {constant.Permission_UserRoleAssign.Code},
+	"GET /api/v1/org/roles":                      {constant.Permission_RoleView.Code},
+	"POST /api/v1/org/roles":                     {constant.Permission_RoleCreate.Code},
+	"PUT /api/v1/org/roles/:id":                  {constant.Permission_RoleUpdate.Code},
+	"GET /api/v1/org/roles/:id":                  {constant.Permission_RoleView.Code},
+	"GET /api/v1/org/roles/:id/permissions":      {constant.Permission_RoleView.Code},
+	"PUT /api/v1/org/roles/:id/permissions":      {constant.Permission_RolePermissionAssign.Code},
+	"GET /api/v1/org/permissions":                {constant.Permission_RoleView.Code},
 }
 
 func RequireOrgRoutePermission(c *gin.Context) {
