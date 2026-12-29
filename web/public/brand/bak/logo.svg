@@ -1,0 +1,14 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64" viewBox="0 0 64 64">
+  <title>青禾学院</title>
+  <style>
+    @media (prefers-color-scheme: dark) {
+      .ring { fill: #57DEBD }
+      .bud { fill: #7EDBA6 }
+      .leaf { fill: #C7EF72 }
+    }
+  </style>
+  <path class="ring" fill="#007567" fill-rule="evenodd" d="M36 60.6A30 30 0 1 1 58.4 43.2Q54 39 48.2 36.4A18 18 0 1 0 31 49Q32 56 36 60.6Z"/>
+  <path class="bud" fill="#2FA865" fill-rule="evenodd" d="M30 36C30 27 35 21 43 21C43 29 39 35 30 36Z"/>
+  <path class="leaf" fill="#89C836" fill-rule="evenodd" d="M33 40C49 37 61 46 63 62C46 63 36 55 33 40Z"/>
+  <path class="ring" fill="#007567" fill-rule="evenodd" d="M28 43C20 43 17 37 17 29C25 29 28 34 28 43Z"/>
+</svg>
