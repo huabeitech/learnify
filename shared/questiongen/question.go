@@ -31,7 +31,7 @@ type Item struct {
 }
 
 func (q Item) Validate() error {
-	if strings.TrimSpace(q.Stem) == "" || q.Points < 1 || q.Points > 100000 ||
+	if strings.TrimSpace(q.Stem) == "" || q.Points < 1 || q.Points > int(kind.QuestionPointsMax) ||
 		!kind.IsValidQuestionKind(string(q.Kind)) {
 		return errors.New("请检查题干、题型与分值")
 	}

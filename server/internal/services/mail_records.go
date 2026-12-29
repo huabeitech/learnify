@@ -3,7 +3,7 @@ package services
 import (
 	"context"
 	"encoding/json"
-	"slices"
+	"learnify/server/internal/pkg/enums"
 	"strings"
 	"time"
 
@@ -34,7 +34,7 @@ func mailSummary(r *model.MailRecord, a *model.AccountActivation) dto.MailSummar
 		SentAt:           r.SentAt,
 		CanResend: a != nil && a.Version == r.BusinessVersion && a.UsedAt == nil &&
 			a.RevokedAt == nil &&
-			(r.Status == "failed" || r.Status == "sent"),
+			(r.Status == enums.MailStatusFailed || r.Status == enums.MailStatusSent),
 	}
 }
 
@@ -43,18 +43,15 @@ func MailRecords(ctx context.Context, in dto.MailQuery) (dto.PageResult[dto.Mail
 	q := repositories.Use(sqls.DB().WithContext(ctx))
 	m := q.MailRecord
 	query := m.WithContext(ctx)
-	if in.Type != "" && in.Type != "activation" ||
-		!slices.Contains(
-			[]string{"", "pending", "retrying", "sending", "cancelled", "sent", "failed"},
-			in.Status,
-		) {
+	if in.Type != "" && in.Type != enums.MailTypeActivation ||
+		in.Status != "" && !in.Status.Valid() {
 		return result, entitlement.Invalid("邮件筛选条件错误")
 	}
 	if in.Status != "" {
-		query = query.Where(m.Status.Eq(in.Status))
+		query = query.Where(m.Status.Eq(string(in.Status)))
 	}
 	if in.Type != "" {
-		query = query.Where(m.Type.Eq(in.Type))
+		query = query.Where(m.Type.Eq(string(in.Type)))
 	}
 	if in.Keyword != "" {
 		k := "%" + strings.TrimSpace(in.Keyword) + "%"

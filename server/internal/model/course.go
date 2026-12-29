@@ -1,6 +1,7 @@
 package model
 
 import (
+	"learnify/server/internal/pkg/enums"
 	"time"
 
 	"gorm.io/gorm"
@@ -63,22 +64,22 @@ type CourseCategory struct {
 }
 
 type CourseChapter struct {
-	ID                  uint64  `gorm:"primaryKey"`                                                    // 章节ID
-	OrganizationID      uint64  `gorm:"not null"`                                                      // 所属组织ID
-	CourseID            uint64  `gorm:"not null;uniqueIndex:uk_course_chapter_position"`               // 课程ID
-	IsDraft             bool    `gorm:"not null;default:false;uniqueIndex:uk_course_chapter_position"` // 是否为草稿章节
-	SourceID            *uint64 // 草稿对应的原章节ID，发布时沿用该ID
-	Position            int     `gorm:"not null;uniqueIndex:uk_course_chapter_position"`                      // 章节顺序
-	Title               string  `gorm:"not null"`                                                             // 章节标题
-	Kind                string  `gorm:"not null;check:ck_course_chapter_kind,kind IN ('text','pdf','scorm')"` // 章节类型
-	ScormPackageID      *uint64 `gorm:"index"`                                                                // 课件包 ID
-	ScormRule           string  // 课件完成条件
-	RequiredSeconds     *int    // 最低学习时长（秒），为空时继承课程设置
-	ContentHTML         *string // 图文章节正文
-	AttachmentID        *uint64 `gorm:"index"` // 源文件附件ID
-	PreviewAttachmentID *uint64 // DOCX转换后的预览附件ID，PDF直接使用源文件
-	ConvertStatus       string  // 预览转换状态
-	ConvertError        string  // 转换失败原因
+	ID                  uint64           `gorm:"primaryKey"`                                                    // 章节ID
+	OrganizationID      uint64           `gorm:"not null"`                                                      // 所属组织ID
+	CourseID            uint64           `gorm:"not null;uniqueIndex:uk_course_chapter_position"`               // 课程ID
+	IsDraft             bool             `gorm:"not null;default:false;uniqueIndex:uk_course_chapter_position"` // 是否为草稿章节
+	SourceID            *uint64          // 草稿对应的原章节ID，发布时沿用该ID
+	Position            int              `gorm:"not null;uniqueIndex:uk_course_chapter_position"`                      // 章节顺序
+	Title               string           `gorm:"not null"`                                                             // 章节标题
+	Kind                enums.LessonKind `gorm:"not null;check:ck_course_chapter_kind,kind IN ('text','pdf','scorm')"` // 章节类型
+	ScormPackageID      *uint64          `gorm:"index"`                                                                // 课件包 ID
+	ScormRule           string           // 课件完成条件
+	RequiredSeconds     *int             // 最低学习时长（秒），为空时继承课程设置
+	ContentHTML         *string          // 图文章节正文
+	AttachmentID        *uint64          `gorm:"index"` // 源文件附件ID
+	PreviewAttachmentID *uint64          // DOCX转换后的预览附件ID，PDF直接使用源文件
+	ConvertStatus       string           // 预览转换状态
+	ConvertError        string           // 转换失败原因
 }
 
 // CourseEnrollment records a learner's enrollment in a course.

@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"encoding/json"
 	"fmt"
+	"learnify/server/internal/pkg/enums"
 	"strconv"
 	"strings"
 
@@ -372,7 +373,7 @@ func (*coursewareService) Pack(
 	p := s.Q.CourseScormPackage
 	pkg, e := p.Where(p.CoursewareID.Eq(id), p.CoursewareRevision.Eq(revision)).First()
 	if e == nil {
-		return CourseService.ScormInfo(s, pkg.ID, pkg.Status == "failed")
+		return CourseService.ScormInfo(s, pkg.ID, pkg.Status == enums.ScormPackageStatusFailed)
 	}
 	if !missing(e) {
 		return out, e

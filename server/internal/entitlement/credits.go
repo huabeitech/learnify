@@ -57,12 +57,12 @@ func Available(g model.CreditGrant) int64 {
 
 func syncPlanGrant(tx *gorm.DB, id uint64, p Service, now time.Time) (string, error) {
 	// 宽限期保留教学服务，不为逾期订阅发放下一期积分。
-	if !p.Active() || p.Mode == "unlimited" ||
-		p.Mode == "monthly" && p.End != "" && p.End < Today() {
+	if !p.Active() || p.Mode == enums.CreditModeUnlimited ||
+		p.Mode == enums.CreditModeMonthly && p.End != "" && p.End < Today() {
 		return "", nil
 	}
 	key, end := Period(p, now)
-	if p.Mode == "once" && p.Edition == "free" {
+	if p.Mode == enums.CreditModeOnce && p.Edition == enums.PlanEditionFree {
 		key = "once:free"
 	}
 	g := model.CreditGrant{OrganizationID: id, Key: key, Amount: p.CreditUnits, End: end}

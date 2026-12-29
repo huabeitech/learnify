@@ -61,7 +61,7 @@ import {
   useDashboardPagedList,
   useResource,
 } from "@/hooks/use-dashboard-paged-list"
-import { QuestionKind } from "@/src/generated/enums"
+import { QuestionKind, QuestionPoints } from "@/src/generated/enums"
 import { get, training, write, type Question, type KnowledgePoint } from "./api"
 import {
   changeQuestionKind,
@@ -773,7 +773,7 @@ export function EditQuestion({
                   id="exam-score"
                   type="number"
                   min={1}
-                  max={100000}
+                  max={QuestionPoints.Max}
                   disabled={busy}
                   {...register("score", { valueAsNumber: true })}
                 />

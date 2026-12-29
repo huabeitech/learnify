@@ -87,12 +87,12 @@ func Activity(
 				"read_image",
 				"generate_image",
 				"browser_test":
-				act.Code = "start_" + v.Name
+				act.Code = agentapi.ActivityCode("start_" + v.Name)
 			default:
 				continue
 			}
 		case "status":
-			act.Code = v.Name
+			act.Code = agentapi.ActivityCode(v.Name)
 		default:
 			continue
 		}

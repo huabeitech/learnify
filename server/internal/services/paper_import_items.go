@@ -3,6 +3,7 @@ package services
 import (
 	"encoding/json"
 	"fmt"
+	"learnify/server/internal/pkg/enums"
 	"reflect"
 	"slices"
 	"strconv"
@@ -141,8 +142,13 @@ func (*paperService) handoff(s *Scope, row *model.PaperImport, d dto.PaperImport
 		}
 	}
 	row.ExpiresAt = importExpiry()
-	fields := append(PaperService.importDraftFields(s, row.Draft, d, 1, row.ExpiresAt),
-		q.MatchedCount.Value(matched), q.Status.Value("review"), q.Activity.Value("待校对"),
+	fields := append(
+		PaperService.importDraftFields(s, row.Draft, d, 1, row.ExpiresAt),
+		q.MatchedCount.Value(
+			matched,
+		),
+		q.Status.Value(string(enums.PaperImportStatusReview)),
+		q.Activity.Value("待校对"),
 	)
 	if matched > 0 {
 		fields = append(
@@ -219,7 +225,8 @@ func (*paperService) PageImportItems(
 		if e = available(parent); e != nil {
 			return e
 		}
-		if parent.Status != "review" && parent.Status != "published" {
+		if parent.Status != enums.PaperImportStatusReview &&
+			parent.Status != enums.PaperImportStatusPublished {
 			return nil
 		}
 		q := tx.Q.PaperImportItem

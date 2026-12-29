@@ -1,5 +1,9 @@
 "use client"
 
+import {
+  PaperImportStatus,
+  PaperImportStatusLabels,
+} from "@/src/generated/enums"
 import { format } from "date-fns"
 import { useState } from "react"
 import styles from "./paper-import-progress.module.css"
@@ -27,11 +31,14 @@ export type ImportActions = {
 }
 
 export const labels: Record<string, string> = {
-  running: "识别中",
-  review: "待校对",
-  published: "已发布",
-  failed: "识别失败",
-  expired: "已过期",
+  [PaperImportStatus.Running]:
+    PaperImportStatusLabels[PaperImportStatus.Running],
+  [PaperImportStatus.Review]: PaperImportStatusLabels[PaperImportStatus.Review],
+  [PaperImportStatus.Published]:
+    PaperImportStatusLabels[PaperImportStatus.Published],
+  [PaperImportStatus.Failed]: PaperImportStatusLabels[PaperImportStatus.Failed],
+  [PaperImportStatus.Expired]:
+    PaperImportStatusLabels[PaperImportStatus.Expired],
 }
 export function Badge({ row }: { row: ImportSummary }) {
   const state = statusOf(row)
@@ -39,17 +46,19 @@ export function Badge({ row }: { row: ImportSummary }) {
     <span
       className={cn(
         "inline-flex rounded-sm bg-muted px-2 py-1 text-xs font-medium",
-        state === "failed" && "bg-destructive/10 text-destructive",
-        state === "published" && "bg-success/10 text-success",
-        state === "review" &&
+        state === PaperImportStatus.Failed &&
+          "bg-destructive/10 text-destructive",
+        state === PaperImportStatus.Published && "bg-success/10 text-success",
+        state === PaperImportStatus.Review &&
           "bg-[var(--warning-background)] text-[var(--warning-foreground)]",
-        state === "running" &&
+        state === PaperImportStatus.Running &&
           "bg-[var(--nav-selected-bg)] text-[var(--nav-selected-text)]"
       )}
     >
-      {state === "running" && row.progress.waitingForWorker
+      {state === PaperImportStatus.Running && row.progress.waitingForWorker
         ? "等待恢复"
-        : state === "running" && row.status === "queued"
+        : state === PaperImportStatus.Running &&
+            row.status === PaperImportStatus.Queued
           ? "排队中"
           : labels[state]}
     </span>
@@ -113,20 +122,23 @@ export function ImportStatus({
   error?: string
 }) {
   const status = statusOf(row),
-    failed = status === "failed",
-    done = status === "review" || status === "published",
-    waiting = status === "running" && row.progress.waitingForWorker,
-    queued = row.status === "queued"
+    failed = status === PaperImportStatus.Failed,
+    done =
+      status === PaperImportStatus.Review ||
+      status === PaperImportStatus.Published,
+    waiting =
+      status === PaperImportStatus.Running && row.progress.waitingForWorker,
+    queued = row.status === PaperImportStatus.Queued
   const { progress, materials } = row,
     primary = materials[0],
     source = primary.pasted ? "粘贴文本" : primary.name
   const activity = progress.activity || "整理资料"
   const titles: Record<string, string> = {
-    failed: "识别失败",
-    expired: "草稿已过期",
-    published: "试卷已发布",
-    review: "识别完成",
-    running: waiting
+    [PaperImportStatus.Failed]: "识别失败",
+    [PaperImportStatus.Expired]: "草稿已过期",
+    [PaperImportStatus.Published]: "试卷已发布",
+    [PaperImportStatus.Review]: "识别完成",
+    [PaperImportStatus.Running]: waiting
       ? "等待识别服务恢复"
       : queued
         ? "已提交，正在排队"
@@ -135,7 +147,7 @@ export function ImportStatus({
           : "AI 正在" + activity,
   }
   const title = titles[status]
-  const active = status === "running" && !queued && !waiting
+  const active = status === PaperImportStatus.Running && !queued && !waiting
   const Icon = done
     ? CircleCheck
     : active
@@ -201,7 +213,7 @@ export function ImportStatus({
                 {progress.activity && progress.activity + " · "}
                 {row.error || "请重试识别或重新导入试卷。"}
               </span>
-            ) : status === "expired" ? (
+            ) : status === PaperImportStatus.Expired ? (
               "原件和校对稿已清理，请重新导入。"
             ) : waiting ? (
               "进度已保留，服务恢复后会自动继续。"
@@ -231,7 +243,7 @@ export function ImportStatus({
             )}
           </div>
         </div>
-        {status !== "running" && (
+        {status !== PaperImportStatus.Running && (
           <div className="flex flex-wrap gap-2 max-md:w-full max-md:[&_button]:h-11 max-md:[&_button]:flex-1">
             {reset && (
               <Button variant="outline" disabled={busy} onClick={reset}>
@@ -254,7 +266,7 @@ export function ImportStatus({
             ) : (
               done && (
                 <Button disabled={busy} onClick={() => open(row)}>
-                  {status === "published"
+                  {status === PaperImportStatus.Published
                     ? "查看试卷"
                     : row.revision > 1
                       ? "继续校对"
@@ -266,13 +278,15 @@ export function ImportStatus({
           </div>
         )}
       </div>
-      {status !== "expired" && <Timeline key={row.id} row={row} />}
+      {status !== PaperImportStatus.Expired && (
+        <Timeline key={row.id} row={row} />
+      )}
       {error && (
         <p role="alert" className="mt-3 text-[var(--warning-foreground)]">
           {error}
         </p>
       )}
-      {status === "running" && history && (
+      {status === PaperImportStatus.Running && history && (
         <footer className="mt-5 flex flex-wrap items-center border-t pt-3 text-xs text-muted-foreground">
           {waiting
             ? "可以离开页面，稍后查看进度。"

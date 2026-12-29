@@ -1,6 +1,9 @@
 package model
 
-import "time"
+import (
+	"learnify/server/internal/pkg/enums"
+	"time"
+)
 
 type AccountActivation struct {
 	ID             uint64     `gorm:"primaryKey"` // 凭证ID
@@ -18,28 +21,28 @@ type AccountActivation struct {
 }
 
 type MailRecord struct {
-	ID               uint64     `gorm:"primaryKey"` // 邮件编号
-	OrganizationID   uint64     `gorm:"index"`      // 所属组织
-	OrganizationName string     // 发送时的组织名称
-	Type             string     // 邮件类型
-	BusinessID       uint64     `gorm:"uniqueIndex:uk_mail_version"` // 业务记录
-	BusinessVersion  int64      `gorm:"uniqueIndex:uk_mail_version"` // 签发版本
-	Sender           string     // 发件邮箱
-	SenderName       string     // 发件人名称
-	Recipient        string     // 收件邮箱
-	Subject          string     // 主题
-	Content          string     `gorm:"type:jsonb"` // 无凭证的模板参数
-	PayloadEncrypted string     // 加密的操作链接，终态清除
-	Status           string     `gorm:"index:idx_mail_due"` // 投递状态
-	Attempts         int        // 已尝试次数
-	NextAttemptAt    time.Time  `gorm:"index:idx_mail_due"` // 下次发送时间或发送中的租约截止时间
-	LastError        string     // 脱敏错误
-	MessageID        string     // SMTP 消息标识
-	OperatorID       string     // 触发人ID
-	OperatorName     string     // 触发人姓名
-	SentAt           *time.Time // SMTP 接受时间
-	CreatedAt        time.Time  `gorm:"index"` // 创建时间
-	UpdatedAt        time.Time  // 最后更新时间
+	ID               uint64           `gorm:"primaryKey"` // 邮件编号
+	OrganizationID   uint64           `gorm:"index"`      // 所属组织
+	OrganizationName string           // 发送时的组织名称
+	Type             enums.MailType   // 邮件类型
+	BusinessID       uint64           `gorm:"uniqueIndex:uk_mail_version"` // 业务记录
+	BusinessVersion  int64            `gorm:"uniqueIndex:uk_mail_version"` // 签发版本
+	Sender           string           // 发件邮箱
+	SenderName       string           // 发件人名称
+	Recipient        string           // 收件邮箱
+	Subject          string           // 主题
+	Content          string           `gorm:"type:jsonb"` // 无凭证的模板参数
+	PayloadEncrypted string           // 加密的操作链接，终态清除
+	Status           enums.MailStatus `gorm:"index:idx_mail_due"` // 投递状态
+	Attempts         int              // 已尝试次数
+	NextAttemptAt    time.Time        `gorm:"index:idx_mail_due"` // 下次发送时间或发送中的租约截止时间
+	LastError        string           // 脱敏错误
+	MessageID        string           // SMTP 消息标识
+	OperatorID       string           // 触发人ID
+	OperatorName     string           // 触发人姓名
+	SentAt           *time.Time       // SMTP 接受时间
+	CreatedAt        time.Time        `gorm:"index"` // 创建时间
+	UpdatedAt        time.Time        // 最后更新时间
 }
 
 type MailAttempt struct {

@@ -40,7 +40,7 @@ func boundary(a time.Time, n int) time.Time {
 }
 func Period(p Service, now time.Time) (string, *time.Time) {
 	a := Date(p.Anchor)
-	if p.Mode == "once" {
+	if p.Mode == enums.CreditModeOnce {
 		return "once:" + p.Anchor, nil
 	}
 	n := (now.Year()-a.Year())*12 + int(now.Month()-a.Month())
@@ -63,7 +63,7 @@ func Preflight(db *gorm.DB, id uint64, f string) error {
 	if e != nil {
 		return e
 	}
-	if e = p.check(f); e != nil || p.Mode == "unlimited" {
+	if e = p.check(f); e != nil || p.Mode == enums.CreditModeUnlimited {
 		return e
 	}
 	gs, e := SyncGrants(db, id, p)
@@ -98,7 +98,7 @@ func Reserve(
 	if err != nil {
 		return err
 	}
-	if p.Mode != "unlimited" {
+	if p.Mode != enums.CreditModeUnlimited {
 		if c.Budget <= 0 || c.Budget > 1<<30 || c.OutputLimit <= 0 || c.OutputLimit >= c.Budget {
 			return ErrReservationDenied
 		}

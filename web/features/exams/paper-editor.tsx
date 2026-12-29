@@ -1,4 +1,5 @@
 "use client"
+import { QuestionPoints } from "@/src/generated/enums"
 import { MessageDialog } from "@/components/dialog"
 import { z } from "zod"
 import { zodResolver } from "@hookform/resolvers/zod"
@@ -611,7 +612,7 @@ export function PaperEditor({
                           disabled={locked}
                           onChange={(value) => {
                             const points = Math.min(
-                              100000,
+                              QuestionPoints.Max,
                               Math.max(1, Math.trunc(value) || 1)
                             )
                             setItems((current) =>

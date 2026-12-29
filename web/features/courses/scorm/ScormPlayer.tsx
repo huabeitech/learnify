@@ -1,3 +1,4 @@
+import { ScormPackageStatus } from "@/src/generated/enums"
 import {
   useImperativeHandle,
   useEffect,
@@ -61,7 +62,7 @@ export function ScormPlayer({
   })
   const base = path + "/chapters/" + lesson.id
   const packageId = pkg?.id
-  const available = pkg?.status === "ready"
+  const available = pkg?.status === ScormPackageStatus.Ready
   useEffect(() => {
     if (!packageId || !available) return
     const player = frame.current!

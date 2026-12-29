@@ -30,7 +30,7 @@ type (
 
 func main() {
 	var defs []definition
-	for _, dir := range []string{enumsDir, "../shared/question/enums"} {
+	for _, dir := range []string{enumsDir, "../shared/question/enums", "../shared/agentapi"} {
 		items, err := parse(dir)
 		if err != nil {
 			panic(err)
@@ -54,8 +54,8 @@ func parse(dir string) ([]definition, error) {
 	if err != nil {
 		return nil, err
 	}
-	if len(loaded) != 1 || loaded[0].Name != "enums" {
-		return nil, fmt.Errorf("package enums not found in %s", dir)
+	if len(loaded) != 1 || loaded[0].Name != filepath.Base(dir) {
+		return nil, fmt.Errorf("expected package not found in %s", dir)
 	}
 	pkg := loaded[0]
 	if len(pkg.Errors) > 0 {

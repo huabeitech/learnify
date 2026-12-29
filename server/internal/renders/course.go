@@ -3,7 +3,6 @@ package renders
 import (
 	"learnify/server/internal/model"
 	"learnify/server/internal/pkg/dto"
-	"learnify/server/internal/pkg/enums"
 	"learnify/server/internal/repositories"
 )
 
@@ -123,7 +122,7 @@ func CourseDetail(
 			RequiredSeconds: row.RequiredSeconds,
 			ID:              row.ID,
 			Title:           row.Title,
-			Kind:            enums.LessonKind(row.Kind),
+			Kind:            row.Kind,
 			Content:         row.ContentHTML,
 			ScormRule:       row.ScormRule,
 			AttachmentID:    row.AttachmentID,

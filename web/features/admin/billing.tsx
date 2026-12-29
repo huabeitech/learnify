@@ -1,7 +1,14 @@
 "use client"
 import { useEffect, useState } from "react"
 import { ApiError, errorMessage } from "@/api/client"
-import { CreditEntryType, CreditEntryTypeLabels } from "@/src/generated/enums"
+import {
+  CreditEntryType,
+  CreditEntryTypeLabels,
+  CreditMode,
+  CreditModeLabels,
+  PlanEdition,
+  PlanEditionLabels,
+} from "@/src/generated/enums"
 import { useForm, useWatch } from "react-hook-form"
 import { z } from "zod"
 import { zodResolver } from "@hookform/resolvers/zod"
@@ -28,15 +35,13 @@ const names: Record<string, string> = {
 const unit = 10000
 const credits = (units: number) =>
   (units / unit).toLocaleString("zh-CN", { maximumFractionDigits: 4 })
-const editions: Record<string, string> = {
-  free: "免费版",
-  trial: "专业版试用",
-  pro: "专业版",
-  private: "私有化部署版",
-  custom: "自定义",
-}
+
 const duration = (p: Values) =>
-  p.edition === "trial" ? "14 天" : p.months ? p.months + " 个月" : "长期有效"
+  p.edition === PlanEdition.Trial
+    ? "14 天"
+    : p.months
+      ? p.months + " 个月"
+      : "长期有效"
 const schema = z.object({
   name: z.string().trim().min(1),
   code: z.string(),
@@ -47,9 +52,9 @@ const schema = z.object({
     .refine((x) => x !== 0),
   storageMB: z.number().int().min(-1),
   features: z.array(z.string()),
-  mode: z.string(),
+  mode: z.nativeEnum(CreditMode),
   creditUnits: z.number().nonnegative(),
-  edition: z.string(),
+  edition: z.nativeEnum(PlanEdition),
   price: z.number().int().nonnegative(),
   months: z.number().int().min(0).max(120),
   purchased: z.boolean(),
@@ -99,9 +104,9 @@ const initial: Values = {
   name: "",
   code: "",
   features: [],
-  mode: "monthly",
+  mode: CreditMode.Monthly,
   creditUnits: 1000 * unit,
-  edition: "pro",
+  edition: PlanEdition.Pro,
   price: 1999,
   months: 12,
   purchased: false,
@@ -281,7 +286,7 @@ function Editor({
                     setValue("start", p.start)
                     setValue("end", p.end)
                   } else {
-                    setValue("edition", "custom")
+                    setValue("edition", PlanEdition.Custom)
                     setValue("name", "自定义")
                     setValue("code", "")
                   }
@@ -307,10 +312,10 @@ function Editor({
             <Input type="date" {...register("end")} />
           </label>
           <p className="self-end text-muted-foreground">
-            {editions[edition]} ·{" "}
-            {edition === "trial"
+            {PlanEditionLabels[edition]} ·{" "}
+            {edition === PlanEdition.Trial
               ? "到期转免费版"
-              : edition === "pro"
+              : edition === PlanEdition.Pro
                 ? "到期宽限 7 天后转免费版"
                 : "按服务期限生效"}
           </p>
@@ -334,18 +339,18 @@ function Editor({
                   const v = e.target.value
                   setValue(
                     "mode",
-                    v === "pro"
-                      ? "monthly"
-                      : v === "private"
-                        ? "unlimited"
-                        : "once"
+                    v === PlanEdition.Pro
+                      ? CreditMode.Monthly
+                      : v === PlanEdition.Private
+                        ? CreditMode.Unlimited
+                        : CreditMode.Once
                   )
-                  setValue("months", v === "pro" ? 12 : 0)
-                  if (v !== "pro") setValue("price", 0)
+                  setValue("months", v === PlanEdition.Pro ? 12 : 0)
+                  if (v !== PlanEdition.Pro) setValue("price", 0)
                 },
               })}
             >
-              {Object.entries(editions).map(([k, n]) => (
+              {Object.entries(PlanEditionLabels).map(([k, n]) => (
                 <option key={k} value={k}>
                   {n}
                 </option>
@@ -357,11 +362,11 @@ function Editor({
             <Input type="number" min="0" {...register("price", num)} />
           </label>
           <label>
-            {edition === "trial"
+            {edition === PlanEdition.Trial
               ? "试用期固定为 14 天"
               : "服务月数（0 为长期）"}
             <Input
-              type={edition === "trial" ? "hidden" : "number"}
+              type={edition === PlanEdition.Trial ? "hidden" : "number"}
               min="0"
               max="120"
               {...register("months", num)}
@@ -396,12 +401,18 @@ function Editor({
         <label>
           积分发放方式
           <select className={select} {...register("mode")}>
-            <option value="once">一次性</option>
-            <option value="monthly">每个服务月</option>
-            <option value="unlimited">不限</option>
+            <option value={CreditMode.Once}>
+              {CreditModeLabels[CreditMode.Once]}
+            </option>
+            <option value={CreditMode.Monthly}>
+              {CreditModeLabels[CreditMode.Monthly]}
+            </option>
+            <option value={CreditMode.Unlimited}>
+              {CreditModeLabels[CreditMode.Unlimited]}
+            </option>
           </select>
         </label>
-        {mode !== "unlimited" && (
+        {mode !== CreditMode.Unlimited && (
           <label>
             AI 积分
             <Input
@@ -431,9 +442,9 @@ function Editor({
             调整原因
             <Input required={!!giftAmount} {...register("reason")} />
           </label>
-          {summary?.service.mode !== "unlimited" &&
-            summary?.service.edition !== "free" &&
-            summary?.service.edition !== "trial" && (
+          {summary?.service.mode !== CreditMode.Unlimited &&
+            summary?.service.edition !== PlanEdition.Free &&
+            summary?.service.edition !== PlanEdition.Trial && (
               <label>
                 <input type="checkbox" {...register("purchased")} />{" "}
                 线下增购（有效期 12 个月）
@@ -562,14 +573,19 @@ export function Plans() {
         }
         columns={[
           col<Plan>("name", "套餐名称", (p) => p.name, 160),
-          col<Plan>("edition", "版本", (p) => editions[p.edition], 125),
+          col<Plan>(
+            "edition",
+            "版本",
+            (p) => PlanEditionLabels[p.edition],
+            125
+          ),
           col<Plan>(
             "price",
             "价格",
             (p) =>
               p.price
                 ? "¥" + fmt(p.price)
-                : p.edition === "private"
+                : p.edition === PlanEdition.Private
                   ? "按需报价"
                   : "—",
             96
@@ -587,10 +603,10 @@ export function Plans() {
             "creditUnits",
             "AI 积分",
             (p) =>
-              p.mode === "unlimited"
+              p.mode === CreditMode.Unlimited
                 ? "不限"
                 : credits(p.creditUnits) +
-                  (p.mode === "monthly" ? " / 月" : " · 一次性"),
+                  (p.mode === CreditMode.Monthly ? " / 月" : " · 一次性"),
             176
           ),
           col<Plan>(
@@ -745,7 +761,7 @@ function Overview({ data: d, org }: { data: Summary; org?: string }) {
       <strong>
         {p.name} ·{" "}
         {d.active
-          ? p.edition === "trial"
+          ? p.edition === PlanEdition.Trial
             ? "试用中"
             : "服务中"
           : "服务未生效或已到期"}{" "}
@@ -760,7 +776,7 @@ function Overview({ data: d, org }: { data: Summary; org?: string }) {
           ],
           [
             "可用 AI 积分",
-            p.mode === "unlimited" ? "不限" : credits(d.available),
+            p.mode === CreditMode.Unlimited ? "不限" : credits(d.available),
           ],
         ].map(([k, v]) => (
           <div key={k} className="border-l-2 border-primary pl-3">
@@ -784,14 +800,15 @@ function Overview({ data: d, org }: { data: Summary; org?: string }) {
         <p className="text-destructive">存储超额，原文件保留，暂停新增上传。</p>
       )}
       <p>增值功能　{p.features.map((k) => names[k]).join("、") || "无"}</p>
-      {p.mode === "unlimited" && d.held > 0 && (
+      {p.mode === CreditMode.Unlimited && d.held > 0 && (
         <p>预占 {credits(d.held)} 积分</p>
       )}
-      {p.mode !== "unlimited" && (
+      {p.mode !== CreditMode.Unlimited && (
         <>
           <p>
-            {p.mode === "monthly" ? "每月" : "一次性"} {credits(p.creditUnits)}{" "}
-            积分　已用 {credits(d.used)}　预占 {credits(d.held)}{" "}
+            {p.mode === CreditMode.Monthly ? "每月" : "一次性"}{" "}
+            {credits(p.creditUnits)} 积分　已用 {credits(d.used)}　预占{" "}
+            {credits(d.held)}{" "}
             {d.next && d.active && <>　周期结束 {date(d.next)}</>}
           </p>
           <div className="flex flex-wrap gap-x-6 gap-y-2 text-muted-foreground">

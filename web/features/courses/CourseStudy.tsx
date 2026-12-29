@@ -1,3 +1,4 @@
+import { LessonKind } from "@/src/generated/enums"
 import { notifyLearningChange } from "@/features/portal/use-learning-refresh"
 import { useEffect, useRef, useState } from "react"
 import Link from "next/link"
@@ -132,7 +133,7 @@ export function StudyBar({
     async function open() {
       setBusy(true)
       try {
-        if (lesson.kind !== "scorm")
+        if (lesson.kind !== LessonKind.Scorm)
           await request(url + "/open", { method: "POST" })
         if (disposed) return
         retry.current = null
@@ -199,7 +200,7 @@ export function StudyBar({
     <div
       className={cn(
         "flex shrink-0 flex-wrap items-center justify-between gap-3 border-t bg-background py-3 text-sm md:py-4",
-        lesson.kind !== "text" ? "px-4 md:px-8" : "mt-6"
+        lesson.kind !== LessonKind.Text ? "px-4 md:px-8" : "mt-6"
       )}
     >
       <div
@@ -264,7 +265,7 @@ export function StudyBar({
             返回我的课程
           </Link>
         )
-      ) : lesson.kind === "scorm" ? (
+      ) : lesson.kind === LessonKind.Scorm ? (
         <span className="text-xs text-muted-foreground">
           {lesson.scormRule === "passed"
             ? "课件考核通过后自动完成"

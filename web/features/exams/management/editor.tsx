@@ -34,6 +34,7 @@ import {
   ExamRuleType,
   QuestionKind,
   QuestionKindLabels,
+  QuestionPoints,
 } from "@/src/generated/enums"
 import {
   examDate,
@@ -108,7 +109,7 @@ const examSchema = z.object({
             knowledgePointName: z.string().optional(),
             includeDescendants: z.boolean(),
             questionCount: z.number().int().min(0).max(1000),
-            pointsPerQuestion: z.number().int().min(0).max(100000),
+            pointsPerQuestion: z.number().int().min(0).max(QuestionPoints.Max),
           })
         )
         .max(1000)

@@ -179,7 +179,7 @@ func (*courseService) coursePDF(
 	chapters repositories.ICourseChapterDo,
 ) (*model.Attachment, error) {
 	l, a := s.Q.CourseChapter, s.Q.Attachment
-	lesson, e := chapters.Where(l.Kind.Eq("pdf")).First()
+	lesson, e := chapters.Where(l.Kind.Eq(string(enums.LessonKindPDF))).First()
 	if e != nil {
 		return nil, e
 	}
@@ -368,7 +368,7 @@ func coursePublishIssue(detail dto.CourseDetail) string {
 		switch lesson.Kind {
 		case enums.LessonKindScorm:
 			if config.Scorm().PlayerOrigin == "" || lesson.Scorm == nil ||
-				lesson.Scorm.Status != "ready" {
+				lesson.Scorm.Status != enums.ScormPackageStatusReady {
 				return "「" + lesson.Title + "」SCORM 未启用或课件尚未就绪"
 			}
 		case enums.LessonKindPDF:

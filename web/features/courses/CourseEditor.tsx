@@ -12,7 +12,7 @@ import {
 } from "react"
 import { useForm, useWatch } from "react-hook-form"
 import { zodResolver } from "@hookform/resolvers/zod"
-import { LessonKind } from "@/src/generated/enums"
+import { LessonKind, ScormPackageStatus } from "@/src/generated/enums"
 import { request, errorMessage } from "@/api/client"
 import { useWorkspaceGuard } from "@/hooks/use-workspace-guard"
 import { ProjectDialog } from "@/components/project-dialog"
@@ -830,7 +830,10 @@ export function CourseEditor({
       }
     >
       {lessons.map((item) =>
-        item.scorm && ["pending", "processing"].includes(item.scorm.status) ? (
+        item.scorm &&
+        [ScormPackageStatus.Pending, ScormPackageStatus.Processing].includes(
+          item.scorm.status
+        ) ? (
           <ScormPoll
             key={item.scorm.id + "-" + item.key}
             id={item.scorm.id}

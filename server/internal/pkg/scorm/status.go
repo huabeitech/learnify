@@ -3,6 +3,7 @@ package scorm
 import (
 	"encoding/json"
 	"errors"
+	"learnify/server/internal/pkg/enums"
 	"math"
 	"regexp"
 	"strconv"
@@ -10,16 +11,17 @@ import (
 )
 
 type Result struct {
-	Completion, Success            string
+	Completion                     enums.ScormCompletion
+	Success                        enums.ScormSuccess
 	Raw, Min, Max, Scaled, Measure *float64
 	Seconds                        int64
 }
 type fields struct {
-	Lesson     string `json:"lesson_status"`
-	Completion string `json:"completion_status"`
-	Success    string `json:"success_status"`
-	Measure    string `json:"progress_measure"`
-	Session    string `json:"session_time"`
+	Lesson     string             `json:"lesson_status"`
+	Completion string             `json:"completion_status"`
+	Success    enums.ScormSuccess `json:"success_status"`
+	Measure    string             `json:"progress_measure"`
+	Session    string             `json:"session_time"`
 	Score      struct{ Raw, Min, Max, Scaled string }
 }
 
@@ -38,41 +40,41 @@ func Decode(version string, data []byte) (Result, error) {
 		return out, invalid
 	}
 	f := &obj.CMI.fields
-	out.Completion = "incomplete"
-	out.Success = "unknown"
+	out.Completion = enums.ScormCompletionIncomplete
+	out.Success = enums.ScormSuccessUnknown
 	if version == "1.2" {
 		f = obj.CMI.Core
 		if f == nil {
 			return out, invalid
 		}
 		switch f.Lesson {
-		case "completed":
-			out.Completion = "completed"
-		case "passed":
-			out.Completion = "completed"
-			out.Success = "passed"
-		case "failed":
-			out.Success = "failed"
-		case "", "incomplete", "not attempted", "browsed":
+		case string(enums.ScormCompletionCompleted):
+			out.Completion = enums.ScormCompletionCompleted
+		case string(enums.ScormSuccessPassed):
+			out.Completion = enums.ScormCompletionCompleted
+			out.Success = enums.ScormSuccessPassed
+		case string(enums.ScormSuccessFailed):
+			out.Success = enums.ScormSuccessFailed
+		case "", string(enums.ScormCompletionIncomplete), "not attempted", "browsed":
 		default:
 			return out, invalid
 		}
 	} else {
 		switch f.Success {
-		case "passed", "failed":
+		case enums.ScormSuccessPassed, enums.ScormSuccessFailed:
 			out.Success = f.Success
-		case "", "unknown":
+		case "", enums.ScormSuccessUnknown:
 		default:
 			return out, invalid
 		}
 		switch f.Completion {
-		case "completed":
-			out.Completion = "completed"
+		case string(enums.ScormCompletionCompleted):
+			out.Completion = enums.ScormCompletionCompleted
 		case "", "unknown":
-			if out.Success == "passed" {
-				out.Completion = "completed"
+			if out.Success == enums.ScormSuccessPassed {
+				out.Completion = enums.ScormCompletionCompleted
 			}
-		case "not attempted", "incomplete":
+		case "not attempted", string(enums.ScormCompletionIncomplete):
 		default:
 			return out, invalid
 		}

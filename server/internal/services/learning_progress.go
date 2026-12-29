@@ -1,6 +1,7 @@
 package services
 
 import (
+	"learnify/server/internal/pkg/enums"
 	"time"
 
 	"learnify/server/internal/model"
@@ -271,7 +272,7 @@ func (*learningService) recordStudy(
 			required = *lesson.RequiredSeconds
 		}
 		complete := in != nil && in.Complete
-		if lesson.Kind == "scorm" {
+		if lesson.Kind == enums.LessonKindScorm {
 			if complete {
 				return invalid("SCORM 章节由课件自动完成")
 			}
@@ -414,7 +415,10 @@ func (*learningService) SaveReadingPosition(
 			return err
 		}
 		l := tx.Q.CourseChapter
-		query = query.Where(l.Kind.Eq("pdf"), l.AttachmentID.Eq(in.AttachmentID))
+		query = query.Where(
+			l.Kind.Eq(string(enums.LessonKindPDF)),
+			l.AttachmentID.Eq(in.AttachmentID),
+		)
 		if _, err := query.Select(l.ID).First(); err != nil {
 			return err
 		}

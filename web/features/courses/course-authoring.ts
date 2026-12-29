@@ -1,6 +1,6 @@
 import { z } from "zod"
 import { requiredText } from "@/lib/account-validation"
-import { LessonKind } from "@/src/generated/enums"
+import { LessonKind, ScormPackageStatus } from "@/src/generated/enums"
 import type { Lesson, Rules } from "./api"
 import type { CourseDocument } from "./course-document"
 
@@ -109,7 +109,7 @@ export function chapterPublishIssues(
       })
     }
     if (node.kind === LessonKind.Scorm) {
-      if (node.scorm?.status !== "ready")
+      if (node.scorm?.status !== ScormPackageStatus.Ready)
         issues.push({
           key: node.key,
           field: "course-pdf-picker",
@@ -117,7 +117,7 @@ export function chapterPublishIssues(
             chapter +
             (!node.scorm
               ? "缺少 SCORM 课件"
-              : node.scorm.status === "failed"
+              : node.scorm.status === ScormPackageStatus.Failed
                 ? "课件处理失败"
                 : "课件正在处理中"),
         })

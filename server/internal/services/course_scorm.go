@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"io"
+	"learnify/server/internal/pkg/enums"
 	"mime/multipart"
 	"path/filepath"
 	"reflect"
@@ -83,7 +84,7 @@ func (*courseService) storeScorm(
 		row := &model.CourseScormPackage{
 			AttachmentID: file.ID, CoursewareID: source, CoursewareRevision: revision,
 			Title:    strings.TrimSuffix(file.Name, filepath.Ext(file.Name)),
-			Status:   "pending",
+			Status:   enums.ScormPackageStatusPending,
 			Manifest: "{}",
 		}
 		if e := tx.Q.CourseScormPackage.Create(row); e != nil {
@@ -117,7 +118,7 @@ func (*courseService) ScormInfo(s *Scope, id uint64, retry bool) (dto.ScormPacka
 			return dto.ScormPackage{}, e
 		}
 		p := s.Q.CourseScormPackage
-		if _, e := p.Where(p.ID.Eq(id), p.Status.Eq("failed")).UpdateSimple(p.Status.Value("pending"), p.Error.Value("")); e != nil {
+		if _, e := p.Where(p.ID.Eq(id), p.Status.Eq(string(enums.ScormPackageStatusFailed))).UpdateSimple(p.Status.Value(string(enums.ScormPackageStatusPending)), p.Error.Value("")); e != nil {
 			return dto.ScormPackage{}, e
 		}
 	}
@@ -131,7 +132,7 @@ func (*courseService) ScormInfo(s *Scope, id uint64, retry bool) (dto.ScormPacka
 func CleanupScorm(ctx context.Context, db *gorm.DB) error {
 	q := repositories.Use(db.WithContext(ctx))
 	p, l := q.CourseScormPackage, q.CourseChapter
-	rows, err := p.Where(p.Status.In("ready", "failed"), p.UpdatedAt.Lt(time.Now().Add(-24*time.Hour))).
+	rows, err := p.Where(p.Status.In(string(enums.ScormPackageStatusReady), string(enums.ScormPackageStatusFailed)), p.UpdatedAt.Lt(time.Now().Add(-24*time.Hour))).
 		Not(gen.Exists(l.Where(l.ScormPackageID.EqCol(p.ID)))).
 		Limit(20).
 		Find()
@@ -142,7 +143,9 @@ func CleanupScorm(ctx context.Context, db *gorm.DB) error {
 		s := NewScope(tenant.DB(db, tenant.WithOrganization(ctx, row.OrganizationID)), "")
 		err = s.Tx(func(tx *Scope) error {
 			p, l, a := tx.Q.CourseScormPackage, tx.Q.CourseChapter, tx.Q.Attachment
-			r, e := p.Clauses(lock).Where(p.ID.Eq(row.ID), p.Status.In("ready", "failed")).First()
+			r, e := p.Clauses(lock).
+				Where(p.ID.Eq(row.ID), p.Status.In(string(enums.ScormPackageStatusReady), string(enums.ScormPackageStatusFailed))).
+				First()
 			if missing(e) {
 				return nil
 			}
@@ -197,7 +200,7 @@ func (*courseService) scormLesson(
 	if err != nil {
 		return nil, nil, nil, err
 	}
-	lesson, err := l.Where(l.ID.Eq(ch), l.CourseID.Eq(course.ID), l.IsDraft.Is(false), l.Kind.Eq("scorm"), l.ScormPackageID.IsNotNull()).
+	lesson, err := l.Where(l.ID.Eq(ch), l.CourseID.Eq(course.ID), l.IsDraft.Is(false), l.Kind.Eq(string(enums.LessonKindScorm)), l.ScormPackageID.IsNotNull()).
 		First()
 	if err != nil {
 		return nil, nil, nil, err
@@ -246,7 +249,8 @@ func (*learningService) LaunchScorm(
 			return e
 		}
 		var m scorm.Manifest
-		if row.Status != "ready" || json.Unmarshal([]byte(row.Manifest), &m) != nil ||
+		if row.Status != enums.ScormPackageStatusReady ||
+			json.Unmarshal([]byte(row.Manifest), &m) != nil ||
 			len(m.Items) == 0 {
 			return invalid("课件尚未就绪")
 		}
@@ -275,7 +279,7 @@ func (*learningService) LaunchScorm(
 				e = sp.Create(&model.CourseScormProgress{
 					EnrollmentID: id, ChapterID: ch, PackageID: pkg, ItemID: item,
 					Title: m.Items[idx].Title, StartedAt: now, LastOpenedAt: now,
-					RuntimeData: "{}", CompletionStatus: "incomplete", SuccessStatus: "unknown",
+					RuntimeData: "{}", CompletionStatus: enums.ScormCompletionIncomplete, SuccessStatus: enums.ScormSuccessUnknown,
 				})
 				if e != nil {
 					return e
@@ -374,10 +378,10 @@ func (*learningService) SaveScorm(
 		row.CompletionStatus, row.SuccessStatus = v.Completion, v.Success
 		row.ScoreRaw, row.ScoreMin, row.ScoreMax, row.ScoreScaled, row.ProgressMeasure = v.Raw, v.Min, v.Max, v.Scaled, v.Measure
 		row.TotalSeconds = max(row.TotalSeconds, sess.PriorSeconds+v.Seconds)
-		if row.CompletedAt == nil && v.Completion == "completed" {
+		if row.CompletedAt == nil && v.Completion == enums.ScormCompletionCompleted {
 			row.CompletedAt = &now
 		}
-		if row.PassedAt == nil && v.Success == "passed" {
+		if row.PassedAt == nil && v.Success == enums.ScormSuccessPassed {
 			row.PassedAt = &now
 		}
 		if _, e = sp.Where(sp.ID.Eq(row.ID)).Select(sp.ALL).Omit(sp.ID, sp.OrganizationID).Updates(row); e != nil {
@@ -385,9 +389,9 @@ func (*learningService) SaveScorm(
 		}
 		done, passed, failed := sess.ItemCount == len(rows), false, false
 		for _, r := range rows {
-			done = done && r.CompletionStatus == "completed"
-			passed = passed || r.SuccessStatus == "passed"
-			failed = failed || r.SuccessStatus == "failed"
+			done = done && r.CompletionStatus == enums.ScormCompletionCompleted
+			passed = passed || r.SuccessStatus == enums.ScormSuccessPassed
+			failed = failed || r.SuccessStatus == enums.ScormSuccessFailed
 		}
 		if done && (lesson.ScormRule == "completed" || passed && !failed) {
 			if e = LearningService.completeChapter(tx, course, enrollment, chapter, now, &out); e != nil {

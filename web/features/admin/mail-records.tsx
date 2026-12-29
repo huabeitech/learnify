@@ -1,5 +1,11 @@
 "use client"
 
+import {
+  MailStatus,
+  MailStatusLabels,
+  MailType,
+  MailTypeLabels,
+} from "@/src/generated/enums"
 import { useEffect, useState } from "react"
 import Link from "next/link"
 import { RefreshCw } from "lucide-react"
@@ -20,21 +26,13 @@ import {
 } from "@/hooks/use-dashboard-paged-list"
 import { admin, date } from "./api"
 
-const states = {
-  pending: "等待发送",
-  sending: "发送中",
-  retrying: "重试中",
-  failed: "发送失败",
-  sent: "已发送",
-  cancelled: "已取消",
-}
 type Row = {
   id: number
   organizationId: number
   organizationName: string
   recipient: string
   subject: string
-  status: keyof typeof states
+  status: MailStatus
   attempts: number
   createdAt: string
   updatedAt: string
@@ -62,15 +60,15 @@ function Status({ status }: { status: Row["status"] }) {
     <span
       className={
         "inline-flex items-center gap-1.5 rounded-md bg-muted px-2 py-1 text-xs " +
-        (status === "sent"
+        (status === MailStatus.Sent
           ? "text-success"
-          : status === "failed"
+          : status === MailStatus.Failed
             ? "text-destructive"
             : "text-muted-foreground")
       }
     >
       <span className="size-1.5 rounded-full bg-current" />
-      {states[status]}
+      {MailStatusLabels[status]}
     </span>
   )
 }
@@ -78,9 +76,17 @@ function useDetail(id: number) {
   const r = useResource<Detail>("mail-records/" + id, admin)
   const { data, reload } = r
   useEffect(() => {
-    if (!data || !["pending", "sending", "retrying"].includes(data.status))
+    if (
+      !data ||
+      ![MailStatus.Pending, MailStatus.Sending, MailStatus.Retrying].includes(
+        data.status
+      )
+    )
       return
-    const t = setInterval(reload, data.status === "retrying" ? 15000 : 2500)
+    const t = setInterval(
+      reload,
+      data.status === MailStatus.Retrying ? 15000 : 2500
+    )
     return () => clearInterval(t)
   }, [data, reload])
   return r
@@ -149,16 +155,16 @@ export function MailReceipt({
             <span className="wrap-anywhere">{r.recipient}</span>
           </div>
           <p className="text-muted-foreground">
-            {r.status === "sent"
+            {r.status === MailStatus.Sent
               ? "请提醒管理员在 72 小时内通过邮件设置密码。"
-              : r.status === "failed"
+              : r.status === MailStatus.Failed
                 ? r.lastError
-                : r.status === "retrying"
+                : r.status === MailStatus.Retrying
                   ? r.lastError +
                     "，将在 " +
                     date(r.nextAttemptAt) +
                     " 自动重试。"
-                  : r.status === "cancelled"
+                  : r.status === MailStatus.Cancelled
                     ? "此邮件已取消。"
                     : "可在邮件记录中查看发送结果。"}
           </p>
@@ -213,7 +219,7 @@ function MailDrawer({ id, done }: { id: number; done: (id: number) => void }) {
                   操作人: r.operator,
                   创建时间: date(r.createdAt),
                   发送次数: r.attempts,
-                  ...(r.status === "retrying"
+                  ...(r.status === MailStatus.Retrying
                     ? { 下次重试: date(r.nextAttemptAt) }
                     : {}),
                 }).map(([k, v]) => (
@@ -274,7 +280,12 @@ export function MailRecords() {
   const list = useDashboardPagedList<Row>("mail-records?" + query, 10, admin)
   const { rows, reload } = list
   useEffect(() => {
-    if (!rows.some((r) => r.status === "pending" || r.status === "sending"))
+    if (
+      !rows.some(
+        (r) =>
+          r.status === MailStatus.Pending || r.status === MailStatus.Sending
+      )
+    )
       return
     const timer = setTimeout(reload, 3000)
     return () => clearTimeout(timer)
@@ -319,11 +330,13 @@ export function MailRecords() {
             />
             <select name="type" aria-label="邮件类型" className={select}>
               <option value="">全部类型</option>
-              <option value="activation">账号激活</option>
+              <option value={MailType.Activation}>
+                {MailTypeLabels[MailType.Activation]}
+              </option>
             </select>
             <select name="status" aria-label="发送状态" className={select}>
               <option value="">全部状态</option>
-              {Object.entries(states).map(([k, v]) => (
+              {Object.entries(MailStatusLabels).map(([k, v]) => (
                 <option key={k} value={k}>
                   {v}
                 </option>

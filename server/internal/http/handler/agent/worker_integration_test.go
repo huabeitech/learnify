@@ -230,7 +230,7 @@ func TestProjectActivityRoundTrip(t *testing.T) {
 						t.Fatal(e)
 					}
 					for _, event := range f.Events {
-						seen[event.Code] = true
+						seen[string(event.Code)] = true
 						t.Log(event.Code, event.Count)
 					}
 					task, cursor = f.Task, f.Cursor

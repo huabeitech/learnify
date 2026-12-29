@@ -6,6 +6,8 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"learnify/server/internal/pkg/enums"
+	questionenum "learnify/shared/question/enums"
 	"math"
 	"slices"
 	"strconv"
@@ -111,7 +113,7 @@ func (*paperService) SubmitImport(
 		row := model.PaperImport{
 			AITaskID:  task.ID,
 			CreatedBy: s.User,
-			Status:    "queued",
+			Status:    enums.PaperImportStatusQueued,
 			Activity:  "等待处理",
 			ExpiresAt: task.Deadline,
 			Sources:   "[]",
@@ -205,15 +207,21 @@ func (*paperService) Imports(
 		)
 	}
 	now := time.Now()
-	switch status {
+	switch enums.PaperImportStatus(status) {
 	case "":
-	case "expired":
+	case enums.PaperImportStatusExpired:
 		query = query.Where(q.ExpiresAt.Lte(now), q.PaperID.Eq(0))
-	case "published":
+	case enums.PaperImportStatusPublished:
 		query = query.Where(q.Status.Eq(status))
-	case "running":
-		query = query.Where(q.Status.In("queued", "running"), q.ExpiresAt.Gt(now))
-	case "review", "failed":
+	case enums.PaperImportStatusRunning:
+		query = query.Where(
+			q.Status.In(
+				string(enums.PaperImportStatusQueued),
+				string(enums.PaperImportStatusRunning),
+			),
+			q.ExpiresAt.Gt(now),
+		)
+	case enums.PaperImportStatusReview, enums.PaperImportStatusFailed:
 		query = query.Where(q.Status.Eq(status), q.ExpiresAt.Gt(now))
 	default:
 		return dto.PageResult[dto.PaperImportSummary]{}, invalid("导入状态无效")
@@ -277,7 +285,8 @@ func (*paperService) Import(s *Scope, id uint64) (dto.PaperImportDetail, error) 
 		if e = available(r); e != nil {
 			return e
 		}
-		if r.Status != "review" && r.Status != "published" {
+		if r.Status != enums.PaperImportStatusReview &&
+			r.Status != enums.PaperImportStatusPublished {
 			return nil
 		}
 		if e = json.Unmarshal([]byte(r.Sources), &d.Blocks); e != nil {
@@ -342,10 +351,10 @@ func (*paperService) RetryImport(s *Scope, id uint64, ignoreUnreadable bool) err
 		if err = available(r); err != nil {
 			return err
 		}
-		if r.Status == "queued" {
+		if r.Status == enums.PaperImportStatusQueued {
 			return nil
 		}
-		if r.Status != "failed" {
+		if r.Status != enums.PaperImportStatusFailed {
 			return conflict("仅失败任务可重试")
 		}
 		if ignoreUnreadable && !r.CanIgnoreUnreadable {
@@ -363,7 +372,7 @@ func (*paperService) RetryImport(s *Scope, id uint64, ignoreUnreadable bool) err
 		}
 		q := tx.Q.PaperImport
 		_, err = q.Where(q.ID.Eq(id)).UpdateSimple(
-			q.Status.Value("queued"), q.Activity.Value("等待处理"),
+			q.Status.Value(string(enums.PaperImportStatusQueued)), q.Activity.Value("等待处理"),
 			q.ProgressEvents.Value(addImportEvent(r.ProgressEvents, "retry", "已重新提交识别任务")),
 			q.CanIgnoreUnreadable.Value(false), q.ErrorMessage.Value(""),
 		)
@@ -395,8 +404,9 @@ func reviewImportItem(it *dto.PaperImportItem) {
 	if it.Excluded {
 		return
 	}
-	if it.Points != math.Trunc(it.Points) || it.Points < 1 || it.Points > 100000 {
-		it.Problem = "每题分值须为 1 至 100000 的整数"
+	if it.Points != math.Trunc(it.Points) || it.Points < 1 ||
+		it.Points > float64(questionenum.QuestionPointsMax) {
+		it.Problem = fmt.Sprintf("每题分值须为 1 至 %d 的整数", questionenum.QuestionPointsMax)
 		return
 	}
 	q := newImportQuestion(it.Question)
@@ -415,7 +425,7 @@ func checkImportRevision(r *model.PaperImport, revision int) error {
 	if err := available(r); err != nil {
 		return err
 	}
-	if r.Status != "review" || r.Revision != revision {
+	if r.Status != enums.PaperImportStatusReview || r.Revision != revision {
 		return conflict("草稿状态或版本已变化，请重新打开校对稿")
 	}
 	return nil
@@ -489,7 +499,7 @@ func (*paperService) PublishImport(s *Scope, id uint64, rev int) (uint64, error)
 		if err = CheckPermission(tx.DB, s.User, "training:content"); err != nil {
 			return err
 		}
-		if r.Status == "published" {
+		if r.Status == enums.PaperImportStatusPublished {
 			paperID = r.PaperID
 			return nil
 		}
@@ -542,7 +552,7 @@ func (*paperService) PublishImport(s *Scope, id uint64, rev int) (uint64, error)
 		released = true
 		q := tx.Q.PaperImport
 		_, err = q.Where(q.ID.Eq(id)).
-			UpdateSimple(q.Status.Value("published"), q.Activity.Value("已发布"), q.PaperID.Value(paperID), q.ExpiresAt.Value(importExpiry()))
+			UpdateSimple(q.Status.Value(string(enums.PaperImportStatusPublished)), q.Activity.Value("已发布"), q.PaperID.Value(paperID), q.ExpiresAt.Value(importExpiry()))
 		return err
 	})
 	if err == nil && released {

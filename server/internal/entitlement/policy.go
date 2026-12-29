@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"learnify/server/internal/model"
+	"learnify/server/internal/pkg/enums"
 	"learnify/server/internal/pkg/httpx"
 	"slices"
 	"strings"
@@ -14,17 +15,17 @@ import (
 )
 
 type Policy struct {
-	Name        string   `json:"name"`
-	Code        string   `json:"code"`
-	Enabled     bool     `json:"enabled"`
-	Members     int64    `json:"members"`
-	Storage     int64    `json:"storageMB"`
-	Features    []string `json:"features"`
-	Mode        string   `json:"mode"`
-	CreditUnits int64    `json:"creditUnits"`
-	Edition     string   `json:"edition"`
-	Price       int64    `json:"price"`  // 周期价格（元）
-	Months      int      `json:"months"` // 0 为长期，试用固定 14 天
+	Name        string            `json:"name"`
+	Code        string            `json:"code"`
+	Enabled     bool              `json:"enabled"`
+	Members     int64             `json:"members"`
+	Storage     int64             `json:"storageMB"`
+	Features    []string          `json:"features"`
+	Mode        enums.CreditMode  `json:"mode"`
+	CreditUnits int64             `json:"creditUnits"`
+	Edition     enums.PlanEdition `json:"edition"`
+	Price       int64             `json:"price"`  // 周期价格（元）
+	Months      int               `json:"months"` // 0 为长期，试用固定 14 天
 }
 type Service struct {
 	Policy
@@ -50,12 +51,12 @@ func Default() Service {
 	return Service{
 		Policy: Policy{
 			Name:     "自定义",
-			Edition:  "custom",
+			Edition:  enums.PlanEditionCustom,
 			Enabled:  true,
 			Members:  -1,
 			Storage:  -1,
 			Features: Features,
-			Mode:     "unlimited",
+			Mode:     enums.CreditModeUnlimited,
 		},
 		Start:  today,
 		Anchor: today,
@@ -71,13 +72,13 @@ func (p Policy) Validate() error {
 		p.Price > 1e9 ||
 		p.Months < 0 ||
 		p.Months > 120 ||
-		!slices.Contains([]string{"trial", "free", "pro", "private", "custom"}, p.Edition) ||
-		(p.Edition == "free" && (p.Members < 1 || p.Mode != "once" || p.Months != 0 || p.Price != 0)) ||
-		(p.Edition == "pro" && (p.Mode != "monthly" || p.Months == 0 || p.Members < 1)) ||
-		(p.Edition == "trial" && (p.Mode != "once" || p.Months != 0 || p.Price != 0)) ||
+		!p.Edition.Valid() ||
+		(p.Edition == enums.PlanEditionFree && (p.Members < 1 || p.Mode != enums.CreditModeOnce || p.Months != 0 || p.Price != 0)) ||
+		(p.Edition == enums.PlanEditionPro && (p.Mode != enums.CreditModeMonthly || p.Months == 0 || p.Members < 1)) ||
+		(p.Edition == enums.PlanEditionTrial && (p.Mode != enums.CreditModeOnce || p.Months != 0 || p.Price != 0)) ||
 		p.CreditUnits < 0 ||
 		p.CreditUnits > 1e15 ||
-		!slices.Contains([]string{"once", "monthly", "unlimited"}, p.Mode) {
+		!p.Mode.Valid() {
 		return Invalid("请检查套餐规格、学员名额和积分配置，专业版须按月发放并设置期限，免费版须长期有效且一次性发放")
 	}
 	for _, f := range p.Features {
@@ -93,7 +94,7 @@ var zone = time.FixedZone("CST", 8*3600)
 func Today() string           { return time.Now().In(zone).Format(time.DateOnly) }
 func Date(v string) time.Time { t, _ := time.ParseInLocation(time.DateOnly, v, zone); return t }
 func (p Service) GraceEnd() string {
-	if p.End != "" && p.Edition == "pro" {
+	if p.End != "" && p.Edition == enums.PlanEditionPro {
 		return Date(p.End).AddDate(0, 0, 7).Format(time.DateOnly)
 	}
 	return p.End
@@ -115,7 +116,7 @@ func Load(db *gorm.DB, id uint64, lock bool) (Service, int64, error) {
 	var p Service
 	err = json.Unmarshal([]byte(row.Policy), &p)
 	if err != nil || p.End == "" || p.GraceEnd() >= Today() ||
-		(p.Edition != "trial" && p.Edition != "pro") {
+		(p.Edition != enums.PlanEditionTrial && p.Edition != enums.PlanEditionPro) {
 		return p, row.Version, err
 	}
 	// 首次访问与定时任务共用行锁，避免与续费竞争。
@@ -191,16 +192,16 @@ func Init(db *gorm.DB) error {
 	trial := Policy{
 		Name:        "专业版试用",
 		Code:        "trial",
-		Edition:     "trial",
+		Edition:     enums.PlanEditionTrial,
 		Enabled:     true,
 		Members:     10,
 		Storage:     1024,
 		Features:    Features,
-		Mode:        "once",
+		Mode:        enums.CreditModeOnce,
 		CreditUnits: 100 * Unit,
 	}
 	free := trial
-	free.Name, free.Code, free.Edition, free.Features = "免费版", "free", "free", []string{
+	free.Name, free.Code, free.Edition, free.Features = "免费版", "free", enums.PlanEditionFree, []string{
 		QuestionGeneration,
 		Courseware,
 		PaperImport,
@@ -213,14 +214,14 @@ func Init(db *gorm.DB) error {
 			Policy{
 				Name:        fmt.Sprintf("专业版 %d 人", t.members),
 				Code:        fmt.Sprintf("pro-%d", t.members),
-				Edition:     "pro",
+				Edition:     enums.PlanEditionPro,
 				Months:      12,
 				Price:       t.price,
 				Enabled:     true,
 				Members:     t.members,
 				Storage:     t.gb * 1024,
 				Features:    Features,
-				Mode:        "monthly",
+				Mode:        enums.CreditModeMonthly,
 				CreditUnits: t.credits * Unit,
 			},
 		)
@@ -230,12 +231,12 @@ func Init(db *gorm.DB) error {
 		Policy{
 			Name:     "私有化部署版",
 			Code:     "private",
-			Edition:  "private",
+			Edition:  enums.PlanEditionPrivate,
 			Members:  -1,
 			Storage:  -1,
 			Enabled:  true,
 			Features: Features,
-			Mode:     "unlimited",
+			Mode:     enums.CreditModeUnlimited,
 		},
 	)
 	for _, p := range plans {
@@ -302,7 +303,7 @@ func (base Policy) Service(plan uint64, start string) Service {
 		Start:    start,
 		Anchor:   start,
 	}
-	if p.Edition == "trial" {
+	if p.Edition == enums.PlanEditionTrial {
 		p.End = Date(start).AddDate(0, 0, 13).Format(time.DateOnly)
 	} else if base.Months > 0 {
 		p.End = boundary(Date(start), base.Months).AddDate(0, 0, -1).Format(time.DateOnly)
@@ -321,7 +322,7 @@ func Provision(tx *gorm.DB, id, plan uint64) error {
 	if err := tx.Create(&model.OrganizationEntitlement{OrganizationID: id, Policy: JSON(p), Version: 1}).Error; err != nil {
 		return err
 	}
-	if p.Mode == "unlimited" {
+	if p.Mode == enums.CreditModeUnlimited {
 		return nil
 	}
 	_, err := SyncGrants(tx, id, p)

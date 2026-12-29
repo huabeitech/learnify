@@ -4,7 +4,7 @@ import { Check, GripVertical, Plus } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { cn } from "@/lib/utils"
-import { QuestionKindLabels } from "@/src/generated/enums"
+import { QuestionKindLabels, QuestionPoints } from "@/src/generated/enums"
 import type { Question } from "./api"
 
 export const dragHandleClass =
@@ -32,7 +32,7 @@ export function QuestionPointsInput({
       <Input
         type="number"
         min={1}
-        max={100000}
+        max={QuestionPoints.Max}
         step={1}
         aria-label={`第 ${index + 1} 题分值`}
         className="pr-7"

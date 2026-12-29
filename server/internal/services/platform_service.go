@@ -484,7 +484,7 @@ func (s *platformService) OrganizationStats(
 			item.ServiceStatus = "已到期"
 		case p.End != "" && p.End < entitlement.Today():
 			item.ServiceStatus = "宽限期"
-		case p.Edition == "trial":
+		case p.Edition == enums.PlanEditionTrial:
 			item.ServiceStatus = "试用中"
 		default:
 			item.ServiceStatus = "服务中"

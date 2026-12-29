@@ -2,7 +2,12 @@
 
 import { useEffect, useEffectEvent, useState } from "react"
 import Image from "next/image"
-import { QuestionKind, QuestionKindLabels } from "@/src/generated/enums"
+import {
+  QuestionKind,
+  QuestionKindLabels,
+  ActivityCode,
+  ActivityCodeLabels,
+} from "@/src/generated/enums"
 import { ChevronRight, Sparkles, Clock3 } from "lucide-react"
 import { getAccessToken, request } from "@/api/client"
 
@@ -144,49 +149,37 @@ export function useActivity(
 }
 
 const labels: Record<string, string> = {
+  ...ActivityCodeLabels,
   queued: "等待 AI 接手",
   running: "开始处理",
-  reading: "正在读取资料",
-  planning: "正在分析需求",
   model: "正在生成内容",
-  response: "正在接收模型输出",
-  received: "已收到模型回复",
-  checking: "正在校验作品",
-  repair: "正在根据检查结果修复",
-  retry: "模型暂未响应，准备重试",
   start_browser_test: "正在试学桌面端和手机端",
-  verified: "试学通过",
-  tool_error: "操作未完成",
   succeeded: "处理完成",
   cancelled: "已停止",
   failed: "处理失败",
   start_read_file: "正在阅读文件",
-  read_file: "已读取文件",
   start_list_files: "正在查看资料清单",
-  list_files: "已查看资料清单",
   start_read_image: "正在查看图片",
-  read_image: "已查看图片",
   start_generate_image: "正在生成插图",
-  generate_image: "已生成插图",
   start_write_file: "正在写入内容",
-  write_file: "已写入内容",
   start_edit_file: "正在调整内容",
-  edit_file: "已调整内容",
 }
 function describe(step: Step) {
   const n = step.count ?? 0
   switch (step.code) {
-    case "response":
+    case ActivityCode.Response:
       return "正在接收模型输出 · " + (n / 1024).toFixed(1) + " KB"
-    case "planning":
-      return n ? "正在分析资料 · " + n + " 页" : labels.planning
-    case "questions":
+    case ActivityCode.Planning:
+      return n
+        ? "正在分析资料 · " + n + " 页"
+        : ActivityCodeLabels[ActivityCode.Planning]
+    case ActivityCode.Questions:
       return "已写入 " + n + " 道题目草稿"
-    case "sections":
+    case ActivityCode.Sections:
       return "已提取 " + n + " 个课件标题"
-    case "images":
+    case ActivityCode.Images:
       return "当前共 " + n + " 张图片"
-    case "verified":
+    case ActivityCode.Verified:
       return "已通过 " + n + " 步试学"
     case "running":
       return step.attempt > 1
@@ -236,7 +229,7 @@ export function AgentActivity({
           s.code.startsWith("start_") && s.code.slice(6) === steps[i + 1]?.code
         ) &&
         s.code !== steps[i + 1]?.code &&
-        !(s.code === "model" && steps[i + 1]?.code === "received")
+        !(s.code === "model" && steps[i + 1]?.code === ActivityCode.Received)
     )
   const pictures = steps.filter((s) => s.thumbnail)
   const label =
@@ -322,7 +315,7 @@ export function AgentActivity({
 }
 export function draftStep(feed?: Feed) {
   return feed?.events.findLast(
-    (e) => e.code === "sections" || e.code === "questions"
+    (e) => e.code === ActivityCode.Sections || e.code === ActivityCode.Questions
   )
 }
 export function LiveDraft({ step }: { step: Step }) {
@@ -330,7 +323,9 @@ export function LiveDraft({ step }: { step: Step }) {
     <section className="min-h-0 flex-1 overflow-auto p-5 text-sm">
       <h3 className="flex items-center gap-2 font-medium">
         <Clock3 className="size-4 text-primary" />
-        {step.code === "questions" ? "题目草稿" : "课件目录草稿"} · {step.count}
+        {step.code === ActivityCode.Questions
+          ? "题目草稿"
+          : "课件目录草稿"} · {step.count}
       </h3>
       <p className="mt-1 text-xs text-muted-foreground">
         正在制作，完成校验后可预览正式内容

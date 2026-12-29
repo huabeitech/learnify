@@ -1,3 +1,4 @@
+import { ScormPackageStatus } from "@/src/generated/enums"
 import { CoursewareLauncher } from "../courseware/Workbench"
 import { useEffect, useEffectEvent, useRef, useState } from "react"
 import { Package, Upload } from "lucide-react"
@@ -30,7 +31,10 @@ export function ScormPoll({
           cache: "no-store",
         })
         if (closed) return
-        if (data.status === "ready" || data.status === "failed") {
+        if (
+          data.status === ScormPackageStatus.Ready ||
+          data.status === ScormPackageStatus.Failed
+        ) {
           notify(data)
           return
         }
@@ -161,13 +165,13 @@ export function ScormEditor({
               : pkg
                 ? [
                     (pkg.size / 1048576).toFixed(2) + " MiB",
-                    pkg.status === "ready"
+                    pkg.status === ScormPackageStatus.Ready
                       ? "SCORM " +
                         pkg.version +
                         " · " +
                         pkg.items?.length +
                         " 个学习单元"
-                      : pkg.status === "failed"
+                      : pkg.status === ScormPackageStatus.Failed
                         ? "处理失败"
                         : "正在解析课件…",
                   ].join(" · ")
@@ -180,7 +184,7 @@ export function ScormEditor({
           </Button>
         ) : (
           <div className="flex flex-wrap gap-2">
-            {pkg?.status === "failed" && (
+            {pkg?.status === ScormPackageStatus.Failed && (
               <Button
                 variant="outline"
                 onClick={() =>

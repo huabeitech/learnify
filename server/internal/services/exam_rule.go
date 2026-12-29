@@ -11,7 +11,6 @@ import (
 )
 
 const examQuestionLimit = 1000
-const examPointsLimit = 100000
 
 func examDraftRule(in dto.ExamRuleInput) (dto.ExamRuleConfig, error) {
 	if in.RuleType == nil {
@@ -37,7 +36,7 @@ func examDraftRule(in dto.ExamRuleInput) (dto.ExamRuleConfig, error) {
 				return dto.ExamRuleConfig{}, invalid(fmt.Sprintf("第 %d 组题型无效", i+1))
 			}
 			if group.QuestionCount < 0 || group.QuestionCount > examQuestionLimit ||
-				group.PointsPerQuestion < 0 || group.PointsPerQuestion > examPointsLimit {
+				group.PointsPerQuestion < 0 || group.PointsPerQuestion > int(qkind.QuestionPointsMax) {
 				return dto.ExamRuleConfig{}, invalid(fmt.Sprintf("第 %d 组题数或分值超出范围", i+1))
 			}
 			ids[group.ID] = true
@@ -137,7 +136,7 @@ func (*examService) fixedExamSources(
 	ids := make([]string, 0, len(items))
 	itemByQuestion := make(map[string]*model.PaperItem, len(items))
 	for _, item := range items {
-		if item.Points < 1 || item.Points > examPointsLimit {
+		if item.Points < 1 || item.Points > int(qkind.QuestionPointsMax) {
 			return out, nil, invalid("来源试卷的题目分值超出范围")
 		}
 		ids = append(ids, item.QuestionID)

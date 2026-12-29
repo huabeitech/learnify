@@ -6,7 +6,7 @@ import {
   contentText,
 } from "@learnify/question-editor"
 import { z } from "zod"
-import { QuestionKind } from "@/src/generated/enums"
+import { QuestionKind, QuestionPoints } from "@/src/generated/enums"
 import type { EditableQuestion } from "@/api/questions"
 const uid = () => crypto.randomUUID()
 
@@ -139,7 +139,7 @@ export const questionFormSchema = z
       .number({ error: "请输入分值" })
       .int("请输入整数分值")
       .min(1, "分值至少为 1")
-      .max(100000, "分值不能超过 100000"),
+      .max(QuestionPoints.Max, `分值不能超过 ${QuestionPoints.Max}`),
   })
   .superRefine((form, ctx) => {
     if (form.editor.type !== QuestionKind.FillBlank) return

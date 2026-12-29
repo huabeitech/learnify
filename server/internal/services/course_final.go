@@ -2,6 +2,7 @@ package services
 
 import (
 	"encoding/json"
+	questionenum "learnify/shared/question/enums"
 	"time"
 
 	"learnify/server/internal/model"
@@ -97,7 +98,7 @@ func (*courseService) saveFinalExam(
 		if cfg.MaxAttempts < 0 || cfg.MaxAttempts > 2147483647 || cfg.DurationSeconds < 1 ||
 			cfg.DurationSeconds > 2147483647 ||
 			cfg.PassScore < 1 ||
-			cfg.PassScore > examPointsLimit*examQuestionLimit {
+			cfg.PassScore > int(questionenum.QuestionPointsMax)*examQuestionLimit {
 			return invalid("请检查考核时长、考试次数和及格分")
 		}
 		version, err := ExamService.examPaperVersion(s, cfg.PaperID)

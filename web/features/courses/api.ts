@@ -1,3 +1,8 @@
+import {
+  ScormPackageStatus,
+  ScormCompletion,
+  ScormSuccess,
+} from "@/src/generated/enums"
 import { request } from "@/api/client"
 import type { LessonKind } from "@/src/generated/enums"
 
@@ -108,7 +113,7 @@ export type ScormPackage = {
   name: string
   size: number
   items: { id: string; title: string }[] | null
-  status: "pending" | "processing" | "ready" | "failed"
+  status: ScormPackageStatus
   error?: string
 }
 export type Lesson = Study & {
@@ -117,8 +122,8 @@ export type Lesson = Study & {
   scormResults?: {
     title: string
     previous: boolean
-    completion: string
-    success: string
+    completion: ScormCompletion
+    success: ScormSuccess
     score: number | null
     max: number | null
     completedAt?: string

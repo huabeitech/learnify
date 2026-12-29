@@ -60,7 +60,7 @@ func TestMailRetryAndFailure(t *testing.T) {
 				t.Fatal("retry not scheduled")
 			}
 		}
-		if r.Status != want || r.PayloadEncrypted != "" {
+		if string(r.Status) != want || r.PayloadEncrypted != "" {
 			t.Fatal("terminal", r.Status)
 		}
 		var count int64

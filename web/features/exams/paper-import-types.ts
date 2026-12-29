@@ -1,6 +1,10 @@
 import { hasObjectiveKey, type EditableQuestion } from "@/api/questions"
 import { blankIds, contentText } from "@learnify/question-editor"
-import { QuestionKind } from "@/src/generated/enums"
+import {
+  QuestionKind,
+  PaperImportStatus,
+  QuestionPoints,
+} from "@/src/generated/enums"
 
 export const importUrl = "/training/paper-imports"
 export type ImportSummary = {
@@ -20,7 +24,7 @@ export type ImportSummary = {
   totalPoints: number
   materials: { key: string; name: string; pasted: boolean }[]
   matchedCount: number
-  status: string
+  status: PaperImportStatus
   error: string
   revision: number
   paperId: number
@@ -95,8 +99,12 @@ export function answers(q: EditableQuestion) {
 export function issue(item: ImportItem) {
   if (item.excluded) return ""
   if (!item.points) return "缺少分值"
-  if (!Number.isInteger(item.points) || item.points < 1 || item.points > 100000)
-    return "分值须为 1 至 100000 的整数"
+  if (
+    !Number.isInteger(item.points) ||
+    item.points < 1 ||
+    item.points > QuestionPoints.Max
+  )
+    return `分值须为 1 至 ${QuestionPoints.Max} 的整数`
   return item.problem || ""
 }
 export function summarize(d: ImportDraft) {

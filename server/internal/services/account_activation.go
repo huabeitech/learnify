@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"learnify/server/internal/pkg/enums"
 	"net/mail"
 	"strings"
 	"time"
@@ -68,7 +69,7 @@ func issueActivation(
 	}
 	smtp := config.Current().SMTP
 	r := &model.MailRecord{
-		Type:             "activation",
+		Type:             enums.MailTypeActivation,
 		BusinessID:       a.ID,
 		BusinessVersion:  a.Version,
 		OrganizationID:   org.ID,
@@ -78,7 +79,7 @@ func issueActivation(
 		Recipient:        a.Email,
 		Subject:          "【青禾学院】您的组织已开通，请激活管理员账号",
 		MessageID:        "<" + uuid.NewString() + "@" + strings.SplitN(smtp.From, "@", 2)[1] + ">",
-		Status:           "pending",
+		Status:           enums.MailStatusPending,
 		NextAttemptAt:    time.Now(),
 		Content:          string(content),
 		OperatorID:       actor.ID,
@@ -96,8 +97,8 @@ func issueActivation(
 
 func cancelPending(q *repositories.Query, id uint64) error {
 	m := q.MailRecord
-	_, e := m.Where(m.BusinessID.Eq(id), m.Type.Eq("activation"), m.Status.In("pending", "retrying", "sending")).
-		UpdateSimple(m.Status.Value("cancelled"), m.PayloadEncrypted.Value(""))
+	_, e := m.Where(m.BusinessID.Eq(id), m.Type.Eq(string(enums.MailTypeActivation)), m.Status.In(string(enums.MailStatusPending), string(enums.MailStatusRetrying), string(enums.MailStatusSending))).
+		UpdateSimple(m.Status.Value(string(enums.MailStatusCancelled)), m.PayloadEncrypted.Value(""))
 	return e
 }
 
@@ -122,7 +123,7 @@ func ChangeActivation(
 		query := a.Clauses(clause.Locking{Strength: "UPDATE"})
 		if c.RecordID != 0 {
 			m := q.MailRecord
-			r, e := m.Where(m.ID.Eq(c.RecordID), m.Type.Eq("activation"), m.Status.In("sent", "failed")).
+			r, e := m.Where(m.ID.Eq(c.RecordID), m.Type.Eq(string(enums.MailTypeActivation)), m.Status.In(string(enums.MailStatusSent), string(enums.MailStatusFailed))).
 				First()
 			if e != nil {
 				return e
@@ -157,7 +158,7 @@ func ChangeActivation(
 				return entitlement.Invalid("请在上次发送 60 秒后重试")
 			}
 			m := q.MailRecord
-			n, err := m.Where(m.BusinessID.Eq(row.ID), m.BusinessVersion.Eq(row.Version), m.Status.In("pending", "retrying", "sending")).Count()
+			n, err := m.Where(m.BusinessID.Eq(row.ID), m.BusinessVersion.Eq(row.Version), m.Status.In(string(enums.MailStatusPending), string(enums.MailStatusRetrying), string(enums.MailStatusSending))).Count()
 			if err != nil {
 				return err
 			}

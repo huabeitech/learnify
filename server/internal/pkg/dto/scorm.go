@@ -2,31 +2,32 @@ package dto
 
 import (
 	"encoding/json"
+	"learnify/server/internal/pkg/enums"
 	"time"
 
 	"learnify/server/internal/pkg/scorm"
 )
 
 type ScormPackage struct {
-	CoursewareID       *uint64      `json:"coursewareId,omitempty"`
-	CoursewareRevision int          `json:"coursewareRevision,omitempty"`
-	ID                 uint64       `json:"id"`
-	Title              string       `json:"title"`
-	Name               string       `json:"name"`
-	Size               int64        `json:"size"`
-	Version            string       `json:"version"`
-	Status             string       `json:"status"`
-	Error              string       `json:"error,omitempty"`
-	Items              []scorm.Item `json:"items"`
+	CoursewareID       *uint64                  `json:"coursewareId,omitempty"`
+	CoursewareRevision int                      `json:"coursewareRevision,omitempty"`
+	ID                 uint64                   `json:"id"`
+	Title              string                   `json:"title"`
+	Name               string                   `json:"name"`
+	Size               int64                    `json:"size"`
+	Version            string                   `json:"version"`
+	Status             enums.ScormPackageStatus `json:"status"`
+	Error              string                   `json:"error,omitempty"`
+	Items              []scorm.Item             `json:"items"`
 }
 type ScormResult struct {
-	Title       string     `json:"title"`
-	Previous    bool       `json:"previous"`
-	Completion  string     `json:"completion"`
-	Success     string     `json:"success"`
-	Score       *float64   `json:"score"`
-	Max         *float64   `json:"max"`
-	CompletedAt *time.Time `json:"completedAt"`
+	Title       string                `json:"title"`
+	Previous    bool                  `json:"previous"`
+	Completion  enums.ScormCompletion `json:"completion"`
+	Success     enums.ScormSuccess    `json:"success"`
+	Score       *float64              `json:"score"`
+	Max         *float64              `json:"max"`
+	CompletedAt *time.Time            `json:"completedAt"`
 }
 type ScormSave struct {
 	Session  string          `json:"session"`

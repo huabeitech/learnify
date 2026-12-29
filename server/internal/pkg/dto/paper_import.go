@@ -1,6 +1,7 @@
 package dto
 
 import (
+	"learnify/server/internal/pkg/enums"
 	"time"
 
 	"learnify/shared/paperimport"
@@ -43,21 +44,21 @@ type PaperImportProgress struct {
 }
 
 type PaperImportSummary struct {
-	Progress     PaperImportProgress `json:"progress"`
-	Title        string              `json:"title"`
-	ItemCount    int                 `json:"itemCount"`
-	PendingCount int                 `json:"pendingCount"`
-	TotalPoints  float64             `json:"totalPoints"`
-	Expired      bool                `json:"expired"`
-	ID           uint64              `json:"id"`
-	Materials    []PaperMaterial     `json:"materials"`
-	MatchedCount int                 `json:"matchedCount"`
-	Status       string              `json:"status"`
-	Error        string              `json:"error"`
-	Revision     int                 `json:"revision"`
-	PaperID      uint64              `json:"paperId"`
-	CreatedAt    time.Time           `json:"createdAt"`
-	ExpiresAt    time.Time           `json:"expiresAt"`
+	Progress     PaperImportProgress     `json:"progress"`
+	Title        string                  `json:"title"`
+	ItemCount    int                     `json:"itemCount"`
+	PendingCount int                     `json:"pendingCount"`
+	TotalPoints  float64                 `json:"totalPoints"`
+	Expired      bool                    `json:"expired"`
+	ID           uint64                  `json:"id"`
+	Materials    []PaperMaterial         `json:"materials"`
+	MatchedCount int                     `json:"matchedCount"`
+	Status       enums.PaperImportStatus `json:"status"`
+	Error        string                  `json:"error"`
+	Revision     int                     `json:"revision"`
+	PaperID      uint64                  `json:"paperId"`
+	CreatedAt    time.Time               `json:"createdAt"`
+	ExpiresAt    time.Time               `json:"expiresAt"`
 }
 
 type PaperImportDetail struct {

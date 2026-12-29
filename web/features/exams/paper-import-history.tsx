@@ -1,4 +1,5 @@
 "use client"
+import { PaperImportStatus } from "@/src/generated/enums"
 import { useEffect, useState, useRef } from "react"
 import { useIsMobile } from "@/hooks/use-mobile"
 import { format } from "date-fns"
@@ -49,20 +50,20 @@ function source(row: ImportSummary) {
 }
 function result(r: ImportSummary) {
   switch (statusOf(r)) {
-    case "published":
+    case PaperImportStatus.Published:
       return r.itemCount
         ? r.itemCount + " 题 · " + r.totalPoints + " 分"
         : "已发布"
-    case "review":
+    case PaperImportStatus.Review:
       if (!r.itemCount) return "请核对试卷"
       return (
         r.itemCount +
         " 题 · " +
         (r.pendingCount ? r.pendingCount + " 处待处理" : "可预览")
       )
-    case "expired":
+    case PaperImportStatus.Expired:
       return "草稿已清理"
-    case "failed":
+    case PaperImportStatus.Failed:
       return r.error || "识别失败"
     default:
       return r.progress.activity
@@ -70,22 +71,22 @@ function result(r: ImportSummary) {
 }
 function action(row: ImportSummary) {
   switch (statusOf(row)) {
-    case "running":
+    case PaperImportStatus.Running:
       return "查看进度"
-    case "review":
+    case PaperImportStatus.Review:
       return row.revision > 1 ? "继续校对" : "开始校对"
-    case "published":
+    case PaperImportStatus.Published:
       return "查看试卷"
-    case "failed":
+    case PaperImportStatus.Failed:
       return "查看原因"
     default:
       return "查看详情"
   }
 }
 function Result({ row }: { row: ImportSummary }) {
-  if (statusOf(row) !== "running") return <>{result(row)}</>
+  if (statusOf(row) !== PaperImportStatus.Running) return <>{result(row)}</>
   if (row.progress.waitingForWorker) return <>等待识别服务恢复</>
-  if (row.status === "queued") return <>等待处理</>
+  if (row.status === PaperImportStatus.Queued) return <>等待处理</>
   const { pagesRead, totalPages, activity } = row.progress
   return (
     <span className="inline-flex max-w-full items-center gap-2">
@@ -135,7 +136,7 @@ export function ImportHistory({
     active &&
       !list.error &&
       !list.loading &&
-      list.rows.some((r) => statusOf(r) === "running"),
+      list.rows.some((r) => statusOf(r) === PaperImportStatus.Running),
     list.reload
   )
   const columns: DataGridColumn<ImportSummary>[] = [
@@ -310,8 +311,8 @@ export function RecordDetail({
   paper: () => void
 } & ImportActions) {
   const state = statusOf(row)
-  const published = state === "published",
-    expired = state === "expired"
+  const published = state === PaperImportStatus.Published,
+    expired = state === PaperImportStatus.Expired
   return (
     <section className="flex min-h-full flex-col gap-5">
       <div className="border-b pb-3">
@@ -324,7 +325,7 @@ export function RecordDetail({
         <ImportStatus
           row={row}
           {...actions}
-          reset={state === "failed" ? again : undefined}
+          reset={state === PaperImportStatus.Failed ? again : undefined}
         />
       ) : (
         <div className="mx-auto flex w-full max-w-2xl flex-col items-center gap-5 py-6 md:py-14">

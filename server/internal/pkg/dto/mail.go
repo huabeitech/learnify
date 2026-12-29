@@ -1,25 +1,30 @@
 package dto
 
-import "time"
+import (
+	"learnify/server/internal/pkg/enums"
+	"time"
+)
 
 type MailQuery struct {
 	PageQuery
-	Keyword, Status, Type, Start, End string
+	Keyword, Start, End string
+	Status              enums.MailStatus
+	Type                enums.MailType
 }
 
 type MailSummary struct {
-	ID               uint64     `json:"id"`
-	OrganizationID   uint64     `json:"organizationId"`
-	OrganizationName string     `json:"organizationName"`
-	Recipient        string     `json:"recipient"`
-	Subject          string     `json:"subject"`
-	Type             string     `json:"type"`
-	Status           string     `json:"status"`
-	Attempts         int        `json:"attempts"`
-	CreatedAt        time.Time  `json:"createdAt"`
-	UpdatedAt        time.Time  `json:"updatedAt"`
-	SentAt           *time.Time `json:"sentAt"`
-	CanResend        bool       `json:"canResend"`
+	ID               uint64           `json:"id"`
+	OrganizationID   uint64           `json:"organizationId"`
+	OrganizationName string           `json:"organizationName"`
+	Recipient        string           `json:"recipient"`
+	Subject          string           `json:"subject"`
+	Type             enums.MailType   `json:"type"`
+	Status           enums.MailStatus `json:"status"`
+	Attempts         int              `json:"attempts"`
+	CreatedAt        time.Time        `json:"createdAt"`
+	UpdatedAt        time.Time        `json:"updatedAt"`
+	SentAt           *time.Time       `json:"sentAt"`
+	CanResend        bool             `json:"canResend"`
 }
 
 type MailAttempt struct {

@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"errors"
 	"io"
+	"learnify/server/internal/pkg/enums"
 	"os"
 	"strings"
 	"time"
@@ -28,14 +29,15 @@ func ProcessScorm(ctx context.Context, db *gorm.DB) error {
 		q := repositories.Use(tx).CourseScormPackage
 		var e error
 		row, e = q.Clauses(clause.Locking{Strength: "UPDATE", Options: "SKIP LOCKED"}).
-			Where(q.Status.Eq("pending")).
-			Or(q.Where(q.Status.Eq("processing"), q.UpdatedAt.Lt(time.Now().Add(-time.Hour)))).
+			Where(q.Status.Eq(string(enums.ScormPackageStatusPending))).
+			Or(q.Where(q.Status.Eq(string(enums.ScormPackageStatusProcessing)), q.UpdatedAt.Lt(time.Now().Add(-time.Hour)))).
 			Order(q.ID).
 			First()
 		if e != nil {
 			return e
 		}
-		_, e = q.Where(q.ID.Eq(row.ID)).UpdateSimple(q.Status.Value("processing"))
+		_, e = q.Where(q.ID.Eq(row.ID)).
+			UpdateSimple(q.Status.Value(string(enums.ScormPackageStatusProcessing)))
 		return e
 	})
 	if errors.Is(err, gorm.ErrRecordNotFound) {
@@ -53,12 +55,15 @@ func ProcessScorm(ctx context.Context, db *gorm.DB) error {
 	work, cancel := context.WithTimeout(ctx, 50*time.Minute)
 	defer cancel()
 	manifest, issue, err := extractScorm(work, file, q, row.ID)
-	update := p.Where(p.ID.Eq(row.ID), p.Status.Eq("processing"))
+	update := p.Where(p.ID.Eq(row.ID), p.Status.Eq(string(enums.ScormPackageStatusProcessing)))
 	if err != nil {
 		if issue == "" {
 			issue = "课件处理失败，请重试或更换文件"
 		}
-		_, e := update.UpdateSimple(p.Status.Value("failed"), p.Error.Value(issue))
+		_, e := update.UpdateSimple(
+			p.Status.Value(string(enums.ScormPackageStatusFailed)),
+			p.Error.Value(issue),
+		)
 		return errors.Join(e, err)
 	}
 	title := manifest.Title
@@ -68,7 +73,7 @@ func ProcessScorm(ctx context.Context, db *gorm.DB) error {
 	_, err = update.UpdateSimple(
 		p.Title.Value(title),
 		p.Version.Value(manifest.Version),
-		p.Status.Value("ready"),
+		p.Status.Value(string(enums.ScormPackageStatusReady)),
 	)
 	return err
 }

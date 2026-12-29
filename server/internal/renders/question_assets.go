@@ -6,6 +6,7 @@ import (
 	"errors"
 	"io"
 	"learnify/server/internal/model"
+	"learnify/server/internal/pkg/enums"
 	"net/http"
 	"time"
 
@@ -79,10 +80,10 @@ func ImportImages(db *gorm.DB, owner string, id uint64, refs []string) (map[stri
 	if e != nil {
 		return nil, e
 	}
-	if row.Status == "published" {
+	if row.Status == enums.PaperImportStatusPublished {
 		return PublishedImages(db.Statement.Context, refs)
 	}
-	if row.Status != "review" {
+	if row.Status != enums.PaperImportStatusReview {
 		return nil, nil
 	}
 	w := q.AIWorkspace

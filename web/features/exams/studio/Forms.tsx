@@ -1,3 +1,4 @@
+import { LessonKind } from "@/src/generated/enums"
 import { useState } from "react"
 import { useForm } from "react-hook-form"
 import { zodResolver } from "@hookform/resolvers/zod"
@@ -228,7 +229,7 @@ export function Chapters({
   const [id, set] = useState(0)
   const list = useDashboardPagedList<Course>(coursesURL + "?status=listed")
   const course = useResource<CourseDetail>(id ? coursesURL + "/" + id : "")
-  const lessons = course.data?.lessons.filter((l) => l.kind === "text")
+  const lessons = course.data?.lessons.filter((l) => l.kind === LessonKind.Text)
   if (id)
     return (
       <>

@@ -1,5 +1,6 @@
 "use client"
 
+import { ScormSuccess, ScormCompletion } from "@/src/generated/enums"
 import { useState, type FormEvent } from "react"
 import { addDays, format, startOfDay } from "date-fns"
 import { zhCN } from "date-fns/locale"
@@ -143,11 +144,11 @@ function ProgressDetail({ record }: { record: Enrollment }) {
                       >
                         {r.previous && "旧课件 · "}
                         {r.title} ·{" "}
-                        {r.success === "passed"
+                        {r.success === ScormSuccess.Passed
                           ? "已通过"
-                          : r.success === "failed"
+                          : r.success === ScormSuccess.Failed
                             ? "未通过"
-                            : r.completion === "completed"
+                            : r.completion === ScormCompletion.Completed
                               ? "已完成"
                               : "学习中"}
                         {r.score !== null &&

@@ -1,4 +1,5 @@
 "use client"
+import { PaperImportStatus } from "@/src/generated/enums"
 import { useState } from "react"
 import { LoaderCircle } from "lucide-react"
 import { request } from "@/api/client"
@@ -32,10 +33,10 @@ export function PaperImport() {
     if (busy) return
     if (row.paperId) {
       setPaper(row.paperId)
-    } else if (statusOf(row) === "review") {
+    } else if (statusOf(row) === PaperImportStatus.Review) {
       void run(async () => {
         const data = await get<ImportDetail>(importUrl + "/" + row.id)
-        if (data.status === "review") setReview(data)
+        if (data.status === PaperImportStatus.Review) setReview(data)
         else setDetail(data)
       })
     } else {
@@ -157,7 +158,7 @@ export function PaperImport() {
           close={back}
           published={(paperId, row) => {
             setReview(undefined)
-            setDetail({ ...row, status: "published", paperId })
+            setDetail({ ...row, status: PaperImportStatus.Published, paperId })
             setTab("history")
             if (row.id === current.id) current.setId(undefined)
           }}

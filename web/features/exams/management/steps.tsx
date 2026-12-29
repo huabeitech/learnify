@@ -28,6 +28,7 @@ import {
   ExamRuleType,
   QuestionKindLabels,
   type QuestionKind,
+  QuestionPoints,
 } from "@/src/generated/enums"
 import {
   examPath,
@@ -511,7 +512,7 @@ function RuleGroups({
                     className="min-w-18"
                     type="number"
                     min={1}
-                    max={100000}
+                    max={QuestionPoints.Max}
                     aria-label={`第 ${index + 1} 组每题分值`}
                     disabled={disabled}
                     placeholder={aiGrading ? "不计分" : undefined}

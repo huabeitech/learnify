@@ -3,6 +3,7 @@ package task
 import (
 	"context"
 	"errors"
+	"learnify/server/internal/pkg/enums"
 	"time"
 
 	"learnify/server/internal/logging"
@@ -88,11 +89,11 @@ func clearPaperDraft(
 	if _, err = items.Where(items.ImportID.Eq(row.ID)).Delete(); err != nil {
 		return err
 	}
-	if row.Status != "published" {
-		row.Status = "expired"
+	if row.Status != enums.PaperImportStatusPublished {
+		row.Status = enums.PaperImportStatusExpired
 	}
 	q := queries.PaperImport
-	_, err = q.Where(q.ID.Eq(row.ID)).UpdateSimple(q.Status.Value(row.Status),
+	_, err = q.Where(q.ID.Eq(row.ID)).UpdateSimple(q.Status.Value(string(row.Status)),
 		q.CleanedAt.Value(time.Now()), q.ErrorMessage.Value(""),
 		q.ProgressEvents.Value("[]"), q.Sources.Value("[]"), q.Draft.Value("{}"))
 	return err

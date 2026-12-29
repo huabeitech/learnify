@@ -4,6 +4,7 @@ import (
 	"database/sql"
 	"encoding/json"
 	"fmt"
+	questionenum "learnify/shared/question/enums"
 	"strings"
 	"time"
 	"unicode/utf8"
@@ -199,7 +200,7 @@ func (*examService) Save(s *Scope, id string, in dto.ExamInput) (string, error) 
 	}
 	if in.MaxAttempts < 1 || in.MaxAttempts > 2147483647 ||
 		(in.DurationSeconds != nil && (*in.DurationSeconds < 1 || *in.DurationSeconds > 2147483647)) ||
-		(in.PassScore != nil && (*in.PassScore < 1 || *in.PassScore > examQuestionLimit*examPointsLimit)) {
+		(in.PassScore != nil && (*in.PassScore < 1 || *in.PassScore > examQuestionLimit*int(questionenum.QuestionPointsMax))) {
 		return "", invalid("考试时限、次数或及格分超出范围")
 	}
 	if err := validateIntegrity(in.Integrity, in.Rule.RuleType); err != nil {

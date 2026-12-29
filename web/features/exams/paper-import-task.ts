@@ -1,5 +1,6 @@
 "use client"
 
+import { PaperImportStatus } from "@/src/generated/enums"
 import { useEffect, useState } from "react"
 import { ApiError, request } from "@/api/client"
 import { useDashboardAccount } from "@/components/dashboard-account"
@@ -8,11 +9,11 @@ import { importUrl, type ImportSummary } from "./paper-import-types"
 
 export function statusOf(row: ImportSummary) {
   return row.paperId
-    ? "published"
+    ? PaperImportStatus.Published
     : row.expired
-      ? "expired"
-      : row.status === "queued"
-        ? "running"
+      ? PaperImportStatus.Expired
+      : row.status === PaperImportStatus.Queued
+        ? PaperImportStatus.Running
         : row.status
 }
 
@@ -45,7 +46,7 @@ export function useImportTask(id: number | undefined, active: boolean) {
         if (signal.aborted) return
         const row = data.items.find((item) => item.id === taskId)
         setSnapshot({ id: taskId, row, unavailable: !row })
-        if (!row || statusOf(row) !== "running") return
+        if (!row || statusOf(row) !== PaperImportStatus.Running) return
       } catch (error) {
         if (signal.aborted) return
         if (
@@ -71,7 +72,10 @@ export function useImportTask(id: number | undefined, active: boolean) {
   }, [active, id, revision])
 
   function restarted(row: ImportSummary) {
-    setSnapshot({ id: row.id, row: { ...row, status: "queued", error: "" } })
+    setSnapshot({
+      id: row.id,
+      row: { ...row, status: PaperImportStatus.Queued, error: "" },
+    })
     setRevision((v) => v + 1)
   }
   return { ...current, restarted }
@@ -99,7 +103,9 @@ export function useCurrentImport(active: boolean) {
   const [id, setId] = useState(() => restoredId(key))
   const task = useImportTask(id, active)
   const running =
-    id && !task.unavailable && (!task.row || statusOf(task.row) === "running")
+    id &&
+    !task.unavailable &&
+    (!task.row || statusOf(task.row) === PaperImportStatus.Running)
 
   // Save only on browser unload. Closing and reopening a dashboard pane
   // in the same document must start with an empty upload form.

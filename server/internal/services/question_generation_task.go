@@ -4,6 +4,7 @@ import (
 	"crypto/sha256"
 	"encoding/json"
 	"fmt"
+	"learnify/server/internal/pkg/enums"
 	"slices"
 	"strconv"
 	"strings"
@@ -56,7 +57,7 @@ func (*questionService) chapterSource(s *Scope, id uint64) (studioSource, error)
 	q := s.Q.CourseChapter
 	c := s.Q.Course
 	row, e := q.Join(c, c.ID.EqCol(q.CourseID), c.OrganizationID.EqCol(q.OrganizationID)).
-		Where(q.ID.Eq(id), q.IsDraft.Is(false), q.Kind.Eq("text"), c.Status.Eq(model.CourseStatusListed)).
+		Where(q.ID.Eq(id), q.IsDraft.Is(false), q.Kind.Eq(string(enums.LessonKindText)), c.Status.Eq(model.CourseStatusListed)).
 		First()
 	if e != nil || row.ContentHTML == nil {
 		return studioSource{}, invalid("请选择已上架的图文章节")

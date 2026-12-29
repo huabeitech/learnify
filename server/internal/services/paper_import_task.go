@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"learnify/server/internal/pkg/enums"
 	"slices"
 	"strconv"
 	"time"
@@ -47,7 +48,7 @@ func (*paperService) agentImport(s *Scope, t *model.AITask) (*model.PaperImport,
 		return nil, e
 	}
 	if row.AITaskID != t.ID ||
-		(row.Status != "running" && row.Status != "queued") {
+		(row.Status != enums.PaperImportStatusRunning && row.Status != enums.PaperImportStatusQueued) {
 		return nil, aitask.ErrLease
 	}
 	return row, nil
@@ -63,10 +64,10 @@ func projectPaperTask(tx *gorm.DB, t *model.AITask, o aitask.Outcome) (time.Time
 	switch t.Status {
 	case model.AIQueued:
 		_, e = q.Where(q.ID.Eq(row.ID)).
-			UpdateSimple(q.Status.Value("queued"), q.Activity.Value("等待恢复识别"), q.CanIgnoreUnreadable.Value(false))
+			UpdateSimple(q.Status.Value(string(enums.PaperImportStatusQueued)), q.Activity.Value("等待恢复识别"), q.CanIgnoreUnreadable.Value(false))
 	case model.AIRunning:
 		_, e = q.Where(q.ID.Eq(row.ID)).
-			UpdateSimple(q.Status.Value("running"), q.Activity.Value("整理资料"), q.CanIgnoreUnreadable.Value(false), q.ErrorMessage.Value(""))
+			UpdateSimple(q.Status.Value(string(enums.PaperImportStatusRunning)), q.Activity.Value("整理资料"), q.CanIgnoreUnreadable.Value(false), q.ErrorMessage.Value(""))
 	case model.AISucceeded:
 		d, err := PaperService.loadPaperDraft(s, row)
 		if err != nil {
@@ -86,7 +87,7 @@ func projectPaperTask(tx *gorm.DB, t *model.AITask, o aitask.Outcome) (time.Time
 		t.Result = string(summary)
 	default:
 		_, e = q.Where(q.ID.Eq(row.ID)).
-			UpdateSimple(q.Status.Value("failed"), q.ErrorMessage.Value(o.Message))
+			UpdateSimple(q.Status.Value(string(enums.PaperImportStatusFailed)), q.ErrorMessage.Value(o.Message))
 	}
 	return row.ExpiresAt, e
 }
@@ -104,7 +105,7 @@ func (*paperService) saveAgentBatch(
 	if e != nil {
 		return e
 	}
-	if row.Status != "running" || row.Revision != 0 {
+	if row.Status != enums.PaperImportStatusRunning || row.Revision != 0 {
 		return aitask.ErrLease
 	}
 	if e = available(row); e != nil {
@@ -423,7 +424,8 @@ func (*paperService) paperWaiting(
 ) error {
 	var ids []uint64
 	for i, r := range rows {
-		if !out[i].Expired && (r.Status == "queued" || r.Status == "running") {
+		if !out[i].Expired &&
+			(r.Status == enums.PaperImportStatusQueued || r.Status == enums.PaperImportStatusRunning) {
 			ids = append(ids, r.AITaskID)
 		}
 	}

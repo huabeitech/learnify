@@ -391,7 +391,7 @@ func (*courseService) saveCourseChapters(
 			IsDraft:         pending,
 			Position:        position + 1,
 			Title:           strings.TrimSpace(node.Title),
-			Kind:            string(node.Kind),
+			Kind:            node.Kind,
 		}
 		if node.ID != 0 {
 			old := previous[node.ID]

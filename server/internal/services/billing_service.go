@@ -69,10 +69,10 @@ func (*billingService) SavePlan(ctx context.Context, in dto.Plan) error {
 	if err := in.Validate(); err != nil {
 		return err
 	}
-	if in.Code == "free" && (!in.Enabled || in.Edition != "free") {
+	if in.Code == "free" && (!in.Enabled || in.Edition != enums.PlanEditionFree) {
 		return invalid("免费版用于到期降级，须保持启用且版本不变")
 	}
-	if in.Code == "trial" && in.Edition != "trial" {
+	if in.Code == "trial" && in.Edition != enums.PlanEditionTrial {
 		return invalid("试用套餐不可更改版本")
 	}
 	if strings.TrimSpace(in.Code) == "" {
@@ -116,8 +116,9 @@ func (*billingService) Update(
 			}
 			var end *time.Time
 			if in.Purchased {
-				if current.Edition == "free" || current.Edition == "trial" ||
-					current.Mode == "unlimited" {
+				if current.Edition == enums.PlanEditionFree ||
+					current.Edition == enums.PlanEditionTrial ||
+					current.Mode == enums.CreditModeUnlimited {
 					return invalid("当前套餐不支持增购积分")
 				}
 				if in.Gift < 0 {
@@ -176,8 +177,8 @@ func updatedEntitlement(tx *gorm.DB, current, p entitlement.Service) (entitlemen
 	if base := p.Snapshot; base != nil && p.PlanID != current.PlanID {
 		p.Code, p.Name, p.Edition, p.Months, p.Price = base.Code, base.Name, base.Edition, base.Months, base.Price
 	}
-	if (p.Edition == "pro" || p.Edition == "trial") && p.End == "" ||
-		p.Edition == "free" && p.End != "" {
+	if (p.Edition == enums.PlanEditionPro || p.Edition == enums.PlanEditionTrial) && p.End == "" ||
+		p.Edition == enums.PlanEditionFree && p.End != "" {
 		return p, invalid("请核对套餐服务期限和试用状态")
 	}
 	if p.Features == nil {
@@ -192,7 +193,8 @@ func updatedEntitlement(tx *gorm.DB, current, p entitlement.Service) (entitlemen
 		return p, invalid("请检查服务起止日期")
 	}
 	p.Anchor = current.Anchor
-	if (current.Edition == "trial") != (p.Edition == "trial") || current.Mode != p.Mode {
+	if (current.Edition == enums.PlanEditionTrial) != (p.Edition == enums.PlanEditionTrial) ||
+		current.Mode != p.Mode {
 		p.Anchor = max(p.Start, entitlement.Today())
 	}
 	return p, nil
@@ -248,7 +250,7 @@ func (*billingService) Summary(
 				dto.CreditBatch{Source: source, Available: available, End: g.End},
 			)
 		}
-		if p.Mode == "monthly" && out.GraceEnd == "" {
+		if p.Mode == enums.CreditModeMonthly && out.GraceEnd == "" {
 			_, out.Next = entitlement.Period(
 				p,
 				time.Now().In(entitlement.Date(entitlement.Today()).Location()),

@@ -2,6 +2,7 @@ package admin
 
 import (
 	"fmt"
+	"learnify/server/internal/pkg/enums"
 
 	"learnify/server/internal/http/middleware"
 	"learnify/server/internal/pkg/dto"
@@ -23,8 +24,8 @@ func MailRecords(c *gin.Context) error {
 		dto.MailQuery{
 			PageQuery: page,
 			Keyword:   query.Get("keyword"),
-			Type:      query.Get("type"),
-			Status:    query.Get("status"),
+			Type:      enums.MailType(query.Get("type")),
+			Status:    enums.MailStatus(query.Get("status")),
 			Start:     query.Get("start"),
 			End:       query.Get("end"),
 		},

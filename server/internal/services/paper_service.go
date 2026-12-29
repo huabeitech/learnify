@@ -1,6 +1,7 @@
 package services
 
 import (
+	"fmt"
 	"strings"
 	"time"
 
@@ -212,8 +213,8 @@ func (*paperService) writePaper(s *Scope, in dto.Material, savedID *uint64) erro
 			return invalid("同一题目不能重复")
 		}
 		seen[questionID] = true
-		if item.Points < 1 || item.Points > 100000 {
-			return invalid("每题分值须为 1 至 100000 的整数")
+		if item.Points < 1 || item.Points > int(qkind.QuestionPointsMax) {
+			return invalid(fmt.Sprintf("每题分值须为 1 至 %d 的整数", qkind.QuestionPointsMax))
 		}
 		if _, e := q.Question.Where(q.Question.ID.Eq(questionID)).First(); e != nil {
 			return e
