@@ -103,8 +103,9 @@ type BillingLog struct {
 
 type TokenStatsQuery struct {
 	PageQuery
-	Keyword string
-	Feature string
+	OrganizationID uint64
+	Keyword        string
+	Feature        string
 }
 
 type TokenStats struct {

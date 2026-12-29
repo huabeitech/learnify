@@ -1,6 +1,5 @@
 import { userStatusLabels } from "@/lib/user-status"
 import { dataGridActionsColumn } from "@/components/data-grid/row-actions"
-import { OptionCombobox } from "@/components/option-combobox"
 import { useState } from "react"
 import { DataGrid, type DataGridColumn } from "@/components/data-grid/data-grid"
 import {
@@ -20,6 +19,7 @@ import {
   type Log,
   type Org,
 } from "./api"
+import { OrganizationFilter } from "./organization-filter"
 import type { Actions } from "./platform"
 
 function StatusSwitch({
@@ -98,12 +98,6 @@ export function Directory({
     list.reload()
   }
   const [selectedOrg, selectOrg] = useState("")
-  const orgs = useResource<{ items: Org[] }>(
-    !orgId && !organizations && !administrators
-      ? "organization-options?v=" + revision
-      : "",
-    admin
-  )
   const orgColumns: DataGridColumn<Org>[] = [
     col("name", "组织名称", (o) => o.name, 184),
     col("code", "组织编码", (o) => o.code),
@@ -272,31 +266,11 @@ export function Directory({
               onChange={(e) => setSearch(e.target.value)}
             />
             {!orgId && !organizations && !administrators && (
-              <div className="w-full sm:w-40">
-                <input
-                  type="hidden"
-                  name="organizationId"
-                  value={selectedOrg}
-                />
-                <OptionCombobox
-                  placeholder="全部组织"
-                  searchPlaceholder="搜索组织名称或编码"
-                  options={[
-                    { label: "全部组织", value: "" },
-                    ...(orgs.data?.items ?? []).map((o) => ({
-                      label: o.name + " · " + o.code,
-                      value: String(o.id),
-                    })),
-                  ]}
-                  value={selectedOrg}
-                  onChange={selectOrg}
-                />
-                {orgs.error && (
-                  <button type="button" onClick={orgs.reload}>
-                    重新加载组织
-                  </button>
-                )}
-              </div>
+              <OrganizationFilter
+                value={selectedOrg}
+                onChange={selectOrg}
+                revision={revision}
+              />
             )}
             <select
               name="status"

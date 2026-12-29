@@ -17,6 +17,7 @@ import { Input } from "@/components/ui/input"
 import { DataGrid } from "@/components/data-grid/data-grid"
 import { dataGridActionsColumn } from "@/components/data-grid/row-actions"
 import { col, EnabledSwitch } from "./grid"
+import { OrganizationFilter } from "./organization-filter"
 import {
   type PageResult,
   useDashboardPagedList,
@@ -477,6 +478,7 @@ function Filters({
   stats?: boolean
   apply: (s: string) => void
 }) {
+  const [selectedOrg, selectOrg] = useState("")
   return (
     <form
       className="flex flex-wrap items-center gap-2"
@@ -489,15 +491,22 @@ function Filters({
         })
         apply(q.toString())
       }}
-      onReset={() => apply("")}
+      onReset={() => {
+        selectOrg("")
+        apply("")
+      }}
     >
-      <Input
-        name="keyword"
-        type="search"
-        className="w-full sm:w-52"
-        aria-label={stats ? "组织名称或编码" : "套餐名称或编码"}
-        placeholder={stats ? "组织名称、编码" : "套餐名称、编码"}
-      />
+      {stats ? (
+        <OrganizationFilter value={selectedOrg} onChange={selectOrg} />
+      ) : (
+        <Input
+          name="keyword"
+          type="search"
+          className="w-full sm:w-52"
+          aria-label="套餐名称或编码"
+          placeholder="套餐名称、编码"
+        />
+      )}
       <select
         className="h-8 rounded-sm border border-input bg-background px-2"
         aria-label={stats ? "功能" : "状态"}

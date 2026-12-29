@@ -83,11 +83,17 @@ func TokenStats(c *gin.Context) error {
 	if err != nil {
 		return err
 	}
-	out, err := services.BillingService.TokenStats(c.Request.Context(), dto.TokenStatsQuery{
+	input := dto.TokenStatsQuery{
 		PageQuery: page,
 		Keyword:   q.Get("keyword"),
 		Feature:   q.Get("feature"),
-	})
+	}
+	if err := q.ReadFilters(
+		params.Filter("organizationId", &input.OrganizationID, params.PositiveUint64("组织ID错误")).IgnoringEmpty(),
+	); err != nil {
+		return err
+	}
+	out, err := services.BillingService.TokenStats(c.Request.Context(), input)
 	if err != nil {
 		return err
 	}

@@ -299,6 +299,9 @@ func (*billingService) TokenStats(
 	grouped := db.Table("token_usage AS u").
 		Joins("JOIN organization o ON o.id=u.organization_id").
 		Where("u.created_at >= now()-interval '30 days'")
+	if query.OrganizationID != 0 {
+		grouped = grouped.Where("u.organization_id = ?", query.OrganizationID)
+	}
 	if kw := strings.TrimSpace(query.Keyword); kw != "" {
 		grouped = grouped.Where("(o.name ILIKE ? OR o.code ILIKE ?)", "%"+kw+"%", "%"+kw+"%")
 	}
