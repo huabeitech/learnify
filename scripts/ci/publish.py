@@ -88,7 +88,7 @@ def push_diagnostics(ref, started):
             continue
         # Only expose error categories and digests, never raw journal entries or signed URLs.
         for line in result.stdout.splitlines():
-            if re.search(r"push|upload|blob|ghcr\.io|docker\.io", line, re.I):
+            if re.search(r"push|upload|blob|docker\.io", line, re.I):
                 details = re.findall(r"sha256:[a-f0-9]{64}|\b[45]\d\d\b", line)
                 reason = TRANSIENT.search(line) or AUTH_ERROR.search(line)
                 if reason or details:
@@ -154,7 +154,7 @@ if __name__ == "__main__":
         sys.exit("Invalid image")
     repositories = {
         "server": "docker.io/mlogclub/learnify-server",
-        "web": "ghcr.io/huabeitech/learnify-web",
+        "web": "docker.io/mlogclub/learnify-web",
         "agent": "docker.io/mlogclub/learnify-agent",
     }
     images = {component: repositories[component] for component in components}
