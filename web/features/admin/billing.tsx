@@ -215,7 +215,7 @@ function Editor({
       !window.confirm(
         gift
           ? "仅调整积分，其他修改不会保存。确认变动 " + gift + " 积分？"
-          : "确认保存权益？超额学员将按创建顺序限制学习，超额空间将暂停上传。已有数据保留。\n" +
+          : "确认保存权益？启用人数超出名额时，全员暂停学习。存储超额时暂停上传。已有数据保留。\n" +
               "套餐　" +
               summary?.service.name +
               " → " +
@@ -808,8 +808,8 @@ function Overview({ data: d, org }: { data: Summary; org?: string }) {
       )}
       {p.members > 0 && d.members > p.members && (
         <p className="text-destructive">
-          超出 {d.members - p.members} 个名额。按创建顺序保留前 {p.members}{" "}
-          名启用学员的学习权限，请停用多余账号或升级套餐。
+          启用人数超出 {d.members - p.members}{" "}
+          个名额，全员已暂停学习。请停用多余账号或升级套餐，人数符合上限后自动恢复。
         </p>
       )}
       {p.storageMB >= 0 && d.bytes > p.storageMB * 1048576 && (

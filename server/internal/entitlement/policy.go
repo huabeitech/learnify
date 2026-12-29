@@ -4,8 +4,10 @@ import (
 	"encoding/json"
 	"fmt"
 	"learnify/server/internal/model"
+	"learnify/server/internal/pkg/constant"
 	"learnify/server/internal/pkg/enums"
 	"learnify/server/internal/pkg/httpx"
+	"learnify/server/internal/repositories"
 	"slices"
 	"strings"
 	"time"
@@ -145,32 +147,31 @@ func Load(db *gorm.DB, id uint64, lock bool) (Service, int64, error) {
 	return next, row.Version + 1, err
 }
 
-// 降级超额时，按创建顺序保留名额，不改账号状态或历史记录。
-func CheckAccess(db *gorm.DB, id uint64, user string) error {
+// EnabledMembers 与账单共用同一统计口径，组织管理员也计入启用人数。
+func EnabledMembers(db *gorm.DB, id uint64) (int64, error) {
+	u := repositories.Use(db).User
+	return u.Where(u.OrganizationID.Eq(id), u.UserType.Eq(string(enums.UserTypeUser)), u.Status.Eq(int16(constant.UserStatusEnabled))).
+		Count()
+}
+
+func CheckLearning(db *gorm.DB, id uint64) error {
 	p, _, err := Load(db, id, false)
 	if err != nil {
 		return err
 	}
-	if !p.Active() {
-		return httpx.NewError(httpx.CodeForbidden, "服务未生效或已到期，请联系管理员")
-	}
-	if user == "" || p.Members < 0 {
-		return nil
-	}
-	seats := db.Model(&model.User{}).
-		Select("id").
-		Where("organization_id=? AND user_type='user' AND status=1", id).
-		Order("created_at,id").
-		Limit(int(p.Members))
-	var count int64
-	if err = db.Table("(?) AS seats", seats).Where("id=?", user).Count(&count).Error; err != nil {
+	if err = p.check(""); err != nil || p.Members < 0 {
 		return err
 	}
-	if count == 0 {
-		return httpx.NewError(httpx.CodeForbidden, "学员名额不足，请联系组织管理员调整名额")
+	members, err := EnabledMembers(db, id)
+	if err != nil {
+		return err
+	}
+	if members > p.Members {
+		return httpx.NewError(httpx.CodeForbidden, "组织启用人数已超出套餐名额，全员暂停学习，请联系组织管理员调整名额")
 	}
 	return nil
 }
+
 func Check(db *gorm.DB, id uint64, f string) error {
 	p, _, e := Load(db, id, false)
 	if e != nil {

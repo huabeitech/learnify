@@ -1,8 +1,8 @@
 package http
 
 import (
+	"fmt"
 	"testing"
-	"time"
 
 	"learnify/server/internal/entitlement"
 	"learnify/server/internal/pkg/enums"
@@ -30,35 +30,85 @@ func TestOrgAccessPolicies(t *testing.T) {
 		check(err)
 	}
 
-	// 第一个用户保留名额，另一位组织管理员仍可管理组织。
-	u := svc.Q.User
-	_, err := u.Where(u.ID.Eq(svc.User)).UpdateSimple(u.CreatedAt.Value(time.Now().Add(-time.Hour)))
-	check(err)
-	policy.Members = 1
-	save()
+	// 两名组织管理员和一名普通学员都计入上限。刚好满额时仍可学习。
 	admin := setup.graderToken
-	call("GET", org+"/exams", admin, "", httpx.CodeForbidden, nil)
+	policy.Members = 3
+	save()
+	call("GET", org+"/exams", token, "", httpx.CodeOK, nil)
+	call("GET", org+"/courses?group=mine", setup.peerToken, "", httpx.CodeOK, nil)
+
+	policy.Members = 2
+	save()
+	for _, member := range []string{token, admin, setup.peerToken} {
+		call("GET", org+"/exams", member, "", httpx.CodeForbidden, nil)
+		call("GET", org+"/courses?group=mine", member, "", httpx.CodeForbidden, nil)
+		call("GET", org+"/practices", member, "", httpx.CodeForbidden, nil)
+	}
+	call("GET", org+"/exams", setup.otherToken, "", httpx.CodeOK, nil)
 	call("GET", org+"/users", admin, "", httpx.CodeOK, nil)
 	call("GET", org+"/users", setup.peerToken, "", httpx.CodeForbidden, nil)
-	call("GET", org+"/login-providers", admin, "", httpx.CodeForbidden, nil)
-	call("POST", org+"/billing/requests", admin, "{}", httpx.CodeForbidden, nil)
+	call("GET", org+"/billing", setup.peerToken, "", httpx.CodeForbidden, nil)
+	var bill struct{ Members int64 }
+	call("GET", org+"/billing", admin, "", httpx.CodeOK, &bill)
+	if bill.Members != 3 {
+		t.Fatalf("启用人数 = %d，期望 3", bill.Members)
+	}
+	call("GET", org+"/login-providers", admin, "", httpx.CodeOK, nil)
+	call("GET", org+"/login-providers", setup.peerToken, "", httpx.CodeForbidden, nil)
+	call("POST", org+"/billing/requests", admin, "{}", httpx.CodeInvalidParam, nil)
 	call("GET", org+"/auth/username-available", admin, "", httpx.CodeInvalidParam, nil)
 
-	// 同一个组织账号具有平台管理员身份后，学员入口仍检查服务，但不占名额。
+	// 管理员可以从管理端停用成员，恢复后无需重新登录。
+	u := svc.Q.User
+	peer, err := u.Where(u.Username.Eq("exam-peer")).First()
+	check(err)
+	member := org + "/users/" + peer.ID
+	call("GET", member+"/external-identities", admin, "", httpx.CodeOK, nil)
+	status := member + "/status"
+	call("PATCH", status, admin, `{"status":2}`, httpx.CodeOK, nil)
+	call("GET", org+"/exams", token, "", httpx.CodeOK, nil)
+	call("GET", org+"/exams", admin, "", httpx.CodeOK, nil)
+	policy.Members = -1
+	save()
+	call("PATCH", status, admin, `{"status":1}`, httpx.CodeOK, nil)
+
+	// 平台账号不计入组织人数，但以组织身份学习时同样受超额限制。
 	_, err = u.Where(u.Username.Eq("exam-grader")).
 		UpdateSimple(u.UserType.Value(string(enums.UserTypeAdmin)))
 	check(err)
-	call("GET", org+"/exams", admin, "", httpx.CodeOK, nil)
+	policy.Members = 1
+	save()
+	call("GET", org+"/exams", admin, "", httpx.CodeForbidden, nil)
 	call("GET", "/api/v1/admin/auth/me", admin, "", httpx.CodeForbidden, nil)
+	policy.Members = 2
+	save()
+	call("GET", org+"/exams", admin, "", httpx.CodeOK, nil)
 
 	setup.input.Publish = true
 	id, err := services.ExamService.Save(svc, "", setup.input)
 	check(err)
 	exam := org + "/exams/" + id
 	call("POST", exam+"/start", token, `{"attemptNo":1}`, httpx.CodeOK, nil)
-	var detail struct{ Active struct{ ID string } }
+	var detail struct {
+		Active struct {
+			ID    string
+			Items []struct{ ID uint64 }
+		}
+	}
 	call("GET", exam, token, "", httpx.CodeOK, &detail)
+	if len(detail.Active.Items) != 1 {
+		t.Fatal("期望有一道试题")
+	}
 	attempt := exam + "/attempts/" + detail.Active.ID
+
+	policy.Members = 1
+	save()
+	call("POST", exam+"/start", token, `{"attemptNo":1}`, httpx.CodeForbidden, nil)
+	position := fmt.Sprintf(`{"currentPaperItemId":%d}`, detail.Active.Items[0].ID)
+	call("PUT", attempt+"/current-question", token, position, httpx.CodeOK, nil)
+	policy.Members = -1
+	save()
+	call("GET", org+"/exams", token, "", httpx.CodeOK, nil)
 
 	// 服务到期后保留原有作答和账单查询入口。
 	policy.Start, policy.End = "2000-01-01", "2000-01-02"
@@ -68,10 +118,9 @@ func TestOrgAccessPolicies(t *testing.T) {
 	call("GET", org+"/auth/username-available", token, "", httpx.CodeForbidden, nil)
 	call("GET", org+"/billing", token, "", httpx.CodeOK, nil)
 	call("GET", org+"/billing/credits", token, "", httpx.CodeOK, nil)
-	call("GET", org+"/billing", setup.peerToken, "", httpx.CodeForbidden, nil)
 	call("POST", org+"/billing/requests", token, "{}", httpx.CodeForbidden, nil)
 	call("POST", exam+"/start", token, `{"attemptNo":1}`, httpx.CodeForbidden, nil)
-	call("POST", attempt+"/submit", setup.peerToken, "", httpx.CodeNotFound, nil)
+	call("POST", attempt+"/submit", admin, "", httpx.CodeNotFound, nil)
 	call("POST", attempt+"/submit", token, "", httpx.CodeOK, nil)
 	call("GET", attempt+"/results", token, "", httpx.CodeNotFound, nil)
 

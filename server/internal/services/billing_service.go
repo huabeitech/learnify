@@ -8,7 +8,6 @@ import (
 
 	"learnify/server/internal/entitlement"
 	"learnify/server/internal/model"
-	"learnify/server/internal/pkg/constant"
 	"learnify/server/internal/pkg/dto"
 	"learnify/server/internal/pkg/enums"
 	"learnify/server/internal/pkg/sqls"
@@ -221,9 +220,7 @@ func (*billingService) Summary(
 			out.GraceEnd = p.GraceEnd()
 		}
 		q := repositories.Use(tx)
-		u := q.User
-		out.Members, err = u.Where(u.OrganizationID.Eq(id), u.UserType.Eq(string(enums.UserTypeUser)), u.Status.Eq(int16(constant.UserStatusEnabled))).
-			Count()
+		out.Members, err = entitlement.EnabledMembers(tx, id)
 		if err != nil {
 			return err
 		}
