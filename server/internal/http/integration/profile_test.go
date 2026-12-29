@@ -1,4 +1,4 @@
-package http
+package integration
 
 import (
 	"bytes"
@@ -12,6 +12,8 @@ import (
 	"testing"
 
 	"learnify/server/internal/config"
+	serverhttp "learnify/server/internal/http"
+	"learnify/server/internal/http/internal/testutil"
 	"learnify/server/internal/model"
 	"learnify/server/internal/pkg/dto"
 	"learnify/server/internal/pkg/enums"
@@ -21,21 +23,10 @@ import (
 	"learnify/server/internal/services"
 	"learnify/server/internal/storage"
 	"learnify/server/internal/tenant"
-
-	"github.com/glebarez/sqlite"
-	"gorm.io/gorm"
 )
 
 func TestSelfProfileAPI(t *testing.T) {
-	db, err := gorm.Open(sqlite.Open(":memory:"), sqls.DefaultGormConfig())
-	if err != nil {
-		t.Fatal(err)
-	}
-	if err = db.AutoMigrate(model.Models...); err != nil {
-		t.Fatal(err)
-	}
-	sqls.SetDB(db)
-	t.Cleanup(func() { sqls.SetDB(nil) })
+	testutil.NewDB(t)
 	config.SetCurrent(
 		&config.Config{
 			AppEnv:  "test",
@@ -43,7 +34,7 @@ func TestSelfProfileAPI(t *testing.T) {
 			Auth:    config.AuthConfig{SessionTTLHours: 1},
 		},
 	)
-	_, err = services.OrganizationService.Create(
+	_, err := services.OrganizationService.Create(
 		context.Background(),
 		"profile",
 		"Profile",
@@ -59,7 +50,7 @@ func TestSelfProfileAPI(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	router := NewRouter()
+	router := serverhttp.NewRouter()
 	for _, tc := range []struct {
 		method, path, body string
 		authenticated      bool

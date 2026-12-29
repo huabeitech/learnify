@@ -1,4 +1,4 @@
-package http
+package integration
 
 import (
 	"encoding/json"
@@ -14,7 +14,7 @@ import (
 )
 
 func TestCertificateScopeAndRevocation(t *testing.T) {
-	f := newExamTestSetup(t)
+	f := newTrainingFixture(t)
 	path := "/api/v1/org/"
 	f.call("GET", path+"certificates", f.peerToken, "", httpx.CodeForbidden, nil)
 	c := dto.SaveCertificateRequest{
@@ -84,7 +84,7 @@ func TestCertificateScopeAndRevocation(t *testing.T) {
 }
 
 func TestCertificateHistoryAndExpiry(t *testing.T) {
-	f := newExamTestSetup(t)
+	f := newTrainingFixture(t)
 	s := f.svc
 	check := func(err error) {
 		t.Helper()
@@ -201,7 +201,7 @@ func TestCertificateHistoryAndExpiry(t *testing.T) {
 	}
 }
 func TestIndependentCertificateRules(t *testing.T) {
-	f := newExamTestSetup(t)
+	f := newTrainingFixture(t)
 	s := f.svc
 	check := func(err error) {
 		t.Helper()
@@ -282,7 +282,7 @@ func TestIndependentCertificateRules(t *testing.T) {
 }
 
 func TestCertificatePageSnapshots(t *testing.T) {
-	f := newExamTestSetup(t)
+	f := newTrainingFixture(t)
 	const path = "/api/v1/org/certificates/background"
 	f.call("POST", path, "", "{}", httpx.CodeUnauthorized, nil)
 	f.call("POST", path, f.peerToken, "{}", httpx.CodeForbidden, nil)

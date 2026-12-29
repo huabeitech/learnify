@@ -7,20 +7,22 @@ import (
 	"testing"
 
 	"learnify/server/internal/config"
+	"learnify/server/internal/http/internal/testutil"
 	"learnify/server/internal/http/middleware"
+	"learnify/server/internal/model"
+	"learnify/server/internal/pkg/dto"
+	"learnify/server/internal/pkg/enums"
 	"learnify/server/internal/pkg/httpx"
+	"learnify/server/internal/repositories"
+	"learnify/server/internal/services"
+	"learnify/server/internal/tenant"
 
 	"github.com/gin-gonic/gin"
 )
 
 // Exercise every registered management route with an authenticated learner.
 func TestManagementRoutesDenyLearner(t *testing.T) {
-	f := newExamTestSetup(t)
-	original := config.Current()
-	t.Cleanup(func() { config.SetCurrent(&original) })
-	cfg := original
-	cfg.Scorm.PlayerOrigin = "https://player.example.org"
-	config.SetCurrent(&cfg)
+	token := newLearnerSession(t)
 	router := gin.New()
 	group := router.Group("/api/v1/org", middleware.AuthenticateOrg)
 	registerManagementRoutes(group)
@@ -30,7 +32,7 @@ func TestManagementRoutesDenyLearner(t *testing.T) {
 	}
 	for _, r := range routes {
 		req := httptest.NewRequest(r.Method, r.Path, nil)
-		req.Header.Set("Authorization", "Bearer "+f.peerToken)
+		req.Header.Set("Authorization", "Bearer "+token)
 		rec := httptest.NewRecorder()
 		router.ServeHTTP(rec, req)
 		var body httpx.Body
@@ -40,4 +42,46 @@ func TestManagementRoutesDenyLearner(t *testing.T) {
 			t.Errorf("%s %s: got %d %s", r.Method, r.Path, rec.Code, rec.Body)
 		}
 	}
+}
+
+func newLearnerSession(t *testing.T) string {
+	t.Helper()
+	db := testutil.NewDB(t)
+	tenant.Register(db)
+	cfg := config.Config{Auth: config.AuthConfig{SessionTTLHours: 1}}
+	cfg.Scorm.PlayerOrigin = "https://player.example.org"
+	config.SetCurrent(&cfg)
+	t.Cleanup(func() { config.SetCurrent(nil) })
+	ctx := t.Context()
+	const password = "password123"
+	org, err := services.OrganizationService.Create(
+		ctx,
+		"routes",
+		"路由测试",
+		dto.CreateUserRequest{Username: "owner", Password: password},
+	)
+	if err != nil {
+		t.Fatal(err)
+	}
+	scoped := tenant.DB(db, tenant.WithOrganization(ctx, org.ID))
+	u := repositories.Use(scoped).User
+	owner, err := u.Where(u.Username.Eq("owner")).First()
+	if err != nil {
+		t.Fatal(err)
+	}
+	learner := model.User{Username: "learner", PasswordHash: owner.PasswordHash}
+	if err := u.Create(&learner); err != nil {
+		t.Fatal(err)
+	}
+	login, err := services.AuthService.Login(
+		ctx,
+		learner.Username,
+		password,
+		dto.RequestMeta{},
+		enums.UserTypeUser,
+	)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return login.AccessToken
 }

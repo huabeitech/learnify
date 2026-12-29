@@ -1,18 +1,19 @@
-package http
+package integration
 
 import (
 	"fmt"
+	"testing"
+	"time"
+
 	"learnify/server/internal/model"
 	"learnify/server/internal/pkg/dto"
 	"learnify/server/internal/pkg/enums"
 	"learnify/server/internal/pkg/httpx"
 	"learnify/server/internal/services"
-	"testing"
-	"time"
 )
 
 func TestLearnerHome(t *testing.T) {
-	f := newExamTestSetup(t)
+	f := newTrainingFixture(t)
 	const schedule = "/api/v1/org/learner-home/schedule"
 	const courses = "/api/v1/org/learner-home/courses"
 	for _, url := range []string{schedule, courses} {
@@ -76,22 +77,8 @@ func TestLearnerHome(t *testing.T) {
 	}
 }
 
-func (f examTestSetup) courseDraft(t *testing.T, title string) dto.SavedCourseDraft {
-	t.Helper()
-	draft, err := services.CourseService.SaveDraft(f.svc, 0, dto.CourseDraftInput{
-		Title: title, Summary: "课程摘要",
-		Lessons: []dto.CourseLessonInput{
-			{Kind: enums.LessonKindText, Title: "第一章", Content: "内容"},
-		},
-	}, nil, nil)
-	if err != nil {
-		t.Fatal(err)
-	}
-	return draft
-}
-
 func TestChapterCompletion(t *testing.T) {
-	f := newExamTestSetup(t)
+	f := newTrainingFixture(t)
 	draft := f.courseDraft(t, "学员进度")
 	if err := services.CourseService.Publish(f.svc, draft.CourseID, draft.UpdatedAt); err != nil {
 		t.Fatal(err)
@@ -177,7 +164,7 @@ func TestChapterCompletion(t *testing.T) {
 }
 
 func TestLearnerChapterOpen(t *testing.T) {
-	f := newExamTestSetup(t)
+	f := newTrainingFixture(t)
 	create := func(title string) (uint64, uint64) {
 		t.Helper()
 		draft := f.courseDraft(t, title)
@@ -241,7 +228,7 @@ func TestLearnerChapterOpen(t *testing.T) {
 }
 
 func TestProgressFollowsPublishedOutline(t *testing.T) {
-	f := newExamTestSetup(t)
+	f := newTrainingFixture(t)
 	check := func(err error) {
 		t.Helper()
 		if err != nil {
@@ -337,7 +324,7 @@ func TestProgressFollowsPublishedOutline(t *testing.T) {
 }
 
 func TestLearnerHomeOpenExamCount(t *testing.T) {
-	f := newExamTestSetup(t)
+	f := newTrainingFixture(t)
 	f.input.Publish = true
 	for i := 0; i < 7; i++ {
 		f.input.Title = fmt.Sprintf("考试 %d", i)

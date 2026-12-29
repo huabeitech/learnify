@@ -1,4 +1,4 @@
-package http
+package integration
 
 import (
 	"encoding/json"
@@ -6,8 +6,6 @@ import (
 	"fmt"
 	"testing"
 	"time"
-
-	"github.com/google/uuid"
 
 	"learnify/server/internal/aitask"
 	"learnify/server/internal/config"
@@ -18,6 +16,8 @@ import (
 	"learnify/server/internal/services"
 	"learnify/server/internal/tenant"
 	"learnify/shared/agentapi"
+
+	"github.com/google/uuid"
 )
 
 func gradeCheck(t *testing.T, err error) {
@@ -29,7 +29,7 @@ func gradeCheck(t *testing.T, err error) {
 
 func submitChoice(
 	t *testing.T,
-	f examTestSetup,
+	f trainingFixture,
 	id string,
 	no int,
 	answer bool,
@@ -57,7 +57,7 @@ func submitChoice(
 	return detail
 }
 
-func removeChoiceKey(t *testing.T, f examTestSetup) {
+func removeChoiceKey(t *testing.T, f trainingFixture) {
 	q := f.svc.Q.Question
 	row, err := q.First()
 	gradeCheck(t, err)
@@ -66,7 +66,7 @@ func removeChoiceKey(t *testing.T, f examTestSetup) {
 }
 
 func TestExamGradingOptIn(t *testing.T) {
-	f := newExamTestSetup(t)
+	f := newTrainingFixture(t)
 	f.input.Publish = true
 	f.input.Rule.AIGrading = true
 	id, err := services.ExamService.Save(f.svc, "", f.input)
@@ -102,7 +102,7 @@ func TestExamGradingOptIn(t *testing.T) {
 }
 
 func TestUnscoredExamManualReview(t *testing.T) {
-	f := newExamTestSetup(t)
+	f := newTrainingFixture(t)
 	removeChoiceKey(t, f)
 	f.input.Publish = true
 	f.input.Rule.AIGrading = true
@@ -158,7 +158,7 @@ func TestUnscoredExamManualReview(t *testing.T) {
 }
 
 func TestScoredExamManualReview(t *testing.T) {
-	f := newExamTestSetup(t)
+	f := newTrainingFixture(t)
 	removeChoiceKey(t, f)
 	f.input.Rule.AIGrading = true
 	f.input.Publish = true
@@ -181,7 +181,7 @@ func TestScoredExamManualReview(t *testing.T) {
 }
 
 func TestExamSharedStandard(t *testing.T) {
-	f := newExamTestSetup(t)
+	f := newTrainingFixture(t)
 	removeChoiceKey(t, f)
 	f.input.Rule.AIGrading = true
 	f.input.Publish = true
@@ -263,12 +263,12 @@ func TestExamSharedStandard(t *testing.T) {
 
 type gradingWorker struct {
 	t      *testing.T
-	f      examTestSetup
+	f      trainingFixture
 	reg    aitask.Registry
 	worker agentapi.Worker
 }
 
-func startGradingWorker(t *testing.T, f examTestSetup) gradingWorker {
+func startGradingWorker(t *testing.T, f trainingFixture) gradingWorker {
 	t.Helper()
 	reg := aitask.Registry{agentapi.SkillRun: aitask.SkillTask(map[string]aitask.SkillPolicy{
 		services.ExamGradingBusiness: services.ExamGradingPolicy(),
@@ -335,7 +335,7 @@ func (w gradingWorker) finish(skill, result string) json.RawMessage {
 func TestGradingSkills(t *testing.T) {
 	for _, mode := range []string{"ok", "disagreement", "limit", "takeover", "withdrawn", "offline"} {
 		t.Run(mode, func(t *testing.T) {
-			f := newExamTestSetup(t)
+			f := newTrainingFixture(t)
 			removeChoiceKey(t, f)
 			f.input.Publish = true
 			f.input.Rule.AIGrading = true
@@ -492,7 +492,7 @@ func TestGradingSkills(t *testing.T) {
 func TestExamGradingTokenQuota(t *testing.T) {
 	for _, left := range []int64{0, 1} {
 		t.Run(fmt.Sprintf("remaining_%d", left), func(t *testing.T) {
-			f := newExamTestSetup(t)
+			f := newTrainingFixture(t)
 			removeChoiceKey(t, f)
 			p := entitlement.Default()
 			p.Mode = "once"

@@ -1,25 +1,23 @@
-package http
+package integration
 
 import (
 	"encoding/json"
 	"fmt"
-	"learnify/server/internal/model"
-	"learnify/server/internal/pkg/dto"
-	"learnify/server/internal/pkg/enums"
-	"learnify/server/internal/pkg/httpx"
-
-	"learnify/server/internal/services"
 	"strings"
 	"testing"
 	"time"
 
+	"learnify/server/internal/model"
+	"learnify/server/internal/pkg/dto"
+	"learnify/server/internal/pkg/enums"
+	"learnify/server/internal/pkg/httpx"
+	"learnify/server/internal/services"
 	questioncontent "learnify/shared/question/content"
-
 	qkind "learnify/shared/question/enums"
 )
 
 func TestMixedExamReview(t *testing.T) {
-	setup := newExamTestSetup(t)
+	setup := newTrainingFixture(t)
 	svc, exam, call := setup.svc, setup.input, setup.call
 	token, peer, outsider := setup.token, setup.peerToken, setup.otherToken
 	must := func(err error) {

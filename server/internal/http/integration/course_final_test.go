@@ -1,4 +1,4 @@
-package http
+package integration
 
 import (
 	"fmt"
@@ -21,7 +21,7 @@ func TestCourseFinal(t *testing.T) {
 }
 
 func testCourseFinal(t *testing.T, mode string) {
-	f := newExamTestSetup(t)
+	f := newTrainingFixture(t)
 	s := f.svc
 	check := func(err error) {
 		t.Helper()

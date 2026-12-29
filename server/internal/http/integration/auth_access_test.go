@@ -1,4 +1,4 @@
-package http
+package integration
 
 import (
 	"fmt"
@@ -12,7 +12,7 @@ import (
 )
 
 func TestOrgAccessPolicies(t *testing.T) {
-	setup := newExamTestSetup(t)
+	setup := newTrainingFixture(t)
 	svc, call, token := setup.svc, setup.call, setup.token
 	const org = "/api/v1/org"
 	check := func(err error) {

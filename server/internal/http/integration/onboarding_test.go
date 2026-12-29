@@ -1,4 +1,4 @@
-package http
+package integration
 
 import (
 	"testing"
@@ -8,7 +8,7 @@ import (
 )
 
 func TestOnboardingEntrypoints(t *testing.T) {
-	f := newExamTestSetup(t)
+	f := newTrainingFixture(t)
 	const register = "/api/v1/org/auth/registration"
 	const inquiry = "/api/v1/org/billing/requests"
 	const resolve = "/api/v1/admin/organizations/1/billing/resolve"

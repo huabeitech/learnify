@@ -1,13 +1,15 @@
-package http
+package integration
 
 import (
-	"learnify/server/internal/pkg/dto"
-	"learnify/server/internal/pkg/enums"
-	"learnify/server/internal/services"
 	"net/http/httptest"
 	"os"
 	"os/exec"
 	"testing"
+
+	serverhttp "learnify/server/internal/http"
+	"learnify/server/internal/pkg/dto"
+	"learnify/server/internal/pkg/enums"
+	"learnify/server/internal/services"
 )
 
 // Run with LEARNIFY_BROWSER_TEST=1 and a local Next.js server.
@@ -16,7 +18,7 @@ func TestBrowserTraining(t *testing.T) {
 		t.Skip("browser test requires a running web client")
 	}
 
-	f := newExamTestSetup(t)
+	f := newTrainingFixture(t)
 	s := f.svc
 	conn, err := f.db.DB()
 	if err != nil {
@@ -93,7 +95,7 @@ func TestBrowserTraining(t *testing.T) {
 	)
 	check(err)
 
-	server := httptest.NewServer(NewRouter())
+	server := httptest.NewServer(serverhttp.NewRouter())
 	defer server.Close()
 	cmd := exec.CommandContext(
 		t.Context(),
@@ -103,7 +105,7 @@ func TestBrowserTraining(t *testing.T) {
 		"test",
 		"training.spec.ts",
 	)
-	cmd.Dir = "../../../web"
+	cmd.Dir = "../../../../web"
 	cmd.Env = append(os.Environ(), "LEARNIFY_TEST_API="+server.URL)
 	output, err := cmd.CombinedOutput()
 	t.Log(string(output))

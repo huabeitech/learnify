@@ -1,9 +1,8 @@
-package http
+package integration
 
 import (
 	"context"
 	"encoding/json"
-
 	"net/http"
 	"net/http/httptest"
 	"strconv"
@@ -12,18 +11,16 @@ import (
 	"time"
 
 	"learnify/server/internal/config"
+	serverhttp "learnify/server/internal/http"
+	"learnify/server/internal/http/internal/testutil"
 	"learnify/server/internal/model"
 	"learnify/server/internal/pkg/dto"
 	"learnify/server/internal/pkg/enums"
 	"learnify/server/internal/pkg/httpx"
-	"learnify/server/internal/pkg/sqls"
 	"learnify/server/internal/services"
 	"learnify/server/internal/tenant"
 	questioncontent "learnify/shared/question/content"
 	qkind "learnify/shared/question/enums"
-
-	"github.com/glebarez/sqlite"
-	"gorm.io/gorm"
 )
 
 func TestPracticeLearnerAPI(t *testing.T) {
@@ -33,15 +30,8 @@ func TestPracticeLearnerAPI(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	db, err := gorm.Open(sqlite.Open(":memory:"), sqls.DefaultGormConfig())
-	check(err)
-	conn, err := db.DB()
-	check(err)
-	t.Cleanup(func() { _ = conn.Close() })
-	check(db.AutoMigrate(model.Models...))
+	db := testutil.NewDB(t)
 	tenant.Register(db)
-	sqls.SetDB(db)
-	t.Cleanup(func() { sqls.SetDB(nil) })
 	config.SetCurrent(&config.Config{Auth: config.AuthConfig{SessionTTLHours: 1}})
 
 	ctx := context.Background()
@@ -82,7 +72,7 @@ func TestPracticeLearnerAPI(t *testing.T) {
 	enabled, err := services.PracticeService.Save(svc, 0, input)
 	check(err)
 
-	router := NewRouter()
+	router := serverhttp.NewRouter()
 	t.Run("个人复习", func(t *testing.T) {
 		call := func(method, path, payload string, auth bool, code int) string {
 			t.Helper()

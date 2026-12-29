@@ -1,17 +1,18 @@
-package http
+package integration
 
 import (
+	"testing"
+	"time"
+
 	"learnify/server/internal/model"
 	"learnify/server/internal/pkg/constant"
 	"learnify/server/internal/pkg/dto"
 	"learnify/server/internal/pkg/httpx"
 	"learnify/server/internal/services"
-	"testing"
-	"time"
 )
 
 func TestWorkbenchScope(t *testing.T) {
-	f := newExamTestSetup(t)
+	f := newTrainingFixture(t)
 	const path = "/api/v1/org/training/workbench"
 	f.call("GET", path, "", "", httpx.CodeUnauthorized, nil)
 	f.call("GET", path, f.peerToken, "", httpx.CodeForbidden, nil)
@@ -77,7 +78,7 @@ func TestWorkbenchScope(t *testing.T) {
 }
 
 func TestWorkbenchRecentCourses(t *testing.T) {
-	f := newExamTestSetup(t)
+	f := newTrainingFixture(t)
 	for _, title := range []string{"一", "二", "三", "四", "五", "六", "七", "草稿"} {
 		draft := f.courseDraft(t, title)
 		if title != "草稿" {

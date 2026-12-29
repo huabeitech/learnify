@@ -1,16 +1,16 @@
-package http
+package integration
 
 import (
 	"fmt"
 	"testing"
 	"time"
 
-	"github.com/google/uuid"
-
 	"learnify/server/internal/pkg/dto"
 	"learnify/server/internal/pkg/enums"
 	"learnify/server/internal/pkg/httpx"
 	"learnify/server/internal/services"
+
+	"github.com/google/uuid"
 )
 
 func backdateExamStart(t *testing.T, svc *services.Scope, id string) {
@@ -22,7 +22,7 @@ func backdateExamStart(t *testing.T, svc *services.Scope, id string) {
 }
 
 func TestExamWindowTransferAndReview(t *testing.T) {
-	f := newExamTestSetup(t)
+	f := newTrainingFixture(t)
 	f.input.Publish = true
 	f.input.Integrity = dto.ExamIntegrity{
 		Watermark: true,
@@ -180,7 +180,7 @@ func TestExamWindowTransferAndReview(t *testing.T) {
 }
 
 func TestExamForcedSubmission(t *testing.T) {
-	f := newExamTestSetup(t)
+	f := newTrainingFixture(t)
 	f.input.Publish = true
 	rule := &dto.SwitchPolicy{Seconds: 1, Limit: 1, Action: "force"}
 	f.input.Integrity.Switching = rule

@@ -1,4 +1,4 @@
-package http
+package integration
 
 import (
 	"encoding/json"
@@ -19,7 +19,7 @@ import (
 )
 
 func TestQuestionGenerationReviewAndPublish(t *testing.T) {
-	f := newExamTestSetup(t)
+	f := newTrainingFixture(t)
 	check := func(e error) {
 		t.Helper()
 		if e != nil {

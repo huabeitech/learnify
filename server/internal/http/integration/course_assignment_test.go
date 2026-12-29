@@ -1,17 +1,18 @@
-package http
+package integration
 
 import (
 	"fmt"
+	"testing"
+	"time"
+
 	"learnify/server/internal/model"
 	"learnify/server/internal/pkg/dto"
 	"learnify/server/internal/pkg/httpx"
 	"learnify/server/internal/services"
-	"testing"
-	"time"
 )
 
 func TestFixedCourseAssignments(t *testing.T) {
-	f := newExamTestSetup(t)
+	f := newTrainingFixture(t)
 	check := func(err error) {
 		t.Helper()
 		if err != nil {

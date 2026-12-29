@@ -1,4 +1,4 @@
-package http
+package integration
 
 import (
 	"archive/zip"
@@ -17,6 +17,7 @@ import (
 	"time"
 
 	"learnify/server/internal/config"
+	serverhttp "learnify/server/internal/http"
 	"learnify/server/internal/model"
 	"learnify/server/internal/pkg/dto"
 	"learnify/server/internal/pkg/enums"
@@ -27,14 +28,14 @@ import (
 )
 
 func TestScormLifecycle(t *testing.T) {
-	f := newExamTestSetup(t)
+	f := newTrainingFixture(t)
 	check := func(e error) {
 		t.Helper()
 		if e != nil {
 			t.Fatal(e)
 		}
 	}
-	disabled := NewRouter()
+	disabled := serverhttp.NewRouter()
 	old := config.Current()
 	t.Cleanup(func() { config.SetCurrent(&old) })
 	cfg := old
@@ -49,7 +50,7 @@ func TestScormLifecycle(t *testing.T) {
 		Workers:      1,
 	}
 	config.SetCurrent(&cfg)
-	router := NewRouter()
+	router := serverhttp.NewRouter()
 	const root = "/api/v1/org/training/course-scorm-packages"
 	const app = "https://app.example"
 	request := func(handler http.Handler, method, path, token string, body *bytes.Buffer, content string, status int, out any) {
@@ -351,7 +352,7 @@ func TestScormReplica(t *testing.T) {
 }
 
 func TestCoursewareLegacyPendingEdit(t *testing.T) {
-	f := newExamTestSetup(t)
+	f := newTrainingFixture(t)
 	c := sampleCourseware()
 	c.Verification = &cw.Verification{Steps: 1}
 	data, _ := json.Marshal(c)
@@ -408,7 +409,7 @@ func sampleCourseware() cw.Content {
 }
 
 func TestCoursewareConversation(t *testing.T) {
-	f := newExamTestSetup(t)
+	f := newTrainingFixture(t)
 	data, err := json.Marshal(sampleCourseware())
 	if err != nil {
 		t.Fatal(err)
@@ -465,7 +466,7 @@ func TestCoursewareConversation(t *testing.T) {
 }
 
 func TestLegacyCoursewareKeptReadOnly(t *testing.T) {
-	f := newExamTestSetup(t)
+	f := newTrainingFixture(t)
 	row := model.Courseware{
 		Title:     "旧版",
 		CreatedBy: f.svc.User,
@@ -498,7 +499,7 @@ func TestLegacyCoursewareKeptReadOnly(t *testing.T) {
 }
 
 func TestCoursewareDraftAndTrial(t *testing.T) {
-	s := newExamTestSetup(t).svc
+	s := newTrainingFixture(t).svc
 	row := model.Courseware{CreatedBy: s.User, Settings: "{}", Content: "{}", Status: "ready"}
 	if err := s.Q.Courseware.Create(&row); err != nil {
 		t.Fatal(err)
