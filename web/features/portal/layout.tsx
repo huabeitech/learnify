@@ -5,8 +5,10 @@ import { PortalHeader, PortalMobileNavigation } from "./header"
 export function PortalLayout({
   children,
   variant,
+  guestLoginHref,
 }: {
   children: ReactNode
+  guestLoginHref?: string
   variant?: "learning" | "tasks"
 }) {
   return (
@@ -14,7 +16,7 @@ export function PortalLayout({
       <a href="#portal-content" className="portal-skip-link">
         跳到主要内容
       </a>
-      <PortalHeader />
+      <PortalHeader guestLoginHref={guestLoginHref} />
       <div
         className={cn(
           "portal-container flex flex-1",
@@ -44,7 +46,7 @@ export function PortalLayout({
           © {new Date().getFullYear()} 青禾学院
         </div>
       </footer>
-      <PortalMobileNavigation />
+      {!guestLoginHref && <PortalMobileNavigation />}
     </div>
   )
 }

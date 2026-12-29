@@ -157,9 +157,15 @@ export function Directory({
       (u) => u.username,
       administrators ? 120 : undefined
     ),
-    administrators
-      ? col<Person>("email", "登录邮箱", (u) => u.email || "—", 200)
-      : col<Person>("org", "所属组织", (u) => u.organizationName),
+    col(
+      "email",
+      administrators ? "登录邮箱" : "邮箱",
+      (u) => u.email || "—",
+      200
+    ),
+    ...(!administrators
+      ? [col<Person>("org", "所属组织", (u) => u.organizationName)]
+      : []),
     col(
       "phone",
       "手机号",
