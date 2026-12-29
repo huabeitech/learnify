@@ -49,6 +49,11 @@ func NewRouter() http.Handler {
 	{
 		orgAuth := org.Group("/auth")
 		orgAuth.POST("/login", handle(auth.Login))
+		registration := orgAuth.Group("/registration", middleware.BodyLimit(4096))
+		registration.GET("", handle(auth.RegistrationOptions))
+		registration.POST("/code", handle(auth.SendRegistrationCode))
+		registration.POST("/verify", handle(auth.VerifyRegistration))
+		registration.POST("", handle(auth.Register))
 		external := orgAuth.Group("/external")
 		external.GET("/options", handle(auth.ExternalLoginOptions))
 		external.POST("/start", middleware.BodyLimit(8<<10), handle(auth.StartExternalLogin))
@@ -136,6 +141,18 @@ func NewRouter() http.Handler {
 			handle(admin.Entries),
 		)
 		adminProtected.GET("/token-stats", handle(admin.TokenStats))
+		org.POST(
+			"/billing/requests",
+			middleware.AuthenticateOrg,
+			middleware.RequireOrgAdmin,
+			middleware.BodyLimit(8192),
+			handle(admin.Inquire),
+		)
+		adminProtected.POST(
+			"/organizations/:id/billing/resolve",
+			middleware.BodyLimit(4096),
+			handle(admin.ResolveRequest),
+		)
 		adminProtected.GET("/organizations/:id/billing", handle(admin.Billing))
 		adminProtected.POST("/organizations/:id/billing", handle(admin.Billing))
 		org.GET(

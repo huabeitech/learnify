@@ -1,0 +1,228 @@
+package services
+
+import (
+	"context"
+	"errors"
+	"net/mail"
+	"regexp"
+	"strings"
+	"time"
+
+	"learnify/server/internal/config"
+	"learnify/server/internal/entitlement"
+	"learnify/server/internal/model"
+	"learnify/server/internal/pkg/dto"
+	"learnify/server/internal/pkg/enums"
+	"learnify/server/internal/pkg/sqls"
+	"learnify/server/internal/repositories"
+
+	"gorm.io/gorm"
+)
+
+var contactPhone = regexp.MustCompile(`^\+?[0-9][0-9 -]{5,28}[0-9]$`)
+
+// 早期由运营直接开通的试用也会在到期或调整时留下权益快照。
+func trialAvailable(tx *gorm.DB, id uint64, p entitlement.Service) (bool, error) {
+	if p.Edition != enums.PlanEditionFree || !p.Active() {
+		return false, nil
+	}
+	var used bool
+	err := tx.Model(&model.EntitlementChange{}).Select("count(*) > 0").
+		Where("organization_id=? AND (detail->'before'->>'edition'=? OR detail->'after'->>'edition'=?)", id, enums.PlanEditionTrial, enums.PlanEditionTrial).
+		Scan(&used).Error
+	return !used, err
+}
+
+func (*billingService) Inquire(
+	ctx context.Context,
+	actor dto.UserResponse,
+	in dto.ServiceInquiry,
+) error {
+	if !config.Current().CloudRegistration || !actor.IsOrgAdmin || actor.OrganizationID == nil {
+		return invalid("仅限云端组织管理员提交")
+	}
+	id := *actor.OrganizationID
+	in.Contact = strings.TrimSpace(in.Contact)
+	in.Phone = strings.TrimSpace(in.Phone)
+	in.Email = strings.TrimSpace(in.Email)
+	in.Note = strings.TrimSpace(in.Note)
+	addr, e := mail.ParseAddress(in.Email)
+	if e != nil || addr.Address != in.Email || len(in.Email) > 128 ||
+		!contactPhone.MatchString(in.Phone) ||
+		in.Contact == "" ||
+		len([]rune(in.Contact)) > 64 ||
+		len([]rune(in.Note)) > 500 {
+		return invalid("请检查联系人、联系电话、邮箱和需求说明")
+	}
+	switch in.Members {
+	case 100, 300, 500, 1000:
+	default:
+		return invalid("请选择意向人数")
+	}
+	return sqls.DB().WithContext(ctx).Transaction(func(tx *gorm.DB) error {
+		p, _, e := entitlement.Load(tx, id, true)
+		if e != nil {
+			return e
+		}
+		if p.Edition != enums.PlanEditionFree && p.Edition != enums.PlanEditionTrial &&
+			p.Edition != enums.PlanEditionPro {
+			return invalid("当前服务不支持在线申请")
+		}
+		if in.Trial {
+			ok, e := trialAvailable(tx, id, p)
+			if e != nil {
+				return e
+			}
+			if !ok {
+				return invalid("当前组织无法再次申请试用")
+			}
+			if _, e = cloudPlan(tx, enums.PlanEditionTrial); e != nil {
+				return e
+			}
+		}
+		r := repositories.Use(tx).ServiceRequest
+		count, e := r.Where(r.OrganizationID.Eq(id), r.Trial.Is(in.Trial), r.ResolvedAt.IsNull()).
+			Count()
+		if e != nil {
+			return e
+		}
+		if count != 0 {
+			return conflict("已有待处理的申请，请勿重复提交")
+		}
+		return r.Create(
+			&model.ServiceRequest{
+				OrganizationID: id,
+				ApplicantID:    actor.ID,
+				Trial:          in.Trial,
+				Members:        in.Members,
+				Contact:        in.Contact,
+				Phone:          in.Phone,
+				Email:          in.Email,
+				Note:           in.Note,
+			},
+		)
+	})
+}
+
+// 手工调整套餐也要同步结束待审核的试用，避免之后误覆盖已付费权益。
+func closeTrial(tx *gorm.DB, id uint64, actor string, approved bool) error {
+	r := repositories.Use(tx).ServiceRequest
+	feedback := "组织套餐已变更，本次试用申请已关闭"
+	if approved {
+		feedback = "专业版试用已开通"
+	}
+	_, err := r.Where(r.OrganizationID.Eq(id), r.Trial.Is(true), r.ResolvedAt.IsNull()).
+		UpdateSimple(
+			r.ResolvedAt.Value(time.Now()),
+			r.Operator.Value(actor), r.Accepted.Value(approved), r.Feedback.Value(feedback))
+	return err
+}
+
+func (*billingService) Resolve(
+	ctx context.Context,
+	id uint64,
+	actor string,
+	in dto.ServiceDecision,
+) error {
+	in.Feedback = strings.TrimSpace(in.Feedback)
+	if len([]rune(in.Feedback)) > 500 || (!in.Accepted && in.Feedback == "") {
+		return invalid("请填写处理说明，最多 500 字")
+	}
+	return sqls.DB().WithContext(ctx).Transaction(func(tx *gorm.DB) error {
+		current, v, e := entitlement.Load(tx, id, true)
+		if e != nil {
+			return e
+		}
+		r := repositories.Use(tx).ServiceRequest
+		row, e := r.Where(r.ID.Eq(in.ID), r.OrganizationID.Eq(id), r.ResolvedAt.IsNull()).First()
+		if errors.Is(e, gorm.ErrRecordNotFound) {
+			return conflict("申请不存在或已处理，请刷新")
+		}
+		if e != nil {
+			return e
+		}
+		if row.Trial && in.Accepted {
+			ok, e := trialAvailable(tx, id, current)
+			if e != nil {
+				return e
+			}
+			if !ok {
+				return invalid("该组织当前不符合试用条件")
+			}
+			next, e := cloudPlan(tx, enums.PlanEditionTrial)
+			if e != nil {
+				return e
+			}
+			if _, e = entitlement.SyncGrants(tx, id, next); e != nil {
+				return e
+			}
+			if e = entitlement.SaveService(tx, id, v, current, next, actor, "通过专业版试用申请", 0); e != nil {
+				return e
+			}
+		}
+		now := time.Now()
+		row.ResolvedAt, row.Operator, row.Accepted, row.Feedback = &now, actor, in.Accepted, in.Feedback
+		return r.Save(row)
+	})
+}
+
+func serviceRequests(tx *gorm.DB, id uint64, out *dto.BillingSummary, platform bool) error {
+	p := out.Service
+	out.Cloud = config.Current().CloudRegistration &&
+		(p.Edition == enums.PlanEditionFree || p.Edition == enums.PlanEditionTrial || p.Edition == enums.PlanEditionPro)
+	if !platform && !out.Cloud {
+		return nil
+	}
+	q := repositories.Use(tx)
+	r := q.ServiceRequest
+	rows, e := r.Where(r.OrganizationID.Eq(id)).
+		Order(r.ResolvedAt.IsNull().Desc(), r.ID.Desc()).
+		Limit(10).
+		Find()
+	if e != nil {
+		return e
+	}
+	for _, row := range rows {
+		out.Requests = append(out.Requests, dto.ServiceRequest{
+			ServiceInquiry: dto.ServiceInquiry{
+				Trial:   row.Trial,
+				Members: row.Members,
+				Contact: row.Contact,
+				Phone:   row.Phone,
+				Email:   row.Email,
+				Note:    row.Note,
+			},
+			ServiceDecision: dto.ServiceDecision{
+				ID:       row.ID,
+				Accepted: row.Accepted,
+				Feedback: row.Feedback,
+			},
+			CreatedAt: row.CreatedAt, ResolvedAt: row.ResolvedAt})
+	}
+	if platform {
+		return nil
+	}
+	out.TrialAvailable, e = trialAvailable(tx, id, p)
+	if e != nil {
+		return e
+	}
+	// 已有学员完成学习后，不再展示首次培训引导。
+	c, a, l := q.Course, q.CourseAssignment, q.CourseEnrollment
+	_, e = l.Select(l.ID).Where(l.OrganizationID.Eq(id), l.CompletedAt.IsNotNull()).Take()
+	if !errors.Is(e, gorm.ErrRecordNotFound) {
+		return e
+	}
+	_, e = c.Select(c.ID).
+		Where(c.OrganizationID.Eq(id), c.Status.Eq(model.CourseStatusListed)).
+		Take()
+	if e != nil && !errors.Is(e, gorm.ErrRecordNotFound) {
+		return e
+	}
+	out.FirstTraining = &dto.FirstTraining{Published: e == nil}
+	_, e = a.Select(a.ID).Where(a.OrganizationID.Eq(id), a.RevokedAt.IsNull()).Take()
+	if e != nil && !errors.Is(e, gorm.ErrRecordNotFound) {
+		return e
+	}
+	out.FirstTraining.Assigned = e == nil
+	return nil
+}

@@ -132,8 +132,12 @@ function CourseList() {
   )
   const [keyword, setKeyword] = useState(""),
     [action, setAction] = useState<CourseAction | "new">()
+  const [firstCourse, setFirstCourse] = useState(false)
   useWorkbenchAction((action) => {
-    if (action === "new") setAction((current) => current ?? "new")
+    if (action === "new" || action === "first-course") {
+      setFirstCourse(action === "first-course")
+      setAction((current) => current ?? "new")
+    }
   })
   const [status, setStatus] = useState("")
   const [savingListing, setSavingListing] = useState(false)
@@ -154,6 +158,7 @@ function CourseList() {
     categories.reload()
   }
   const close = () => {
+    setFirstCourse(false)
     setSeed(undefined)
     setAction(undefined)
   }
@@ -393,6 +398,7 @@ function CourseList() {
         <CourseEditor
           categories={categories.data?.categories}
           seed={seed}
+          firstCourse={firstCourse}
           initialCategoryId={selectedCategory ?? 0}
           onSaved={reload}
           onClose={close}

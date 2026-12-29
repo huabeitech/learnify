@@ -95,8 +95,10 @@ var (
 	QuestionKnowledgePoint    *questionKnowledgePoint
 	QuestionMistake           *questionMistake
 	QuestionOption            *questionOption
+	RegistrationChallenge     *registrationChallenge
 	Role                      *role
 	RolePermission            *rolePermission
+	ServiceRequest            *serviceRequest
 	TokenUsage                *tokenUsage
 	User                      *user
 	UserExternalIdentity      *userExternalIdentity
@@ -183,8 +185,10 @@ func SetDefault(db *gorm.DB, opts ...gen.DOOption) {
 	QuestionKnowledgePoint = &Q.QuestionKnowledgePoint
 	QuestionMistake = &Q.QuestionMistake
 	QuestionOption = &Q.QuestionOption
+	RegistrationChallenge = &Q.RegistrationChallenge
 	Role = &Q.Role
 	RolePermission = &Q.RolePermission
+	ServiceRequest = &Q.ServiceRequest
 	TokenUsage = &Q.TokenUsage
 	User = &Q.User
 	UserExternalIdentity = &Q.UserExternalIdentity
@@ -272,8 +276,10 @@ func Use(db *gorm.DB, opts ...gen.DOOption) *Query {
 		QuestionKnowledgePoint:    newQuestionKnowledgePoint(db, opts...),
 		QuestionMistake:           newQuestionMistake(db, opts...),
 		QuestionOption:            newQuestionOption(db, opts...),
+		RegistrationChallenge:     newRegistrationChallenge(db, opts...),
 		Role:                      newRole(db, opts...),
 		RolePermission:            newRolePermission(db, opts...),
+		ServiceRequest:            newServiceRequest(db, opts...),
 		TokenUsage:                newTokenUsage(db, opts...),
 		User:                      newUser(db, opts...),
 		UserExternalIdentity:      newUserExternalIdentity(db, opts...),
@@ -362,8 +368,10 @@ type Query struct {
 	QuestionKnowledgePoint    questionKnowledgePoint
 	QuestionMistake           questionMistake
 	QuestionOption            questionOption
+	RegistrationChallenge     registrationChallenge
 	Role                      role
 	RolePermission            rolePermission
+	ServiceRequest            serviceRequest
 	TokenUsage                tokenUsage
 	User                      user
 	UserExternalIdentity      userExternalIdentity
@@ -455,8 +463,10 @@ func (q *Query) clone(db *gorm.DB) *Query {
 		QuestionKnowledgePoint:    q.QuestionKnowledgePoint.clone(db),
 		QuestionMistake:           q.QuestionMistake.clone(db),
 		QuestionOption:            q.QuestionOption.clone(db),
+		RegistrationChallenge:     q.RegistrationChallenge.clone(db),
 		Role:                      q.Role.clone(db),
 		RolePermission:            q.RolePermission.clone(db),
+		ServiceRequest:            q.ServiceRequest.clone(db),
 		TokenUsage:                q.TokenUsage.clone(db),
 		User:                      q.User.clone(db),
 		UserExternalIdentity:      q.UserExternalIdentity.clone(db),
@@ -553,8 +563,10 @@ func (q *Query) ReplaceDB(db *gorm.DB) *Query {
 		QuestionKnowledgePoint:    q.QuestionKnowledgePoint.replaceDB(db),
 		QuestionMistake:           q.QuestionMistake.replaceDB(db),
 		QuestionOption:            q.QuestionOption.replaceDB(db),
+		RegistrationChallenge:     q.RegistrationChallenge.replaceDB(db),
 		Role:                      q.Role.replaceDB(db),
 		RolePermission:            q.RolePermission.replaceDB(db),
+		ServiceRequest:            q.ServiceRequest.replaceDB(db),
 		TokenUsage:                q.TokenUsage.replaceDB(db),
 		User:                      q.User.replaceDB(db),
 		UserExternalIdentity:      q.UserExternalIdentity.replaceDB(db),
@@ -641,8 +653,10 @@ type queryCtx struct {
 	QuestionKnowledgePoint    IQuestionKnowledgePointDo
 	QuestionMistake           IQuestionMistakeDo
 	QuestionOption            IQuestionOptionDo
+	RegistrationChallenge     IRegistrationChallengeDo
 	Role                      IRoleDo
 	RolePermission            IRolePermissionDo
+	ServiceRequest            IServiceRequestDo
 	TokenUsage                ITokenUsageDo
 	User                      IUserDo
 	UserExternalIdentity      IUserExternalIdentityDo
@@ -729,8 +743,10 @@ func (q *Query) WithContext(ctx context.Context) *queryCtx {
 		QuestionKnowledgePoint:    q.QuestionKnowledgePoint.WithContext(ctx),
 		QuestionMistake:           q.QuestionMistake.WithContext(ctx),
 		QuestionOption:            q.QuestionOption.WithContext(ctx),
+		RegistrationChallenge:     q.RegistrationChallenge.WithContext(ctx),
 		Role:                      q.Role.WithContext(ctx),
 		RolePermission:            q.RolePermission.WithContext(ctx),
+		ServiceRequest:            q.ServiceRequest.WithContext(ctx),
 		TokenUsage:                q.TokenUsage.WithContext(ctx),
 		User:                      q.User.WithContext(ctx),
 		UserExternalIdentity:      q.UserExternalIdentity.WithContext(ctx),

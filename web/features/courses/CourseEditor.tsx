@@ -163,6 +163,7 @@ function withPackage(
 }
 
 export function CourseEditor({
+  firstCourse = false,
   seed,
   categories,
   initialCategoryId = 0,
@@ -172,6 +173,7 @@ export function CourseEditor({
   onClose,
   onSaved,
 }: {
+  firstCourse?: boolean
   categories?: CourseCategory[]
   seed?: {
     pkg?: import("./api").ScormPackage
@@ -903,6 +905,40 @@ export function CourseEditor({
       >
         {view === "profile" ? (
           <div className="container mx-auto flex min-h-full flex-col p-3 md:p-4">
+            {firstCourse &&
+              !standalone &&
+              !courseId &&
+              !title &&
+              !summary &&
+              !lessons.length && (
+                <Button
+                  type="button"
+                  className="mb-3 self-start"
+                  variant="outline"
+                  size="sm"
+                  onClick={() => {
+                    setValue("title", "新员工入职第一课", { shouldDirty: true })
+                    setValue(
+                      "summary",
+                      "熟悉团队协作方式，完成入职第一天的准备。",
+                      { shouldDirty: true }
+                    )
+                    const key = "new-" + ++nextKey.current
+                    setLessons([
+                      {
+                        key,
+                        kind: LessonKind.Text,
+                        title: "第一天的协作清单",
+                        content:
+                          "<p>欢迎加入团队！今天请先完成三件事。</p><ol><li>确认可以登录工作邮箱和团队沟通工具。</li><li>和直属负责人确认第一周的工作目标。</li><li>参加团队例会并记录需要跟进的事项。</li></ol><p>完成后，向负责人同步进展和需要帮助的地方。</p>",
+                      },
+                    ])
+                    setSelected(key)
+                  }}
+                >
+                  使用示例内容
+                </Button>
+              )}
             <CourseProfile
               standalone={standalone}
               finalPapers={finalPapers}

@@ -5,7 +5,7 @@ const routes = [
   /^mail-records(?:\/\d+(?:\/resend)?)?$/,
   /^organizations\/\d+\/users\/[a-f0-9-]+\/activation\/(?:email|resend|password)$/,
 
-  /^(plans|model-rates|token-stats|organizations\/\d+\/(billing|credits|reconcile))$/,
+  /^(plans|model-rates|token-stats|organizations\/\d+\/(billing(?:\/resolve)?|credits|reconcile))$/,
   /^auth\/(login|logout|me|password|profile|avatar(?:\/[a-f0-9-]+)?)$/,
   /^(logs|users|overview|organization-options)$/,
   /^administrators(?:\/[a-f0-9-]+(?:\/(reset-password|status))?)?$/,

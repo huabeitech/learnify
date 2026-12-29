@@ -86,7 +86,14 @@ type Row = {
   model: string
   actor: string
 }
-type Summary = {
+import {
+  CloudService,
+  FirstTraining,
+  ReviewRequests,
+  type ServiceInfo,
+} from "./service-requests"
+
+type Summary = ServiceInfo & {
   graceEnd?: string
   batches?: { source: string; available: number; end?: string }[]
   next?: string
@@ -917,14 +924,25 @@ function Entries({ org }: { org?: string }) {
     </div>
   )
 }
-export function Billing({ id }: { id: string }) {
+export function Billing({
+  id,
+  refreshOrganization,
+}: {
+  id: string
+  refreshOrganization: () => void
+}) {
   const r = useResource<Summary>("organizations/" + id + "/billing", admin)
   const plans = useResource<PageResult<Plan>>("plans?options=true", admin)
   const [editing, edit] = useState(false)
   if (!r.data) return <Failure {...r} />
+  function refresh() {
+    r.reload()
+    refreshOrganization()
+  }
   return (
     <section className="workspace-panel workspace-form grid grid-cols-1 gap-4">
       <Overview data={r.data} org={id} />
+      <ReviewRequests data={r.data} org={id} reload={refresh} />
       <PendingUsage key={id} org={id} reload={r.reload} />
       {editing && plans.data ? (
         <Editor
@@ -933,7 +951,7 @@ export function Billing({ id }: { id: string }) {
           plans={plans.data.items}
           done={() => {
             edit(false)
-            r.reload()
+            refresh()
           }}
           cancel={() => edit(false)}
         />
@@ -972,23 +990,44 @@ export function Billing({ id }: { id: string }) {
 export function MyService() {
   const r = useResource<Summary>("/billing")
   return (
-    <details
-      className="workspace-panel workspace-form min-w-0"
-      open={
-        r.data &&
-        (!r.data.active ||
-          !!r.data.graceEnd ||
-          (r.data.service.members > 0 &&
-            r.data.members > r.data.service.members))
-      }
-    >
-      <summary className="cursor-pointer font-medium">
-        我的服务　{r.data?.service.name}
-      </summary>
-      <div className="pt-4">
-        {r.data ? <Overview data={r.data} /> : <Failure {...r} />}
+    <>
+      <div className="workspace-panel workspace-form grid min-w-0 grid-cols-1 items-center gap-3 lg:grid-cols-[1fr_auto]">
+        <details
+          className="min-w-0 open:col-span-full"
+          open={
+            r.data &&
+            (!r.data.active ||
+              !!r.data.graceEnd ||
+              (r.data.service.members > 0 &&
+                r.data.members > r.data.service.members))
+          }
+        >
+          <summary className="cursor-pointer font-medium">
+            我的服务　{r.data?.service.name}
+            {r.data?.cloud && (
+              <span className="ml-3 inline-block text-sm font-normal text-muted-foreground">
+                {r.data.members} / {r.data.service.members} 人 ·{" "}
+                {credits(r.data.available)} AI 积分
+              </span>
+            )}
+            {r.data?.cloud && r.data.service.end && (
+              <span className="ml-3 inline-block text-sm font-normal text-muted-foreground">
+                {r.data.graceEnd
+                  ? "宽限期至 " + r.data.graceEnd
+                  : "有效至 " + r.data.service.end}
+                {r.data.service.edition === PlanEdition.Trial &&
+                  "，到期恢复免费版"}
+              </span>
+            )}
+          </summary>
+          <div className="pt-4">
+            {r.data ? <Overview data={r.data} /> : <Failure {...r} />}
+          </div>
+        </details>
+        {r.data?.cloud && <CloudService data={r.data} reload={r.reload} />}
       </div>
-    </details>
+      {r.data?.cloud && <FirstTraining data={r.data} />}
+    </>
   )
 }
 type Pending = Pick<Row, "id" | "taskId" | "model" | "createdAt"> & {

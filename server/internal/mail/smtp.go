@@ -25,6 +25,8 @@ import (
 	"learnify/server/internal/config"
 	"learnify/server/internal/model"
 	"learnify/server/internal/pkg/httpx"
+
+	"github.com/google/uuid"
 )
 
 func encryption() (cipher.AEAD, error) {
@@ -91,7 +93,28 @@ func message(r *model.MailRecord) ([]byte, error) {
 	if e = json.Unmarshal([]byte(r.Content), &content); e != nil {
 		return nil, e
 	}
-	html, plain, e := Render(content, string(link))
+	return encodeMessage(r, content, string(link))
+}
+
+func SendRegistrationCode(ctx context.Context, email, code string) error {
+	cfg := config.Current().SMTP
+	record := &model.MailRecord{
+		Recipient: email, Sender: cfg.From, SenderName: cfg.FromName,
+		Subject: "青禾学院注册验证码", MessageID: "<" + uuid.NewString() + "@" + strings.SplitN(cfg.From, "@", 2)[1] + ">",
+	}
+	body, err := encodeMessage(record, Content{
+		Title: "验证注册邮箱", Intro: "你正在注册青禾学院免费版。请在 10 分钟内输入以下验证码。",
+		Highlight: &Field{Label: "验证码", Value: code}, Note: "请勿将验证码告知他人。如非本人操作，请忽略此邮件。",
+	}, "")
+	if err != nil {
+		return err
+	}
+	_, err = deliver(ctx, record, body)
+	return err
+}
+
+func encodeMessage(r *model.MailRecord, content Content, link string) ([]byte, error) {
+	html, plain, e := Render(content, link)
 	if e != nil {
 		return nil, e
 	}

@@ -70,6 +70,8 @@ certificateImage:
 
 # 可选，组织管理员邮件激活。SMTP 使用隐式 TLS，密钥及密码通过环境变量设置。
 publicWebUrl: ""
+# 官方云端自助注册及套餐申请，需配置下方 SMTP 和邮件密钥
+cloudRegistration: false
 mailEncryptionKey: ""
 smtp:
   host: ""

@@ -48,7 +48,7 @@ func (s *organizationService) Create(
 	if len(plans) > 0 {
 		input.PlanID = plans[0]
 	}
-	org, _, err := s.provision(ctx, input, dto.UserResponse{}, code)
+	org, _, err := s.provision(sqls.DB(), ctx, input, dto.UserResponse{}, code)
 	return org, err
 }
 
@@ -57,10 +57,11 @@ func (s *organizationService) Provision(
 	input dto.PlatformOrganizationRequest,
 	actor dto.UserResponse,
 ) (*model.Organization, uint64, error) {
-	return s.provision(ctx, input, actor, "")
+	return s.provision(sqls.DB(), ctx, input, actor, "")
 }
 
 func (s *organizationService) provision(
+	db *gorm.DB,
 	ctx context.Context,
 	input dto.PlatformOrganizationRequest,
 	actor dto.UserResponse,
@@ -68,7 +69,7 @@ func (s *organizationService) provision(
 ) (*model.Organization, uint64, error) {
 	var recordID uint64
 	name, admin := input.Name, input.Admin
-	if sqls.DB() == nil {
+	if db == nil {
 		return nil, 0, errors.New("database is not configured")
 	}
 	name = strings.TrimSpace(name)
@@ -117,7 +118,7 @@ func (s *organizationService) provision(
 		return nil, 0, err
 	}
 	org := &model.Organization{Code: code, Name: name, Enabled: true}
-	err = sqls.DB().WithContext(ctx).Transaction(func(tx *gorm.DB) error {
+	err = db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
 		if err := createOrganizationRecord(tx, org); err != nil {
 			return err
 		}

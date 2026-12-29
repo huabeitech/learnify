@@ -1,7 +1,9 @@
 "use client"
 
 import { Eye, EyeOff, LoaderCircle, LockKeyhole, UserRound } from "lucide-react"
-import { useRouter } from "next/navigation"
+import Link from "next/link"
+import { useRouter, useSearchParams } from "next/navigation"
+import { useResource } from "@/hooks/use-dashboard-paged-list"
 import { useEffect, useState } from "react"
 
 import { errorMessage, request, setAccessToken } from "@/api/client"
@@ -75,6 +77,26 @@ export function LoginForm({
 
   return <CredentialsForm layout={layout} pending={pending} submit={submit} />
 }
+function RegisterLink() {
+  const options = useResource<{ enabled: boolean }>("/auth/registration")
+  const redirect = useSearchParams().get("redirect")
+  const trial = redirect?.match(/^\/dashboard\?trial=(100|300|500|1000)$/)?.[1]
+  if (!options.data?.enabled) return null
+  return (
+    <div className="mt-4 text-center text-sm">
+      <Link
+        href={trial ? "/register?trial=" + trial : "/register"}
+        className="font-medium text-primary hover:underline"
+      >
+        创建免费组织
+      </Link>
+      <p className="mt-2 text-muted-foreground">
+        参加培训？请联系组织管理员获取账号
+      </p>
+    </div>
+  )
+}
+
 export function CredentialsForm({
   layout,
   pending,
@@ -198,6 +220,7 @@ export function CredentialsForm({
           {pending ? "正在登录…" : "登录"}
         </Button>
       </ValidatedForm>
+      {!admin && <RegisterLink />}
       {!admin && (
         <p
           className={cn(

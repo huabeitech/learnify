@@ -41,6 +41,7 @@ type SMTPConfig struct {
 }
 type Config struct {
 	SMTP              SMTPConfig `yaml:"smtp"`
+	CloudRegistration bool       `yaml:"cloudRegistration" env:"CLOUD_REGISTRATION"`
 	PublicWebURL      string     `yaml:"publicWebUrl"      env:"PUBLIC_WEB_URL"`
 	MailEncryptionKey string     `yaml:"mailEncryptionKey" env:"MAIL_ENCRYPTION_KEY" json:"-"`
 
