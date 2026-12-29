@@ -22,6 +22,14 @@ const recordsPath = "/api/v1/org/training/course-enrollments"
 func (f *platformFixture) courses(t *testing.T, otherTenantLogin dto.LoginResponse) {
 	courseID, currentCourse := f.publishCourse(t)
 	coursePath := fmt.Sprintf("%s/%d", coursesPath, courseID)
+	t.Run("organization course count after publication", func(t *testing.T) {
+		path := fmt.Sprintf("/api/v1/admin/organizations/%d", f.org.ID)
+		raw := f.call(t, "GET", path, f.root.AccessToken, "", 200, httpx.CodeOK)
+		var org dto.PlatformOrganizationResponse
+		if err := json.Unmarshal(raw, &org); err != nil || org.ID != f.org.ID || org.Courses != 1 {
+			t.Fatalf("expected one course in organization %d: %s, %v", f.org.ID, raw, err)
+		}
+	})
 	t.Run("course categories preserve content and enrollment", func(t *testing.T) {
 		f.courseCategories(t, courseID, currentCourse, otherTenantLogin)
 	})
