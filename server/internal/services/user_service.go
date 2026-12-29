@@ -621,11 +621,12 @@ func avatarLocation(user *model.User) (storage.Location, bool) {
 	return storage.Location{}, false
 }
 
+func organizationUserQuery(db *gorm.DB, user model.User) *repositories.Query {
+	ctx := tenant.WithOrganization(db.Statement.Context, user.TenantID())
+	return repositories.Use(tenant.DB(db, ctx))
+}
+
 func userDetail(db *gorm.DB, user model.User, withPermissions bool) (dto.UserResponse, error) {
-	if user.TenantID() != 0 {
-		ctx := tenant.WithOrganization(db.Statement.Context, user.TenantID())
-		db = tenant.DB(db, ctx)
-	}
 	if user.UserType == enums.UserTypeAdmin && user.TenantID() == 0 {
 		return dto.UserResponse{
 			AvatarURL: user.AvatarURL, ID: user.ID,
@@ -643,7 +644,20 @@ func userDetail(db *gorm.DB, user model.User, withPermissions bool) (dto.UserRes
 			Permissions:  []string{},
 		}, nil
 	}
-	q := repositories.Use(db)
+	q := organizationUserQuery(db, user)
+	org, err := q.Organization.Where(q.Organization.ID.Eq(user.TenantID())).First()
+	if err != nil {
+		return dto.UserResponse{}, err
+	}
+	return organizationUserDetail(q, user, org.Name, withPermissions)
+}
+
+func organizationUserDetail(
+	q *repositories.Query,
+	user model.User,
+	orgName string,
+	withPermissions bool,
+) (dto.UserResponse, error) {
 	roles, err := q.Role.Select(q.Role.ID, q.Role.RoleType, q.Role.Name).
 		Join(q.UserRole, q.UserRole.RoleID.EqCol(q.Role.ID)).
 		Where(q.UserRole.UserID.Eq(user.ID), q.UserRole.OrganizationID.Eq(user.TenantID())).
@@ -652,27 +666,24 @@ func userDetail(db *gorm.DB, user model.User, withPermissions bool) (dto.UserRes
 	if err != nil {
 		return dto.UserResponse{}, err
 	}
-	org, err := q.Organization.Where(q.Organization.ID.Eq(user.TenantID())).First()
-	if err != nil {
-		return dto.UserResponse{}, err
-	}
 	detail := dto.UserResponse{
-		MustChangePassword: user.MustChangePassword, OrganizationName: org.Name,
-		OrganizationID: user.OrganizationID,
-		UserType:       user.UserType,
-		RoleNames:      []string{},
-		ID:             user.ID,
-		Username:       user.Username,
-		Email:          user.Email,
-		Phone:          user.Phone,
-		DepartmentID:   user.DepartmentID,
-		DisplayName:    user.DisplayName,
-		AvatarURL:      user.AvatarURL,
-		Status:         user.Status,
-		LastLoginAt:    user.LastLoginAt,
-		RoleIDs:        make([]uint64, 0, len(roles)),
-		Permissions:    []string{},
-		CreatedAt:      user.CreatedAt,
+		MustChangePassword: user.MustChangePassword,
+		OrganizationName:   orgName,
+		OrganizationID:     user.OrganizationID,
+		UserType:           user.UserType,
+		RoleNames:          []string{},
+		ID:                 user.ID,
+		Username:           user.Username,
+		Email:              user.Email,
+		Phone:              user.Phone,
+		DepartmentID:       user.DepartmentID,
+		DisplayName:        user.DisplayName,
+		AvatarURL:          user.AvatarURL,
+		Status:             user.Status,
+		LastLoginAt:        user.LastLoginAt,
+		RoleIDs:            make([]uint64, 0, len(roles)),
+		Permissions:        []string{},
+		CreatedAt:          user.CreatedAt,
 	}
 	for _, role := range roles {
 		detail.RoleIDs = append(detail.RoleIDs, role.ID)

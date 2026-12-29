@@ -203,3 +203,10 @@ func RequireOrgRoutePermission(c *gin.Context) {
 	}
 	httpx.Abort(c, httpx.NewError(httpx.CodeForbidden, "没有操作权限"))
 }
+
+func RequireOrgAdmin(c *gin.Context) {
+	user, ok := CurrentUser(c)
+	if !ok || !user.IsOrgAdmin {
+		httpx.Abort(c, httpx.NewError(httpx.CodeForbidden, "没有管理员权限"))
+	}
+}

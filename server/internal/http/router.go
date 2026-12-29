@@ -45,6 +45,10 @@ func NewRouter() http.Handler {
 	assets.GET("/katex/fonts/:name", handle(training.QuestionMathFont))
 
 	org := api.Group("/org")
+	signedIn := org.Group("", middleware.AuthenticateOrg)
+	verified := signedIn.Group("", middleware.RequirePasswordChanged)
+	active := verified.Group("", middleware.RequireActiveService)
+	seatChecked := verified.Group("", middleware.RequireLearnerAccess)
 
 	{
 		orgAuth := org.Group("/auth")
@@ -60,49 +64,47 @@ func NewRouter() http.Handler {
 		external.GET("/callback", handle(auth.ExternalLoginCallback))
 		external.POST("/exchange", middleware.BodyLimit(8<<10), handle(auth.ExchangeExternalLogin))
 
-		settings := org.Group(
-			"/login-providers",
-			middleware.AuthenticateOrg,
-			middleware.RequireOrgAdmin,
-		)
+		session := signedIn.Group("/auth")
+		session.GET("/me", handle(auth.Me))
+		session.POST("/logout", handle(auth.Logout))
+		session.PUT("/password", handle(auth.ChangePassword))
+
+		profile := active.Group("/auth")
+		profile.PUT("/avatar", handle(auth.UpdateAvatar))
+		profile.GET("/avatar/:id", handle(auth.Avatar))
+		profile.PUT("/profile", handle(auth.UpdateProfile))
+		profile.GET("/username-available", handle(auth.UsernameAvailable))
+
+		// 这些组织管理员操作沿用学员名额检查。
+		admins := seatChecked.Group("", middleware.RequireOrgAdmin)
+		settings := admins.Group("/login-providers")
 		settings.GET("", handle(auth.ExternalLoginSettings))
 		settings.PUT(
 			"/:provider",
 			middleware.BodyLimit(16<<10),
 			handle(auth.SaveExternalLoginProvider),
 		)
-		bindings := org.Group(
-			"/users/:id/external-identities",
-			middleware.AuthenticateOrg,
-			middleware.RequireOrgAdmin,
-		)
+		bindings := admins.Group("/users/:id/external-identities")
 		bindings.GET("", handle(auth.UserExternalIdentities))
 		bindings.DELETE("/:provider", handle(auth.UnbindUserExternalIdentity))
 
-		orgAuth.PUT("/avatar", middleware.AuthenticateOrg, handle(auth.UpdateAvatar))
-		orgAuth.GET("/avatar/:id", middleware.AuthenticateOrg, handle(auth.Avatar))
-		orgAuth.PUT("/profile", middleware.AuthenticateOrg, handle(auth.UpdateProfile))
-		orgAuth.GET(
-			"/username-available",
-			middleware.AuthenticateOrg,
-			handle(auth.UsernameAvailable),
-		)
-		orgAuth.GET("/me", middleware.AuthenticateOrg, handle(auth.Me))
-		orgAuth.POST("/logout", middleware.AuthenticateOrg, handle(auth.Logout))
-		orgAuth.PUT("/password", middleware.AuthenticateOrg, handle(auth.ChangePassword))
+		billing := verified.Group("/billing", middleware.RequireOrgAdmin)
+		billing.GET("", handle(admin.Mine))
+		billing.GET("/credits", handle(admin.Entries))
+		admins.POST("/billing/requests", middleware.BodyLimit(8192), handle(admin.Inquire))
 	}
 
 	{
 		adminAPI := api.Group("/admin")
 		adminAPI.POST("/auth/login", handle(auth.AdminLogin))
-		adminAPI.GET("/auth/me", middleware.AuthenticateAdmin, handle(auth.Me))
-		adminAPI.POST("/auth/logout", middleware.AuthenticateAdmin, handle(auth.AdminLogout))
-		adminAPI.PUT(
-			"/auth/password",
+		adminProtected := adminAPI.Group(
+			"",
 			middleware.AuthenticateAdmin,
-			handle(auth.AdminChangePassword),
+			middleware.RequirePasswordChanged,
 		)
-		adminProtected := adminAPI.Group("", middleware.AuthenticateAdmin)
+		adminProtected.GET("/auth/me", handle(auth.Me))
+		adminProtected.POST("/auth/logout", handle(auth.AdminLogout))
+		adminProtected.PUT("/auth/password", handle(auth.AdminChangePassword))
 		adminProtected.GET("/overview", handle(admin.Overview))
 		adminProtected.GET("/organization-options", handle(admin.OrganizationOptions))
 		adminProtected.GET("/logs", handle(admin.Logs))
@@ -134,20 +136,7 @@ func NewRouter() http.Handler {
 		adminProtected.GET("/model-rates", handle(admin.Rates))
 		adminProtected.POST("/model-rates", handle(admin.Rates))
 		adminProtected.GET("/organizations/:id/credits", handle(admin.Entries))
-		org.GET(
-			"/billing/credits",
-			middleware.AuthenticateOrg,
-			middleware.RequireOrgAdmin,
-			handle(admin.Entries),
-		)
 		adminProtected.GET("/token-stats", handle(admin.TokenStats))
-		org.POST(
-			"/billing/requests",
-			middleware.AuthenticateOrg,
-			middleware.RequireOrgAdmin,
-			middleware.BodyLimit(8192),
-			handle(admin.Inquire),
-		)
 		adminProtected.POST(
 			"/organizations/:id/billing/resolve",
 			middleware.BodyLimit(4096),
@@ -155,12 +144,6 @@ func NewRouter() http.Handler {
 		)
 		adminProtected.GET("/organizations/:id/billing", handle(admin.Billing))
 		adminProtected.POST("/organizations/:id/billing", handle(admin.Billing))
-		org.GET(
-			"/billing",
-			middleware.AuthenticateOrg,
-			middleware.RequireOrgAdmin,
-			handle(admin.Mine),
-		)
 		adminProtected.GET("/organizations", handle(admin.ListOrganizations))
 		adminProtected.POST("/organizations", handle(admin.CreateOrganization))
 		adminProtected.GET("/organizations/:id", handle(admin.Organization))
@@ -174,17 +157,9 @@ func NewRouter() http.Handler {
 	}
 
 	{
-		orgProtected := org.Group(
-			"",
-			middleware.AuthenticateOrg,
-			middleware.RequireOrgRoutePermission,
-		)
-		org.GET("/my-certificates", middleware.AuthenticateOrg, handle(training.MyCertificates))
-		org.GET(
-			"/certificate-check/:token",
-			middleware.AuthenticateOrg,
-			handle(training.VerifyCertificate),
-		)
+		orgProtected := active.Group("", middleware.RequireOrgRoutePermission)
+		seatChecked.GET("/my-certificates", handle(training.MyCertificates))
+		seatChecked.GET("/certificate-check/:token", handle(training.VerifyCertificate))
 		org.GET("/public-certificates/:token", handle(training.VerifyCertificate))
 		orgProtected.GET("/certificate-rules", handle(training.CertificateRules))
 		orgProtected.POST("/certificate-rules", handle(training.SaveCertificateRules))
@@ -253,10 +228,10 @@ func NewRouter() http.Handler {
 		orgProtected.GET("/training/practice-questions", handle(training.Questions))
 		orgProtected.GET("/training/practice-people", handle(training.PracticePeople))
 		orgProtected.GET("/training/practice-departments", handle(training.Departments))
-		org.GET("/learner-home/schedule", middleware.AuthenticateOrg, handle(training.HomeSchedule))
-		org.GET("/learning-overview", middleware.AuthenticateOrg, handle(training.LearningOverview))
-		org.GET("/learner-home/courses", middleware.AuthenticateOrg, handle(training.HomeCourses))
-		courseLearning := org.Group("/courses", middleware.AuthenticateOrg)
+		seatChecked.GET("/learner-home/schedule", handle(training.HomeSchedule))
+		seatChecked.GET("/learning-overview", handle(training.LearningOverview))
+		seatChecked.GET("/learner-home/courses", handle(training.HomeCourses))
+		courseLearning := seatChecked.Group("/courses")
 		courseLearning.GET("/categories", handle(training.LearningCategories))
 		courseLearning.GET("", handle(training.LearningList))
 		for _, scope := range []string{"library", "learning"} {
@@ -273,33 +248,25 @@ func NewRouter() http.Handler {
 		)
 		courseLearning.GET("/learning/:id/chapters/:chapter/pdf", handle(training.LearningPDF))
 		orgProtected.PUT("/training/courses/:id/listed", handle(training.SetCourseListed))
-		learnerExams := org.Group("/exams", middleware.AuthenticateOrg)
+		learnerExams := seatChecked.Group("/exams")
 		learnerExams.GET("", handle(training.LearnerExams))
 		learnerExams.GET("/:id", handle(training.LearnerExam))
-		learnerExams.GET(
-			"/:id/attempts/:attemptId/blank-results",
-			handle(training.LearnerExamResults(true)),
-		)
-		learnerExams.GET(
-			"/:id/attempts/:attemptId/results",
-			handle(training.LearnerExamResults(false)),
-		)
-		learnerExams.POST("/:id/attempts/:attemptId/window", handle(training.SyncExamWindow))
 		learnerExams.POST("/:id/start", handle(training.StartLearnerExam))
-		learnerExams.PUT(
-			"/:id/attempts/:attemptId/current-question",
-			handle(training.SaveLearnerExamCurrentQuestion),
-		)
-		learnerExams.PUT(
-			"/:id/attempts/:attemptId/answers/:itemId",
-			handle(training.SaveLearnerExamAnswer),
-		)
-		learnerExams.POST("/:id/attempts/:attemptId/submit", handle(training.SubmitLearnerExam))
-		learner := org.Group("/practices", middleware.AuthenticateOrg)
+
+		// 已开始的考试按原截止时间继续作答，结果查询也保留原有豁免。
+		attempts := verified.Group("/exams/:id/attempts/:attemptId")
+		attempts.GET("/blank-results", handle(training.LearnerExamResults(true)))
+		attempts.GET("/results", handle(training.LearnerExamResults(false)))
+		attempts.POST("/window", handle(training.SyncExamWindow))
+		attempts.PUT("/current-question", handle(training.SaveLearnerExamCurrentQuestion))
+		attempts.PUT("/answers/:itemId", handle(training.SaveLearnerExamAnswer))
+		attempts.POST("/submit", handle(training.SubmitLearnerExam))
+
+		learner := seatChecked.Group("/practices")
 		learner.GET("", handle(training.Practices(true)))
-		org.GET("/exam-records", middleware.AuthenticateOrg, handle(training.ExamRecords))
-		org.GET("/practice-records", middleware.AuthenticateOrg, handle(training.PracticeRecords))
-		reviews := org.Group("/practice-reviews", middleware.AuthenticateOrg)
+		seatChecked.GET("/exam-records", handle(training.ExamRecords))
+		seatChecked.GET("/practice-records", handle(training.PracticeRecords))
+		reviews := seatChecked.Group("/practice-reviews")
 		reviews.GET("", handle(training.Reviews(false)))
 		reviews.GET("/session", handle(training.Reviews(true)))
 		reviews.GET("/:item", handle(training.ReviewDetail))

@@ -27,6 +27,7 @@ import (
 var (
 	ErrInvalidCredentials = errors.New("invalid credentials")
 	ErrAccountDisabled    = errors.New("account disabled")
+	ErrEntryForbidden     = errors.New("account cannot access this entry")
 	ErrUnauthorized       = errors.New("unauthorized")
 )
 
@@ -177,7 +178,7 @@ func (s *authService) issueSession(
 // CurrentUser renders permissions for the requested entry without mutating service scope.
 func (s *authService) CurrentUser(
 	token string,
-	userType enums.UserType,
+	entry enums.UserType,
 ) (dto.UserResponse, *model.LoginSession, error) {
 	q := s.query()
 	session, err := q.LoginSession.Where(q.LoginSession.TokenHash.Eq(hashToken(token)), q.LoginSession.RevokedAt.IsNull(), q.LoginSession.ExpiresAt.Gt(time.Now())).
@@ -188,18 +189,33 @@ func (s *authService) CurrentUser(
 		}
 		return dto.UserResponse{}, nil, err
 	}
-	if session.Entry == "" || userType == enums.UserTypeAdmin && session.ExternalIdentityID != nil {
+	if session.Entry == "" || entry == enums.UserTypeAdmin && session.ExternalIdentityID != nil {
 		return dto.UserResponse{}, nil, ErrUnauthorized
 	}
 	user, err := q.User.Where(q.User.ID.Eq(session.UserID)).First()
-	if err != nil {
+	if err != nil || !accountEnabled(*user) {
 		return dto.UserResponse{}, nil, ErrUnauthorized
 	}
-	if !s.accountEnabled(*user) ||
-		(userType == enums.UserTypeUser && user.TenantID() != 0 && !s.organizationEnabled(user.TenantID())) {
-		return dto.UserResponse{}, nil, ErrUnauthorized
+	// 普通账号始终依赖组织状态，双身份管理员仅在组织入口检查组织。
+	var org *model.Organization
+	if user.UserType == enums.UserTypeUser ||
+		(entry == enums.UserTypeUser && user.TenantID() != 0) {
+		org = s.enabledOrganization(user.TenantID())
+		if org == nil {
+			return dto.UserResponse{}, nil, ErrUnauthorized
+		}
 	}
-	detail, err := s.userDetailForEntry(*user, userType)
+	if session.Entry != string(entry) ||
+		(entry == enums.UserTypeAdmin && user.UserType != enums.UserTypeAdmin) ||
+		(entry == enums.UserTypeUser && org == nil) {
+		return dto.UserResponse{}, nil, ErrEntryForbidden
+	}
+	if entry == enums.UserTypeUser {
+		scoped := organizationUserQuery(s.db(), *user)
+		detail, err := organizationUserDetail(scoped, *user, org.Name, true)
+		return detail, session, err
+	}
+	detail, err := s.userDetailForEntry(*user, entry)
 	return detail, session, err
 }
 
@@ -244,17 +260,20 @@ func hashToken(token string) string {
 	return fmt.Sprintf("%x", digest[:])
 }
 
-func (s *authService) organizationEnabled(id uint64) bool {
+func (s *authService) enabledOrganization(id uint64) *model.Organization {
 	if id == 0 {
-		return false
+		return nil
 	}
 	q := s.query()
 	org, err := q.Organization.Where(q.Organization.ID.Eq(id), q.Organization.Enabled.Is(true)).
 		First()
-	return err == nil && org != nil
+	if err != nil {
+		return nil
+	}
+	return org
 }
 
-func (s *authService) accountEnabled(user model.User) bool {
+func accountEnabled(user model.User) bool {
 	if user.Status != constant.UserStatusEnabled {
 		return false
 	}
@@ -262,7 +281,7 @@ func (s *authService) accountEnabled(user model.User) bool {
 	case enums.UserTypeAdmin:
 		return user.OrganizationID == nil || user.TenantID() > 0
 	case enums.UserTypeUser:
-		return s.organizationEnabled(user.TenantID())
+		return user.TenantID() > 0
 	default:
 		return false
 	}
@@ -280,13 +299,13 @@ func userEntryConditions(q *repositories.Query, entry enums.UserType) []gen.Cond
 }
 
 func (s *authService) accountEnabledForEntry(user model.User, entry enums.UserType) bool {
-	if !s.accountEnabled(user) {
+	if !accountEnabled(user) {
 		return false
 	}
 	if entry == enums.UserTypeAdmin {
 		return user.UserType == enums.UserTypeAdmin
 	}
-	return s.organizationEnabled(user.TenantID())
+	return s.enabledOrganization(user.TenantID()) != nil
 }
 
 func (s *authService) userDetailForEntry(
