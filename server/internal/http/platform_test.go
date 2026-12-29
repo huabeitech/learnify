@@ -187,7 +187,7 @@ func TestPlatformAuthenticationAndTenantManagement(t *testing.T) {
 			t.Fatal(initial, err)
 		}
 		body := fmt.Sprintf(
-			`{"version":%d,"gift":21,"reason":"test","request":%q}`,
+			`{"version":%d,"gift":21,"reason":"线下增购 · 内部备注","request":%q}`,
 			initial.Version,
 			uuid.NewString(),
 		)
@@ -218,7 +218,7 @@ func TestPlatformAuthenticationAndTenantManagement(t *testing.T) {
 			len(entries.Items) != 1 ||
 			entries.Items[0].Delta != 21 ||
 			entries.Items[0].Actor != "" ||
-			entries.Items[0].Reason == "test" {
+			entries.Items[0].Reason != "赠送积分" {
 			t.Fatal(entries, err)
 		}
 		call(
@@ -315,6 +315,79 @@ func TestPlatformAuthenticationAndTenantManagement(t *testing.T) {
 		if last.Success || last.Action != "entitlement:update" ||
 			last.OperatorID != root.User.ID || last.ClientIP == "" {
 			t.Fatal(last)
+		}
+	})
+	t.Run("pending usage is independent of recent calls", func(t *testing.T) {
+		path := fmt.Sprintf("/api/v1/admin/organizations/%d/reconcile", org.ID)
+		token := root.AccessToken
+		call("GET", path, "", "", 401, httpx.CodeUnauthorized)
+		call("GET", path, tenantLogin.AccessToken, "", 403, httpx.CodeForbidden)
+		call("GET", path+"?page=0", token, "", 400, httpx.CodeInvalidParam)
+		old := time.Now().Add(-2 * time.Hour)
+		rows := []model.TokenUsage{
+			{
+				OrganizationID: org.ID,
+				Reservation:    uuid.NewString(),
+				Allocation:     "[]",
+				CreatedAt:      old,
+				Model:          "old",
+			},
+			{
+				OrganizationID: org.ID + 100,
+				Reservation:    uuid.NewString(),
+				Allocation:     "[]",
+				CreatedAt:      old,
+			},
+		}
+		for range 50 {
+			rows = append(
+				rows,
+				model.TokenUsage{
+					OrganizationID: org.ID,
+					Reservation:    uuid.NewString(),
+					Allocation:     "[]",
+					Settled:        true,
+				},
+			)
+		}
+		if err := db.Create(&rows).Error; err != nil {
+			t.Fatal(err)
+		}
+		var summary dto.BillingSummary
+		data := call(
+			"GET",
+			fmt.Sprintf("/api/v1/admin/organizations/%d/billing", org.ID),
+			token,
+			"",
+			200,
+			0,
+		)
+		if err := json.Unmarshal(data, &summary); err != nil || len(summary.Usage) != 50 ||
+			summary.Usage[49].ID <= rows[0].ID {
+			t.Fatal(err, string(data))
+		}
+		var page dto.PageResult[dto.PendingUsage]
+		data = call("GET", path+"?pageSize=1", token, "", 200, 0)
+		if err := json.Unmarshal(data, &page); err != nil || len(page.Items) != 1 ||
+			page.Items[0].ID != rows[0].ID ||
+			page.Items[0].Model != "old" {
+			t.Fatal(err, string(data))
+		}
+		confirm := func(id uint64, status, code int) {
+			t.Helper()
+			call("POST", path, token, fmt.Sprintf(`{"id":%d,"reason":"核对未消耗"}`, id), status, code)
+		}
+		confirm(rows[1].ID, 404, httpx.CodeNotFound)
+		confirm(rows[0].ID, 200, 0)
+		confirm(rows[0].ID, 404, httpx.CodeNotFound)
+		data = call("GET", path, token, "", 200, 0)
+		if err := json.Unmarshal(data, &page); err != nil {
+			t.Fatal(err)
+		}
+		for _, row := range page.Items {
+			if row.ID == rows[0].ID || row.ID == rows[1].ID {
+				t.Fatal(string(data))
+			}
 		}
 	})
 	call("POST", "/api/v1/admin/auth/login", "", `{}`, 400, httpx.CodeInvalidParam)

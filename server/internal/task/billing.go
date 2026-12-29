@@ -26,7 +26,7 @@ func RefreshBilling(ctx context.Context, db *gorm.DB) error {
 			if e != nil {
 				return e
 			}
-			_, e = entitlement.Grants(tx, id, p)
+			_, e = entitlement.SyncGrants(tx, id, p)
 			return e
 		})
 		if err != nil {

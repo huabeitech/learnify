@@ -799,7 +799,7 @@ function Overview({ data: d, org }: { data: Summary; org?: string }) {
           </div>
         </>
       )}
-      <Ledger key={d.version} org={org} />
+      <Ledger key={d.version + ":" + d.held} org={org} />
       {org && (
         <details>
           <summary className="cursor-pointer">
@@ -889,11 +889,7 @@ export function Billing({ id }: { id: string }) {
   return (
     <section className="workspace-panel workspace-form grid grid-cols-1 gap-4">
       <Overview data={r.data} org={id} />
-      {r.data.usage
-        ?.filter((u) => !u.settled)
-        .map((u) => (
-          <Reconcile key={u.id} row={u} org={id} reload={r.reload} />
-        ))}
+      <PendingUsage key={id} org={id} reload={r.reload} />
       {editing && plans.data ? (
         <Editor
           org={id}
@@ -959,6 +955,65 @@ export function MyService() {
     </details>
   )
 }
+type Pending = Pick<Row, "id" | "taskId" | "model" | "createdAt">
+
+function PendingUsage({ org, reload }: { org: string; reload: () => void }) {
+  const list = useDashboardPagedList<Pending>(
+    "organizations/" + org + "/reconcile",
+    10,
+    admin
+  )
+  const [selected, select] = useState<Pending>()
+  if (list.error) return <Failure {...list} />
+  if (list.data && !list.total) return null
+  return (
+    <details className="min-w-0">
+      <summary className="cursor-pointer">
+        未结算调用{list.data ? `（${list.total}）` : "（加载中…）"}
+      </summary>
+      {selected ? (
+        <Reconcile
+          row={selected}
+          org={org}
+          cancel={() => select(undefined)}
+          reload={() => {
+            select(undefined)
+            list.reload()
+            reload()
+          }}
+        />
+      ) : (
+        <div className="mt-3 h-[380px] min-w-0 overflow-hidden">
+          <DataGrid<Pending>
+            label="未结算调用"
+            list={list}
+            rowKey={(r) => String(r.id)}
+            emptyText="暂无未结算调用"
+            columns={[
+              col<Pending>("id", "调用", (r) => "#" + r.id, 100),
+              col<Pending>(
+                "createdAt",
+                "预占时间",
+                (r) => date(r.createdAt),
+                184
+              ),
+              col<Pending>("taskId", "任务", (r) => "#" + r.taskId, 100),
+              col<Pending>("model", "模型", (r) => r.model),
+              dataGridActionsColumn<Pending>(
+                (r) => ({
+                  label: "调用 #" + r.id,
+                  items: [{ label: "核对", onSelect: () => select(r) }],
+                }),
+                { inline: true }
+              ),
+            ]}
+          />
+        </div>
+      )}
+    </details>
+  )
+}
+
 const reconcileSchema = z.object({
   input: z.number().int().nonnegative(),
   output: z.number().int().nonnegative(),
@@ -967,9 +1022,11 @@ const reconcileSchema = z.object({
 function Reconcile({
   row,
   org,
+  cancel,
   reload,
 }: {
-  row: Row
+  cancel: () => void
+  row: Pending
   org: string
   reload: () => void
 }) {
@@ -981,10 +1038,10 @@ function Reconcile({
     resolver: zodResolver(reconcileSchema),
   })
   return (
-    <details>
-      <summary>
-        核对未结算调用 #{row.id} · {date(row.createdAt)}
-      </summary>
+    <div className="py-2">
+      <strong>
+        核对调用 #{row.id} · {row.model} · {date(row.createdAt)}
+      </strong>
       <p className="py-2">
         预占超过一小时后可核对。请确认请求已结束，按供应方记录填写实际用量。
       </p>
@@ -997,6 +1054,7 @@ function Reconcile({
               id: row.id,
               ...v,
             })
+            toast.add({ type: "success", title: "已结算" })
             reload()
           } catch {
             toast.add({
@@ -1031,7 +1089,15 @@ function Reconcile({
         <Button type="submit" disabled={isSubmitting}>
           确认结算
         </Button>
+        <Button
+          type="button"
+          variant="outline"
+          onClick={cancel}
+          disabled={isSubmitting}
+        >
+          取消
+        </Button>
       </form>
-    </details>
+    </div>
   )
 }

@@ -99,10 +99,13 @@ func TestQuotaSettlement(t *testing.T) {
 	for range 2 {
 		must(db.Transaction(func(tx *gorm.DB) error { return Settle(tx, 1, "a", 20, 10) }))
 	}
-	gs, e := Grants(db, 1, p)
+	gs, e := SyncGrants(db, 1, p)
 	must(e)
 	if len(gs) != 2 || gs[0].Used != 20 || gs[1].Used != 10 || gs[1].Held != 50 {
 		t.Fatalf("incorrect balance: %+v", gs)
+	}
+	if Available(gs[0]) != 0 || Available(gs[1]) != 40 {
+		t.Fatal("held credits became available")
 	}
 	must(reserve("d", 40))
 	if !errors.Is(reserve("e", 2), ErrBudget) {
@@ -110,6 +113,23 @@ func TestQuotaSettlement(t *testing.T) {
 	}
 	if !errors.Is(reserve("missing-output", 1), ErrReservationDenied) {
 		t.Fatal("missing output budget accepted")
+	}
+	var usage model.TokenUsage
+	must(db.Where("reservation=?", "d").Take(&usage).Error)
+	if err := Reconcile(db, 1, usage.ID, 0, 0); !errors.Is(err, gorm.ErrRecordNotFound) {
+		t.Fatal("premature reconciliation", err)
+	}
+	must(db.Model(&usage).Update("created_at", time.Now().Add(-2*time.Hour)).Error)
+	must(db.Transaction(func(tx *gorm.DB) error { return Reconcile(tx, 1, usage.ID, 100, 20) }))
+	must(Settle(db, 1, "d", 100, 20))
+	must(db.First(&usage, usage.ID).Error)
+	if !usage.Settled || usage.CreditUnits != 40 {
+		t.Fatal(usage)
+	}
+	gs, e = SyncGrants(db, 1, p)
+	must(e)
+	if gs[1].Held != 50 || gs[1].Used != 50 || Available(gs[1]) != 0 {
+		t.Fatal(gs)
 	}
 }
 

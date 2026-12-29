@@ -1,21 +1,24 @@
 package entitlement
 
 import (
-	"learnify/server/internal/model"
 	"strings"
 	"time"
+
+	"learnify/server/internal/model"
 
 	"gorm.io/gorm"
 	"gorm.io/gorm/clause"
 )
 
 // Unit 是每积分的最小记账单位数。
-const Unit int64 = 10000
+const Unit int64 = 10_000
+
+// 费率按百万 Token 报价，正向扣费和反推输出上限共用精度。
+const rateDivisor = 1_000_000 / Unit
 
 // 每次模型调用合并输入输出后向上取整到万分之一积分。
 func charge(in, out, inputRate, outputRate int64) int64 {
-	const divisor = 1000000 / Unit
-	return (in*inputRate + out*outputRate + divisor - 1) / divisor
+	return (in*inputRate + out*outputRate + rateDivisor - 1) / rateDivisor
 }
 
 func modelRate(db *gorm.DB, name string) (model.AIModelRate, error) {
@@ -50,55 +53,69 @@ func post(
 	return db.Model(g).Update("posted", target).Error
 }
 
-func Grants(db *gorm.DB, id uint64, p Service) ([]model.CreditGrant, error) {
-	now := time.Now().In(zone)
-	key := ""
-	if p.Active() && p.Mode != "unlimited" {
-		var end *time.Time
-		key, end = Period(p, now)
-		if p.Mode == "once" && p.Edition == "free" {
-			key = "once:free"
-		}
-		if p.Mode == "monthly" && p.End != "" && p.End < Today() {
-			// 宽限期保留教学服务，不为逾期订阅发放下一期积分。
-			key = ""
-		} else {
-			g := model.CreditGrant{OrganizationID: id, Key: key, Amount: p.CreditUnits, End: end}
-			conflict := clause.OnConflict{
-				Columns:   []clause.Column{{Name: "organization_id"}, {Name: "key"}},
-				DoUpdates: clause.AssignmentColumns([]string{"amount"}),
-				Where:     clause.Where{Exprs: []clause.Expression{gorm.Expr("credit_grant.amount <> excluded.amount")}},
-			}
-			if err := db.Clauses(conflict).Create(&g).Error; err != nil {
-				return nil, err
-			}
-		}
+// Available 返回同步后尚未预占的积分，单位为万分之一积分。
+func Available(g model.CreditGrant) int64 {
+	return g.Posted - g.Held
+}
+
+func syncPlanGrant(tx *gorm.DB, id uint64, p Service, now time.Time) (string, error) {
+	// 宽限期保留教学服务，不为逾期订阅发放下一期积分。
+	if !p.Active() || p.Mode == "unlimited" ||
+		p.Mode == "monthly" && p.End != "" && p.End < Today() {
+		return "", nil
 	}
+	key, end := Period(p, now)
+	if p.Mode == "once" && p.Edition == "free" {
+		key = "once:free"
+	}
+	g := model.CreditGrant{OrganizationID: id, Key: key, Amount: p.CreditUnits, End: end}
+	conflict := clause.OnConflict{
+		Columns:   []clause.Column{{Name: "organization_id"}, {Name: "key"}},
+		DoUpdates: clause.AssignmentColumns([]string{"amount"}),
+		Where: clause.Where{
+			Exprs: []clause.Expression{gorm.Expr("credit_grant.amount <> excluded.amount")},
+		},
+	}
+	return key, tx.Clauses(conflict).Create(&g).Error
+}
+
+// 同时读取仍有账面余额的失效批次，按到期顺序分配积分。
+func loadGrants(db *gorm.DB, id uint64, key string, now time.Time) ([]model.CreditGrant, error) {
 	var rows []model.CreditGrant
 	err := db.Where(`organization_id=? AND (posted>0 OR key=? OR (key LIKE 'gift:%' AND ("end" IS NULL OR "end">?)))`, id, key, now.UTC()).
 		Order(`"end" ASC NULLS LAST,id`).
 		Find(&rows).
 		Error
+	return rows, err
+}
+
+// SyncGrants 在组织权益行锁内同步发放和失效，返回当前有效批次。
+func SyncGrants(tx *gorm.DB, id uint64, p Service) ([]model.CreditGrant, error) {
+	now := time.Now().In(zone)
+	key, err := syncPlanGrant(tx, id, p, now)
+	if err != nil {
+		return nil, err
+	}
+	rows, err := loadGrants(tx, id, key, now)
 	if err != nil {
 		return nil, err
 	}
 	active := rows[:0]
 	for _, g := range rows {
-		valid := (g.Key == key || strings.HasPrefix(g.Key, "gift:")) &&
-			(g.End == nil || g.End.After(now))
+		gift := strings.HasPrefix(g.Key, "gift:")
+		valid := (g.Key == key || gift) && (g.End == nil || g.End.After(now))
 		target := max(g.Held, g.Amount-g.Used)
 		reason := "套餐积分发放"
-		if g.Used > 0 || g.Posted > 0 {
-			reason = "积分余额调整"
-		}
-		if strings.HasPrefix(g.Key, "gift:") {
-			reason = "赠送积分"
-		}
-		if !valid {
+		switch {
+		case !valid:
 			target = g.Held
 			reason = "批次到期或套餐变更"
+		case gift:
+			reason = "赠送积分"
+		case g.Used > 0 || g.Posted > 0:
+			reason = "积分余额调整"
 		}
-		if err = post(db, &g, target, "system", reason, 0); err != nil {
+		if err = post(tx, &g, target, "system", reason, 0); err != nil {
 			return nil, err
 		}
 		if valid {
@@ -117,7 +134,7 @@ func Adjust(
 	key, actor, reason string,
 	end *time.Time,
 ) error {
-	grants, err := Grants(tx, id, p)
+	grants, err := SyncGrants(tx, id, p)
 	if err != nil {
 		return err
 	}
@@ -129,7 +146,7 @@ func Adjust(
 		return post(tx, &g, amount, actor, reason, 0)
 	}
 	for _, g := range grants {
-		n := min(-amount, g.Posted-g.Held)
+		n := min(-amount, Available(g))
 		if n <= 0 {
 			continue
 		}

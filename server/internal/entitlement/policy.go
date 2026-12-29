@@ -140,7 +140,7 @@ func Load(db *gorm.DB, id uint64, lock bool) (Service, int64, error) {
 	if err = SaveService(db, id, row.Version, p, next, "system", "到期转免费版", 0); err != nil {
 		return p, 0, err
 	}
-	_, err = Grants(db, id, next)
+	_, err = SyncGrants(db, id, next)
 	return next, row.Version + 1, err
 }
 
@@ -175,6 +175,10 @@ func Check(db *gorm.DB, id uint64, f string) error {
 	if e != nil {
 		return e
 	}
+	return p.check(f)
+}
+
+func (p Service) check(f string) error {
 	if !p.Active() {
 		return httpx.NewError(httpx.CodeForbidden, "组织服务未生效或已到期，请联系管理员")
 	}
@@ -320,7 +324,7 @@ func Provision(tx *gorm.DB, id, plan uint64) error {
 	if p.Mode == "unlimited" {
 		return nil
 	}
-	_, err := Grants(tx, id, p)
+	_, err := SyncGrants(tx, id, p)
 	return err
 }
 

@@ -148,7 +148,7 @@ func (*billingService) Update(
 			if err != nil {
 				return err
 			}
-			if _, err = entitlement.Grants(tx, id, next); err != nil {
+			if _, err = entitlement.SyncGrants(tx, id, next); err != nil {
 				return err
 			}
 		}
@@ -229,14 +229,14 @@ func (*billingService) Summary(
 		if size.Bytes != nil {
 			out.Bytes = *size.Bytes
 		}
-		grants, err := entitlement.Grants(tx, id, p)
+		grants, err := entitlement.SyncGrants(tx, id, p)
 		if err != nil {
 			return err
 		}
 		for _, g := range grants {
 			out.Used += g.Used
 			out.Held += g.Held
-			available := max(0, g.Amount-g.Used-g.Held)
+			available := entitlement.Available(g)
 			out.Available += available
 			source := "套餐"
 			if strings.HasPrefix(g.Key, "gift:paid:") {
@@ -322,7 +322,25 @@ func (*billingService) TokenStats(
 	return out, err
 }
 
-// 对账与在线结算使用同一把组织锁，只允许处理超过一小时的未结算预占。
+func (*billingService) PendingUsage(
+	ctx context.Context,
+	id uint64,
+	page dto.PageQuery,
+) (dto.PageResult[dto.PendingUsage], error) {
+	u := repositories.Use(sqls.DB()).TokenUsage
+	query := u.WithContext(ctx).Where(u.OrganizationID.Eq(id), u.Settled.Is(false))
+	var out dto.PageResult[dto.PendingUsage]
+	total, err := query.Count()
+	if err != nil {
+		return out, err
+	}
+	out.Total = total
+	out.Items = []dto.PendingUsage{}
+	err = query.Select(u.ID, u.TaskID, u.Model, u.CreatedAt).
+		Order(u.CreatedAt, u.ID).Offset(page.Offset()).Limit(page.PageSize).Scan(&out.Items)
+	return out, err
+}
+
 func (*billingService) Reconcile(
 	ctx context.Context,
 	id uint64,
@@ -330,23 +348,10 @@ func (*billingService) Reconcile(
 	in dto.ReconcileTokensRequest,
 ) error {
 	return sqls.DB().WithContext(ctx).Transaction(func(tx *gorm.DB) error {
-		if _, _, err := entitlement.Load(tx, id, true); err != nil {
+		if err := entitlement.Reconcile(tx, id, in.ID, in.Input, in.Output); err != nil {
 			return err
 		}
 		q := repositories.Use(tx)
-		usage := q.TokenUsage
-		row, err := usage.Where(
-			usage.OrganizationID.Eq(id),
-			usage.ID.Eq(in.ID),
-			usage.Settled.Is(false),
-			usage.CreatedAt.Lt(time.Now().Add(-time.Hour)),
-		).Take()
-		if err != nil {
-			return err
-		}
-		if err = entitlement.Settle(tx, id, row.Reservation, in.Input, in.Output); err != nil {
-			return err
-		}
 		return q.EntitlementChange.Create(&model.EntitlementChange{
 			OrganizationID: id,
 			Actor:          actor,
@@ -418,7 +423,15 @@ func (*billingService) Entries(
 			WithContext(ctx).
 			Table("credit_entry AS e").
 			Joins("JOIN (?) AS g ON g.id=e.id", grouped).
-			Select("e.id,e.task_id,e.created_at,g.delta,e.reason").
+			Joins("JOIN credit_grant AS b ON b.id=e.grant_id AND b.organization_id=e.organization_id").
+			Select(`e.id,e.task_id,e.created_at,g.delta,
+				CASE
+				WHEN e.task_id<>0 THEN e.reason
+				WHEN e.actor='system' AND e.delta<0 THEN '批次到期或套餐变更'
+				WHEN e.delta<0 THEN '积分调整'
+				WHEN b.key LIKE 'gift:paid:%' THEN '增购积分'
+				WHEN b.key LIKE 'gift:%' THEN '赠送积分'
+				ELSE '套餐积分发放' END AS reason`).
 			Where("e.organization_id=?", id)
 	}
 	if err := db.Count(&out.Total).Error; err != nil {
@@ -429,18 +442,5 @@ func (*billingService) Entries(
 		order = "e.id DESC"
 	}
 	err := db.Order(order).Limit(page.PageSize).Offset(page.Offset()).Find(&out.Items).Error
-	if !platform {
-		for i := range out.Items {
-			row := &out.Items[i]
-			if row.TaskID == 0 && row.Reason != "套餐积分发放" && row.Reason != "批次到期或套餐变更" &&
-				row.Reason != "赠送积分" {
-				if strings.HasPrefix(row.Reason, "线下增购 · ") {
-					row.Reason = "增购积分"
-				} else {
-					row.Reason = "积分调整"
-				}
-			}
-		}
-	}
 	return out, err
 }

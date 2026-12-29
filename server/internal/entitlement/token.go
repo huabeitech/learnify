@@ -3,10 +3,11 @@ package entitlement
 import (
 	"encoding/json"
 	"errors"
-	"learnify/server/internal/model"
-	"learnify/shared/agentapi"
-	"slices"
 	"time"
+
+	"learnify/server/internal/model"
+	"learnify/server/internal/repositories"
+	"learnify/shared/agentapi"
 
 	"gorm.io/gorm"
 	"gorm.io/gorm/clause"
@@ -56,19 +57,19 @@ type Part struct {
 // Preflight avoids enqueueing work when a tenant has no remaining allowance.
 // Reserve performs the authoritative check after the worker builds the prompt.
 func Preflight(db *gorm.DB, id uint64, f string) error {
-	if e := Check(db, id, f); e != nil {
-		return e
-	}
 	p, _, e := Load(db, id, true)
-	if e != nil || p.Mode == "unlimited" {
+	if e != nil {
 		return e
 	}
-	gs, e := Grants(db, id, p)
+	if e = p.check(f); e != nil || p.Mode == "unlimited" {
+		return e
+	}
+	gs, e := SyncGrants(db, id, p)
 	if e != nil {
 		return e
 	}
 	for _, g := range gs {
-		if g.Amount > g.Used+g.Held {
+		if Available(g) > 0 {
 			return nil
 		}
 	}
@@ -87,7 +88,7 @@ func Reserve(
 		return e
 	}
 	f := Feature(t.TaskKey())
-	if !p.Active() || f != "" && !slices.Contains(p.Features, f) {
+	if p.check(f) != nil {
 		return ErrReservationDenied
 	}
 	parts := []Part{}
@@ -99,18 +100,18 @@ func Reserve(
 		if c.Budget <= 0 || c.Budget > 1<<30 || c.OutputLimit <= 0 || c.OutputLimit >= c.Budget {
 			return ErrReservationDenied
 		}
-		gs, e := Grants(db, t.OrganizationID, p)
+		gs, e := SyncGrants(db, t.OrganizationID, p)
 		if e != nil {
 			return e
 		}
 		var available int64
 		for _, g := range gs {
-			available += max(0, g.Amount-g.Used-g.Held)
+			available += Available(g)
 		}
 		input, output := c.Budget-c.OutputLimit, c.OutputLimit
 		left := charge(input, output, rate.InputRate, rate.OutputRate)
 		if left > available {
-			output = (available*100 - input*rate.InputRate) / rate.OutputRate
+			output = (available*rateDivisor - input*rate.InputRate) / rate.OutputRate
 			if output < min(256, c.OutputLimit) {
 				return ErrBudget
 			}
@@ -118,7 +119,7 @@ func Reserve(
 		}
 		receipt.OutputLimit = output
 		for _, g := range gs {
-			n := min(left, g.Amount-g.Used-g.Held)
+			n := min(left, Available(g))
 			if n <= 0 {
 				continue
 			}
@@ -146,16 +147,32 @@ func Reserve(
 		},
 	).Error
 }
-func Settle(db *gorm.DB, org uint64, id string, in, out int64) error {
-	var u model.TokenUsage
+
+func Settle(tx *gorm.DB, org uint64, reservation string, in, out int64) error {
+	u := repositories.Use(tx).TokenUsage
+	return settle(
+		tx,
+		org,
+		u.Where(u.OrganizationID.Eq(org), u.Reservation.Eq(reservation)),
+		in,
+		out,
+	)
+}
+
+// Reconcile 使用与在线上报相同的锁顺序，只有超时且未结算的调用可人工核对。
+func Reconcile(tx *gorm.DB, org, id uint64, in, out int64) error {
+	u := repositories.Use(tx).TokenUsage
+	query := u.Where(u.OrganizationID.Eq(org), u.ID.Eq(id), u.Settled.Is(false),
+		u.CreatedAt.Lt(time.Now().Add(-time.Hour)))
+	return settle(tx, org, query, in, out)
+}
+
+func settle(db *gorm.DB, org uint64, query repositories.ITokenUsageDo, in, out int64) error {
 	service, _, e := Load(db, org, true)
 	if e != nil {
 		return e
 	}
-	e = db.Clauses(clause.Locking{Strength: "UPDATE"}).
-		Where("organization_id=? AND reservation=?", org, id).
-		Take(&u).
-		Error
+	u, e := query.Clauses(clause.Locking{Strength: "UPDATE"}).Take()
 	if e != nil || u.Settled {
 		return e
 	}
@@ -190,11 +207,11 @@ func Settle(db *gorm.DB, org uint64, id string, in, out int64) error {
 		charged += n
 	}
 	if len(parts) > 0 {
-		if _, err := Grants(db, org, service); err != nil {
+		if _, err := SyncGrants(db, org, service); err != nil {
 			return err
 		}
 	}
-	return db.Model(&u).
+	return db.Model(u).
 		Updates(map[string]any{"input": in, "output": out, "credit_units": charged, "settled": true}).
 		Error
 }

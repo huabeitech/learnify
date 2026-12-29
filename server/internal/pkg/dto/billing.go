@@ -31,6 +31,13 @@ type UpdateBillingRequest struct {
 	Request   string              `json:"request"`
 }
 
+type PendingUsage struct {
+	ID        uint64    `json:"id"`
+	TaskID    uint64    `json:"taskId"`
+	Model     string    `json:"model"`
+	CreatedAt time.Time `json:"createdAt"`
+}
+
 type ReconcileTokensRequest struct {
 	ID     uint64 `json:"id"`
 	Input  int64  `json:"input"`

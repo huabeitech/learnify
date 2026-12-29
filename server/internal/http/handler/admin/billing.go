@@ -99,6 +99,17 @@ func Reconcile(c *gin.Context) error {
 	if err != nil {
 		return err
 	}
+	if c.Request.Method == http.MethodGet {
+		page, err := params.NewQueryParams(c).PageWithDefault(dto.DefaultPageSize)
+		if err != nil {
+			return err
+		}
+		out, err := services.BillingService.PendingUsage(c.Request.Context(), id, page)
+		if err != nil {
+			return err
+		}
+		return httpx.WriteJSON(c, out)
+	}
 	var in dto.ReconcileTokensRequest
 	if err = params.ReadBody(c, &in); err != nil {
 		return err

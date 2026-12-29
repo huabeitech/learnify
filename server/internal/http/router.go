@@ -115,6 +115,7 @@ func NewRouter() http.Handler {
 			handle(admin.ResetAdministratorPassword),
 		)
 		adminProtected.PATCH("/administrators/:userID/status", handle(admin.AdministratorStatus))
+		adminProtected.GET("/organizations/:id/reconcile", handle(admin.Reconcile))
 		adminProtected.POST("/organizations/:id/reconcile", handle(admin.Reconcile))
 		adminProtected.GET("/mail-records", handle(admin.MailRecords))
 		adminProtected.GET("/mail-records/:recordID", handle(admin.MailRecord))
