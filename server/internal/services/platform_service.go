@@ -482,7 +482,9 @@ func (s *platformService) OrganizationStats(
 			item.ServiceStatus = "未生效"
 		case !p.Active():
 			item.ServiceStatus = "已到期"
-		case p.Trial:
+		case p.End != "" && p.End < entitlement.Today():
+			item.ServiceStatus = "宽限期"
+		case p.Edition == "trial":
 			item.ServiceStatus = "试用中"
 		default:
 			item.ServiceStatus = "服务中"
@@ -494,7 +496,7 @@ func (s *platformService) OrganizationStats(
 		Total          int64
 	}
 	var users, courses, exams []count
-	if err := u.WithContext(ctx).Select(u.OrganizationID, u.ID.Count().As("total")).Where(u.OrganizationID.In(ids...), u.UserType.Eq(string(enums.UserTypeUser))).Group(u.OrganizationID).Scan(&users); err != nil {
+	if err := u.WithContext(ctx).Select(u.OrganizationID, u.ID.Count().As("total")).Where(u.OrganizationID.In(ids...), u.UserType.Eq(string(enums.UserTypeUser)), u.Status.Eq(int16(constant.UserStatusEnabled))).Group(u.OrganizationID).Scan(&users); err != nil {
 		return err
 	}
 	if err := c.WithContext(ctx).Select(c.OrganizationID, c.ID.Count().As("total")).Where(c.OrganizationID.In(ids...)).Group(c.OrganizationID).Scan(&courses); err != nil {

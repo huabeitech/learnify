@@ -17,6 +17,7 @@ import (
 
 var (
 	Q                         = new(Query)
+	AIModelRate               *aIModelRate
 	AITask                    *aITask
 	AITaskEvent               *aITaskEvent
 	AITaskOperation           *aITaskOperation
@@ -44,6 +45,8 @@ var (
 	Courseware                *courseware
 	CoursewareAsset           *coursewareAsset
 	CoursewareTurn            *coursewareTurn
+	CreditEntry               *creditEntry
+	CreditGrant               *creditGrant
 	DailyStudy                *dailyStudy
 	Department                *department
 	EntitlementChange         *entitlementChange
@@ -94,7 +97,6 @@ var (
 	QuestionOption            *questionOption
 	Role                      *role
 	RolePermission            *rolePermission
-	TokenGrant                *tokenGrant
 	TokenUsage                *tokenUsage
 	User                      *user
 	UserExternalIdentity      *userExternalIdentity
@@ -103,6 +105,7 @@ var (
 
 func SetDefault(db *gorm.DB, opts ...gen.DOOption) {
 	*Q = *Use(db, opts...)
+	AIModelRate = &Q.AIModelRate
 	AITask = &Q.AITask
 	AITaskEvent = &Q.AITaskEvent
 	AITaskOperation = &Q.AITaskOperation
@@ -130,6 +133,8 @@ func SetDefault(db *gorm.DB, opts ...gen.DOOption) {
 	Courseware = &Q.Courseware
 	CoursewareAsset = &Q.CoursewareAsset
 	CoursewareTurn = &Q.CoursewareTurn
+	CreditEntry = &Q.CreditEntry
+	CreditGrant = &Q.CreditGrant
 	DailyStudy = &Q.DailyStudy
 	Department = &Q.Department
 	EntitlementChange = &Q.EntitlementChange
@@ -180,7 +185,6 @@ func SetDefault(db *gorm.DB, opts ...gen.DOOption) {
 	QuestionOption = &Q.QuestionOption
 	Role = &Q.Role
 	RolePermission = &Q.RolePermission
-	TokenGrant = &Q.TokenGrant
 	TokenUsage = &Q.TokenUsage
 	User = &Q.User
 	UserExternalIdentity = &Q.UserExternalIdentity
@@ -190,6 +194,7 @@ func SetDefault(db *gorm.DB, opts ...gen.DOOption) {
 func Use(db *gorm.DB, opts ...gen.DOOption) *Query {
 	return &Query{
 		db:                        db,
+		AIModelRate:               newAIModelRate(db, opts...),
 		AITask:                    newAITask(db, opts...),
 		AITaskEvent:               newAITaskEvent(db, opts...),
 		AITaskOperation:           newAITaskOperation(db, opts...),
@@ -217,6 +222,8 @@ func Use(db *gorm.DB, opts ...gen.DOOption) *Query {
 		Courseware:                newCourseware(db, opts...),
 		CoursewareAsset:           newCoursewareAsset(db, opts...),
 		CoursewareTurn:            newCoursewareTurn(db, opts...),
+		CreditEntry:               newCreditEntry(db, opts...),
+		CreditGrant:               newCreditGrant(db, opts...),
 		DailyStudy:                newDailyStudy(db, opts...),
 		Department:                newDepartment(db, opts...),
 		EntitlementChange:         newEntitlementChange(db, opts...),
@@ -267,7 +274,6 @@ func Use(db *gorm.DB, opts ...gen.DOOption) *Query {
 		QuestionOption:            newQuestionOption(db, opts...),
 		Role:                      newRole(db, opts...),
 		RolePermission:            newRolePermission(db, opts...),
-		TokenGrant:                newTokenGrant(db, opts...),
 		TokenUsage:                newTokenUsage(db, opts...),
 		User:                      newUser(db, opts...),
 		UserExternalIdentity:      newUserExternalIdentity(db, opts...),
@@ -278,6 +284,7 @@ func Use(db *gorm.DB, opts ...gen.DOOption) *Query {
 type Query struct {
 	db *gorm.DB
 
+	AIModelRate               aIModelRate
 	AITask                    aITask
 	AITaskEvent               aITaskEvent
 	AITaskOperation           aITaskOperation
@@ -305,6 +312,8 @@ type Query struct {
 	Courseware                courseware
 	CoursewareAsset           coursewareAsset
 	CoursewareTurn            coursewareTurn
+	CreditEntry               creditEntry
+	CreditGrant               creditGrant
 	DailyStudy                dailyStudy
 	Department                department
 	EntitlementChange         entitlementChange
@@ -355,7 +364,6 @@ type Query struct {
 	QuestionOption            questionOption
 	Role                      role
 	RolePermission            rolePermission
-	TokenGrant                tokenGrant
 	TokenUsage                tokenUsage
 	User                      user
 	UserExternalIdentity      userExternalIdentity
@@ -369,6 +377,7 @@ func (q *Query) UnderlyingDB() *gorm.DB { return q.db }
 func (q *Query) clone(db *gorm.DB) *Query {
 	return &Query{
 		db:                        db,
+		AIModelRate:               q.AIModelRate.clone(db),
 		AITask:                    q.AITask.clone(db),
 		AITaskEvent:               q.AITaskEvent.clone(db),
 		AITaskOperation:           q.AITaskOperation.clone(db),
@@ -396,6 +405,8 @@ func (q *Query) clone(db *gorm.DB) *Query {
 		Courseware:                q.Courseware.clone(db),
 		CoursewareAsset:           q.CoursewareAsset.clone(db),
 		CoursewareTurn:            q.CoursewareTurn.clone(db),
+		CreditEntry:               q.CreditEntry.clone(db),
+		CreditGrant:               q.CreditGrant.clone(db),
 		DailyStudy:                q.DailyStudy.clone(db),
 		Department:                q.Department.clone(db),
 		EntitlementChange:         q.EntitlementChange.clone(db),
@@ -446,7 +457,6 @@ func (q *Query) clone(db *gorm.DB) *Query {
 		QuestionOption:            q.QuestionOption.clone(db),
 		Role:                      q.Role.clone(db),
 		RolePermission:            q.RolePermission.clone(db),
-		TokenGrant:                q.TokenGrant.clone(db),
 		TokenUsage:                q.TokenUsage.clone(db),
 		User:                      q.User.clone(db),
 		UserExternalIdentity:      q.UserExternalIdentity.clone(db),
@@ -465,6 +475,7 @@ func (q *Query) WriteDB() *Query {
 func (q *Query) ReplaceDB(db *gorm.DB) *Query {
 	return &Query{
 		db:                        db,
+		AIModelRate:               q.AIModelRate.replaceDB(db),
 		AITask:                    q.AITask.replaceDB(db),
 		AITaskEvent:               q.AITaskEvent.replaceDB(db),
 		AITaskOperation:           q.AITaskOperation.replaceDB(db),
@@ -492,6 +503,8 @@ func (q *Query) ReplaceDB(db *gorm.DB) *Query {
 		Courseware:                q.Courseware.replaceDB(db),
 		CoursewareAsset:           q.CoursewareAsset.replaceDB(db),
 		CoursewareTurn:            q.CoursewareTurn.replaceDB(db),
+		CreditEntry:               q.CreditEntry.replaceDB(db),
+		CreditGrant:               q.CreditGrant.replaceDB(db),
 		DailyStudy:                q.DailyStudy.replaceDB(db),
 		Department:                q.Department.replaceDB(db),
 		EntitlementChange:         q.EntitlementChange.replaceDB(db),
@@ -542,7 +555,6 @@ func (q *Query) ReplaceDB(db *gorm.DB) *Query {
 		QuestionOption:            q.QuestionOption.replaceDB(db),
 		Role:                      q.Role.replaceDB(db),
 		RolePermission:            q.RolePermission.replaceDB(db),
-		TokenGrant:                q.TokenGrant.replaceDB(db),
 		TokenUsage:                q.TokenUsage.replaceDB(db),
 		User:                      q.User.replaceDB(db),
 		UserExternalIdentity:      q.UserExternalIdentity.replaceDB(db),
@@ -551,6 +563,7 @@ func (q *Query) ReplaceDB(db *gorm.DB) *Query {
 }
 
 type queryCtx struct {
+	AIModelRate               IAIModelRateDo
 	AITask                    IAITaskDo
 	AITaskEvent               IAITaskEventDo
 	AITaskOperation           IAITaskOperationDo
@@ -578,6 +591,8 @@ type queryCtx struct {
 	Courseware                ICoursewareDo
 	CoursewareAsset           ICoursewareAssetDo
 	CoursewareTurn            ICoursewareTurnDo
+	CreditEntry               ICreditEntryDo
+	CreditGrant               ICreditGrantDo
 	DailyStudy                IDailyStudyDo
 	Department                IDepartmentDo
 	EntitlementChange         IEntitlementChangeDo
@@ -628,7 +643,6 @@ type queryCtx struct {
 	QuestionOption            IQuestionOptionDo
 	Role                      IRoleDo
 	RolePermission            IRolePermissionDo
-	TokenGrant                ITokenGrantDo
 	TokenUsage                ITokenUsageDo
 	User                      IUserDo
 	UserExternalIdentity      IUserExternalIdentityDo
@@ -637,6 +651,7 @@ type queryCtx struct {
 
 func (q *Query) WithContext(ctx context.Context) *queryCtx {
 	return &queryCtx{
+		AIModelRate:               q.AIModelRate.WithContext(ctx),
 		AITask:                    q.AITask.WithContext(ctx),
 		AITaskEvent:               q.AITaskEvent.WithContext(ctx),
 		AITaskOperation:           q.AITaskOperation.WithContext(ctx),
@@ -664,6 +679,8 @@ func (q *Query) WithContext(ctx context.Context) *queryCtx {
 		Courseware:                q.Courseware.WithContext(ctx),
 		CoursewareAsset:           q.CoursewareAsset.WithContext(ctx),
 		CoursewareTurn:            q.CoursewareTurn.WithContext(ctx),
+		CreditEntry:               q.CreditEntry.WithContext(ctx),
+		CreditGrant:               q.CreditGrant.WithContext(ctx),
 		DailyStudy:                q.DailyStudy.WithContext(ctx),
 		Department:                q.Department.WithContext(ctx),
 		EntitlementChange:         q.EntitlementChange.WithContext(ctx),
@@ -714,7 +731,6 @@ func (q *Query) WithContext(ctx context.Context) *queryCtx {
 		QuestionOption:            q.QuestionOption.WithContext(ctx),
 		Role:                      q.Role.WithContext(ctx),
 		RolePermission:            q.RolePermission.WithContext(ctx),
-		TokenGrant:                q.TokenGrant.WithContext(ctx),
 		TokenUsage:                q.TokenUsage.WithContext(ctx),
 		User:                      q.User.WithContext(ctx),
 		UserExternalIdentity:      q.UserExternalIdentity.WithContext(ctx),

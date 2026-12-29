@@ -33,6 +33,9 @@ func newTokenUsage(db *gorm.DB, opts ...gen.DOOption) tokenUsage {
 	_tokenUsage.Allocation = field.NewString(tableName, "allocation")
 	_tokenUsage.Input = field.NewInt64(tableName, "input")
 	_tokenUsage.Output = field.NewInt64(tableName, "output")
+	_tokenUsage.InputRate = field.NewInt64(tableName, "input_rate")
+	_tokenUsage.OutputRate = field.NewInt64(tableName, "output_rate")
+	_tokenUsage.CreditUnits = field.NewInt64(tableName, "credit_units")
 	_tokenUsage.Settled = field.NewBool(tableName, "settled")
 	_tokenUsage.CreatedAt = field.NewTime(tableName, "created_at")
 
@@ -55,6 +58,9 @@ type tokenUsage struct {
 	Allocation     field.String
 	Input          field.Int64
 	Output         field.Int64
+	InputRate      field.Int64
+	OutputRate     field.Int64
+	CreditUnits    field.Int64
 	Settled        field.Bool
 	CreatedAt      field.Time
 
@@ -83,6 +89,9 @@ func (t *tokenUsage) updateTableName(table string) *tokenUsage {
 	t.Allocation = field.NewString(table, "allocation")
 	t.Input = field.NewInt64(table, "input")
 	t.Output = field.NewInt64(table, "output")
+	t.InputRate = field.NewInt64(table, "input_rate")
+	t.OutputRate = field.NewInt64(table, "output_rate")
+	t.CreditUnits = field.NewInt64(table, "credit_units")
 	t.Settled = field.NewBool(table, "settled")
 	t.CreatedAt = field.NewTime(table, "created_at")
 
@@ -101,7 +110,7 @@ func (t *tokenUsage) GetFieldByName(fieldName string) (field.OrderExpr, bool) {
 }
 
 func (t *tokenUsage) fillFieldMap() {
-	t.fieldMap = make(map[string]field.Expr, 12)
+	t.fieldMap = make(map[string]field.Expr, 15)
 	t.fieldMap["id"] = t.ID
 	t.fieldMap["organization_id"] = t.OrganizationID
 	t.fieldMap["reservation"] = t.Reservation
@@ -112,6 +121,9 @@ func (t *tokenUsage) fillFieldMap() {
 	t.fieldMap["allocation"] = t.Allocation
 	t.fieldMap["input"] = t.Input
 	t.fieldMap["output"] = t.Output
+	t.fieldMap["input_rate"] = t.InputRate
+	t.fieldMap["output_rate"] = t.OutputRate
+	t.fieldMap["credit_units"] = t.CreditUnits
 	t.fieldMap["settled"] = t.Settled
 	t.fieldMap["created_at"] = t.CreatedAt
 }

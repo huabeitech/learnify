@@ -18,6 +18,7 @@ import (
 func Run(ctx context.Context, db *gorm.DB) {
 	c := newScheduler(ctx, db)
 	c.Start()
+	run(ctx, db, "同步组织套餐", task.RefreshBilling)
 
 	sweep(ctx, func() {
 		run(ctx, db, "agent cleanup", aitask.Cleanup)
@@ -45,6 +46,10 @@ func newScheduler(ctx context.Context, db *gorm.DB) *cron.Cron {
 	c := cron.New(cron.WithChain(cron.SkipIfStillRunning(cron.DefaultLogger)))
 	// 同一业务的处理与清理需要串行，避免同时操作同一批数据。
 	var imports, exams sync.Mutex
+	c.Schedule(
+		cron.Every(time.Hour),
+		cron.FuncJob(func() { run(ctx, db, "同步组织套餐", task.RefreshBilling) }),
+	)
 	c.Schedule(cron.Every(time.Second), serial(&imports, func() {
 		run(ctx, db, "execute import", task.Execute)
 	}))

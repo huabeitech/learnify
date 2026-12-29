@@ -12,8 +12,8 @@ import (
 	"gorm.io/gorm/clause"
 )
 
-var ErrReservationDenied = errors.New("无法预留 AI Token")
-var ErrBudget = errors.New("组织 AI Token 额度不足")
+var ErrReservationDenied = errors.New("无法预留 AI 积分")
+var ErrBudget = errors.New("组织 AI 积分不足")
 
 func Feature(k agentapi.Key) string {
 	switch k {
@@ -46,22 +46,6 @@ func Period(p Service, now time.Time) (string, *time.Time) {
 	}
 	end := boundary(a, n+1).UTC()
 	return "month:" + boundary(a, n).Format(time.DateOnly), &end
-}
-func Grants(db *gorm.DB, id uint64, p Service) ([]model.TokenGrant, error) {
-	now := time.Now().In(zone)
-	key, end := Period(p, now)
-	if p.Active() && p.Mode != "unlimited" {
-		g := model.TokenGrant{OrganizationID: id, Key: key, Amount: p.Tokens, End: end}
-		if e := db.Clauses(clause.OnConflict{Columns: []clause.Column{{Name: "organization_id"}, {Name: "key"}}, DoUpdates: clause.AssignmentColumns([]string{"amount"})}).Create(&g).Error; e != nil {
-			return nil, e
-		}
-	}
-	var rows []model.TokenGrant
-	e := db.Where("organization_id=? AND (key=? OR key LIKE 'gift:%') AND (\"end\" is null OR \"end\">?)", id, key, now.UTC()).
-		Order("\"end\" ASC NULLS LAST,id").
-		Find(&rows).
-		Error
-	return rows, e
 }
 
 type Part struct {
@@ -107,34 +91,32 @@ func Reserve(
 		return ErrReservationDenied
 	}
 	parts := []Part{}
+	rate, err := modelRate(db, c.Model)
+	if err != nil {
+		return err
+	}
 	if p.Mode != "unlimited" {
-		left := c.Budget
-		if left <= 0 || left > 1<<30 {
+		if c.Budget <= 0 || c.Budget > 1<<30 || c.OutputLimit <= 0 || c.OutputLimit >= c.Budget {
 			return ErrReservationDenied
 		}
 		gs, e := Grants(db, t.OrganizationID, p)
 		if e != nil {
 			return e
 		}
-		// A quota denial may commit the task failure. Check before placing any holds.
 		var available int64
 		for _, g := range gs {
 			available += max(0, g.Amount-g.Used-g.Held)
 		}
-		if c.OutputLimit > 0 {
-			if c.OutputLimit >= left {
-				return ErrReservationDenied
-			}
-			output := min(c.OutputLimit, available-(left-c.OutputLimit))
+		input, output := c.Budget-c.OutputLimit, c.OutputLimit
+		left := charge(input, output, rate.InputRate, rate.OutputRate)
+		if left > available {
+			output = (available*100 - input*rate.InputRate) / rate.OutputRate
 			if output < min(256, c.OutputLimit) {
 				return ErrBudget
 			}
-			receipt.OutputLimit = output
-			left = left - c.OutputLimit + output
+			left = charge(input, output, rate.InputRate, rate.OutputRate)
 		}
-		if left > available {
-			return ErrBudget
-		}
+		receipt.OutputLimit = output
 		for _, g := range gs {
 			n := min(left, g.Amount-g.Used-g.Held)
 			if n <= 0 {
@@ -159,21 +141,21 @@ func Reserve(
 			Reservation:    id,
 			Allocation:     JSON(parts),
 			Model:          c.Model,
+			InputRate:      rate.InputRate,
+			OutputRate:     rate.OutputRate,
 		},
 	).Error
 }
 func Settle(db *gorm.DB, org uint64, id string, in, out int64) error {
 	var u model.TokenUsage
-	if _, _, e := Load(db, org, true); e != nil {
+	service, _, e := Load(db, org, true)
+	if e != nil {
 		return e
 	}
-	e := db.Clauses(clause.Locking{Strength: "UPDATE"}).
+	e = db.Clauses(clause.Locking{Strength: "UPDATE"}).
 		Where("organization_id=? AND reservation=?", org, id).
 		Take(&u).
 		Error
-	if errors.Is(e, gorm.ErrRecordNotFound) {
-		return nil
-	} // legacy in-flight calls
 	if e != nil || u.Settled {
 		return e
 	}
@@ -181,16 +163,38 @@ func Settle(db *gorm.DB, org uint64, id string, in, out int64) error {
 	if e = json.Unmarshal([]byte(u.Allocation), &parts); e != nil {
 		return e
 	}
-	left := in + out
-	for i, p := range parts {
-		n := min(left, p.Amount)
-		if i == len(parts)-1 {
-			n = left
+	if in < 0 || out < 0 || in > 1<<30 || out > 1<<30 {
+		return Invalid("无效模型用量")
+	}
+	left := charge(in, out, u.InputRate, u.OutputRate)
+	var charged int64
+	for _, p := range parts {
+		var g model.CreditGrant
+		if e = db.Where("organization_id=? AND id=?", org, p.ID).Take(&g).Error; e != nil {
+			return e
 		}
-		if e = db.Model(&model.TokenGrant{}).Where("organization_id=? AND id=?", org, p.ID).Updates(map[string]any{"held": gorm.Expr("held-?", p.Amount), "used": gorm.Expr("used+?", n)}).Error; e != nil {
+		if g.Held < p.Amount || g.Posted < g.Held {
+			return Invalid("积分预占记录不一致")
+		}
+		// 实际上报超过预占时，不透支其他并发任务的余额。
+		n := min(left, p.Amount)
+		g.Used += n
+		g.Held -= p.Amount
+		if e = db.Model(&g).Updates(map[string]any{"held": g.Held, "used": g.Used}).Error; e != nil {
+			return e
+		}
+		if e = post(db, &g, g.Posted-n, u.Actor, u.Feature, u.TaskID); e != nil {
 			return e
 		}
 		left -= n
+		charged += n
 	}
-	return db.Model(&u).Updates(map[string]any{"input": in, "output": out, "settled": true}).Error
+	if len(parts) > 0 {
+		if _, err := Grants(db, org, service); err != nil {
+			return err
+		}
+	}
+	return db.Model(&u).
+		Updates(map[string]any{"input": in, "output": out, "credit_units": charged, "settled": true}).
+		Error
 }

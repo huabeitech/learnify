@@ -31,7 +31,7 @@ func TestSchedules(t *testing.T) {
 			2 * time.Second: 1 + tc.workers,
 			5 * time.Second: 1,
 			5 * time.Minute: 1,
-			time.Hour:       2,
+			time.Hour:       3,
 		}
 		got := make(map[time.Duration]int)
 		start := time.Unix(0, 0)

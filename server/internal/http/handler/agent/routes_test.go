@@ -14,6 +14,7 @@ import (
 	"gorm.io/gorm"
 
 	"learnify/server/internal/aitask"
+	"learnify/server/internal/entitlement"
 	"learnify/server/internal/model"
 	"learnify/server/internal/pkg/enums"
 	"learnify/server/internal/pkg/sqls"
@@ -55,6 +56,8 @@ func testOrganization(t *testing.T) (*gorm.DB, *services.Scope) {
 	must(db.AutoMigrate(model.Models...))
 	org := model.Organization{Name: "样例", Code: "one"}
 	must(db.Create(&org).Error)
+	must(entitlement.Provision(db, org.ID, 0))
+	must(db.Create(&model.AIModelRate{Model: "*", InputRate: 100, OutputRate: 100}).Error)
 	ctx := tenant.WithOrganization(t.Context(), org.ID)
 	scoped := tenant.DB(db, ctx)
 	q := repositories.Use(scoped)

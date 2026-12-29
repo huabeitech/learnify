@@ -21,20 +21,14 @@ func Plans(c *gin.Context) error {
 		if err != nil {
 			return err
 		}
-		var query dto.PlanQuery
-		if c.Query("page") != "" {
-			query = dto.PlanQuery{
-				PageQuery: page,
-				Keyword:   q.Get("keyword"),
-				Status:    q.Get("status"),
-			}
-		}
-		result, err := services.BillingService.Plans(ctx, query)
+		result, err := services.BillingService.Plans(ctx, dto.PlanQuery{
+			PageQuery: page,
+			Keyword:   q.Get("keyword"),
+			Status:    q.Get("status"),
+			Options:   q.Get("options") == "true",
+		})
 		if err != nil {
 			return err
-		}
-		if query.Page == 0 {
-			return httpx.WriteJSON(c, result.Items)
 		}
 		return httpx.WriteJSON(c, result)
 	}
@@ -120,4 +114,51 @@ func Reconcile(c *gin.Context) error {
 		return err
 	}
 	return httpx.WriteJSON(c, nil)
+}
+
+func Rates(c *gin.Context) error {
+	if c.Request.Method == http.MethodGet {
+		q := params.NewQueryParams(c)
+		page, err := q.PageWithDefault(dto.DefaultPageSize)
+		if err != nil {
+			return err
+		}
+		rows, err := services.BillingService.Rates(c.Request.Context(), page, q.Get("keyword"))
+		if err != nil {
+			return err
+		}
+		return httpx.WriteJSON(c, rows)
+	}
+	var in dto.ModelRateRequest
+	if err := params.ReadBody(c, &in); err != nil {
+		return err
+	}
+	err := services.BillingService.SaveRate(c.Request.Context(), in)
+	logPlatformAudit(c, "rate:save", in.Model, err)
+	if err != nil {
+		return err
+	}
+	return httpx.WriteJSON(c, nil)
+}
+func Entries(c *gin.Context) error {
+	page, err := params.NewQueryParams(c).PageWithDefault(dto.DefaultPageSize)
+	if err != nil {
+		return err
+	}
+	var id uint64
+	platform := c.Param("id") != ""
+	if platform {
+		id, err = organizationIDFromPath(c)
+		if err != nil {
+			return err
+		}
+	} else {
+		user, _ := middleware.CurrentUser(c)
+		id = *user.OrganizationID
+	}
+	out, err := services.BillingService.Entries(c.Request.Context(), id, page, platform)
+	if err != nil {
+		return err
+	}
+	return httpx.WriteJSON(c, out)
 }

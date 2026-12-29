@@ -56,11 +56,22 @@ func authenticateType(c *gin.Context, userType enums.UserType) {
 		path := c.FullPath()
 		allowed := path == "/api/v1/org/auth/me" || path == "/api/v1/org/auth/logout" ||
 			path == "/api/v1/org/auth/password" ||
-			path == "/api/v1/org/billing" ||
+			path == "/api/v1/org/billing" || path == "/api/v1/org/billing/credits" ||
 			strings.HasPrefix(path, "/api/v1/org/exams/:id/attempts/:attemptId/")
 		if !allowed {
-			if e := entitlement.Check(sqls.DB().WithContext(c.Request.Context()), *user.OrganizationID, ""); e != nil {
-				httpx.Abort(c, httpx.NewError(httpx.CodeForbidden, "服务未生效或已到期，请联系管理员"))
+			seat := user.ID
+			// 管理员仍能进入管理端调整超额名额，学员入口统一检查。
+			if user.UserType == enums.UserTypeAdmin ||
+				len(orgRoutePermissions[c.Request.Method+" "+path]) > 0 ||
+				strings.HasPrefix(path, "/api/v1/org/auth/") {
+				seat = ""
+			}
+			if e := entitlement.CheckAccess(sqls.DB().WithContext(c.Request.Context()), *user.OrganizationID, seat); e != nil {
+				message := "服务未生效或已到期，请联系管理员"
+				if ce, ok := e.(*httpx.CodeError); ok {
+					message = ce.Message
+				}
+				httpx.Abort(c, httpx.NewError(httpx.CodeForbidden, message))
 				return
 			}
 		}

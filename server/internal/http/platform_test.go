@@ -142,21 +142,27 @@ func TestPlatformAuthenticationAndTenantManagement(t *testing.T) {
 		token := root.AccessToken
 		list := func() dto.Plan {
 			t.Helper()
-			var plans []dto.Plan
+			var plans dto.PageResult[dto.Plan]
 			if err := json.Unmarshal(call("GET", path, token, "", 200, 0), &plans); err != nil ||
-				len(plans) != 1 {
+				plans.Total != 1 || len(plans.Items) != 1 {
 				t.Fatal(plans, err)
 			}
-			return plans[0]
+			return plans.Items[0]
 		}
 		call(
 			"POST",
 			path,
 			token,
-			`{"code":"demo","name":"Basic","mode":"once","members":5}`,
+			`{"code":"demo","edition":"custom","name":"Basic","mode":"once","members":5}`,
 			200,
 			0,
 		)
+		var options dto.PageResult[dto.Plan]
+		if err := json.Unmarshal(call("GET", path+"?options=true", token, "", 200, 0), &options); err != nil ||
+			options.Total != 1 ||
+			len(options.Items) != 1 {
+			t.Fatal(options, err)
+		}
 		plan := list()
 		if plan.ID == 0 || plan.Version != 1 || plan.Features == nil {
 			t.Fatal(plan)
@@ -202,6 +208,78 @@ func TestPlatformAuthenticationAndTenantManagement(t *testing.T) {
 			full.Version != initial.Version+1 || full.Available != initial.Available+21 {
 			t.Fatal(full, err)
 		}
+		// 流水按组织隔离，组织端不暴露后台备注和其他组织的数据。
+		if err := db.Create(&model.CreditEntry{OrganizationID: org.ID + 100, Delta: 123, Reason: "other"}).Error; err != nil {
+			t.Fatal(err)
+		}
+		var entries dto.PageResult[model.CreditEntry]
+		if err := json.Unmarshal(call("GET", "/api/v1/org/billing/credits?page=1&pageSize=10", tenantLogin.AccessToken, "", 200, 0), &entries); err != nil ||
+			entries.Total != 1 ||
+			len(entries.Items) != 1 ||
+			entries.Items[0].Delta != 21 ||
+			entries.Items[0].Actor != "" ||
+			entries.Items[0].Reason == "test" {
+			t.Fatal(entries, err)
+		}
+		call(
+			"POST",
+			"/api/v1/admin/model-rates",
+			token,
+			`{"model":"demo","inputRate":0,"outputRate":400}`,
+			400,
+			httpx.CodeInvalidParam,
+		)
+		call(
+			"POST",
+			"/api/v1/admin/model-rates",
+			token,
+			`{"model":"demo","inputRate":100,"outputRate":300,"create":true}`,
+			200,
+			0,
+		)
+		call(
+			"POST",
+			"/api/v1/admin/model-rates",
+			token,
+			`{"model":"demo","inputRate":100,"outputRate":400}`,
+			200,
+			0,
+		)
+		const ratePath = "/api/v1/admin/model-rates"
+		var page dto.PageResult[dto.ModelRate]
+		if err := json.Unmarshal(call("GET", ratePath, token, "", 200, 0), &page); err != nil ||
+			page.Total != 1 || len(page.Items) != 1 || page.Items[0].OutputRate != 400 {
+			t.Fatal(page, err)
+		}
+		call(
+			"POST",
+			ratePath,
+			token,
+			`{"model":"demo","inputRate":1,"outputRate":2,"create":true}`,
+			409,
+			httpx.CodeConflict,
+		)
+		call(
+			"POST",
+			ratePath,
+			token,
+			`{"model":"other","inputRate":3,"outputRate":4,"create":true}`,
+			200,
+			0,
+		)
+		call("GET", ratePath+"?page=0", token, "", 400, httpx.CodeInvalidParam)
+		if err := json.Unmarshal(call("GET", ratePath+"?page=1&pageSize=1&keyword=dem", token, "", 200, 0), &page); err != nil ||
+			page.Total != 1 ||
+			len(page.Items) != 1 ||
+			page.Items[0].OutputRate != 400 {
+			t.Fatal(page, err)
+		}
+		if err := json.Unmarshal(call("GET", ratePath+"?page=2&pageSize=1", token, "", 200, 0), &page); err != nil ||
+			page.Total != 2 ||
+			len(page.Items) != 1 ||
+			page.Items[0].Model != "other" {
+			t.Fatal(page, err)
+		}
 		var mine struct {
 			Logs  json.RawMessage              `json:"logs"`
 			Usage []map[string]json.RawMessage `json:"usage"`
@@ -214,7 +292,7 @@ func TestPlatformAuthenticationAndTenantManagement(t *testing.T) {
 			t.Fatal(string(data))
 		}
 		entry := mine.Usage[0]
-		if string(entry["task_id"]) != "33" || entry["created_at"] == nil ||
+		if string(entry["taskId"]) != "33" || entry["createdAt"] == nil ||
 			entry["allocation"] != nil || entry["reservation"] != nil {
 			t.Fatal(string(data))
 		}

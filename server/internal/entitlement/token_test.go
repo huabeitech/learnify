@@ -40,10 +40,19 @@ func TestQuotaSettlement(t *testing.T) {
 	conn, e := db.DB()
 	must(e)
 	defer conn.Close()
-	must(db.AutoMigrate(&model.OrganizationEntitlement{}, &model.TokenUsage{}, &model.TokenGrant{}))
+	must(
+		db.AutoMigrate(
+			&model.OrganizationEntitlement{},
+			&model.TokenUsage{},
+			&model.CreditGrant{},
+			&model.AIModelRate{},
+			&model.CreditEntry{},
+		),
+	)
 	p := Default()
+	must(db.Create(&model.AIModelRate{Model: "*", InputRate: 100, OutputRate: 100}).Error)
 	p.Mode = "once"
-	p.Tokens = 100
+	p.CreditUnits = 100
 	must(
 		db.Create(
 			&model.OrganizationEntitlement{OrganizationID: 1, Version: 1, Policy: JSON(p)},
@@ -52,7 +61,7 @@ func TestQuotaSettlement(t *testing.T) {
 	expires := time.Now().UTC().Add(time.Hour)
 	must(
 		db.Create(
-			&model.TokenGrant{OrganizationID: 1, Key: "gift:1", Amount: 20, End: &expires},
+			&model.CreditGrant{OrganizationID: 1, Key: "gift:1", Amount: 20, End: &expires},
 		).Error,
 	)
 	k := agentapi.ProjectSkill("courseware")
@@ -63,19 +72,22 @@ func TestQuotaSettlement(t *testing.T) {
 				tx,
 				&task,
 				id,
-				agentapi.Reserve{Model: "demo", Budget: n},
+				agentapi.Reserve{Model: "demo", Budget: n, OutputLimit: n / 2},
 				&agentapi.Receipt{},
 			)
 		})
 	}
+	if !errors.Is(Settle(db, 1, "missing", 1, 1), gorm.ErrRecordNotFound) {
+		t.Fatal("settled an unknown reservation")
+	}
 	must(reserve("a", 70))
-	// Commit the denial as the task runtime does. It must leave all 50 tokens free.
+	// Commit the denial as the task runtime does. It must leave all 50 credit units free.
 	must(db.Transaction(func(tx *gorm.DB) error {
 		err := Reserve(
 			tx,
 			&task,
 			"b",
-			agentapi.Reserve{Model: "demo", Budget: 51},
+			agentapi.Reserve{Model: "demo", Budget: 51, OutputLimit: 25},
 			&agentapi.Receipt{},
 		)
 		if !errors.Is(err, ErrBudget) {
@@ -93,10 +105,140 @@ func TestQuotaSettlement(t *testing.T) {
 		t.Fatalf("incorrect balance: %+v", gs)
 	}
 	must(reserve("d", 40))
-	if !errors.Is(reserve("e", 1), ErrBudget) {
+	if !errors.Is(reserve("e", 2), ErrBudget) {
 		t.Fatal("exceeded quota")
 	}
-	if !errors.Is(reserve("legacy", 0), ErrReservationDenied) {
-		t.Fatal("legacy worker bypassed quota")
+	if !errors.Is(reserve("missing-output", 1), ErrReservationDenied) {
+		t.Fatal("missing output budget accepted")
+	}
+}
+
+func TestCreditRatesLedgerAndExpiry(t *testing.T) {
+	db, err := gorm.Open(sqlite.Open(":memory:"), sqls.DefaultGormConfig())
+	must := func(e error) {
+		t.Helper()
+		if e != nil {
+			t.Fatal(e)
+		}
+	}
+	must(err)
+	conn, err := db.DB()
+	must(err)
+	defer conn.Close()
+	must(
+		db.AutoMigrate(
+			&model.OrganizationEntitlement{},
+			&model.TokenUsage{},
+			&model.CreditGrant{},
+			&model.CreditEntry{},
+			&model.AIModelRate{},
+			&model.Plan{},
+			&model.EntitlementChange{},
+		),
+	)
+	free := Policy{
+		Code:        "free",
+		Edition:     "free",
+		Enabled:     true,
+		Members:     10,
+		Mode:        "once",
+		CreditUnits: 100 * Unit,
+		Features:    Features,
+	}
+	must(db.Create(&model.Plan{Code: "free", Policy: JSON(free)}).Error)
+	pro := Policy{
+		Code:        "pro-100",
+		Edition:     "pro",
+		Enabled:     true,
+		Members:     100,
+		Months:      12,
+		Mode:        "monthly",
+		CreditUnits: 1000 * Unit,
+		Features:    Features,
+	}
+	p := pro.Service(2, Today())
+	must(
+		db.Create(
+			&model.OrganizationEntitlement{OrganizationID: 1, Version: 1, Policy: JSON(p)},
+		).Error,
+	)
+	must(db.Create(&model.AIModelRate{Model: "*", InputRate: 20, OutputRate: 50}).Error)
+	must(db.Create(&model.AIModelRate{Model: "demo", InputRate: 100, OutputRate: 400}).Error)
+	k := agentapi.ProjectSkill("courseware")
+	task := model.AITask{ID: 1, OrganizationID: 1, Kind: k.Kind, Version: k.Version}
+	must(
+		Reserve(
+			db,
+			&task,
+			"first",
+			agentapi.Reserve{Model: "demo", Budget: 30000, OutputLimit: 10000},
+			&agentapi.Receipt{},
+		),
+	)
+	must(db.Model(&model.AIModelRate{}).Where("model=?", "demo").Update("output_rate", 900).Error)
+	for range 2 {
+		must(Settle(db, 1, "first", 20000, 5000))
+	}
+	var entries []model.CreditEntry
+	must(db.Order("id").Find(&entries).Error)
+	if len(entries) != 2 || entries[1].Delta != -4*Unit || entries[1].Balance != 996*Unit {
+		t.Fatal(entries)
+	}
+	must(
+		Reserve(
+			db,
+			&task,
+			"fallback",
+			agentapi.Reserve{Model: "other", Budget: 500, OutputLimit: 300},
+			&agentapi.Receipt{},
+		),
+	)
+	must(Settle(db, 1, "fallback", 1, 1))
+	var usage model.TokenUsage
+	must(db.Where("reservation=?", "fallback").Take(&usage).Error)
+	if usage.CreditUnits != 1 || usage.OutputRate != 50 {
+		t.Fatal(usage)
+	}
+	expire := func(days int) {
+		p.End = Date(Today()).AddDate(0, 0, -days).Format(time.DateOnly)
+		must(
+			db.Model(&model.OrganizationEntitlement{}).
+				Where("organization_id=1").
+				Update("policy", JSON(p)).
+				Error,
+		)
+	}
+	expire(7)
+	current, _, err := Load(db, 1, false)
+	must(err)
+	if !current.Active() || current.Edition != "pro" {
+		t.Fatal(current)
+	}
+	expire(8)
+	for range 2 {
+		current, v, e := Load(db, 1, false)
+		must(e)
+		if current.Edition != "free" || v != 2 || current.End != "" {
+			t.Fatal(current, v)
+		}
+	}
+	var last model.CreditEntry
+	must(db.Last(&last).Error)
+	if last.Balance != 100*Unit {
+		t.Fatal(last)
+	}
+	must(db.Transaction(func(tx *gorm.DB) error {
+		return Adjust(tx, 1, free.Service(1, Today()), -Unit, "", "admin", "扣减", nil)
+	}))
+	err = db.Transaction(func(tx *gorm.DB) error {
+		return Adjust(tx, 1, free.Service(1, Today()), -100*Unit, "", "admin", "超过余额", nil)
+	})
+	if err == nil {
+		t.Fatal("overdraft")
+	}
+	var after model.CreditEntry
+	must(db.Last(&after).Error)
+	if after.Balance != 99*Unit {
+		t.Fatal(after)
 	}
 }

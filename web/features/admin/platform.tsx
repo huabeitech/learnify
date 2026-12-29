@@ -19,11 +19,13 @@ import { Directory, Unit, Audit } from "./records"
 import { Editor, type Edit } from "./editor"
 
 import { MailRecords } from "./mail-records"
+import { ModelRates } from "./model-rates"
 import { Plans, Stats } from "./billing"
 const home = { href: "/admin", title: "运营概览" }
 const sections = [
   { href: "/admin/plans", title: "套餐管理" },
   { href: "/admin/token-stats", title: "AI 用量" },
+  { href: "/admin/model-rates", title: "模型费率" },
   { href: "/admin/organizations", title: "组织管理" },
   { href: "/admin/users", title: "用户管理" },
   { href: "/admin/administrators", title: "平台管理员" },
@@ -180,6 +182,8 @@ function Content({ path }: { path: string }) {
         <Plans />
       ) : path === "/admin/token-stats" ? (
         <Stats />
+      ) : path === "/admin/model-rates" ? (
+        <ModelRates />
       ) : id ? (
         <Unit {...props} id={id} />
       ) : title(path) ? (

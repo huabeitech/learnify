@@ -20,6 +20,7 @@ import (
 
 	"learnify/server/internal/aitask"
 	"learnify/server/internal/config"
+	"learnify/server/internal/entitlement"
 	"learnify/server/internal/model"
 	"learnify/server/internal/pkg/sqls"
 	"learnify/server/internal/repositories"
@@ -72,6 +73,7 @@ func TestConcurrentPaperSubmission(t *testing.T) {
 	config.SetCurrent(cfg)
 	org := model.Organization{Name: "示例", Code: "test"}
 	must(db.Create(&org).Error)
+	must(entitlement.Provision(db, org.ID, 0))
 	user := uuid.NewString()
 	scope := tenant.DB(db, tenant.WithOrganization(ctx, org.ID))
 	key := uuid.NewString()

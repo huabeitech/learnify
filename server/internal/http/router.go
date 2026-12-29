@@ -125,6 +125,15 @@ func NewRouter() http.Handler {
 		activation.POST("/password", handle(admin.ChangeActivation("password")))
 		adminProtected.GET("/plans", handle(admin.Plans))
 		adminProtected.POST("/plans", handle(admin.Plans))
+		adminProtected.GET("/model-rates", handle(admin.Rates))
+		adminProtected.POST("/model-rates", handle(admin.Rates))
+		adminProtected.GET("/organizations/:id/credits", handle(admin.Entries))
+		org.GET(
+			"/billing/credits",
+			middleware.AuthenticateOrg,
+			middleware.RequireOrgAdmin,
+			handle(admin.Entries),
+		)
 		adminProtected.GET("/token-stats", handle(admin.TokenStats))
 		adminProtected.GET("/organizations/:id/billing", handle(admin.Billing))
 		adminProtected.POST("/organizations/:id/billing", handle(admin.Billing))

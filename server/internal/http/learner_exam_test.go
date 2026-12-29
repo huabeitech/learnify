@@ -49,6 +49,7 @@ func newExamTestSetup(t *testing.T) examTestSetup {
 	check(err)
 	t.Cleanup(func() { _ = conn.Close() })
 	check(db.AutoMigrate(model.Models...))
+	check(db.Create(&model.AIModelRate{Model: "*", InputRate: 100, OutputRate: 100}).Error)
 	tenant.Register(db)
 	sqls.SetDB(db)
 	t.Cleanup(func() { sqls.SetDB(nil) })

@@ -496,7 +496,7 @@ func TestExamGradingTokenQuota(t *testing.T) {
 			removeChoiceKey(t, f)
 			p := entitlement.Default()
 			p.Mode = "once"
-			p.Tokens = left
+			p.CreditUnits = left
 			gradeCheck(
 				t,
 				f.db.Model(&model.OrganizationEntitlement{}).
@@ -539,7 +539,7 @@ func TestExamGradingTokenQuota(t *testing.T) {
 			}
 			d, err = services.ExamService.AttemptDetail(f.grader, id, d.ID)
 			gradeCheck(t, err)
-			if d.GradingState != "manual" || d.Items[0].ReviewReason != "组织 AI Token 额度不足，请人工评阅" {
+			if d.GradingState != "manual" || d.Items[0].ReviewReason != "组织 AI 积分不足，请人工评阅" {
 				t.Fatal(d.GradingState, d.Items[0].ReviewReason)
 			}
 			var n int64

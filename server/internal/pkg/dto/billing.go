@@ -10,21 +10,25 @@ type PlanQuery struct {
 	PageQuery
 	Keyword string
 	Status  string
+	Options bool // 套餐选择器需要全部选项
 }
 
 type Plan struct {
+	Start string `json:"start"`
+	End   string `json:"end"`
 	entitlement.Policy
 	ID      uint64 `json:"id"`
 	Version int64  `json:"version"`
 }
 
 type UpdateBillingRequest struct {
-	Service entitlement.Service `json:"service"`
-	Version int64               `json:"version"`
-	Gift    int64               `json:"gift"`
-	Until   string              `json:"until"`
-	Reason  string              `json:"reason"`
-	Request string              `json:"request"`
+	Service   entitlement.Service `json:"service"`
+	Version   int64               `json:"version"`
+	Purchased bool                `json:"purchased"`
+	Gift      int64               `json:"gift"`
+	Until     string              `json:"until"`
+	Reason    string              `json:"reason"`
+	Request   string              `json:"request"`
 }
 
 type ReconcileTokensRequest struct {
@@ -34,7 +38,14 @@ type ReconcileTokensRequest struct {
 	Reason string `json:"reason"`
 }
 
+type CreditBatch struct {
+	Source    string     `json:"source"`
+	Available int64      `json:"available"`
+	End       *time.Time `json:"end,omitempty"`
+}
 type BillingSummary struct {
+	GraceEnd  string              `json:"graceEnd,omitempty"`
+	Batches   []CreditBatch       `json:"batches"`
 	Service   entitlement.Service `json:"service"`
 	Version   int64               `json:"version"`
 	Active    bool                `json:"active"`
@@ -49,23 +60,25 @@ type BillingSummary struct {
 	Logs []BillingLog `json:"logs,omitzero"`
 }
 
-// 用量记录和权益日志沿用已有的下划线字段名，兼容已发布的管理端。
 type TokenUsage struct {
-	ID        uint64    `json:"id"`
-	TaskID    uint64    `json:"task_id"`
-	Feature   string    `json:"feature"`
-	Actor     string    `json:"actor"`
-	Model     string    `json:"model"`
-	Input     int64     `json:"input"`
-	Output    int64     `json:"output"`
-	Settled   bool      `json:"settled"`
-	CreatedAt time.Time `json:"created_at"`
+	CreditUnits int64     `json:"creditUnits"`
+	InputRate   int64     `json:"inputRate,omitempty"`
+	OutputRate  int64     `json:"outputRate,omitempty"`
+	ID          uint64    `json:"id"`
+	TaskID      uint64    `json:"taskId"`
+	Feature     string    `json:"feature"`
+	Actor       string    `json:"actor"`
+	Model       string    `json:"model"`
+	Input       int64     `json:"input"`
+	Output      int64     `json:"output"`
+	Settled     bool      `json:"settled"`
+	CreatedAt   time.Time `json:"createdAt"`
 }
 
 type BillingLog struct {
 	Actor     string    `json:"actor"`
 	Detail    string    `json:"detail"`
-	CreatedAt time.Time `json:"created_at"`
+	CreatedAt time.Time `json:"createdAt"`
 }
 
 type TokenStatsQuery struct {
@@ -75,11 +88,26 @@ type TokenStatsQuery struct {
 }
 
 type TokenStats struct {
-	ID      uint64 `json:"id"`
-	Name    string `json:"name"`
-	Feature string `json:"feature"`
-	Calls   int64  `json:"calls"`
-	Input   int64  `json:"input"`
-	Output  int64  `json:"output"`
-	Pending int64  `json:"pending"`
+	CreditUnits int64  `json:"creditUnits"`
+	ID          uint64 `json:"id"`
+	Name        string `json:"name"`
+	Feature     string `json:"feature"`
+	Calls       int64  `json:"calls"`
+	Input       int64  `json:"input"`
+	Output      int64  `json:"output"`
+	Pending     int64  `json:"pending"`
+}
+
+type ModelRateRequest struct {
+	Model      string `json:"model"`
+	InputRate  int64  `json:"inputRate"`
+	OutputRate int64  `json:"outputRate"`
+	Create     bool   `json:"create"`
+}
+
+type ModelRate struct {
+	Model      string    `json:"model"`
+	InputRate  int64     `json:"inputRate"`
+	OutputRate int64     `json:"outputRate"`
+	UpdatedAt  time.Time `json:"updatedAt"`
 }

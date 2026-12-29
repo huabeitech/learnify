@@ -2,7 +2,7 @@ package entitlement
 
 import (
 	"encoding/json"
-	"errors"
+	"fmt"
 	"learnify/server/internal/model"
 	"learnify/server/internal/pkg/httpx"
 	"slices"
@@ -14,20 +14,22 @@ import (
 )
 
 type Policy struct {
-	Name     string   `json:"name"`
-	Code     string   `json:"code"`
-	Enabled  bool     `json:"enabled"`
-	Members  int64    `json:"members"`
-	Storage  int64    `json:"storageMB"`
-	Features []string `json:"features"`
-	Mode     string   `json:"mode"`
-	Tokens   int64    `json:"tokens"`
+	Name        string   `json:"name"`
+	Code        string   `json:"code"`
+	Enabled     bool     `json:"enabled"`
+	Members     int64    `json:"members"`
+	Storage     int64    `json:"storageMB"`
+	Features    []string `json:"features"`
+	Mode        string   `json:"mode"`
+	CreditUnits int64    `json:"creditUnits"`
+	Edition     string   `json:"edition"`
+	Price       int64    `json:"price"`  // 周期价格（元）
+	Months      int      `json:"months"` // 0 为长期，试用固定 14 天
 }
 type Service struct {
 	Policy
 	PlanID   uint64  `json:"planId"`
 	Snapshot *Policy `json:"snapshot,omitempty"`
-	Trial    bool    `json:"trial"`
 	Start    string  `json:"start"`
 	End      string  `json:"end"`
 	Anchor   string  `json:"anchor"`
@@ -44,28 +46,39 @@ const (
 var Features = []string{QuestionGeneration, Courseware, PaperImport, Grading, Scorm}
 
 func Default() Service {
+	today := Today()
 	return Service{
 		Policy: Policy{
 			Name:     "自定义",
+			Edition:  "custom",
 			Enabled:  true,
 			Members:  -1,
 			Storage:  -1,
 			Features: Features,
 			Mode:     "unlimited",
 		},
-		Start:  "1970-01-01",
-		Anchor: "1970-01-01",
+		Start:  today,
+		Anchor: today,
 	}
 }
 func JSON(v any) string      { b, _ := json.Marshal(v); return string(b) }
 func Invalid(s string) error { return httpx.NewError(httpx.CodeInvalidParam, s) }
 func (p Policy) Validate() error {
-	if strings.TrimSpace(p.Name) == "" || p.Members == 0 || p.Members < -1 || p.Storage < -1 ||
+	if strings.TrimSpace(p.Name) == "" || p.Members == 0 || p.Members > 1e9 || p.Members < -1 ||
+		p.Storage < -1 ||
 		p.Storage > 1<<40 ||
-		p.Tokens < 0 ||
-		p.Tokens > 1e15 ||
+		p.Price < 0 ||
+		p.Price > 1e9 ||
+		p.Months < 0 ||
+		p.Months > 120 ||
+		!slices.Contains([]string{"trial", "free", "pro", "private", "custom"}, p.Edition) ||
+		(p.Edition == "free" && (p.Members < 1 || p.Mode != "once" || p.Months != 0 || p.Price != 0)) ||
+		(p.Edition == "pro" && (p.Mode != "monthly" || p.Months == 0 || p.Members < 1)) ||
+		(p.Edition == "trial" && (p.Mode != "once" || p.Months != 0 || p.Price != 0)) ||
+		p.CreditUnits < 0 ||
+		p.CreditUnits > 1e15 ||
 		!slices.Contains([]string{"once", "monthly", "unlimited"}, p.Mode) {
-		return Invalid("请检查套餐名称、成员、空间及 Token 配置")
+		return Invalid("请检查套餐规格、学员名额和积分配置，专业版须按月发放并设置期限，免费版须长期有效且一次性发放")
 	}
 	for _, f := range p.Features {
 		if !slices.Contains(Features, f) {
@@ -77,27 +90,85 @@ func (p Policy) Validate() error {
 
 var zone = time.FixedZone("CST", 8*3600)
 
-func Today() string            { return time.Now().In(zone).Format(time.DateOnly) }
-func Date(v string) time.Time  { t, _ := time.ParseInLocation(time.DateOnly, v, zone); return t }
-func (p Service) Active() bool { d := Today(); return p.Start <= d && (p.End == "" || p.End >= d) }
+func Today() string           { return time.Now().In(zone).Format(time.DateOnly) }
+func Date(v string) time.Time { t, _ := time.ParseInLocation(time.DateOnly, v, zone); return t }
+func (p Service) GraceEnd() string {
+	if p.End != "" && p.Edition == "pro" {
+		return Date(p.End).AddDate(0, 0, 7).Format(time.DateOnly)
+	}
+	return p.End
+}
+func (p Service) Active() bool {
+	d := Today()
+	return p.Start <= d && (p.End == "" || p.GraceEnd() >= d)
+}
 func Load(db *gorm.DB, id uint64, lock bool) (Service, int64, error) {
 	var row model.OrganizationEntitlement
+	query := db
 	if lock {
-		db = db.Clauses(clause.Locking{Strength: "UPDATE"})
+		query = db.Clauses(clause.Locking{Strength: "UPDATE"})
 	}
-	err := db.Where("organization_id = ?", id).Take(&row).Error
-	if errors.Is(err, gorm.ErrRecordNotFound) {
-		if db.Dialector.Name() == "postgres" {
-			return Service{}, 0, gorm.ErrRecordNotFound
-		}
-		return Default(), 0, nil
-	}
+	err := query.Where("organization_id = ?", id).Take(&row).Error
 	if err != nil {
 		return Service{}, 0, err
 	}
 	var p Service
 	err = json.Unmarshal([]byte(row.Policy), &p)
-	return p, row.Version, err
+	if err != nil || p.End == "" || p.GraceEnd() >= Today() ||
+		(p.Edition != "trial" && p.Edition != "pro") {
+		return p, row.Version, err
+	}
+	// 首次访问与定时任务共用行锁，避免与续费竞争。
+	if !lock {
+		var version int64
+		err = db.Transaction(func(tx *gorm.DB) error {
+			var e error
+			p, version, e = Load(tx, id, true)
+			return e
+		})
+		return p, version, err
+	}
+	var plan model.Plan
+	if err = db.Where("code = ?", "free").Take(&plan).Error; err != nil {
+		return p, 0, err
+	}
+	var free Policy
+	if err = json.Unmarshal([]byte(plan.Policy), &free); err != nil {
+		return p, 0, err
+	}
+	next := free.Service(plan.ID, Today())
+	if err = SaveService(db, id, row.Version, p, next, "system", "到期转免费版", 0); err != nil {
+		return p, 0, err
+	}
+	_, err = Grants(db, id, next)
+	return next, row.Version + 1, err
+}
+
+// 降级超额时，按创建顺序保留名额，不改账号状态或历史记录。
+func CheckAccess(db *gorm.DB, id uint64, user string) error {
+	p, _, err := Load(db, id, false)
+	if err != nil {
+		return err
+	}
+	if !p.Active() {
+		return httpx.NewError(httpx.CodeForbidden, "服务未生效或已到期，请联系管理员")
+	}
+	if user == "" || p.Members < 0 {
+		return nil
+	}
+	seats := db.Model(&model.User{}).
+		Select("id").
+		Where("organization_id=? AND user_type='user' AND status=1", id).
+		Order("created_at,id").
+		Limit(int(p.Members))
+	var count int64
+	if err = db.Table("(?) AS seats", seats).Where("id=?", user).Count(&count).Error; err != nil {
+		return err
+	}
+	if count == 0 {
+		return httpx.NewError(httpx.CodeForbidden, "学员名额不足，请联系组织管理员调整名额")
+	}
+	return nil
 }
 func Check(db *gorm.DB, id uint64, f string) error {
 	p, _, e := Load(db, id, false)
@@ -114,20 +185,62 @@ func Check(db *gorm.DB, id uint64, f string) error {
 }
 func Init(db *gorm.DB) error {
 	trial := Policy{
-		Name:     "试用版",
-		Code:     "trial",
-		Enabled:  true,
-		Members:  10,
-		Storage:  1024,
-		Features: Features,
-		Mode:     "once",
-		Tokens:   1000000,
+		Name:        "专业版试用",
+		Code:        "trial",
+		Edition:     "trial",
+		Enabled:     true,
+		Members:     10,
+		Storage:     1024,
+		Features:    Features,
+		Mode:        "once",
+		CreditUnits: 100 * Unit,
 	}
-	if e := db.Clauses(clause.OnConflict{DoNothing: true}).Create(&model.Plan{Code: "trial", Policy: JSON(trial), Version: 1}).Error; e != nil {
-		return e
+	free := trial
+	free.Name, free.Code, free.Edition, free.Features = "免费版", "free", "free", []string{
+		QuestionGeneration,
+		Courseware,
+		PaperImport,
+		Grading,
 	}
-	if e := db.Exec("INSERT INTO organization_entitlement(organization_id,policy,version,updated_at) SELECT id,?::jsonb,1,now() FROM organization ON CONFLICT DO NOTHING", JSON(Default())).Error; e != nil {
-		return e
+	plans := []Policy{trial, free}
+	for _, t := range []struct{ members, gb, credits, price int64 }{{100, 50, 1000, 1999}, {300, 100, 2000, 3999}, {500, 200, 3000, 5999}, {1000, 500, 5000, 9999}} {
+		plans = append(
+			plans,
+			Policy{
+				Name:        fmt.Sprintf("专业版 %d 人", t.members),
+				Code:        fmt.Sprintf("pro-%d", t.members),
+				Edition:     "pro",
+				Months:      12,
+				Price:       t.price,
+				Enabled:     true,
+				Members:     t.members,
+				Storage:     t.gb * 1024,
+				Features:    Features,
+				Mode:        "monthly",
+				CreditUnits: t.credits * Unit,
+			},
+		)
+	}
+	plans = append(
+		plans,
+		Policy{
+			Name:     "私有化部署版",
+			Code:     "private",
+			Edition:  "private",
+			Members:  -1,
+			Storage:  -1,
+			Enabled:  true,
+			Features: Features,
+			Mode:     "unlimited",
+		},
+	)
+	for _, p := range plans {
+		if err := db.Clauses(clause.OnConflict{DoNothing: true}).Create(&model.Plan{Code: p.Code, Policy: JSON(p), Version: 1}).Error; err != nil {
+			return err
+		}
+	}
+	if err := db.Clauses(clause.OnConflict{DoNothing: true}).Create(&model.AIModelRate{Model: "*", InputRate: 100, OutputRate: 100}).Error; err != nil {
+		return err
 	}
 	// Serialize admission across all writers, including imported members and generated files.
 	return db.Exec(`
@@ -136,10 +249,11 @@ func Init(db *gorm.DB) error {
  BEGIN
  SELECT policy INTO p FROM organization_entitlement WHERE organization_id=NEW.organization_id FOR UPDATE;
  IF TG_TABLE_NAME='user' THEN
- IF NEW.user_type='admin' THEN RETURN NEW; END IF;
+ IF NEW.user_type<>'user' OR NEW.status<>1 THEN RETURN NEW; END IF;
+ IF TG_OP='UPDATE' AND OLD.status=1 AND OLD.user_type='user' AND OLD.organization_id=NEW.organization_id THEN RETURN NEW; END IF;
  cap:=(p->>'members')::bigint;
  IF cap>=0 THEN
- SELECT count(*) INTO used FROM "user" WHERE organization_id=NEW.organization_id AND user_type='user';
+ SELECT count(*) INTO used FROM "user" WHERE organization_id=NEW.organization_id AND user_type='user' AND status=1;
  IF used>=cap THEN RAISE EXCEPTION 'organization_member_limit'; END IF;
  END IF;
  ELSE
@@ -151,7 +265,7 @@ func Init(db *gorm.DB) error {
  END IF;
  RETURN NEW;
  END $$;
- CREATE OR REPLACE TRIGGER learnify_members BEFORE INSERT ON "user" FOR EACH ROW EXECUTE FUNCTION learnify_check_capacity();
+ CREATE OR REPLACE TRIGGER learnify_members BEFORE INSERT OR UPDATE OF status,user_type,organization_id ON "user" FOR EACH ROW EXECUTE FUNCTION learnify_check_capacity();
  CREATE OR REPLACE TRIGGER learnify_storage BEFORE INSERT ON attachment FOR EACH ROW EXECUTE FUNCTION learnify_check_capacity();
  `).Error
 }
@@ -169,26 +283,65 @@ func Template(tx *gorm.DB, id uint64) (Policy, error) {
 	}
 	return p, nil
 }
+func FromPlan(tx *gorm.DB, plan uint64, start string) (Service, error) {
+	base, err := Template(tx, plan)
+	if err != nil {
+		return Service{}, err
+	}
+	return base.Service(plan, start), nil
+}
+func (base Policy) Service(plan uint64, start string) Service {
+	p := Service{
+		Policy:   base,
+		PlanID:   plan,
+		Snapshot: &base,
+		Start:    start,
+		Anchor:   start,
+	}
+	if p.Edition == "trial" {
+		p.End = Date(start).AddDate(0, 0, 13).Format(time.DateOnly)
+	} else if base.Months > 0 {
+		p.End = boundary(Date(start), base.Months).AddDate(0, 0, -1).Format(time.DateOnly)
+	}
+	return p
+}
 func Provision(tx *gorm.DB, id, plan uint64) error {
 	p := Default()
 	if plan != 0 {
-		base, e := Template(tx, plan)
-		if e != nil {
-			return e
-		}
-		p = Service{
-			Policy:   base,
-			PlanID:   plan,
-			Snapshot: &base,
-			Start:    Today(),
-			Anchor:   Today(),
-			Trial:    base.Code == "trial",
-		}
-		if p.Trial {
-			p.End = Date(p.Start).AddDate(0, 0, 13).Format(time.DateOnly)
+		var err error
+		p, err = FromPlan(tx, plan, Today())
+		if err != nil {
+			return err
 		}
 	}
+	if err := tx.Create(&model.OrganizationEntitlement{OrganizationID: id, Policy: JSON(p), Version: 1}).Error; err != nil {
+		return err
+	}
+	if p.Mode == "unlimited" {
+		return nil
+	}
+	_, err := Grants(tx, id, p)
+	return err
+}
+
+func SaveService(
+	tx *gorm.DB,
+	id uint64,
+	version int64,
+	before, after Service,
+	actor, reason string,
+	gift int64,
+) error {
+	if err := tx.Model(&model.OrganizationEntitlement{}).Where("organization_id=?", id).Updates(map[string]any{"policy": JSON(after), "version": version + 1}).Error; err != nil {
+		return err
+	}
 	return tx.Create(
-		&model.OrganizationEntitlement{OrganizationID: id, Policy: JSON(p), Version: 1},
+		&model.EntitlementChange{
+			OrganizationID: id,
+			Actor:          actor,
+			Detail: JSON(
+				map[string]any{"before": before, "after": after, "reason": reason, "gift": gift},
+			),
+		},
 	).Error
 }

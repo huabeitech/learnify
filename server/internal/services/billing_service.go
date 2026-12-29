@@ -8,6 +8,7 @@ import (
 
 	"learnify/server/internal/entitlement"
 	"learnify/server/internal/model"
+	"learnify/server/internal/pkg/constant"
 	"learnify/server/internal/pkg/dto"
 	"learnify/server/internal/pkg/enums"
 	"learnify/server/internal/pkg/sqls"
@@ -15,27 +16,27 @@ import (
 
 	"github.com/google/uuid"
 	"gorm.io/gorm"
+	"gorm.io/gorm/clause"
 )
 
 var BillingService = &billingService{}
 
 type billingService struct{}
 
-// 不传页码时供套餐选择器使用，保留全部套餐和原有顺序。
 func (*billingService) Plans(
 	ctx context.Context,
 	query dto.PlanQuery,
 ) (dto.PageResult[dto.Plan], error) {
 	var result dto.PageResult[dto.Plan]
 	db := sqls.DB().WithContext(ctx).Model(&model.Plan{})
-	if query.Page > 0 {
-		// 名称和启用状态存储在 JSONB 中，需使用 PostgreSQL 的字段提取表达式。
-		if kw := strings.TrimSpace(query.Keyword); kw != "" {
-			db = db.Where("(code ILIKE ? OR policy->>'name' ILIKE ?)", "%"+kw+"%", "%"+kw+"%")
-		}
-		if query.Status != "" {
-			db = db.Where("policy->>'enabled' = ?", query.Status)
-		}
+	// 名称和启用状态存储在 JSONB 中，需使用 PostgreSQL 的字段提取表达式。
+	if kw := strings.TrimSpace(query.Keyword); kw != "" {
+		db = db.Where("(code ILIKE ? OR policy->>'name' ILIKE ?)", "%"+kw+"%", "%"+kw+"%")
+	}
+	if query.Status != "" {
+		db = db.Where("policy->>'enabled' = ?", query.Status)
+	}
+	if !query.Options {
 		if err := db.Count(&result.Total).Error; err != nil {
 			return result, err
 		}
@@ -51,9 +52,11 @@ func (*billingService) Plans(
 		if err := json.Unmarshal([]byte(row.Policy), &plan.Policy); err != nil {
 			return result, err
 		}
+		plan.Start = entitlement.Today()
+		plan.End = plan.Policy.Service(plan.ID, plan.Start).End
 		result.Items = append(result.Items, plan)
 	}
-	if query.Page == 0 {
+	if query.Options {
 		result.Total = int64(len(rows))
 	}
 	return result, nil
@@ -65,6 +68,12 @@ func (*billingService) SavePlan(ctx context.Context, in dto.Plan) error {
 	}
 	if err := in.Validate(); err != nil {
 		return err
+	}
+	if in.Code == "free" && (!in.Enabled || in.Edition != "free") {
+		return invalid("免费版用于到期降级，须保持启用且版本不变")
+	}
+	if in.Code == "trial" && in.Edition != "trial" {
+		return invalid("试用套餐不可更改版本")
 	}
 	if strings.TrimSpace(in.Code) == "" {
 		return invalid("请输入套餐编码")
@@ -96,16 +105,42 @@ func (*billingService) Update(
 		if err != nil {
 			return err
 		}
-		if ver == 0 {
-			return gorm.ErrRecordNotFound
-		}
 		if ver != in.Version {
 			return invalid("权益已更新，请刷新后重试")
 		}
-		q := repositories.Use(tx)
 		next := current
 		if in.Gift != 0 {
-			if err = grantTokens(q, id, in); err != nil {
+			if in.Gift < -1e15 || in.Gift > 1e15 || uuid.Validate(in.Request) != nil ||
+				strings.TrimSpace(in.Reason) == "" {
+				return invalid("请检查积分数量及调整原因")
+			}
+			var end *time.Time
+			if in.Purchased {
+				if current.Edition == "free" || current.Edition == "trial" ||
+					current.Mode == "unlimited" {
+					return invalid("当前套餐不支持增购积分")
+				}
+				if in.Gift < 0 {
+					return invalid("增购积分须大于零")
+				}
+				expiry := time.Now().
+					In(entitlement.Date(entitlement.Today()).Location()).
+					AddDate(1, 0, 0).
+					UTC()
+				end = &expiry
+				in.Reason = "线下增购 · " + in.Reason
+			} else if in.Until != "" {
+				expiry := entitlement.Date(in.Until).AddDate(0, 0, 1).UTC()
+				if !expiry.After(time.Now()) {
+					return invalid("有效期不正确")
+				}
+				end = &expiry
+			}
+			key := in.Request
+			if in.Purchased {
+				key = "paid:" + key
+			}
+			if err = entitlement.Adjust(tx, id, current, in.Gift, key, actor, in.Reason, end); err != nil {
 				return err
 			}
 		} else {
@@ -113,45 +148,39 @@ func (*billingService) Update(
 			if err != nil {
 				return err
 			}
+			if _, err = entitlement.Grants(tx, id, next); err != nil {
+				return err
+			}
 		}
-		policy := q.OrganizationEntitlement
-		if _, err = policy.Where(policy.OrganizationID.Eq(id)).UpdateSimple(
-			policy.Policy.Value(entitlement.JSON(next)),
-			policy.Version.Value(ver+1),
-		); err != nil {
-			return err
-		}
-		return q.EntitlementChange.Create(&model.EntitlementChange{
-			OrganizationID: id, Actor: actor,
-			Detail: entitlement.JSON(
-				map[string]any{
-					"before": current,
-					"after":  next,
-					"gift":   in.Gift,
-					"reason": in.Reason,
-				},
-			),
-		})
+		return entitlement.SaveService(tx, id, ver, current, next, actor, in.Reason, in.Gift)
 	})
 }
 
-func grantTokens(q *repositories.Query, id uint64, in dto.UpdateBillingRequest) error {
-	if in.Gift < 0 || in.Gift > 1e15 || uuid.Validate(in.Request) != nil ||
-		strings.TrimSpace(in.Reason) == "" {
-		return invalid("请检查追加数量及原因")
-	}
-	grant := model.TokenGrant{OrganizationID: id, Key: "gift:" + in.Request, Amount: in.Gift}
-	if in.Until != "" {
-		end := entitlement.Date(in.Until).AddDate(0, 0, 1).UTC()
-		if !end.After(time.Now()) {
-			return invalid("有效期不正确")
-		}
-		grant.End = &end
-	}
-	return q.TokenGrant.Create(&grant)
-}
-
 func updatedEntitlement(tx *gorm.DB, current, p entitlement.Service) (entitlement.Service, error) {
+	p.Snapshot = current.Snapshot
+	if p.PlanID != current.PlanID {
+		p.Snapshot = nil
+		if p.PlanID != 0 {
+			base, err := entitlement.FromPlan(tx, p.PlanID, entitlement.Today())
+			if err != nil {
+				return p, err
+			}
+			p.Snapshot = base.Snapshot
+			if p.Start == "" {
+				p.Start = base.Start
+			}
+			if p.End == "" && base.End != "" {
+				p.End = base.End
+			}
+		}
+	}
+	if base := p.Snapshot; base != nil && p.PlanID != current.PlanID {
+		p.Code, p.Name, p.Edition, p.Months, p.Price = base.Code, base.Name, base.Edition, base.Months, base.Price
+	}
+	if (p.Edition == "pro" || p.Edition == "trial") && p.End == "" ||
+		p.Edition == "free" && p.End != "" {
+		return p, invalid("请核对套餐服务期限和试用状态")
+	}
 	if p.Features == nil {
 		p.Features = []string{}
 	}
@@ -160,22 +189,11 @@ func updatedEntitlement(tx *gorm.DB, current, p entitlement.Service) (entitlemen
 	}
 	if p.Start == "" || entitlement.Date(p.Start).IsZero() ||
 		p.End != "" &&
-			(p.End < p.Start || entitlement.Date(p.End).IsZero()) || p.Trial && p.End == "" {
+			(p.End < p.Start || entitlement.Date(p.End).IsZero()) {
 		return p, invalid("请检查服务起止日期")
 	}
 	p.Anchor = current.Anchor
-	p.Snapshot = current.Snapshot
-	if p.PlanID != current.PlanID {
-		p.Snapshot = nil
-		if p.PlanID != 0 {
-			base, err := entitlement.Template(tx, p.PlanID)
-			if err != nil {
-				return p, err
-			}
-			p.Snapshot = &base
-		}
-	}
-	if current.Trial && !p.Trial || current.Mode != p.Mode || current.Anchor == "1970-01-01" {
+	if (current.Edition == "trial") != (p.Edition == "trial") || current.Mode != p.Mode {
 		p.Anchor = max(p.Start, entitlement.Today())
 	}
 	return p, nil
@@ -192,13 +210,13 @@ func (*billingService) Summary(
 		if err != nil {
 			return err
 		}
-		if v == 0 {
-			return gorm.ErrRecordNotFound
-		}
 		out.Service, out.Version, out.Active = p, v, p.Active()
+		if p.End != "" && p.End < entitlement.Today() && p.Active() {
+			out.GraceEnd = p.GraceEnd()
+		}
 		q := repositories.Use(tx)
 		u := q.User
-		out.Members, err = u.Where(u.OrganizationID.Eq(id), u.UserType.Eq(string(enums.UserTypeUser))).
+		out.Members, err = u.Where(u.OrganizationID.Eq(id), u.UserType.Eq(string(enums.UserTypeUser)), u.Status.Eq(int16(constant.UserStatusEnabled))).
 			Count()
 		if err != nil {
 			return err
@@ -218,9 +236,20 @@ func (*billingService) Summary(
 		for _, g := range grants {
 			out.Used += g.Used
 			out.Held += g.Held
-			out.Available += max(0, g.Amount-g.Used-g.Held)
+			available := max(0, g.Amount-g.Used-g.Held)
+			out.Available += available
+			source := "套餐"
+			if strings.HasPrefix(g.Key, "gift:paid:") {
+				source = "增购"
+			} else if strings.HasPrefix(g.Key, "gift:") {
+				source = "赠送"
+			}
+			out.Batches = append(
+				out.Batches,
+				dto.CreditBatch{Source: source, Available: available, End: g.End},
+			)
 		}
-		if p.Mode == "monthly" {
+		if p.Mode == "monthly" && out.GraceEnd == "" {
 			_, out.Next = entitlement.Period(
 				p,
 				time.Now().In(entitlement.Date(entitlement.Today()).Location()),
@@ -228,21 +257,33 @@ func (*billingService) Summary(
 		}
 		usage := q.TokenUsage
 		out.Usage = []dto.TokenUsage{}
+		if !includeLogs {
+			// 组织按任务汇总，不公开模型、原始用量及内部费率。
+			tasks := tx.Model(&model.TokenUsage{}).
+				Where("organization_id=?", id).
+				Select("max(id) AS id,sum(credit_units) AS credit_units,min(case when settled then 1 else 0 end) AS settled").
+				Group("task_id,feature")
+			err = tx.Table("token_usage AS u").
+				Joins("JOIN (?) AS t ON u.id=t.id", tasks).
+				Select("u.id,u.task_id,u.feature,u.created_at,t.credit_units,t.settled").
+				Order("u.id DESC").
+				Limit(50).
+				Scan(&out.Usage).
+				Error
+			return err
+		}
 		err = usage.Where(usage.OrganizationID.Eq(id)).
 			Select(usage.ID, usage.TaskID, usage.Feature, usage.Actor, usage.Model,
-				usage.Input, usage.Output, usage.Settled, usage.CreatedAt).
+				usage.Input, usage.Output, usage.InputRate, usage.OutputRate, usage.CreditUnits, usage.Settled, usage.CreatedAt).
 			Order(usage.ID.Desc()).Limit(50).Scan(&out.Usage)
 		if err != nil {
 			return err
 		}
-		if includeLogs {
-			log := q.EntitlementChange
-			out.Logs = []dto.BillingLog{}
-			return log.Where(log.OrganizationID.Eq(id)).
-				Select(log.Actor, log.Detail, log.CreatedAt).
-				Order(log.ID.Desc()).Limit(30).Scan(&out.Logs)
-		}
-		return nil
+		log := q.EntitlementChange
+		out.Logs = []dto.BillingLog{}
+		return log.Where(log.OrganizationID.Eq(id)).
+			Select(log.Actor, log.Detail, log.CreatedAt).
+			Order(log.ID.Desc()).Limit(30).Scan(&out.Logs)
 	})
 	return out, err
 }
@@ -264,7 +305,7 @@ func (*billingService) TokenStats(
 		grouped = grouped.Where("u.feature=?", f)
 	}
 	grouped = grouped.Select(`o.id, o.name, u.feature, count(*) AS calls,
-			sum(input) AS input, sum(output) AS output,
+			sum(credit_units) AS credit_units,sum(input) AS input, sum(output) AS output,
 			count(*) FILTER (WHERE NOT settled) AS pending`).
 		Group("o.id,u.feature")
 
@@ -314,4 +355,92 @@ func (*billingService) Reconcile(
 			}),
 		})
 	})
+}
+
+func (*billingService) Rates(
+	ctx context.Context,
+	page dto.PageQuery,
+	keyword string,
+) (dto.PageResult[dto.ModelRate], error) {
+	r := repositories.Use(sqls.DB()).AIModelRate
+	query := r.WithContext(ctx).Order(r.Model)
+	if keyword = strings.TrimSpace(keyword); keyword != "" {
+		query = query.Where(r.Model.Like("%" + keyword + "%"))
+	}
+	var result dto.PageResult[dto.ModelRate]
+	total, err := query.Count()
+	if err != nil {
+		return result, err
+	}
+	result.Total = total
+	result.Items = []dto.ModelRate{}
+	err = query.Offset(page.Offset()).Limit(page.PageSize).Scan(&result.Items)
+	return result, err
+}
+
+func (*billingService) SaveRate(ctx context.Context, in dto.ModelRateRequest) error {
+	in.Model = strings.TrimSpace(in.Model)
+	if in.Model == "" || len(in.Model) > 256 || in.InputRate < 1 || in.OutputRate < 1 ||
+		in.InputRate > 1e7 ||
+		in.OutputRate > 1e7 {
+		return invalid("请输入模型名称和有效的输入、输出费率")
+	}
+	row := model.AIModelRate{Model: in.Model, InputRate: in.InputRate, OutputRate: in.OutputRate}
+	db := sqls.DB().WithContext(ctx)
+	if in.Create {
+		result := db.Clauses(clause.OnConflict{DoNothing: true}).Create(&row)
+		if result.Error == nil && result.RowsAffected == 0 {
+			return conflict("该模型已有费率，请在列表中编辑")
+		}
+		return result.Error
+	}
+	r := repositories.Use(db).AIModelRate
+	result, err := r.Where(r.Model.Eq(in.Model)).Updates(row)
+	if err == nil && result.RowsAffected == 0 {
+		return gorm.ErrRecordNotFound
+	}
+	return err
+}
+
+func (*billingService) Entries(
+	ctx context.Context,
+	id uint64,
+	page dto.PageQuery,
+	platform bool,
+) (dto.PageResult[model.CreditEntry], error) {
+	var out dto.PageResult[model.CreditEntry]
+	db := sqls.DB().WithContext(ctx).Model(&model.CreditEntry{}).Where("organization_id=?", id)
+	if !platform {
+		// 组织端合并同一业务任务的多次调用，不暴露运营备注。
+		grouped := db.Select("max(id) AS id,organization_id,task_id,sum(delta) AS delta").
+			Group("organization_id,task_id,case when task_id=0 then id else 0 end")
+		db = sqls.DB().
+			WithContext(ctx).
+			Table("credit_entry AS e").
+			Joins("JOIN (?) AS g ON g.id=e.id", grouped).
+			Select("e.id,e.task_id,e.created_at,g.delta,e.reason").
+			Where("e.organization_id=?", id)
+	}
+	if err := db.Count(&out.Total).Error; err != nil {
+		return out, err
+	}
+	order := "id DESC"
+	if !platform {
+		order = "e.id DESC"
+	}
+	err := db.Order(order).Limit(page.PageSize).Offset(page.Offset()).Find(&out.Items).Error
+	if !platform {
+		for i := range out.Items {
+			row := &out.Items[i]
+			if row.TaskID == 0 && row.Reason != "套餐积分发放" && row.Reason != "批次到期或套餐变更" &&
+				row.Reason != "赠送积分" {
+				if strings.HasPrefix(row.Reason, "线下增购 · ") {
+					row.Reason = "增购积分"
+				} else {
+					row.Reason = "积分调整"
+				}
+			}
+		}
+	}
+	return out, err
 }

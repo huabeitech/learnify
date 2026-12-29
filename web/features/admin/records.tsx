@@ -113,7 +113,7 @@ export function Directory({
     col("serviceEnd", "服务到期", (o) => o.serviceEnd || "永久有效", 126),
     col(
       "users",
-      "成员",
+      "启用学员",
       (o) => (o.memberLimit > 0 ? o.users + " / " + o.memberLimit : o.users),
       102
     ),
