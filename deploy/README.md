@@ -44,9 +44,13 @@ go install github.com/golangci/golangci-lint/v2/cmd/golangci-lint@v2.13.2
 
 | 镜像 | 用途 |
 | --- | --- |
-| `ghcr.io/huabeitech/learnify-server` | Go 业务服务，默认监听宿主机回环地址 8080 端口 |
+| `docker.io/mlogclub/learnify-server` | Go 业务服务，默认监听宿主机回环地址 8080 端口 |
 | `ghcr.io/huabeitech/learnify-web` | Next.js 服务，默认监听宿主机回环地址 3000 端口 |
-| `ghcr.io/huabeitech/learnify-agent` | 可选的文档转换和 AI 任务执行器，无需入站端口 |
+| `docker.io/mlogclub/learnify-agent` | 可选的文档转换和 AI 任务执行器，无需入站端口 |
+
+Server 和 Agent 的新版本发布到 Docker Hub。升级到这些版本时，在部署目录的 `.env` 中分别使用 `SERVER_IMAGE=docker.io/mlogclub/learnify-server:<标签>` 和 `AGENT_IMAGE=docker.io/mlogclub/learnify-agent:<标签>`，并为 Web 单独选定匹配版本。Compose 默认固定的历史镜像仍从原仓库拉取。
+
+Server 和 Agent 的 GitHub Actions 分别需要 `DOCKERHUB_USERNAME` 和 `DOCKERHUB_TOKEN` 两个 Secrets。凭证须有对应 `mlogclub` 镜像仓库的推送权限。
 
 ### 部署目录
 
