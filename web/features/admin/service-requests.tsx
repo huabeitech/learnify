@@ -160,11 +160,7 @@ function InquiryForm({
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ ...values, trial }),
       })
-      if (trial) {
-        setSubmitted(true)
-      } else {
-        toast.add({ type: "success", title: "咨询已提交，请留意工作人员联系" })
-      }
+      setSubmitted(true)
       done()
     } catch (e) {
       setError("root", { message: errorMessage(e, "提交失败，请重试") })
@@ -172,10 +168,12 @@ function InquiryForm({
   })
   if (submitted) {
     return (
-      <>
-        <DialogTitle>试用申请已提交</DialogTitle>
-        <DialogDescription>
-          我们会尽快通过你填写的联系方式与你联系，协助开通试用。
+      <div className="grid gap-4 py-3">
+        <DialogTitle>{trial ? "试用申请已提交" : "购买咨询已提交"}</DialogTitle>
+        <DialogDescription className="leading-6">
+          {trial
+            ? "我们会尽快通过你填写的联系方式与你联系，协助开通试用。"
+            : "工作人员会通过你填写的联系方式与你联系，确认规格、报价和服务期。"}
         </DialogDescription>
         <DialogClose
           render={<Button className="min-h-11" />}
@@ -185,23 +183,23 @@ function InquiryForm({
         >
           关闭
         </DialogClose>
-      </>
+      </div>
     )
   }
   return (
     <>
       <DialogTitle>{trial ? "申请专业版试用" : "咨询购买专业版"}</DialogTitle>
-      {!trial && (
-        <DialogDescription className="leading-6 break-words">
-          {profile?.organizationName} ·{" "}
-          工作人员将联系你确认规格、报价和服务期，线下付款后在当前组织开通。
-        </DialogDescription>
-      )}
       <form className="grid gap-4" onSubmit={submit} noValidate>
         {!trial && (
           <label className="grid gap-2">
-            意向购买人数
+            <span>
+              意向购买人数{" "}
+              <span aria-hidden="true" className="text-destructive">
+                *
+              </span>
+            </span>
             <select
+              required
               className="h-10 rounded-md border bg-background px-2"
               {...register("members", { valueAsNumber: true })}
             >
@@ -215,9 +213,15 @@ function InquiryForm({
         )}
         {(["contact", "phone", "email"] as const).map((key, i) => (
           <label key={key} className="grid gap-2">
-            {["联系人", "联系电话", "联系邮箱"][i]}
+            <span>
+              {["联系人", "联系电话", "联系邮箱"][i]}{" "}
+              <span aria-hidden="true" className="text-destructive">
+                *
+              </span>
+            </span>
             <Input
               type={["text", "tel", "email"][i]}
+              required
               {...register(key)}
               aria-invalid={!!errors[key]}
             />
@@ -239,10 +243,16 @@ function InquiryForm({
         <label className="flex items-start gap-2 leading-5">
           <input
             type="checkbox"
+            required
             className="mt-0.5 size-4 shrink-0 accent-primary"
             {...register("consent")}
           />
-          同意使用以上资料处理本次申请并联系我
+          <span>
+            同意使用以上资料处理本次申请并联系我{" "}
+            <span aria-hidden="true" className="text-destructive">
+              *
+            </span>
+          </span>
         </label>
         {(errors.root || errors.consent) && (
           <p role="alert" className="text-destructive">
@@ -288,6 +298,7 @@ export function CloudService({
   const applying = intent === "trial"
   const previous = applying ? trial : purchase
   const trialStatus = useRef<HTMLSpanElement>(null)
+  const purchaseStatus = useRef<HTMLSpanElement>(null)
   function close() {
     change(null)
     const url = new URL(location.href)
@@ -321,7 +332,7 @@ export function CloudService({
           </Button>
         )}
         {purchase && !purchase.resolvedAt && (
-          <span role="status">
+          <span ref={purchaseStatus} tabIndex={-1} role="status">
             {purchase.members} 人档咨询已提交，等待电话或邮件联系
           </span>
         )}
@@ -338,7 +349,11 @@ export function CloudService({
         <DialogContent
           className="max-h-[90dvh] overflow-y-auto sm:max-w-md"
           finalFocus={() =>
-            (applying && !canApply ? trialStatus.current : null) ?? true
+            (applying
+              ? !canApply
+                ? trialStatus.current
+                : null
+              : purchaseStatus.current) ?? true
           }
         >
           {intent && (
@@ -354,10 +369,7 @@ export function CloudService({
                       ? data.service.members
                       : 100)
               }
-              done={() => {
-                if (!applying) close()
-                reload()
-              }}
+              done={reload}
             />
           )}
         </DialogContent>

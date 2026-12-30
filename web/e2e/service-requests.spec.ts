@@ -9,6 +9,7 @@ for (const width of [1280, 375]) {
         localStorage.setItem("learnify-theme", theme)
       }, theme)
       const submissions: Record<string, unknown>[] = []
+      let purchase: Record<string, unknown> | undefined
       let edition = "free"
       let trialAvailable = true
       let trialResolved = false
@@ -46,8 +47,9 @@ for (const width of [1280, 375]) {
             held: 0,
             used: 0,
             trialAvailable,
-            requests:
-              submissions.length === 2
+            requests: [
+              ...(purchase ? [{ ...purchase, id: 2 }] : []),
+              ...(submissions.length === 2
                 ? [
                     {
                       ...submissions[1],
@@ -59,10 +61,17 @@ for (const width of [1280, 375]) {
                         : undefined,
                     },
                   ]
-                : [],
+                : []),
+            ],
           }
         } else if (path.endsWith("/billing/requests")) {
-          submissions.push(route.request().postDataJSON())
+          const submission = route.request().postDataJSON()
+          if (!submission.trial) {
+            purchase = submission
+            await route.fulfill({ json: { code: 0, data } })
+            return
+          }
+          submissions.push(submission)
           if (submissions.length === 1) {
             await route.abort()
             return
@@ -79,6 +88,8 @@ for (const width of [1280, 375]) {
       await page.getByRole("button", { name: "咨询购买", exact: true }).click()
       const dialog = page.getByRole("dialog")
       await expect(dialog.getByLabel("意向购买人数")).toHaveValue("100")
+      await expect(dialog.getByText(/试用测试组织|线下付款/)).toHaveCount(0)
+      await expect(dialog.getByText("*", { exact: true })).toHaveCount(5)
       await page.keyboard.press("Escape")
       await expect(dialog).toBeHidden()
 
@@ -87,6 +98,7 @@ for (const width of [1280, 375]) {
       const phone = dialog.getByLabel("联系电话")
       const submit = dialog.getByRole("button", { name: "提交试用申请" })
       await expect(dialog).toHaveAccessibleName("申请专业版试用")
+      await expect(dialog.getByText("*", { exact: true })).toHaveCount(4)
       await expect(dialog.getByLabel("意向购买人数")).toHaveCount(0)
       await expect(dialog.getByText(/试用测试组织|审核通过后试用/)).toHaveCount(
         0
@@ -133,6 +145,18 @@ for (const width of [1280, 375]) {
       await expect(contact).toHaveValue("试用联系人")
       await page.keyboard.press("Escape")
       await expect(applyAgain).toBeFocused()
+
+      await page.getByRole("button", { name: "咨询购买", exact: true }).click()
+      await contact.fill("购买联系人")
+      await phone.fill("13800138000")
+      await dialog.getByRole("checkbox").check()
+      await dialog.getByRole("button", { name: "提交购买咨询" }).click()
+      await expect(dialog).toHaveAccessibleName("购买咨询已提交")
+      await expect(dialog.getByText(/确认规格、报价和服务期/)).toBeVisible()
+      await expect(close).toBeFocused()
+      await close.press("Enter")
+      await expect(dialog).toBeHidden()
+      await expect(page.getByText(/100 人档咨询已提交/)).toBeFocused()
 
       trialAvailable = false
       for (const [currentEdition, label] of [
