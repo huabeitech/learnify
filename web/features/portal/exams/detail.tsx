@@ -1,12 +1,13 @@
 "use client"
 
+import { ExamHeading, ExamScore } from "./summary"
 import { useLearningRefresh } from "../use-learning-refresh"
 import { integrityLabels, integritySummary } from "@/features/exams/integrity"
 import { MessageDialog } from "@/components/dialog"
 import Link from "next/link"
 import { useRef, useState } from "react"
 import { ApiError, errorMessage } from "@/api/client"
-import { ArrowRight, ChevronRight, ClipboardList } from "lucide-react"
+import { ArrowRight, ChevronRight } from "lucide-react"
 import { LearnerSection, LearnerStatus } from "../learner-section"
 import { Button } from "@/components/ui/button"
 import { useResource } from "@/hooks/use-dashboard-paged-list"
@@ -132,14 +133,9 @@ function ExamOverview({
         )}
       >
         <section className="learner-panel min-w-0 px-3.5 py-4 md:p-5">
-          <header className="grid gap-2 md:grid-cols-[auto_minmax(0,1fr)] md:gap-x-4">
-            <span className="hidden size-14 items-center justify-center rounded-[10px] bg-(--learner-tint) text-(--learner-accent) md:row-span-2 md:flex">
-              <ClipboardList className="size-6" aria-hidden="true" />
-            </span>
-            <div className="flex min-w-0 items-start gap-2.5">
-              <h1 className="text-lg leading-7 font-semibold wrap-anywhere md:text-xl">
-                {exam.title}
-              </h1>
+          <ExamHeading
+            title={exam.title}
+            status={
               <LearnerStatus
                 className="mt-1"
                 tone={
@@ -152,7 +148,8 @@ function ExamOverview({
               >
                 {examPhases[exam.phase]}
               </LearnerStatus>
-            </div>
+            }
+          >
             <dl className="flex flex-wrap gap-x-6 gap-y-1 text-[13px] text-(--learner-muted) tabular-nums">
               {times.map(([label, { date, time }]) => (
                 <div key={label} className="flex gap-2">
@@ -161,7 +158,7 @@ function ExamOverview({
                 </div>
               ))}
             </dl>
-          </header>
+          </ExamHeading>
           {exam.description && (
             <p className="mt-3 text-sm leading-6 wrap-anywhere whitespace-pre-wrap text-(--learner-muted)">
               {exam.description}
@@ -321,25 +318,7 @@ function ExamRecords({
                   </div>
                 ) : (
                   <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-                    <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
-                      {attempt.score === null ? (
-                        <span className="font-medium">已阅卷</span>
-                      ) : (
-                        <p className="text-(--learner-muted) tabular-nums">
-                          <span className="text-2xl font-semibold text-foreground">
-                            {attempt.score}
-                          </span>{" "}
-                          / {exam.totalScore} 分
-                        </p>
-                      )}
-                      {attempt.passed !== null && (
-                        <LearnerStatus
-                          tone={attempt.passed ? "success" : "error"}
-                        >
-                          {attempt.passed ? "已通过" : "未通过"}
-                        </LearnerStatus>
-                      )}
-                    </div>
+                    <ExamScore attempt={attempt} totalScore={exam.totalScore} />
                     <Button
                       nativeButton={false}
                       render={

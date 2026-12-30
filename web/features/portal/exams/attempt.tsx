@@ -5,11 +5,21 @@ import { ProgressLine, useGradingRefresh } from "@/components/grading-progress"
 import { useCallback, useEffect } from "react"
 import Link from "next/link"
 import { useSearchParams } from "next/navigation"
-import { Check, TriangleAlert } from "lucide-react"
+import { TriangleAlert } from "lucide-react"
+import {
+  Breadcrumb,
+  BreadcrumbItem,
+  BreadcrumbLink,
+  BreadcrumbList,
+  BreadcrumbPage,
+  BreadcrumbSeparator,
+} from "@/components/ui/breadcrumb"
 import { BlankAnswers } from "@/components/blank-answers"
 import { QuestionHTML } from "@/components/question-html"
-import type { AnswerKey, LearnerAnswer } from "@/api/questions"
-import { Badge } from "@/components/ui/badge"
+import type { AnswerKey, LearnerAnswer, Option } from "@/api/questions"
+import { PortalLayout } from "../layout"
+import { LearnerSection, LearnerStatus } from "../learner-section"
+import { ExamHeading, ExamScore } from "./summary"
 import { Button } from "@/components/ui/button"
 import { EmptyState } from "@/components/empty-state"
 import { useResource } from "@/hooks/use-dashboard-paged-list"
@@ -34,14 +44,12 @@ export function ExamAttemptPage({
 }) {
   const path = `/exams/${id}`
   return (
-    <main className="learner-ui flow-root min-h-dvh bg-(--answer-feedback) text-foreground">
-      <PortalTaskAccess
-        path={`${path}/attempt${attemptId ? `?attemptId=${encodeURIComponent(attemptId)}` : ""}`}
-        label="考试"
-      >
-        <ExamAttemptContent path={path} attemptId={attemptId} />
-      </PortalTaskAccess>
-    </main>
+    <PortalTaskAccess
+      path={`${path}/attempt${attemptId ? `?attemptId=${encodeURIComponent(attemptId)}` : ""}`}
+      label="考试"
+    >
+      <ExamAttemptContent path={path} attemptId={attemptId} />
+    </PortalTaskAccess>
   )
 }
 
@@ -64,53 +72,66 @@ function ExamAttemptContent({
           (!attemptId || attempt.id === attemptId)
       )
   useGradingRefresh(!!submitted?.gradingTotal, exam.reload)
-  const stage = answering ? "答题" : submitted ? "交卷回执" : undefined
+  const stage = answering
+    ? "答题"
+    : submitted
+      ? attemptId
+        ? "成绩详情"
+        : "交卷回执"
+      : undefined
   useLearnerPageTitle(data?.title, stage)
 
-  if (exam.error)
+  // 交卷后回到学员门户，作答和窗口接管仍使用独立界面。
+  if (submitted && data)
     return (
-      <div className="mx-auto flex max-w-lg flex-col gap-3">
-        <ExamBack />
-        <PortalTaskError error={exam.error} retry={exam.reload} />
-      </div>
-    )
-  if (!data) return <PortalTaskLoading label="考试" />
-  if (answering && data.integrity)
-    return (
-      <GuardedExam
-        key={active.id}
-        id={active.id}
-        path={path}
-        reload={exam.reload}
-      />
-    )
-  if (answering)
-    return (
-      <ActiveExam
-        key={active.id}
-        exam={data}
-        paper={active}
-        path={path}
-        reload={exam.reload}
-      />
+      <PortalLayout variant="tasks">
+        <ExamReceipt
+          exam={data}
+          attempt={submitted}
+          fromRecords={Boolean(attemptId)}
+        />
+      </PortalLayout>
     )
 
-  return submitted ? (
-    <ExamReceipt
-      exam={data}
-      attempt={submitted}
-      fromRecords={Boolean(attemptId)}
-    />
-  ) : (
-    <EmptyState
-      className="mx-auto max-w-lg"
-      text={attemptId ? "未找到这次考试记录" : "考试尚未开始"}
-      action={
-        <Button nativeButton={false} render={<Link href={`/learn${path}`} />}>
-          查看考试详情
-        </Button>
-      }
-    />
+  return (
+    <main className="learner-ui flow-root min-h-dvh bg-(--answer-feedback) text-foreground">
+      {exam.error ? (
+        <div className="mx-auto flex max-w-lg flex-col gap-3">
+          <ExamBack />
+          <PortalTaskError error={exam.error} retry={exam.reload} />
+        </div>
+      ) : !data ? (
+        <PortalTaskLoading label="考试" />
+      ) : answering && data.integrity ? (
+        <GuardedExam
+          key={active.id}
+          id={active.id}
+          path={path}
+          reload={exam.reload}
+        />
+      ) : answering ? (
+        <ActiveExam
+          key={active.id}
+          exam={data}
+          paper={active}
+          path={path}
+          reload={exam.reload}
+        />
+      ) : (
+        <EmptyState
+          className="mx-auto max-w-lg"
+          text={attemptId ? "未找到这次考试记录" : "考试尚未开始"}
+          action={
+            <Button
+              nativeButton={false}
+              render={<Link href={`/learn${path}`} />}
+            >
+              查看考试详情
+            </Button>
+          }
+        />
+      )}
+    </main>
   )
 }
 
@@ -135,68 +156,88 @@ function ExamReceipt({
   }, [exam.id, exam.courseId, attempt.id])
   const released = attempt.score !== null || attempt.gradingState === "done"
   const fromDetail = useSearchParams().get("from") === "detail"
-  const back = exam.courseId
+  const source = exam.courseId
     ? {
         href: "/learn/courses/library/" + exam.courseId + "?tab=directory",
-        label: "返回课程",
+        label: "课程目录",
       }
     : fromDetail
-      ? { href: `/learn/exams/${exam.id}`, label: "返回考试详情" }
+      ? { href: `/learn/exams/${exam.id}`, label: "考试详情" }
       : fromRecords
-        ? { href: "/learn/user/exam-records", label: "返回考试记录" }
-        : { href: "/learn/exams", label: "返回考试列表" }
+        ? { href: "/learn/user/exam-records", label: "考试记录" }
+        : { href: "/learn/exams", label: "考试列表" }
+  const forced = attempt.submitType === "forced"
   return (
-    <section className="mx-auto mt-[min(21vh,12rem)] flex w-[calc(100%-2rem)] max-w-[660px] flex-col items-start gap-5 rounded-md border border-(--learner-border) bg-card p-4 md:min-h-[404px] md:p-8">
-      {attempt.submitType === "forced" ? (
-        <span className="grid size-11 place-items-center rounded-md bg-(--warning-background) text-(--warning-foreground)">
-          <TriangleAlert className="size-5" aria-hidden="true" />
-        </span>
-      ) : (
-        <span className="grid size-11 place-items-center rounded-md bg-success/10 text-success">
-          <Check className="size-5" aria-hidden="true" />
-        </span>
-      )}
-      <div className="flex min-w-0 flex-col gap-2">
-        <h1
-          tabIndex={-1}
-          ref={focusTitle}
-          className="text-[35px] font-semibold"
-        >
-          {attempt.submitType === "forced"
-            ? "已强制交卷"
-            : attempt.submitType === "timeout"
-              ? "已自动交卷"
-              : "已交卷"}
-        </h1>
-        <p className="text-lg font-medium wrap-anywhere">
-          {exam.title} · 第 {attempt.attemptNo} 次考试
-        </p>
-      </div>
-      {attempt.submitType === "forced" && (
-        <p className="rounded-md bg-(--warning-background) px-3 py-2 text-sm leading-6 text-(--warning-foreground)">
-          切屏达到 {exam.integrity?.switching?.limit} 次，已提交{" "}
-          {attempt.savedCount ?? 0}{" "}
-          道题的答案。仅以已保存的答案计分，本次考试机会已使用。
-        </p>
-      )}
-      <section
-        aria-label="成绩"
-        className="flex w-full flex-col gap-3 border-t border-(--learner-border) pt-4 text-sm"
-      >
-        <div className="flex items-center justify-between gap-3">
-          <span className="text-(--learner-muted)">成绩</span>
-          {!released ? (
-            <Badge variant="secondary">
-              {attempt.pendingReview ? "待阅卷" : "待公布"}
-            </Badge>
-          ) : (
-            <span>
-              {attempt.score === null
-                ? "已阅卷"
-                : `${attempt.score} / ${exam.totalScore} 分 · ${attempt.passed ? "已通过" : "未通过"}`}
-            </span>
-          )}
+    <div className="flex flex-col gap-3 md:gap-4">
+      <section className="learner-panel flex flex-col gap-4 px-3.5 py-4 wrap-anywhere md:p-5">
+        <div className="grid items-center gap-4 sm:grid-cols-[minmax(0,1fr)_auto] sm:gap-8">
+          <ExamHeading
+            title={exam.title}
+            ref={focusTitle}
+            status={
+              <LearnerStatus
+                className="mt-1"
+                tone={forced ? "warning" : undefined}
+              >
+                {forced
+                  ? "已强制交卷"
+                  : attempt.submitType === "timeout"
+                    ? "已自动交卷"
+                    : "已交卷"}
+              </LearnerStatus>
+            }
+          >
+            <Breadcrumb aria-label="考试导航">
+              <BreadcrumbList className="text-[13px]">
+                <BreadcrumbItem>
+                  <BreadcrumbLink
+                    render={<Link href={source.href} />}
+                    aria-label={`返回${source.label}`}
+                    className="relative rounded-sm text-(--learner-accent) underline-offset-4 hover:underline focus-visible:ring-2 focus-visible:ring-ring max-md:before:absolute max-md:before:inset-x-0 max-md:before:top-1/2 max-md:before:h-11 max-md:before:-translate-y-1/2"
+                  >
+                    {source.label}
+                  </BreadcrumbLink>
+                </BreadcrumbItem>
+                <BreadcrumbSeparator />
+                <BreadcrumbItem>
+                  <BreadcrumbPage className="text-(--learner-muted)">
+                    第 {attempt.attemptNo} 次考试
+                  </BreadcrumbPage>
+                </BreadcrumbItem>
+              </BreadcrumbList>
+            </Breadcrumb>
+          </ExamHeading>
+          <section
+            aria-label="成绩"
+            className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 max-sm:border-t max-sm:border-(--list-line) max-sm:pt-3 sm:flex-col sm:items-end"
+          >
+            {released ? (
+              <ExamScore attempt={attempt} totalScore={exam.totalScore} />
+            ) : (
+              <LearnerStatus tone="warning">
+                {attempt.pendingReview ? "待阅卷" : "待公布"}
+              </LearnerStatus>
+            )}
+            {exam.passScore != null && (
+              <p className="text-[13px] text-(--learner-muted) tabular-nums">
+                及格分数 {exam.passScore} 分
+              </p>
+            )}
+          </section>
         </div>
+        {forced && (
+          <div className="flex items-start gap-2 rounded-md bg-(--warning-background) px-3 py-2 text-sm leading-6 text-(--warning-foreground)">
+            <TriangleAlert
+              className="mt-1 size-4 shrink-0"
+              aria-hidden="true"
+            />
+            <p>
+              切屏达到 {exam.integrity?.switching?.limit} 次，已提交{" "}
+              {attempt.savedCount ?? 0}{" "}
+              道题的答案。仅以已保存的答案计分，本次考试机会已使用。
+            </p>
+          </div>
+        )}
         {released && attempt.passed && (
           <CertificateLink
             source={
@@ -204,21 +245,23 @@ function ExamReceipt({
             }
           />
         )}
-        {!released && !!attempt.gradingTotal && (
-          <ProgressLine
-            done={attempt.graded ?? 0}
-            total={attempt.gradingTotal}
-            unit="题"
-          />
-        )}
         {!released && (
-          <p className="text-(--learner-muted)">
-            {exam.courseId
-              ? "阅卷完成后即可查看成绩，系统会自动更新课程完成状态。"
-              : attempt.pendingReview
-                ? "本次答卷阅完且整场考试结束后公布成绩。"
-                : "成绩将在整场考试结束后公布。"}
-          </p>
+          <div className="grid gap-2 border-t border-(--list-line) pt-4 text-sm">
+            {!!attempt.gradingTotal && (
+              <ProgressLine
+                done={attempt.graded ?? 0}
+                total={attempt.gradingTotal}
+                unit="题"
+              />
+            )}
+            <p className="text-(--learner-muted)">
+              {exam.courseId
+                ? "阅卷完成后即可查看成绩，系统会自动更新课程完成状态。"
+                : attempt.pendingReview
+                  ? "本次答卷阅完且整场考试结束后公布成绩。"
+                  : "成绩将在整场考试结束后公布。"}
+            </p>
+          </div>
         )}
       </section>
       {released && !exam.courseId && (
@@ -226,45 +269,31 @@ function ExamReceipt({
           path={`/exams/${exam.id}/attempts/${attempt.id}/results`}
         />
       )}
-      <Button
-        nativeButton={false}
-        variant="outline"
-        className="learner-action mt-3 border-(--learner-control-border) px-5 text-(--learner-accent) md:mt-4 md:h-11"
-        render={<Link href={back.href} />}
-      >
-        {back.label}
-      </Button>
-    </section>
+    </div>
   )
 }
 
-type GradedQuestion = {
+type QuestionResult = {
   position: number
-  points: number
-  awardedPoints: number
+  points?: number
+  awardedPoints?: number
   stem: string
+  answer: LearnerAnswer | null
+  reviewComment?: string
+  blankIds?: string[]
 }
+
+type GradedQuestion = QuestionResult & {
+  correct: boolean | null
+  options?: Option[]
+}
+
+type BlankResult = QuestionResult & { blankIds: string[]; answerKey: AnswerKey }
+
 type WrittenResults = {
-  graded?: {
-    blankIds?: string[]
-    position: number
-    points?: number
-    awardedPoints?: number
-    stem: string
-    correct: boolean | null
-    reviewComment: string
-    answer: LearnerAnswer | null
-    options?: { id: number; content: string }[]
-  }[]
-  blanks: (GradedQuestion & {
-    blankIds: string[]
-    answerKey: AnswerKey
-    answer: LearnerAnswer | null
-  })[]
-  essays: (GradedQuestion & {
-    answer: LearnerAnswer | null
-    reviewComment: string
-  })[]
+  graded?: GradedQuestion[]
+  blanks: BlankResult[]
+  essays: QuestionResult[]
 }
 
 function ExamAnswerResults({ path }: { path: string }) {
@@ -272,114 +301,124 @@ function ExamAnswerResults({ path }: { path: string }) {
   if (error) return <PortalTaskError error={error} retry={reload} />
   if (loading)
     return (
-      <p role="status" className="text-sm">
+      <p
+        role="status"
+        className="learner-panel p-5 text-sm text-(--learner-muted)"
+      >
         正在读取答题记录…
       </p>
     )
-  if (data?.graded?.length) {
-    const items = data.graded
-    const feedback = items.filter((i) => !i.points)
-    return (
-      <section className="grid w-full gap-4" aria-label="逐题结果">
-        <h2 className="font-semibold">逐题结果</h2>
-        {feedback.length > 0 && (
-          <p className="text-sm text-muted-foreground">
-            只判对错 {feedback.length} 题 · 正确{" "}
-            {feedback.filter((i) => i.correct === true).length} · 错误{" "}
-            {feedback.filter((i) => i.correct === false).length} · 未答{" "}
-            {feedback.filter((i) => i.correct == null).length}
+  if (!data) return null
+  // 旧答卷按题型返回，沿用原有的填空答案展示范围。
+  const graded = data.graded
+  const items = graded?.length
+    ? graded
+    : [...data.blanks, ...data.essays].sort((a, b) => a.position - b.position)
+  const feedback = graded?.filter((item) => !item.points)
+  return (
+    <LearnerSection
+      title={graded?.length ? "逐题结果" : "作答详情"}
+      actions={
+        items.length > 0 && (
+          <span className="text-[13px] text-(--learner-muted)">
+            共 {items.length} 题
+          </span>
+        )
+      }
+    >
+      {!items.length && (
+        <p className="py-8 text-center text-sm text-(--learner-muted)">
+          暂无可查看的作答详情
+        </p>
+      )}
+      {feedback && feedback.length > 0 && (
+        <p className="border-b border-(--list-line) px-3.5 py-3 text-[13px] leading-6 text-(--learner-muted) md:px-5">
+          只判对错 {feedback.length} 题 · 正确{" "}
+          {feedback.filter((i) => i.correct === true).length} · 错误{" "}
+          {feedback.filter((i) => i.correct === false).length} · 未答{" "}
+          {feedback.filter((i) => i.correct == null).length}
+        </p>
+      )}
+      <div className="divide-y divide-(--list-line) px-3.5 md:px-5">
+        {items.map((item) => (
+          <AnswerResult key={item.position} item={item} />
+        ))}
+      </div>
+    </LearnerSection>
+  )
+}
+
+function QuestionStatus({ item }: { item: GradedQuestion }) {
+  if (item.correct === null) return <LearnerStatus>未答</LearnerStatus>
+  if (item.correct) return <LearnerStatus tone="success">正确</LearnerStatus>
+  if (item.awardedPoints)
+    return <LearnerStatus tone="warning">部分正确</LearnerStatus>
+  return <LearnerStatus tone="error">错误</LearnerStatus>
+}
+
+function AnswerResult({
+  item,
+}: {
+  item: GradedQuestion | BlankResult | QuestionResult
+}) {
+  const settings =
+    !("correct" in item) && "answerKey" in item
+      ? item.answerKey.blanks
+      : undefined
+  const selected =
+    "options" in item
+      ? item.options?.filter((option) =>
+          item.answer?.optionIds?.includes(option.id)
+        )
+      : undefined
+  return (
+    <article className="flex min-w-0 flex-col gap-3 py-4 text-sm wrap-anywhere md:py-5">
+      <header className="flex flex-wrap items-center gap-x-2.5 gap-y-1">
+        <h3 className="font-semibold">第 {item.position} 题</h3>
+        {"correct" in item ? (
+          <QuestionStatus item={item} />
+        ) : (
+          <LearnerStatus>{item.blankIds ? "填空题" : "问答题"}</LearnerStatus>
+        )}
+        {!!item.points && (
+          <p className="ml-auto text-(--learner-muted) tabular-nums">
+            <span className="font-semibold text-foreground">
+              {item.awardedPoints ?? "—"}
+            </span>{" "}
+            / {item.points} 分
           </p>
         )}
-        {items.map((item) => (
-          <article
-            key={item.position}
-            className="grid gap-2 border-t pt-3 text-sm"
-          >
-            <h3 className="font-medium">
-              第 {item.position} 题 ·{" "}
-              {item.correct === null
-                ? "未答"
-                : item.correct
-                  ? "正确"
-                  : item.awardedPoints
-                    ? "部分正确"
-                    : "错误"}
-              {item.points
-                ? ` · ${item.awardedPoints} / ${item.points} 分`
-                : ""}
-            </h3>
-            <QuestionHTML html={item.stem} />
-            {item.blankIds?.length ? (
-              <BlankAnswers
-                ids={item.blankIds}
-                responses={item.answer?.blanks ?? {}}
-                graded={false}
-              />
-            ) : (
-              item.answer && (
-                <div className="wrap-anywhere whitespace-pre-wrap">
-                  <span className="text-muted-foreground">我的答案　</span>
-                  {item.answer.text}
-                  {item.options
-                    ?.filter((o) => item.answer?.optionIds?.includes(o.id))
-                    .map((o) => (
-                      <QuestionHTML key={o.id} html={o.content} />
-                    ))}
-                </div>
-              )
-            )}
-            {item.reviewComment && (
-              <p className="rounded-md bg-muted p-3 wrap-anywhere">
-                {item.reviewComment}
-              </p>
-            )}
-          </article>
-        ))}
-      </section>
-    )
-  }
-  if (!data || (!data.blanks.length && !data.essays.length)) return null
-  const items = [...data.blanks, ...data.essays].sort(
-    (a, b) => a.position - b.position
-  )
-  return (
-    <section className="grid w-full gap-3" aria-label="作答详情">
-      <h2 className="font-semibold">作答详情</h2>
-      {items.map((item) => (
-        <article className="grid gap-2 border-t pt-3" key={item.position}>
-          <h3 className="text-sm font-medium">
-            第 {item.position} 题 ·{" "}
-            {"reviewComment" in item ? "问答题" : "填空题"} ·{" "}
-            {item.awardedPoints} / {item.points} 分
-          </h3>
-          <QuestionHTML html={item.stem} />
-          {"reviewComment" in item ? (
-            <dl className="grid gap-1 text-sm">
-              <dt className="text-muted-foreground">我的答案</dt>
-              <dd className="wrap-anywhere whitespace-pre-wrap">
-                {item.answer?.text?.trim() ? item.answer.text : "未作答"}
-              </dd>
-              {item.reviewComment && (
-                <>
-                  <dt className="mt-2 text-muted-foreground">阅卷评语</dt>
-                  <dd className="wrap-anywhere whitespace-pre-wrap">
-                    {item.reviewComment}
-                  </dd>
-                </>
-              )}
-            </dl>
-          ) : (
-            <BlankAnswers
-              ids={item.blankIds}
-              graded={item.blankIds.every(
-                (id) => !!item.answerKey.blanks?.[id]?.answer.trim()
-              )}
-              settings={item.answerKey.blanks}
-              responses={item.answer?.blanks ?? {}}
-            />
-          )}
-        </article>
-      ))}
-    </section>
+      </header>
+      <div className="overflow-x-auto text-[15px] leading-6 whitespace-pre-wrap">
+        <QuestionHTML html={item.stem} />
+      </div>
+      {item.blankIds?.length ? (
+        <BlankAnswers
+          ids={item.blankIds}
+          graded={item.blankIds.every((id) => !!settings?.[id]?.answer.trim())}
+          settings={settings}
+          responses={item.answer?.blanks ?? {}}
+        />
+      ) : (
+        <div className="flex items-start gap-3 leading-6">
+          <span className="shrink-0 text-(--learner-muted)">我的答案</span>
+          <div className="min-w-0 space-y-1 overflow-x-auto whitespace-pre-wrap">
+            {selected?.length
+              ? selected.map((option) => (
+                  <QuestionHTML key={option.id} html={option.content} />
+                ))
+              : item.answer?.text?.trim()
+                ? item.answer.text
+                : "未作答"}
+          </div>
+        </div>
+      )}
+      {item.reviewComment && (
+        <div className="rounded-md bg-muted px-3 py-2 leading-6">
+          <p className="text-(--learner-muted)">阅卷评语</p>
+          <p className="whitespace-pre-wrap">{item.reviewComment}</p>
+        </div>
+      )}
+    </article>
   )
 }
