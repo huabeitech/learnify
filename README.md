@@ -3,9 +3,9 @@
   <h1>青禾学院 · Learnify</h1>
   <p>可自部署的企业培训与在线考试系统</p>
   <p>
-    <strong><a href="https://learnify.huabei.pro/">官网</a></strong> ·
-    <strong><a href="https://learnify-app.huabei.pro/">在线体验</a></strong> ·
-    <strong><a href="https://learnify.huabei.pro/docs/start/">使用文档</a></strong>
+    <strong><a href="https://qinghe.huabei.pro/">官网</a></strong> ·
+    <strong><a href="https://qinghe-app.huabei.pro/">在线体验</a></strong> ·
+    <strong><a href="https://qinghe.huabei.pro/docs/start/">使用文档</a></strong>
   </p>
   <p>
     <a href="#本机体验">本机体验</a> ·

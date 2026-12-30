@@ -315,7 +315,7 @@ server {
 在 Server 的环境变量中配置下列参数。本地使用 `server/config/.env`，Compose 可在仅供 Server 使用的环境文件中设置。请勿将密码和密钥放入公开仓库。未配置时仍可选择「设置初始密码」。
 
 ```dotenv
-PUBLIC_WEB_URL=https://learnify-app.huabei.pro
+PUBLIC_WEB_URL=https://qinghe-app.huabei.pro
 SMTP_HOST=smtp.purelymail.com
 SMTP_PORT=465
 SMTP_USERNAME=support@huabei.pro
