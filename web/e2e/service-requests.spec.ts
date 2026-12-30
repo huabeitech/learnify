@@ -9,6 +9,9 @@ for (const width of [1280, 375]) {
         localStorage.setItem("learnify-theme", theme)
       }, theme)
       const submissions: Record<string, unknown>[] = []
+      let edition = "free"
+      let trialAvailable = true
+      let trialResolved = false
       await page.route("**/api/v1/org/**", async (route) => {
         const path = new URL(route.request().url()).pathname
         let data: unknown = null
@@ -29,7 +32,7 @@ for (const width of [1280, 375]) {
             active: true,
             cloud: true,
             service: {
-              edition: "free",
+              edition,
               name: "免费版",
               members: 10,
               storageMB: 1024,
@@ -42,10 +45,19 @@ for (const width of [1280, 375]) {
             bytes: 0,
             held: 0,
             used: 0,
-            trialAvailable: true,
+            trialAvailable,
             requests:
               submissions.length === 2
-                ? [{ ...submissions[1], id: 1, accepted: false }]
+                ? [
+                    {
+                      ...submissions[1],
+                      id: 1,
+                      accepted: false,
+                      resolvedAt: trialResolved
+                        ? "2026-12-30T00:00:00Z"
+                        : undefined,
+                    },
+                  ]
                 : [],
           }
         } else if (path.endsWith("/billing/requests")) {
@@ -60,6 +72,9 @@ for (const width of [1280, 375]) {
 
       await page.goto("/dashboard")
       await expect(page.locator("html")).toHaveClass(new RegExp(theme))
+      await expect(
+        page.getByRole("button", { name: "申请专业版试用" })
+      ).toBeEnabled()
       await page.getByRole("button", { name: "咨询购买", exact: true }).click()
       const dialog = page.getByRole("dialog")
       await expect(dialog.getByLabel("意向购买人数")).toHaveValue("100")
@@ -101,7 +116,30 @@ for (const width of [1280, 375]) {
       expect(bounds!.x + bounds!.width).toBeLessThanOrEqual(width)
       await close.press("Enter")
       await expect(dialog).toBeHidden()
-      await expect(page.getByText("试用待审核")).toBeVisible()
+      const pending = page.getByRole("button", { name: "试用待审核" })
+      await expect(pending).toBeVisible()
+      await expect(pending).toBeDisabled()
+      await expect(page.getByRole("button", { name: "咨询购买" })).toBeEnabled()
+      await expect(page.getByRole("button", { name: "服务详情" })).toBeEnabled()
+
+      trialResolved = true
+      await page.goto("/dashboard")
+      await expect(
+        page.getByRole("button", { name: "重新申请试用" })
+      ).toBeEnabled()
+
+      trialAvailable = false
+      for (const [currentEdition, label] of [
+        ["trial", "试用中"],
+        ["free", "试用已结束"],
+        ["pro", "已开通专业版"],
+      ]) {
+        edition = currentEdition
+        await page.goto("/dashboard")
+        const status = page.getByRole("button", { name: label, exact: true })
+        await expect(status).toBeVisible()
+        await expect(status).toBeDisabled()
+      }
     })
   }
 }

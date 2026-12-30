@@ -270,7 +270,19 @@ export function CloudService({
   const param = Number(useSearchParams().get("trial"))
   const trial = data.requests?.find((r) => r.trial)
   const purchase = data.requests?.find((r) => !r.trial)
-  const canApply = data.trialAvailable && (!trial || !!trial.resolvedAt)
+  const trialPending = !!trial && !trial.resolvedAt
+  const canApply = data.trialAvailable && !trialPending
+  const trialLabel = trialPending
+    ? "试用待审核"
+    : canApply
+      ? trial
+        ? "重新申请试用"
+        : "申请专业版试用"
+      : data.service.edition === PlanEdition.Trial
+        ? "试用中"
+        : data.service.edition === PlanEdition.Pro
+          ? "已开通专业版"
+          : "试用已结束"
   const [intent, change] = useState<"trial" | "buy" | null>(
     sizes.includes(param) && canApply ? "trial" : null
   )
@@ -288,27 +300,26 @@ export function CloudService({
   return (
     <>
       <div className="flex flex-wrap items-center gap-2">
-        {canApply && (
-          <Button size="sm" variant="outline" onClick={() => change("trial")}>
-            {trial ? "重新申请试用" : "申请专业版试用"}
+        <span
+          ref={trialStatus}
+          tabIndex={-1}
+          role={trialPending ? "status" : undefined}
+        >
+          <Button
+            size="sm"
+            variant="outline"
+            disabled={!canApply}
+            onClick={() => change("trial")}
+          >
+            {trialLabel}
           </Button>
-        )}
+        </span>
         {(!purchase || purchase.resolvedAt) && (
           <Button size="sm" onClick={() => change("buy")}>
             {data.service.edition === PlanEdition.Pro
               ? "咨询续费或扩容"
               : "咨询购买"}
           </Button>
-        )}
-        {trial && !trial.resolvedAt && (
-          <span
-            ref={trialStatus}
-            className="text-xs whitespace-nowrap text-muted-foreground"
-            role="status"
-            tabIndex={-1}
-          >
-            试用待审核
-          </span>
         )}
         {purchase && !purchase.resolvedAt && (
           <span role="status">
@@ -321,9 +332,6 @@ export function CloudService({
         {purchase?.resolvedAt && (
           <span className="break-all">购买咨询已跟进 {purchase.feedback}</span>
         )}
-        {!data.trialAvailable && data.service.edition === PlanEdition.Free && (
-          <span>试用已结束，已恢复免费版</span>
-        )}
       </div>
       <Dialog
         open={!!intent}
@@ -333,7 +341,9 @@ export function CloudService({
       >
         <DialogContent
           className="max-h-[90dvh] overflow-y-auto sm:max-w-md"
-          finalFocus={() => (applying ? trialStatus.current : null) ?? true}
+          finalFocus={() =>
+            (applying && !canApply ? trialStatus.current : null) ?? true
+          }
         >
           {intent && (
             <InquiryForm
