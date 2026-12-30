@@ -117,6 +117,7 @@ type Row = {
   actor: string
 }
 import {
+  activeTrialColors,
   CloudService,
   FirstTraining,
   type ServiceInfo,
@@ -1247,7 +1248,9 @@ function ServiceHeading({ data: d }: { data: Summary }) {
           <span
             className={
               d.active && !d.graceEnd
-                ? "rounded bg-primary/10 px-2 py-0.5 text-xs text-primary"
+                ? d.service.edition === PlanEdition.Trial
+                  ? `rounded-md border px-2 py-0.5 text-xs ${activeTrialColors}`
+                  : "rounded-md bg-primary/10 px-2 py-0.5 text-xs text-primary"
                 : "text-xs text-destructive"
             }
           >

@@ -32,6 +32,9 @@ import { emailAddress, requiredText } from "@/lib/account-validation"
 import { PlanEdition } from "@/src/generated/enums"
 import { write } from "./api"
 
+export const activeTrialColors =
+  "border-orange-200 bg-orange-100 text-orange-900 dark:border-orange-800 dark:bg-orange-950 dark:text-orange-200"
+
 const sizes = [100, 300, 500, 1000]
 const schema = z.object({
   contact: requiredText("请输入联系人").max(64, "联系人最多 64 个字"),
@@ -357,7 +360,7 @@ export function CloudService({
           disabled={!canApply}
           className={
             trialActive && !canApply
-              ? "border-orange-200 bg-orange-100 text-orange-900 disabled:opacity-100 dark:border-orange-800 dark:bg-orange-950 dark:text-orange-200"
+              ? `${activeTrialColors} disabled:opacity-100`
               : undefined
           }
           onClick={() => change("trial")}
