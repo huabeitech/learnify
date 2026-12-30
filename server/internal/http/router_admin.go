@@ -44,6 +44,7 @@ func registerPlatformRoutes(platform *Router) {
 	})
 
 	// 维护服务套餐和模型费率，查询模型用量统计。
+	adminAPI.GET("/service-requests", handle(admin.ServiceRequests))
 	adminAPI.GET("/plans", handle(admin.Plans))
 	adminAPI.POST("/plans", handle(admin.Plans))
 	adminAPI.GET("/model-rates", handle(admin.Rates))

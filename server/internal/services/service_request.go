@@ -187,21 +187,7 @@ func serviceRequests(tx *gorm.DB, id uint64, out *dto.BillingSummary, platform b
 		return e
 	}
 	for _, row := range rows {
-		out.Requests = append(out.Requests, dto.ServiceRequest{
-			ServiceInquiry: dto.ServiceInquiry{
-				Trial:   row.Trial,
-				Members: row.Members,
-				Contact: row.Contact,
-				Phone:   row.Phone,
-				Email:   row.Email,
-				Note:    row.Note,
-			},
-			ServiceDecision: dto.ServiceDecision{
-				ID:       row.ID,
-				Accepted: row.Accepted,
-				Feedback: row.Feedback,
-			},
-			CreatedAt: row.CreatedAt, ResolvedAt: row.ResolvedAt})
+		out.Requests = append(out.Requests, requestSummary(row))
 	}
 	if platform {
 		return nil
@@ -229,4 +215,108 @@ func serviceRequests(tx *gorm.DB, id uint64, out *dto.BillingSummary, platform b
 	}
 	out.FirstTraining.Assigned = e == nil
 	return nil
+}
+
+func requestSummary(row *model.ServiceRequest) dto.ServiceRequest {
+	return dto.ServiceRequest{
+		ServiceInquiry: dto.ServiceInquiry{
+			Trial:   row.Trial,
+			Members: row.Members,
+			Contact: row.Contact,
+			Phone:   row.Phone,
+			Email:   row.Email,
+			Note:    row.Note,
+		},
+		ServiceDecision: dto.ServiceDecision{
+			ID:       row.ID,
+			Accepted: row.Accepted,
+			Feedback: row.Feedback,
+		},
+		CreatedAt: row.CreatedAt, ResolvedAt: row.ResolvedAt}
+}
+
+func (*billingService) Requests(
+	ctx context.Context,
+	in dto.ServiceRequestQuery,
+) (dto.PageResult[dto.PlatformServiceRequest], error) {
+	var result dto.PageResult[dto.PlatformServiceRequest]
+	q := repositories.Use(sqls.DB().WithContext(ctx))
+	r, o := q.ServiceRequest, q.Organization
+	query := r.WithContext(ctx)
+	switch in.Kind {
+	case "":
+	case "trial", "purchase":
+		query = query.Where(r.Trial.Is(in.Kind == "trial"))
+	default:
+		return result, invalid("申请类型错误")
+	}
+	switch in.Status {
+	case "":
+	case "pending":
+		query = query.Where(r.ResolvedAt.IsNull())
+	case "approved", "returned", "followed":
+		query = query.Where(
+			r.ResolvedAt.IsNotNull(),
+			r.Trial.Is(in.Status != "followed"),
+			r.Accepted.Is(in.Status != "returned"),
+		)
+	default:
+		return result, invalid("处理状态错误")
+	}
+	if k := strings.TrimSpace(in.Keyword); k != "" {
+		k = "%" + k + "%"
+		orgs := o.WithContext(ctx).Select(o.ID).Where(o.Where(o.Name.Like(k)).Or(o.Code.Like(k)))
+		query = query.Where(
+			r.Where(r.Columns(r.OrganizationID).In(orgs)).
+				Or(r.Contact.Like(k)).
+				Or(r.Phone.Like(k)).
+				Or(r.Email.Like(k)),
+		)
+	}
+	if in.End != "" && in.Start > in.End {
+		return result, invalid("开始日期不能晚于结束日期")
+	}
+	for i, v := range []string{in.Start, in.End} {
+		if v == "" {
+			continue
+		}
+		day, err := time.ParseInLocation(time.DateOnly, v, time.FixedZone("CST", 8*3600))
+		if err != nil {
+			return result, invalid("日期格式错误")
+		}
+		if i == 0 {
+			query = query.Where(r.CreatedAt.Gte(day.UTC()))
+		} else {
+			query = query.Where(r.CreatedAt.Lt(day.AddDate(0, 0, 1).UTC()))
+		}
+	}
+	rows, total, err := query.Order(r.ID.Desc()).FindByPage(in.Offset(), in.PageSize)
+	if err != nil || len(rows) == 0 {
+		return dto.NewPageResult([]dto.PlatformServiceRequest{}, total), err
+	}
+	ids := make([]uint64, 0, len(rows))
+	for _, row := range rows {
+		ids = append(ids, row.OrganizationID)
+	}
+	orgs, err := o.WithContext(ctx).Select(o.ID, o.Name).Where(o.ID.In(ids...)).Find()
+	if err != nil {
+		return result, err
+	}
+	names := map[uint64]string{}
+	for _, org := range orgs {
+		names[org.ID] = org.Name
+	}
+	result.Total = total
+	for _, row := range rows {
+		result.Items = append(
+			result.Items,
+			dto.PlatformServiceRequest{
+				ServiceRequest:   requestSummary(row),
+				OrganizationID:   row.OrganizationID,
+				OrganizationName: names[row.OrganizationID],
+				Operator:         row.Operator,
+			},
+		)
+	}
+	return result, nil
 }

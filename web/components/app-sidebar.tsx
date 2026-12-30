@@ -6,6 +6,7 @@ import { cn } from "@/lib/utils"
 
 import Link from "next/link"
 import {
+  InboxIcon,
   MailIcon,
   Building2Icon,
   PackageIcon,
@@ -48,6 +49,7 @@ import {
 
 const icons: Record<string, LucideIcon> = {
   运营概览: LayoutDashboardIcon,
+  服务申请: InboxIcon,
   套餐管理: PackageIcon,
   "AI 用量": ChartNoAxesCombinedIcon,
   模型费率: CalculatorIcon,

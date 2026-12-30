@@ -163,3 +163,15 @@ type ModelRate struct {
 	OutputRate int64     `json:"outputRate"`
 	UpdatedAt  time.Time `json:"updatedAt"`
 }
+
+type ServiceRequestQuery struct {
+	PageQuery
+	Keyword, Kind, Status, Start, End string
+}
+
+type PlatformServiceRequest struct {
+	ServiceRequest
+	OrganizationID   uint64 `json:"organizationId"`
+	OrganizationName string `json:"organizationName"`
+	Operator         string `json:"operator"`
+}

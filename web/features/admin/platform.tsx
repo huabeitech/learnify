@@ -18,11 +18,13 @@ import { admin, adminAvatarSrc, write, type Person } from "./api"
 import { Directory, Unit, Audit } from "./records"
 import { Editor, type Edit } from "./editor"
 
+import { ServiceRequestList } from "./service-request-list"
 import { MailRecords } from "./mail-records"
 import { ModelRates } from "./model-rates"
 import { Plans, Stats } from "./billing"
 const home = { href: "/admin", title: "运营概览" }
 const sections = [
+  { href: "/admin/service-requests", title: "服务申请" },
   { href: "/admin/plans", title: "套餐管理" },
   { href: "/admin/token-stats", title: "AI 用量" },
   { href: "/admin/model-rates", title: "模型费率" },
@@ -178,6 +180,8 @@ function Content({ path }: { path: string }) {
         <MailRecords />
       ) : path === "/admin/logs" ? (
         <Audit revision={props.revision} />
+      ) : path === "/admin/service-requests" ? (
+        <ServiceRequestList />
       ) : path === "/admin/plans" ? (
         <Plans />
       ) : path === "/admin/token-stats" ? (

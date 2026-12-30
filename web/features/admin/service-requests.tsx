@@ -37,7 +37,7 @@ const schema = z.object({
   consent: z.boolean().refine((v) => v, "请同意使用联系资料"),
 })
 
-type Inquiry = Omit<z.infer<typeof schema>, "consent" | "members"> & {
+export type Inquiry = Omit<z.infer<typeof schema>, "consent" | "members"> & {
   id: number
   members: number
   trial: boolean
@@ -369,6 +369,30 @@ function PendingRequest({
   org: string
   reload: () => void
 }) {
+  return (
+    <section className="grid min-w-0 gap-2 rounded-md border p-4 break-words">
+      <strong>
+        {row.trial ? "专业版试用申请" : "购买咨询"}
+        {row.members > 0 && ` · 意向 ${row.members} 人`}
+      </strong>
+      <p>
+        {row.contact} · {row.phone} · {row.email} · {date(row.createdAt)}
+      </p>
+      {row.note && <p className="whitespace-pre-wrap">{row.note}</p>}
+      <RequestDecision row={row} org={org} reload={reload} />
+    </section>
+  )
+}
+
+export function RequestDecision({
+  row,
+  org,
+  reload,
+}: {
+  row: Inquiry
+  org: string
+  reload: () => void
+}) {
   const [feedback, setFeedback] = useState("")
   const [busy, change] = useState(false)
   async function resolve(accepted: boolean) {
@@ -391,30 +415,28 @@ function PendingRequest({
     }
   }
   return (
-    <section className="grid min-w-0 gap-2 rounded-md border p-4 break-words">
-      <strong>
-        {row.trial ? "专业版试用申请" : "购买咨询"}
-        {row.members > 0 && ` · 意向 ${row.members} 人`}
-      </strong>
-      <p>
-        {row.contact} · {row.phone} · {row.email} · {date(row.createdAt)}
-      </p>
-      {row.note && <p className="whitespace-pre-wrap">{row.note}</p>}
+    <div className="grid gap-3">
       <p className="text-muted-foreground">
         {row.trial
           ? "通过后立即在本组织开通 14 天试用，按试用套餐分配权益。"
           : "请线下联系。确认到账后另行调整权益，标记跟进不会变更套餐。"}
       </p>
-      <Textarea
-        value={feedback}
-        onChange={(e) => setFeedback(e.target.value)}
-        maxLength={500}
-        aria-label="处理说明"
-        placeholder="回复申请人，退回时必填"
-      />
+      <label className="grid gap-2">
+        处理说明
+        <Textarea
+          value={feedback}
+          onChange={(e) => setFeedback(e.target.value)}
+          maxLength={500}
+          aria-label="处理说明"
+          placeholder={
+            row.trial ? "回复申请人，退回时必填" : "填写跟进结果，申请人可见"
+          }
+          disabled={busy}
+        />{" "}
+      </label>
       <div className="flex flex-wrap gap-2">
         <Button disabled={busy} onClick={() => resolve(true)}>
-          {row.trial ? "通过并开通试用" : "标记已跟进"}
+          {busy ? "处理中…" : row.trial ? "通过并开通试用" : "标记已跟进"}
         </Button>
         {row.trial && (
           <Button
@@ -426,7 +448,7 @@ function PendingRequest({
           </Button>
         )}
       </div>
-    </section>
+    </div>
   )
 }
 

@@ -209,3 +209,18 @@ func Entries(c *gin.Context) error {
 	}
 	return httpx.WriteJSON(c, out)
 }
+
+func ServiceRequests(c *gin.Context) error {
+	q := params.NewQueryParams(c)
+	page, err := q.PageWithDefault(dto.DefaultPageSize)
+	if err != nil {
+		return err
+	}
+	result, err := services.BillingService.Requests(c.Request.Context(), dto.ServiceRequestQuery{
+		PageQuery: page, Keyword: q.Get("keyword"), Kind: q.Get("kind"), Status: q.Get("status"), Start: q.Get("start"), End: q.Get("end"),
+	})
+	if err != nil {
+		return err
+	}
+	return httpx.WriteJSON(c, result)
+}
