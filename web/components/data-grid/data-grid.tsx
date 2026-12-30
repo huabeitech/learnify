@@ -1,6 +1,11 @@
 "use client"
 
-import { Subscribe, type ColumnDef, type RowData } from "@tanstack/react-table"
+import {
+  Subscribe,
+  type ColumnDef,
+  type ColumnPinningState,
+  type RowData,
+} from "@tanstack/react-table"
 import { Columns3 } from "lucide-react"
 import { useEffect, type DragEvent, type ReactNode } from "react"
 import { cn } from "@/lib/utils"
@@ -41,6 +46,7 @@ type DataGridProps<T extends RowData> = {
   onSelectedRowsDragStart?: (event: DragEvent, rows: T[]) => void
   onSelectedRowsDragEnd?: () => void
   initialRowHeight?: RowHeightValue
+  initialColumnPinning?: Partial<ColumnPinningState>
   filters?: ReactNode
   actions?: ReactNode
 }
@@ -91,6 +97,7 @@ export function DataGrid<T extends RowData>({
   onSelectedRowsDragStart,
   onSelectedRowsDragEnd,
   initialRowHeight = "short",
+  initialColumnPinning,
   filters,
   actions,
 }: DataGridProps<T>) {
@@ -100,7 +107,15 @@ export function DataGrid<T extends RowData>({
     data: rows,
     columns: selectionEnabled ? [selectionColumn<T>(), ...columns] : columns,
     getRowId: rowKey,
-    initialState: { rowHeight: initialRowHeight },
+    initialState: {
+      rowHeight: initialRowHeight,
+      ...(initialColumnPinning && {
+        columnPinning: {
+          start: initialColumnPinning.start ?? [],
+          end: initialColumnPinning.end ?? [],
+        },
+      }),
+    },
     readOnly: true,
     enableSorting: false,
     enableRowSelection: selectionEnabled,

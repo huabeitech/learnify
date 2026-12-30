@@ -240,6 +240,7 @@ export function Directory({
           )
         }
         label={title}
+        initialColumnPinning={organizations ? { end: ["actions"] } : undefined}
         columns={
           (organizations ? orgColumns : users) as DataGridColumn<Org | Person>[]
         }
