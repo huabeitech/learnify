@@ -1,15 +1,25 @@
 "use client"
 
-import { Building2, ChevronDown, ChevronRight } from "lucide-react"
+import {
+  Building2,
+  ChevronDown,
+  ChevronRight,
+  LayoutDashboard,
+  UserRound,
+} from "lucide-react"
 import Link from "next/link"
 import { usePathname } from "next/navigation"
 import { useId, useState } from "react"
 import { useAccount } from "@/components/account-provider"
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar"
 import { Skeleton } from "@/components/ui/skeleton"
+import { canAccessDashboard } from "@/lib/dashboard-menu"
 import type { CurrentUser } from "@/lib/profile"
 import { PortalTaskError } from "./task-access"
 import { learningStats, useLearningOverview } from "./use-learning-overview"
+
+const accountLinkClassName =
+  "group flex min-h-12 items-center gap-2.5 px-3.5 text-sm font-medium hover:text-(--learner-accent) focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset @min-[48rem]/portal:px-5"
 
 function LearningStats() {
   const { data, error, reload } = useLearningOverview()
@@ -111,16 +121,31 @@ function AccountPanel({
         <div className="border-y border-(--list-line) px-3.5 @min-[48rem]/portal:px-5">
           <LearningStats />
         </div>
-        <Link
-          href="/learn/user"
-          className="group flex min-h-12 items-center justify-between px-3.5 text-sm font-medium hover:text-(--learner-accent) focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset @min-[48rem]/portal:px-5"
-        >
-          个人中心
-          <ChevronRight
-            className="size-4 text-muted-foreground group-hover:text-current"
-            aria-hidden="true"
-          />
-        </Link>
+        <div className="divide-y divide-(--list-line)">
+          <Link href="/learn/user" className={accountLinkClassName}>
+            <UserRound className="size-4 shrink-0" aria-hidden="true" />
+            个人中心
+            <ChevronRight
+              className="ml-auto size-4 shrink-0 text-muted-foreground group-hover:text-current"
+              aria-hidden="true"
+            />
+          </Link>
+          {canAccessDashboard(profile) && (
+            <Link
+              href="/dashboard"
+              target="_blank"
+              rel="noopener noreferrer"
+              className={accountLinkClassName}
+            >
+              <LayoutDashboard className="size-4 shrink-0" aria-hidden="true" />
+              管理后台
+              <ChevronRight
+                className="ml-auto size-4 shrink-0 text-muted-foreground group-hover:text-current"
+                aria-hidden="true"
+              />
+            </Link>
+          )}
+        </div>
       </div>
     </aside>
   )
