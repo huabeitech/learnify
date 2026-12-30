@@ -155,7 +155,7 @@ export function PortalProfileForm({
               </>
             )}
           </ValidatedField>
-          <div className="flex justify-end pt-2 md:pt-4">
+          <div className="flex">
             <Button
               className="portal-profile-submit learner-submit"
               type="submit"
@@ -260,7 +260,7 @@ export function PortalPasswordForm({
             </>
           )}
         </ValidatedField>
-        <div className="flex justify-end pt-2 md:pt-4">
+        <div className="flex">
           <Button
             className="portal-profile-submit learner-submit"
             type="submit"
