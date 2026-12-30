@@ -148,7 +148,7 @@ func (*billingService) Update(
 				return err
 			}
 			if current.Edition == enums.PlanEditionFree && next.Edition != enums.PlanEditionFree {
-				if err = closeTrial(tx, id, actor, next.Edition == enums.PlanEditionTrial); err != nil {
+				if err = closeTrial(tx, id, actor, next); err != nil {
 					return err
 				}
 			}
@@ -156,7 +156,26 @@ func (*billingService) Update(
 				return err
 			}
 		}
-		return entitlement.SaveService(tx, id, ver, current, next, actor, in.Reason, in.Gift)
+		if err = entitlement.SaveService(tx, id, ver, current, next, actor, in.Reason, in.Gift); err != nil {
+			return err
+		}
+		// 预约开通在生效前变更时，撤回旧通知，按最新套餐和生效日重新排队。
+		rescheduled := current.Edition == enums.PlanEditionPro &&
+			current.Start > entitlement.Today() &&
+			in.Gift == 0
+		if rescheduled {
+			m := repositories.Use(tx).MailRecord
+			if _, err = m.Where(m.OrganizationID.Eq(id), m.Type.Eq(string(enums.MailTypeProActivated)),
+				m.Status.Eq(string(enums.MailStatusPending)), m.NextAttemptAt.Gte(entitlement.Date(current.Start))).
+				UpdateSimple(m.Status.Value(string(enums.MailStatusCancelled))); err != nil {
+				return err
+			}
+		}
+		if (current.Edition != enums.PlanEditionPro || rescheduled) &&
+			next.Edition == enums.PlanEditionPro {
+			return queueProActivation(tx, id, ver+1, actor, next)
+		}
+		return nil
 	})
 }
 

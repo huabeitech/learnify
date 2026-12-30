@@ -12,6 +12,7 @@ import (
 
 	"learnify/server/internal/config"
 	"learnify/server/internal/model"
+	"learnify/server/internal/pkg/enums"
 )
 
 func TestActivationMessage(t *testing.T) {
@@ -69,5 +70,42 @@ func TestActivationMessage(t *testing.T) {
 	preview, _, err := Render(Content{Action: "启用"}, "")
 	if err != nil || strings.Contains(preview, "href=") {
 		t.Fatal("active preview link", err)
+	}
+}
+
+func TestServiceMessage(t *testing.T) {
+	config.SetCurrent(&config.Config{PublicWebURL: "https://app.example.test/"})
+	t.Cleanup(func() { config.SetCurrent(nil) })
+	for _, kind := range []enums.MailType{enums.MailTypeTrialApproved, enums.MailTypeProActivated} {
+		raw, err := message(
+			&model.MailRecord{
+				Type:      kind,
+				Sender:    "from@example.test",
+				Recipient: "to@example.test",
+				Content:   `{"action":"进入组织管理端"}`,
+			},
+		)
+		if err != nil {
+			t.Fatal(err)
+		}
+		msg, err := mail.ReadMessage(bytes.NewReader(raw))
+		if err != nil {
+			t.Fatal(err)
+		}
+		_, params, err := mime.ParseMediaType(msg.Header.Get("Content-Type"))
+		if err != nil {
+			t.Fatal(err)
+		}
+		parts := multipart.NewReader(msg.Body, params["boundary"])
+		for range 2 {
+			part, err := parts.NextPart()
+			if err != nil {
+				t.Fatal(err)
+			}
+			body, err := io.ReadAll(part)
+			if err != nil || !bytes.Contains(body, []byte("https://app.example.test/dashboard")) {
+				t.Fatal(string(body), err)
+			}
+		}
 	}
 }

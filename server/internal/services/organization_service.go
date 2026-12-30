@@ -174,7 +174,18 @@ func (s *organizationService) provision(
 			}
 			var e error
 			recordID, e = issueActivation(tx, org, user, a, actor)
-			return e
+			if e != nil {
+				return e
+			}
+		}
+		if plan != 0 && admin.Email != "" {
+			service, version, e := entitlement.Load(tx, org.ID, false)
+			if e != nil {
+				return e
+			}
+			if service.Edition == enums.PlanEditionPro {
+				return queueProActivation(tx, org.ID, version, actor.Username, service)
+			}
 		}
 		return nil
 	})

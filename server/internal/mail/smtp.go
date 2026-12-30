@@ -56,6 +56,16 @@ func ValidateSMTP() error {
 }
 
 func Validate() error {
+	if err := ValidateDashboard(); err != nil {
+		return err
+	}
+	if _, err := encryption(); err != nil {
+		return httpx.NewError(httpx.CodeInvalidParam, err.Error())
+	}
+	return nil
+}
+
+func ValidateDashboard() error {
 	if err := ValidateSMTP(); err != nil {
 		return err
 	}
@@ -67,9 +77,7 @@ func Validate() error {
 		(u.Scheme != "https" && !(u.Scheme == "http" && (u.Hostname() == "localhost" || u.Hostname() == "127.0.0.1") && cfg.AppEnv == "development")) {
 		return invalid("请配置有效的系统访问地址 PUBLIC_WEB_URL")
 	}
-	if _, e = encryption(); e != nil {
-		return invalid(e.Error())
-	}
+
 	return nil
 }
 
@@ -90,7 +98,14 @@ func message(r *model.MailRecord) ([]byte, error) {
 	if err := json.Unmarshal([]byte(r.Content), &content); err != nil {
 		return nil, err
 	}
-	if r.Type == enums.MailTypeTrialRejected {
+	switch r.Type {
+	case enums.MailTypeTrialApproved, enums.MailTypeProActivated:
+		return encodeMessage(
+			r,
+			content,
+			strings.TrimRight(config.Current().PublicWebURL, "/")+"/dashboard",
+		)
+	case enums.MailTypeTrialRejected:
 		return encodeMessage(r, content, "")
 	}
 	a, e := encryption()
@@ -173,7 +188,10 @@ type Failure struct {
 
 func Send(ctx context.Context, r *model.MailRecord) *Failure {
 	validate := Validate
-	if r.Type == enums.MailTypeTrialRejected {
+	switch r.Type {
+	case enums.MailTypeTrialApproved, enums.MailTypeProActivated:
+		validate = ValidateDashboard
+	case enums.MailTypeTrialRejected:
 		validate = ValidateSMTP
 	}
 	if validate() != nil {

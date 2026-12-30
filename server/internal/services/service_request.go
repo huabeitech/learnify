@@ -2,7 +2,7 @@ package services
 
 import (
 	"context"
-	"encoding/json"
+
 	"errors"
 	"net/mail"
 	"regexp"
@@ -11,14 +11,13 @@ import (
 
 	"learnify/server/internal/config"
 	"learnify/server/internal/entitlement"
-	mailer "learnify/server/internal/mail"
+
 	"learnify/server/internal/model"
 	"learnify/server/internal/pkg/dto"
 	"learnify/server/internal/pkg/enums"
 	"learnify/server/internal/pkg/sqls"
 	"learnify/server/internal/repositories"
 
-	"github.com/google/uuid"
 	"gorm.io/gorm"
 )
 
@@ -112,10 +111,22 @@ func (*billingService) Inquire(
 }
 
 // 手工调整套餐也要同步结束待审核的试用，避免之后误覆盖已付费权益。
-func closeTrial(tx *gorm.DB, id uint64, actor string, approved bool) error {
+func closeTrial(tx *gorm.DB, id uint64, actor string, next entitlement.Service) error {
 	r := repositories.Use(tx).ServiceRequest
 	feedback := "组织套餐已变更，本次试用申请已关闭"
+	approved := next.Edition == enums.PlanEditionTrial
 	if approved {
+		pending, err := r.Where(r.OrganizationID.Eq(id), r.Trial.Is(true), r.ResolvedAt.IsNull()).
+			Find()
+		if err != nil {
+			return err
+		}
+		for _, row := range pending {
+			row.Accepted, row.Operator = true, actor
+			if err = queueTrialDecision(tx, row, next); err != nil {
+				return err
+			}
+		}
 		feedback = "专业版试用已开通"
 	}
 	_, err := r.Where(r.OrganizationID.Eq(id), r.Trial.Is(true), r.ResolvedAt.IsNull()).
@@ -148,6 +159,7 @@ func (*billingService) Resolve(
 		if e != nil {
 			return e
 		}
+		var next entitlement.Service
 		if row.Trial && in.Accepted {
 			ok, e := trialAvailable(tx, id, current)
 			if e != nil {
@@ -156,7 +168,7 @@ func (*billingService) Resolve(
 			if !ok {
 				return invalid("该组织当前不符合试用条件")
 			}
-			next, e := cloudPlan(tx, enums.PlanEditionTrial)
+			next, e = cloudPlan(tx, enums.PlanEditionTrial)
 			if e != nil {
 				return e
 			}
@@ -172,41 +184,10 @@ func (*billingService) Resolve(
 		if e = r.Save(row); e != nil {
 			return e
 		}
-		if row.Trial && !row.Accepted {
-			return queueTrialRejection(tx, row)
+		if row.Trial {
+			return queueTrialDecision(tx, row, next)
 		}
 		return nil
-	})
-}
-
-func queueTrialRejection(tx *gorm.DB, row *model.ServiceRequest) error {
-	if err := mailer.ValidateSMTP(); err != nil {
-		return err
-	}
-	q := repositories.Use(tx)
-	o := q.Organization
-	org, err := o.Select(o.Name).Where(o.ID.Eq(row.OrganizationID)).Take()
-	if err != nil {
-		return err
-	}
-	content, err := json.Marshal(mailer.Content{
-		Title:     "专业版试用申请未通过",
-		Intro:     "您好，" + row.Contact + "。您为「" + org.Name + "」提交的青禾学院专业版试用申请未通过审核。",
-		Highlight: &mailer.Field{Label: "未通过原因", Value: row.Feedback},
-		Note:      "如需再次申请，请登录青禾学院，在组织管理端首页提交申请。",
-	})
-	if err != nil {
-		return err
-	}
-	smtp := config.Current().SMTP
-	// 拒绝通知只发送一次，使用版本 0，与从版本 1 开始的账号激活记录区分。
-	return q.MailRecord.Create(&model.MailRecord{
-		Type: enums.MailTypeTrialRejected, BusinessID: row.ID, BusinessVersion: 0,
-		OrganizationID: row.OrganizationID, OrganizationName: org.Name,
-		Sender: smtp.From, SenderName: smtp.FromName, Recipient: row.Email,
-		Subject: "【青禾学院】专业版试用申请未通过", Content: string(content),
-		MessageID: "<" + uuid.NewString() + "@" + strings.SplitN(smtp.From, "@", 2)[1] + ">",
-		Status:    enums.MailStatusPending, NextAttemptAt: time.Now(), OperatorName: row.Operator,
 	})
 }
 

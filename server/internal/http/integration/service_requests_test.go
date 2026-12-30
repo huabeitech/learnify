@@ -2,6 +2,7 @@ package integration
 
 import (
 	"bytes"
+	"encoding/base64"
 	"encoding/json"
 	"fmt"
 	"testing"
@@ -13,6 +14,7 @@ import (
 	"learnify/server/internal/pkg/dto"
 	"learnify/server/internal/pkg/enums"
 	"learnify/server/internal/pkg/httpx"
+	"learnify/server/internal/services"
 )
 
 func TestPlatformServiceRequests(t *testing.T) {
@@ -134,5 +136,134 @@ func TestPlatformServiceRequests(t *testing.T) {
 		history.Items[1].Feedback != "请补充信息" ||
 		history.Items[1].Operator != f.root.User.Username {
 		t.Fatalf("history: %s", data)
+	}
+}
+
+func TestServiceActivationMail(t *testing.T) {
+	f := newPlatformFixture(t)
+	cfg := config.Current()
+	cfg.SMTP = config.SMTPConfig{
+		Host:     "smtp.example.test",
+		Port:     465,
+		Username: "sender",
+		Password: "test",
+		From:     "sender@example.test",
+	}
+	cfg.CloudRegistration = true
+	cfg.PublicWebURL = "https://app.example.test"
+	config.SetCurrent(&cfg)
+	if err := entitlement.SeedDefaults(f.db); err != nil {
+		t.Fatal(err)
+	}
+	plan := func(code string) entitlement.Service {
+		var row model.Plan
+		if err := f.db.Where("code = ?", code).Take(&row).Error; err != nil {
+			t.Fatal(err)
+		}
+		p, err := entitlement.FromPlan(f.db, row.ID, entitlement.Today())
+		if err != nil {
+			t.Fatal(err)
+		}
+		return p
+	}
+	if err := f.db.Model(&model.OrganizationEntitlement{}).Where("organization_id = ?", f.org.ID).Update("policy", entitlement.JSON(plan("free"))).Error; err != nil {
+		t.Fatal(err)
+	}
+	path := fmt.Sprintf("/api/v1/admin/organizations/%d/billing", f.org.ID)
+	token := f.root.AccessToken
+	for i, trial := range []bool{false, true} {
+		row := model.ServiceRequest{
+			OrganizationID: f.org.ID,
+			Trial:          trial,
+			Contact:        "陈老师",
+			Email:          "contact@example.test",
+		}
+		if err := f.db.Create(&row).Error; err != nil {
+			t.Fatal(err)
+		}
+		body := fmt.Sprintf(`{"id":%d,"accepted":true}`, row.ID)
+		f.call(t, "POST", path+"/resolve", token, body, 200, 0)
+		f.call(t, "POST", path+"/resolve", token, body, 409, httpx.CodeConflict)
+		var count int64
+		if err := f.db.Model(&model.MailRecord{}).Count(&count).Error; err != nil ||
+			count != int64(i) {
+			t.Fatal(count, err)
+		}
+	}
+	pro := plan("pro-100")
+	update := func(v int64, p entitlement.Service) {
+		t.Helper()
+		body, err := json.Marshal(
+			dto.UpdateBillingRequest{Version: v, Service: p, Reason: "开通专业版"},
+		)
+		if err != nil {
+			t.Fatal(err)
+		}
+		f.call(t, "POST", path, token, string(body), 200, 0)
+		f.call(t, "POST", path, token, string(body), 400, httpx.CodeInvalidParam)
+	}
+	update(2, pro)
+	update(3, pro)
+	var records []model.MailRecord
+	if err := f.db.Order("id").Find(&records).Error; err != nil || len(records) != 2 {
+		t.Fatal(records, err)
+	}
+	for i, want := range []struct {
+		kind   enums.MailType
+		email  string
+		fields []string
+	}{
+		{enums.MailTypeTrialApproved, "contact@example.test", []string{"陈老师", "14 天", "10 人", "1 GB", "共 100 积分", "自动转为免费版"}},
+		{enums.MailTypeProActivated, "operator@example.test", []string{"专业版 100 人", "50 GB", "每月 1,000 积分", "SCORM 课件"}},
+	} {
+		r := records[i]
+		if r.Type != want.kind || r.Recipient != want.email || r.Status != enums.MailStatusPending {
+			t.Fatal(r)
+		}
+		for _, part := range append(want.fields, "进入组织管理端", f.org.Name) {
+			if !bytes.Contains([]byte(r.Content), []byte(part)) {
+				t.Fatal(part, r.Content)
+			}
+		}
+	}
+
+	update(4, plan("free"))
+	future := pro.Policy.Service(
+		pro.PlanID,
+		entitlement.Date(entitlement.Today()).AddDate(0, 0, 7).Format(time.DateOnly),
+	)
+	update(5, future)
+	var scheduled model.MailRecord
+	if err := f.db.Last(&scheduled).Error; err != nil ||
+		scheduled.Status != enums.MailStatusPending ||
+		!scheduled.NextAttemptAt.Equal(entitlement.Date(future.Start)) {
+		t.Fatal(scheduled, err)
+	}
+	update(6, plan("free"))
+	if err := f.db.First(&scheduled, scheduled.ID).Error; err != nil ||
+		scheduled.Status != enums.MailStatusCancelled {
+		t.Fatal(scheduled, err)
+	}
+	cfg.MailEncryptionKey = base64.StdEncoding.EncodeToString(make([]byte, 32))
+	config.SetCurrent(&cfg)
+	org, activationID, err := services.OrganizationService.Provision(
+		t.Context(),
+		dto.PlatformOrganizationRequest{
+			Name: "新组织", PlanID: pro.PlanID, ActivationMode: "email",
+			Admin: dto.CreateUserRequest{Username: "new-admin", Email: "new@example.test"},
+		},
+		f.root.User,
+	)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var created []model.MailRecord
+	if err = f.db.Where("organization_id = ?", org.ID).Order("id").Find(&created).Error; err != nil ||
+		len(created) != 2 ||
+		created[0].ID != activationID ||
+		created[0].Type != enums.MailTypeActivation ||
+		created[1].Type != enums.MailTypeProActivated ||
+		created[1].Recipient != "new@example.test" {
+		t.Fatal(created, err)
 	}
 }

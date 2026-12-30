@@ -24,11 +24,15 @@ type MailType string
 
 const (
 	MailTypeActivation    MailType = "activation"
+	MailTypeTrialApproved MailType = "trial_approved"
+	MailTypeProActivated  MailType = "pro_activated"
 	MailTypeTrialRejected MailType = "trial_rejected"
 )
 
 var mailTypeLabelMap = map[MailType]string{
 	MailTypeActivation:    "账号激活",
+	MailTypeTrialApproved: "试用申请已通过",
+	MailTypeProActivated:  "专业版服务已开通",
 	MailTypeTrialRejected: "试用申请未通过",
 }
 

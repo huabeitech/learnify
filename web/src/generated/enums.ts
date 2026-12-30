@@ -139,10 +139,14 @@ export const MailStatusLabels: Record<MailStatus, string> = {
 
 export enum MailType {
   Activation = 'activation',
+  TrialApproved = 'trial_approved',
+  ProActivated = 'pro_activated',
   TrialRejected = 'trial_rejected',
 }
 export const MailTypeLabels: Record<MailType, string> = {
   [MailType.Activation]: '账号激活',
+  [MailType.TrialApproved]: '试用申请已通过',
+  [MailType.ProActivated]: '专业版服务已开通',
   [MailType.TrialRejected]: '试用申请未通过',
 };
 
