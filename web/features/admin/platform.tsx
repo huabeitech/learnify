@@ -25,12 +25,12 @@ import { ModelRates } from "./model-rates"
 import { Plans, Stats } from "./billing"
 const home = { href: "/admin", title: "运营概览" }
 const sections = [
-  { href: "/admin/service-requests", title: "服务申请" },
-  { href: "/admin/plans", title: "套餐管理" },
-  { href: "/admin/token-stats", title: "AI 用量" },
-  { href: "/admin/model-rates", title: "模型费率" },
   { href: "/admin/organizations", title: "组织管理" },
   { href: "/admin/users", title: "用户管理" },
+  { href: "/admin/plans", title: "套餐管理" },
+  { href: "/admin/service-requests", title: "服务申请" },
+  { href: "/admin/token-stats", title: "AI 用量" },
+  { href: "/admin/model-rates", title: "模型费率" },
   { href: "/admin/administrators", title: "平台管理员" },
   { href: "/admin/mail-records", title: "邮件记录" },
   { href: "/admin/logs", title: "操作日志" },
