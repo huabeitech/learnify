@@ -1,9 +1,9 @@
 "use client"
 
-import { useRef, useState } from "react"
+import { useRef, useState, type Ref } from "react"
 import { useSearchParams } from "next/navigation"
 import Link from "next/link"
-import { CheckCircle2, Circle } from "lucide-react"
+import { CheckCircle2, Circle, Info } from "lucide-react"
 import { z } from "zod"
 import { zodResolver } from "@hookform/resolvers/zod"
 import { useForm } from "react-hook-form"
@@ -20,6 +20,13 @@ import {
   DialogTitle,
   DialogDescription,
 } from "@/components/ui/dialog"
+import {
+  Popover,
+  PopoverContent,
+  PopoverDescription,
+  PopoverTitle,
+  PopoverTrigger,
+} from "@/components/ui/popover"
 import { toast } from "@/components/ui/toast"
 import { emailAddress, requiredText } from "@/lib/account-validation"
 import { PlanEdition } from "@/src/generated/enums"
@@ -271,6 +278,37 @@ function InquiryForm({
   )
 }
 
+function PendingRequest({
+  request,
+  triggerRef,
+}: {
+  request: Inquiry
+  triggerRef: Ref<HTMLButtonElement>
+}) {
+  return (
+    <Popover>
+      <PopoverTrigger
+        ref={triggerRef}
+        openOnHover
+        render={<Button size="sm" variant="secondary" />}
+      >
+        {request.trial ? "试用待审核" : "咨询待跟进"}
+        <Info aria-hidden="true" data-icon="inline-end" />
+      </PopoverTrigger>
+      <PopoverContent align="start" className="max-w-[calc(100vw-2rem)] p-3">
+        <PopoverTitle>
+          {request.trial ? "试用申请已提交" : "购买咨询已提交"}
+        </PopoverTitle>
+        <PopoverDescription className="leading-5">
+          {request.trial
+            ? "正在等待工作人员审核，请留意电话或邮件联系。"
+            : `意向 ${request.members} 人档 · 等待电话或邮件联系。`}
+        </PopoverDescription>
+      </PopoverContent>
+    </Popover>
+  )
+}
+
 export function CloudService({
   data,
   reload,
@@ -283,23 +321,23 @@ export function CloudService({
   const purchase = data.requests?.find((r) => !r.trial)
   const trialPending = !!trial && !trial.resolvedAt
   const canApply = data.trialAvailable && !trialPending
-  const trialLabel = trialPending
-    ? "试用待审核"
-    : canApply
-      ? "申请专业版试用"
-      : data.service.edition === PlanEdition.Trial
-        ? "试用中"
-        : data.service.edition === PlanEdition.Pro
-          ? "已开通专业版"
-          : "试用已结束"
+  const trialLabel = canApply
+    ? "申请专业版试用"
+    : data.service.edition === PlanEdition.Trial
+      ? "试用中"
+      : data.service.edition === PlanEdition.Pro
+        ? "已开通专业版"
+        : "试用已结束"
   const [intent, change] = useState<"trial" | "buy" | null>(
     sizes.includes(param) && canApply ? "trial" : null
   )
   const applying = intent === "trial"
   const previous = applying ? trial : purchase
-  const trialStatus = useRef<HTMLSpanElement>(null)
-  const purchaseStatus = useRef<HTMLSpanElement>(null)
+  const trialStatus = useRef<HTMLButtonElement>(null)
+  const purchaseStatus = useRef<HTMLButtonElement>(null)
+  const closingIntent = useRef<typeof intent>(null)
   function close() {
+    closingIntent.current = intent
     change(null)
     const url = new URL(location.href)
     if (param) {
@@ -309,37 +347,32 @@ export function CloudService({
   }
   return (
     <>
-      <div className="flex flex-wrap items-center gap-2">
-        <span
-          ref={trialStatus}
-          tabIndex={-1}
-          role={trialPending ? "status" : undefined}
+      {trialPending ? (
+        <PendingRequest request={trial} triggerRef={trialStatus} />
+      ) : (
+        <Button
+          size="sm"
+          variant="outline"
+          disabled={!canApply}
+          onClick={() => change("trial")}
         >
-          <Button
-            size="sm"
-            variant="outline"
-            disabled={!canApply}
-            onClick={() => change("trial")}
-          >
-            {trialLabel}
-          </Button>
+          {trialLabel}
+        </Button>
+      )}
+      {purchase && !purchase.resolvedAt ? (
+        <PendingRequest request={purchase} triggerRef={purchaseStatus} />
+      ) : (
+        <Button size="sm" onClick={() => change("buy")}>
+          {data.service.edition === PlanEdition.Pro
+            ? "咨询续费或扩容"
+            : "咨询购买"}
+        </Button>
+      )}
+      {purchase?.resolvedAt && (
+        <span className="order-last basis-full break-all">
+          购买咨询已跟进 {purchase.feedback}
         </span>
-        {(!purchase || purchase.resolvedAt) && (
-          <Button size="sm" onClick={() => change("buy")}>
-            {data.service.edition === PlanEdition.Pro
-              ? "咨询续费或扩容"
-              : "咨询购买"}
-          </Button>
-        )}
-        {purchase && !purchase.resolvedAt && (
-          <span ref={purchaseStatus} tabIndex={-1} role="status">
-            {purchase.members} 人档咨询已提交，等待电话或邮件联系
-          </span>
-        )}
-        {purchase?.resolvedAt && (
-          <span className="break-all">购买咨询已跟进 {purchase.feedback}</span>
-        )}
-      </div>
+      )}
       <Dialog
         open={!!intent}
         onOpenChange={(open) => {
@@ -349,10 +382,8 @@ export function CloudService({
         <DialogContent
           className="max-h-[90dvh] overflow-y-auto sm:max-w-md"
           finalFocus={() =>
-            (applying
-              ? !canApply
-                ? trialStatus.current
-                : null
+            (closingIntent.current === "trial"
+              ? trialStatus.current
               : purchaseStatus.current) ?? true
           }
         >

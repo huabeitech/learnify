@@ -2,7 +2,7 @@ import { expect, test } from "@playwright/test"
 
 for (const width of [1280, 375]) {
   for (const theme of ["light", "dark"]) {
-    test(`试用提交后留在弹窗 ${width}px ${theme}`, async ({ page }) => {
+    test(`试用提交后留在弹窗 ${width}px ${theme}`, async ({ page }, info) => {
       await page.setViewportSize({ width, height: 720 })
       await page.addInitScript((theme) => {
         localStorage.setItem("learnify.access-token", "test")
@@ -131,7 +131,17 @@ for (const width of [1280, 375]) {
       await expect(dialog).toBeHidden()
       const pending = page.getByRole("button", { name: "试用待审核" })
       await expect(pending).toBeVisible()
-      await expect(pending).toBeDisabled()
+      await expect(pending).toBeFocused()
+      if (width === 1280) {
+        await pending.hover()
+      } else {
+        await pending.click()
+      }
+      await expect(dialog).toHaveAccessibleName("试用申请已提交")
+      await expect(dialog.getByText(/等待工作人员审核/)).toBeVisible()
+      await page.screenshot({ path: info.outputPath("trial-status.png") })
+      await page.keyboard.press("Escape")
+      await expect(dialog).toBeHidden()
       await expect(page.getByRole("button", { name: "咨询购买" })).toBeEnabled()
       await expect(page.getByRole("button", { name: "服务详情" })).toBeEnabled()
 
@@ -156,7 +166,23 @@ for (const width of [1280, 375]) {
       await expect(close).toBeFocused()
       await close.press("Enter")
       await expect(dialog).toBeHidden()
-      await expect(page.getByText(/100 人档咨询已提交/)).toBeFocused()
+      const purchaseStatus = page.getByRole("button", { name: "咨询待跟进" })
+      await expect(purchaseStatus).toBeFocused()
+      if (width === 1280) {
+        await purchaseStatus.hover()
+      } else {
+        await purchaseStatus.press("Enter")
+      }
+      await expect(dialog).toHaveAccessibleName("购买咨询已提交")
+      await expect(
+        dialog.getByText(/意向 100 人档 · 等待电话或邮件联系/)
+      ).toBeVisible()
+      const popoverBounds = await dialog.boundingBox()
+      expect(popoverBounds!.x).toBeGreaterThanOrEqual(0)
+      expect(popoverBounds!.x + popoverBounds!.width).toBeLessThanOrEqual(width)
+      await page.screenshot({ path: info.outputPath("purchase-status.png") })
+      await page.keyboard.press("Escape")
+      await expect(dialog).toBeHidden()
 
       trialAvailable = false
       for (const [currentEdition, label] of [
