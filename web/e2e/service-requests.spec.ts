@@ -184,6 +184,11 @@ for (const width of [1280, 375]) {
       await page.keyboard.press("Escape")
       await expect(dialog).toBeHidden()
 
+      purchase = {
+        ...purchase,
+        resolvedAt: "2026-12-30T00:00:00Z",
+        feedback: "已电话联系",
+      }
       trialAvailable = false
       for (const [currentEdition, label] of [
         ["trial", "试用中"],
@@ -195,6 +200,14 @@ for (const width of [1280, 375]) {
         const status = page.getByRole("button", { name: label, exact: true })
         await expect(status).toBeVisible()
         await expect(status).toBeDisabled()
+        await expect(page.getByText(/购买咨询已跟进|已电话联系/)).toHaveCount(0)
+        if (currentEdition === "trial") {
+          await expect(status).toHaveClass(/bg-orange-100/)
+          await expect(
+            page.getByRole("button", { name: "咨询购买" })
+          ).toBeEnabled()
+          await page.screenshot({ path: info.outputPath("active-trial.png") })
+        }
       }
     })
   }

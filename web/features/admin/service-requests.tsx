@@ -321,9 +321,10 @@ export function CloudService({
   const purchase = data.requests?.find((r) => !r.trial)
   const trialPending = !!trial && !trial.resolvedAt
   const canApply = data.trialAvailable && !trialPending
+  const trialActive = data.service.edition === PlanEdition.Trial
   const trialLabel = canApply
     ? "申请专业版试用"
-    : data.service.edition === PlanEdition.Trial
+    : trialActive
       ? "试用中"
       : data.service.edition === PlanEdition.Pro
         ? "已开通专业版"
@@ -354,6 +355,11 @@ export function CloudService({
           size="sm"
           variant="outline"
           disabled={!canApply}
+          className={
+            trialActive && !canApply
+              ? "border-orange-200 bg-orange-100 text-orange-900 disabled:opacity-100 dark:border-orange-800 dark:bg-orange-950 dark:text-orange-200"
+              : undefined
+          }
           onClick={() => change("trial")}
         >
           {trialLabel}
@@ -367,11 +373,6 @@ export function CloudService({
             ? "咨询续费或扩容"
             : "咨询购买"}
         </Button>
-      )}
-      {purchase?.resolvedAt && (
-        <span className="order-last basis-full break-all">
-          购买咨询已跟进 {purchase.feedback}
-        </span>
       )}
       <Dialog
         open={!!intent}
