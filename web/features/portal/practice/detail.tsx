@@ -7,8 +7,8 @@ import { useEffect, useRef, useState } from "react"
 import {
   ArrowLeft,
   BookOpen,
-  ChevronDown,
   ChevronRight,
+  PencilLine,
   RotateCcw,
 } from "lucide-react"
 import Link from "next/link"
@@ -18,21 +18,14 @@ import { useAccount } from "@/components/account-provider"
 import { BrandLogo } from "@/components/brand-logo"
 import { Alert, AlertDescription } from "@/components/ui/alert"
 import { Button } from "@/components/ui/button"
-import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuGroup,
-  DropdownMenuItem,
-  DropdownMenuSeparator,
-  DropdownMenuTrigger,
-} from "@/components/ui/dropdown-menu"
 import { toast } from "@/components/ui/toast"
 import { cn } from "@/lib/utils"
 import type { LearnerAnswer } from "@/api/questions"
 import type { AnsweringItem } from "../answering/types"
 import { learnerDate } from "../task-list"
 import { useLearnerPageTitle } from "../use-learner-page-title"
-import { AnsweringHeader, AnsweringWorkspace } from "../answering/workspace"
+import { AnsweringWorkspace } from "../answering/workspace"
+import { LearnerStatus } from "../learner-section"
 import {
   practicePreferenceKey,
   readPracticePreferences,
@@ -95,7 +88,7 @@ function PracticeSession({
   )
   const [revision, setRevision] = useState(0)
   const [busy, setBusy] = useState(false)
-  const menuTrigger = useRef<HTMLButtonElement>(null)
+  const restartTrigger = useRef<HTMLButtonElement>(null)
   const [restartOpen, setRestartOpen] = useState(false)
   const actionPending = useRef(false)
   const modeLabel =
@@ -293,50 +286,6 @@ function PracticeSession({
 
   const { date, time } = learnerDate(detail.deadlineAt)
   const validity = time ? `${date} ${time} 截止` : date
-  const menu = (canSwitchMode || canRestart) && (
-    <DropdownMenu>
-      <DropdownMenuTrigger
-        ref={menuTrigger}
-        disabled={busy}
-        render={
-          <Button
-            variant="outline"
-            size="lg"
-            className="learner-submit gap-2 border-(--learner-control-border) bg-(--learner-tint) px-3 font-semibold text-(--learner-accent) hover:bg-(--learner-tint)/70 hover:text-(--learner-accent) aria-expanded:bg-(--learner-tint)/70 aria-expanded:text-(--learner-accent) md:h-11 lg:h-9"
-          />
-        }
-      >
-        更多操作
-        <ChevronDown aria-hidden="true" data-icon="inline-end" />
-      </DropdownMenuTrigger>
-      <DropdownMenuContent align="end" sideOffset={8} className="w-46">
-        <DropdownMenuGroup>
-          {canSwitchMode && (
-            <DropdownMenuItem
-              className="learner-action gap-2 px-2 md:min-h-8"
-              onClick={() => openMode(mode === "study" ? "answer" : "study")}
-            >
-              <BookOpen aria-hidden="true" />
-              {mode === "study" ? "切换到答题模式" : "切换到背题模式"}
-            </DropdownMenuItem>
-          )}
-          {canSwitchMode && canRestart && (
-            <DropdownMenuSeparator className="mx-1 my-0.5" />
-          )}
-          {canRestart && (
-            <DropdownMenuItem
-              variant={detail.completed ? "default" : "destructive"}
-              className="learner-action gap-2 px-2 md:min-h-8"
-              onClick={() => setRestartOpen(true)}
-            >
-              <RotateCcw aria-hidden="true" />
-              {detail.completed ? "再练一次" : "重新开始"}
-            </DropdownMenuItem>
-          )}
-        </DropdownMenuGroup>
-      </DropdownMenuContent>
-    </DropdownMenu>
-  )
 
   return (
     <div>
@@ -418,28 +367,58 @@ function PracticeSession({
         </>
       ) : (
         <>
-          <AnsweringHeader
-            detail={
-              <div className="flex flex-col gap-1">
-                <h1 className="text-[19px] leading-snug font-semibold wrap-anywhere lg:text-[22px]">
-                  {detail.title}
-                </h1>
-                <p className="text-[13px] text-(--learner-muted)">
-                  {modeLabel}
-                </p>
+          <header className="portal-container relative space-y-3 pt-4 md:pt-5 min-[68rem]:-mb-4">
+            <div className="flex flex-wrap items-start justify-between gap-x-4 gap-y-2 md:flex-nowrap">
+              <div className="min-w-0 text-lg leading-8 wrap-anywhere md:text-xl md:leading-[34px]">
+                <h1 className="inline font-semibold">{detail.title}</h1>
+                {readOnly && (
+                  <LearnerStatus className="ml-2.5 align-middle">
+                    {modeLabel}
+                  </LearnerStatus>
+                )}
               </div>
-            }
-            tool={menu}
-          />
-          {readOnly && (
-            <div className="portal-container mt-4">
+              {(canSwitchMode || canRestart) && (
+                <div className="flex shrink-0 items-center gap-2">
+                  {canSwitchMode && (
+                    <Button
+                      variant="outline"
+                      className="learner-action text-(--learner-accent)"
+                      disabled={busy}
+                      onClick={() =>
+                        openMode(mode === "study" ? "answer" : "study")
+                      }
+                    >
+                      {mode === "study" ? (
+                        <PencilLine aria-hidden="true" />
+                      ) : (
+                        <BookOpen aria-hidden="true" />
+                      )}
+                      {mode === "study" ? "切换到答题模式" : "切换到背题模式"}
+                    </Button>
+                  )}
+                  {canRestart && (
+                    <Button
+                      ref={restartTrigger}
+                      variant="outline"
+                      className="learner-action"
+                      disabled={busy}
+                      onClick={() => setRestartOpen(true)}
+                    >
+                      <RotateCcw aria-hidden="true" />
+                      {detail.completed ? "再练一次" : "重新开始"}
+                    </Button>
+                  )}
+                </div>
+              )}
+            </div>
+            {readOnly && (
               <Alert>
                 <AlertDescription>
                   练习已截止或你已不在参与范围内，仅可回看已提交的题目。
                 </AlertDescription>
               </Alert>
-            </div>
-          )}
+            )}
+          </header>
           <AnsweringWorkspace
             key={`${interaction.mode}-${detail.round}`}
             items={answeringItems(detail)}
@@ -495,7 +474,7 @@ function PracticeSession({
       {restartOpen && (
         <MessageDialog
           type="danger"
-          finalFocus={menuTrigger}
+          finalFocus={restartTrigger}
           title={detail.completed ? "再练一次？" : "重新开始练习？"}
           content={
             detail.completed
