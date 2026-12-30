@@ -12,6 +12,11 @@ import {
 import { useForm, useWatch } from "react-hook-form"
 import { z } from "zod"
 import { zodResolver } from "@hookform/resolvers/zod"
+import {
+  ProjectDialog,
+  nestedDialogBackdrop,
+} from "@/components/project-dialog"
+import { dialog } from "@/components/dialog"
 import { Button } from "@/components/ui/button"
 import {
   BadgeCheck,
@@ -86,14 +91,11 @@ const schema = z.object({
   edition: z.nativeEnum(PlanEdition),
   price: z.number().int().nonnegative(),
   months: z.number().int().min(0).max(120),
-  purchased: z.boolean(),
   enabled: z.boolean(),
   start: z.string(),
   end: z.string(),
   planId: z.number(),
   reason: z.string(),
-  gift: z.number(),
-  until: z.string(),
 })
 type Values = z.infer<typeof schema>
 type Plan = Values & { id: number; version: number }
@@ -144,7 +146,6 @@ const initial: Values = {
   edition: PlanEdition.Pro,
   price: 1999,
   months: 12,
-  purchased: false,
   members: 100,
   storageMB: 51200,
   enabled: true,
@@ -152,8 +153,6 @@ const initial: Values = {
   end: "",
   planId: 0,
   reason: "",
-  gift: 0,
-  until: "",
 }
 const select = "h-9 w-full rounded-md border bg-background px-2"
 const grid = "grid gap-4 sm:grid-cols-2 xl:grid-cols-3"
@@ -193,6 +192,216 @@ export function PlanPicker() {
     </label>
   )
 }
+const adjustmentSchema = z.object({
+  gift: z
+    .number()
+    .refine((value) => Math.round(value * unit) !== 0, "调整数量不能为 0"),
+  purchased: z.boolean(),
+  until: z.string(),
+  reason: z.string().trim().min(1, "请填写调整原因"),
+})
+
+function CreditAdjustment({
+  summary,
+  org,
+  done,
+}: {
+  summary: Summary
+  org: string
+  done: () => void
+}) {
+  const [request] = useState(() => crypto.randomUUID())
+  const {
+    register,
+    control,
+    handleSubmit,
+    formState: { errors },
+  } = useForm<z.infer<typeof adjustmentSchema>>({
+    resolver: zodResolver(adjustmentSchema),
+    defaultValues: { purchased: false, until: "", reason: "" },
+  })
+  const [gift, purchased] = useWatch({ control, name: ["gift", "purchased"] })
+  const current = summary.service
+  const canBuy =
+    current.mode !== CreditMode.Unlimited &&
+    current.edition !== PlanEdition.Free &&
+    current.edition !== PlanEdition.Trial
+  const deduct = gift < 0
+  const buy = canBuy && !deduct && purchased
+  return (
+    <form
+      id="adjust-credits"
+      className="grid gap-4"
+      onSubmit={handleSubmit(async (v) => {
+        const amount = Math.round(v.gift * unit)
+        const until = buy || deduct ? "" : v.until
+        const confirmed = await dialog.confirm({
+          title: "确认调整积分",
+          type: "warning",
+          confirmText: "确认调整",
+          loadingText: "正在调整…",
+          content: [
+            (deduct ? "扣减" : buy ? "线下增购" : "赠送") +
+              " " +
+              credits(Math.abs(amount)) +
+              " 积分",
+            deduct
+              ? ""
+              : buy
+                ? "有效期 12 个月"
+                : until
+                  ? "有效至 " + until
+                  : "永久有效",
+            "调整原因：" + v.reason,
+          ]
+            .filter(Boolean)
+            .join("\n"),
+          onConfirm: async () => {
+            await write("organizations/" + org + "/billing", "POST", {
+              version: summary.version,
+              gift: amount,
+              purchased: buy,
+              until,
+              reason: v.reason,
+              request,
+            })
+          },
+        })
+        if (confirmed) {
+          toast.add({ type: "success", title: "积分已调整" })
+          done()
+        }
+      })}
+    >
+      <p className="rounded-md bg-muted/60 px-3 py-2 text-muted-foreground">
+        当前可用 AI 积分　
+        <strong className="text-foreground">
+          {current.mode === CreditMode.Unlimited
+            ? "不限"
+            : credits(summary.available)}
+        </strong>
+      </p>
+      <div className="grid gap-4 sm:grid-cols-2">
+        <label className="grid content-start gap-1.5">
+          调整数量
+          <Input
+            type="number"
+            required
+            step="0.0001"
+            placeholder="正数增加，负数扣减"
+            {...register("gift", { valueAsNumber: true })}
+          />
+          {errors.gift && (
+            <span role="alert" className="text-destructive">
+              {errors.gift.message}
+            </span>
+          )}
+        </label>
+        <label className="grid content-start gap-1.5">
+          {buy
+            ? "增购有效期"
+            : deduct
+              ? "扣减无需有效期"
+              : "赠送有效至（留空永久）"}
+          {buy || deduct ? (
+            <Input key="fixed" disabled value={buy ? "12 个月" : "—"} />
+          ) : (
+            <Input type="date" {...register("until")} />
+          )}
+        </label>
+      </div>
+      {canBuy && !deduct && (
+        <label className="flex items-center gap-2">
+          <input
+            type="checkbox"
+            className="size-4 accent-primary"
+            {...register("purchased")}
+          />
+          线下增购（有效期 12 个月）
+        </label>
+      )}
+      <label className="grid gap-1.5">
+        调整原因
+        <Input
+          required
+          placeholder="请填写本次积分变动的原因"
+          {...register("reason")}
+        />
+        {errors.reason && (
+          <span role="alert" className="text-destructive">
+            {errors.reason.message}
+          </span>
+        )}
+      </label>
+    </form>
+  )
+}
+
+function AdjustmentDialog({
+  summary,
+  org,
+  done,
+  cancel,
+}: {
+  summary: Summary
+  org: string
+  done: () => void
+  cancel: () => void
+}) {
+  const plans = useResource<PageResult<Plan>>("plans?options=true", admin)
+  const [tab, setTab] = useState("service")
+  const credit = tab === "credits"
+  return (
+    <ProjectDialog
+      open
+      title="调整权益"
+      backdropProps={nestedDialogBackdrop}
+      description={"当前套餐 · " + summary.service.name}
+      size="xl"
+      onOpenChange={(open) => {
+        if (!open) cancel()
+      }}
+      footer={
+        <>
+          <Button variant="outline" onClick={cancel}>
+            取消
+          </Button>
+          <Button
+            type="submit"
+            form={credit ? "adjust-credits" : "adjust-service"}
+            disabled={!credit && !plans.data}
+          >
+            {credit ? "调整积分" : "保存权益"}
+          </Button>
+        </>
+      }
+    >
+      <Tabs value={tab} onValueChange={setTab} className="gap-5">
+        <TabsList aria-label="调整方式">
+          <TabsTrigger value="service">套餐与额度</TabsTrigger>
+          <TabsTrigger value="credits">单独调整积分</TabsTrigger>
+        </TabsList>
+        <TabsContent keepMounted value="service">
+          {plans.data ? (
+            <Editor
+              org={org}
+              summary={summary}
+              plans={plans.data.items}
+              done={done}
+              cancel={cancel}
+            />
+          ) : (
+            <Failure {...plans} />
+          )}
+        </TabsContent>
+        <TabsContent keepMounted value="credits">
+          <CreditAdjustment summary={summary} org={org} done={done} />
+        </TabsContent>
+      </Tabs>
+    </ProjectDialog>
+  )
+}
+
 function Editor({
   plan,
   plans,
@@ -226,76 +435,110 @@ function Editor({
           initial.creditUnits) / unit,
     },
   })
-  const [mode, giftAmount, purchased, edition] = useWatch({
+  const [mode, edition, start] = useWatch({
     control,
-    name: ["mode", "gift", "purchased", "edition"],
+    name: ["mode", "edition", "start"],
   })
   const [error, fail] = useState("")
-  const [key] = useState(() => crypto.randomUUID())
   const num = { valueAsNumber: true }
   async function save(v: Values) {
     fail("")
-    const { gift, reason, until, purchased, ...service } = v
+    const { reason, ...service } = v
     service.creditUnits = Math.round(v.creditUnits * unit)
-    if (
-      org &&
-      !window.confirm(
-        gift
-          ? "仅调整积分，其他修改不会保存。确认变动 " + gift + " 积分？"
-          : "确认保存权益？启用人数超出名额时，全员暂停学习。存储超额时暂停上传。已有数据保留。\n" +
-              "套餐　" +
-              summary?.service.name +
-              " → " +
-              v.name +
-              "\n学员名额　" +
-              fmt(summary!.service.members) +
-              " → " +
-              fmt(v.members) +
-              "\n空间 MB　" +
-              fmt(summary!.service.storageMB) +
-              " → " +
-              fmt(v.storageMB) +
-              "\n积分　" +
-              credits(summary!.service.creditUnits) +
-              " → " +
-              credits(service.creditUnits) +
-              "\n增值功能　" +
-              (v.features.map((k) => names[k]).join("、") || "无") +
-              ""
-      )
-    )
-      return
     try {
-      await write(
-        org ? "organizations/" + org + "/billing" : "plans",
-        "POST",
-        org
-          ? {
+      if (org && summary) {
+        const current = summary.service
+        const quota = (value: Pick<Values, "creditUnits" | "mode">) =>
+          value.mode === CreditMode.Unlimited
+            ? "不限"
+            : credits(value.creditUnits)
+        const confirmed = await dialog.confirm({
+          title: "确认保存权益",
+          type: "warning",
+          confirmText: "确认保存",
+          loadingText: "正在保存…",
+          content: [
+            "套餐　" + current.name + " → " + service.name,
+            "服务期限　" + v.start + " 至 " + (v.end || "永久"),
+            "学员名额　" + fmt(current.members) + " → " + fmt(v.members),
+            "空间 MB　" + fmt(current.storageMB) + " → " + fmt(v.storageMB),
+            "AI 积分　" + quota(current) + " → " + quota(service),
+            "增值功能　" + (v.features.map((k) => names[k]).join("、") || "无"),
+            "启用人数超出名额时，全员暂停学习。存储超额时暂停上传，已有数据保留。",
+          ].join("\n"),
+          onConfirm: async () => {
+            await write("organizations/" + org + "/billing", "POST", {
               service,
-              version: summary?.version,
-              gift: Math.round(gift * unit),
+              version: summary.version,
               reason,
-              until,
-              purchased,
-              request: key,
-            }
-          : { ...service, id: plan?.id, version: plan?.version }
-      )
+            })
+          },
+        })
+        if (!confirmed) return
+      } else {
+        await write("plans", "POST", {
+          ...service,
+          id: plan?.id,
+          version: plan?.version,
+        })
+      }
       toast.add({ type: "success", title: "已保存" })
       done()
     } catch (e) {
       fail((e as Error).message)
     }
   }
+  const creditFields = (
+    <>
+      <label>
+        积分发放方式
+        <select className={select} {...register("mode")}>
+          <option value={CreditMode.Once}>
+            {CreditModeLabels[CreditMode.Once]}
+          </option>
+          <option value={CreditMode.Monthly}>
+            {CreditModeLabels[CreditMode.Monthly]}
+          </option>
+          <option value={CreditMode.Unlimited}>
+            {CreditModeLabels[CreditMode.Unlimited]}
+          </option>
+        </select>
+      </label>
+      {mode !== CreditMode.Unlimited && (
+        <label>
+          AI 积分
+          <Input
+            type="number"
+            min="0"
+            step="0.0001"
+            {...register("creditUnits", num)}
+          />
+        </label>
+      )}
+    </>
+  )
   return (
     <form
-      className="grid gap-5 py-4"
-      onSubmit={handleSubmit(save, () =>
-        fail("请核对名称与额度，学员名额不能为 0")
+      id={org ? "adjust-service" : undefined}
+      className={
+        org
+          ? "grid min-w-0 gap-5 [&_label]:gap-1.5 [&_label:not(:has([type=checkbox]))]:grid"
+          : "grid gap-5 py-4"
+      }
+      onSubmit={handleSubmit(save, (errors) =>
+        fail(
+          errors.members
+            ? "学员名额须为正整数或 -1"
+            : errors.storageMB
+              ? "存储空间须为非负整数或 -1"
+              : errors.creditUnits
+                ? "请填写有效的 AI 积分数量"
+                : "请核对套餐名称与额度"
+        )
       )}
     >
       {org ? (
-        <div className={grid}>
+        <div className="grid items-start gap-x-4 gap-y-2 sm:grid-cols-3">
           <label>
             更换套餐
             <select
@@ -343,10 +586,10 @@ function Editor({
             <Input type="date" required {...register("start")} />
           </label>
           <label>
-            服务结束（留空永久）
-            <Input type="date" {...register("end")} />
+            服务结束（可留空）
+            <Input type="date" min={start || undefined} {...register("end")} />
           </label>
-          <p className="self-end text-muted-foreground">
+          <p className="text-xs text-muted-foreground sm:col-span-3">
             {PlanEditionLabels[edition]} ·{" "}
             {edition === PlanEdition.Trial
               ? "到期转免费版"
@@ -412,7 +655,13 @@ function Editor({
           </label>
         </div>
       )}
-      <div className={grid}>
+      <div
+        className={
+          org
+            ? "grid items-start gap-4 border-t pt-4 sm:grid-cols-2 lg:grid-cols-4"
+            : grid
+        }
+      >
         <label>
           学员名额（-1 不限）
           <Input type="number" {...register("members", num)} />
@@ -421,71 +670,40 @@ function Editor({
           存储空间 MB（-1 不限）
           <Input type="number" {...register("storageMB", num)} />
         </label>
+        {org && creditFields}
       </div>
       <fieldset>
         <legend className="mb-3 font-medium">增值功能</legend>
-        <div className="flex flex-wrap gap-4">
+        <div className={org ? "flex flex-wrap gap-2" : "flex flex-wrap gap-4"}>
           {Object.entries(names).map(([k, v]) => (
-            <label key={k}>
-              <input type="checkbox" value={k} {...register("features")} /> {v}
+            <label
+              key={k}
+              className={
+                org
+                  ? "flex cursor-pointer items-center rounded-md border px-3 py-2 has-checked:border-primary/40 has-checked:bg-primary/5 has-checked:text-primary"
+                  : undefined
+              }
+            >
+              <input
+                className={org ? "size-4 accent-primary" : undefined}
+                type="checkbox"
+                value={k}
+                {...register("features")}
+              />{" "}
+              {v}
             </label>
           ))}
         </div>
       </fieldset>
-      <div className={grid}>
-        <label>
-          积分发放方式
-          <select className={select} {...register("mode")}>
-            <option value={CreditMode.Once}>
-              {CreditModeLabels[CreditMode.Once]}
-            </option>
-            <option value={CreditMode.Monthly}>
-              {CreditModeLabels[CreditMode.Monthly]}
-            </option>
-            <option value={CreditMode.Unlimited}>
-              {CreditModeLabels[CreditMode.Unlimited]}
-            </option>
-          </select>
-        </label>
-        {mode !== CreditMode.Unlimited && (
-          <label>
-            AI 积分
-            <Input
-              type="number"
-              min="0"
-              step="0.0001"
-              {...register("creditUnits", num)}
-            />
-          </label>
-        )}
-      </div>
+      {!org && <div className={grid}>{creditFields}</div>}
       {org ? (
-        <div className={grid}>
-          <label>
-            单独调整积分（负数扣减）
-            <Input type="number" step="0.0001" {...register("gift", num)} />
-          </label>
-          <label>
-            赠送有效至（留空永久）
-            <Input
-              type="date"
-              disabled={purchased || giftAmount < 0}
-              {...register("until")}
-            />
-          </label>
-          <label>
-            调整原因
-            <Input required={!!giftAmount} {...register("reason")} />
-          </label>
-          {summary?.service.mode !== CreditMode.Unlimited &&
-            summary?.service.edition !== PlanEdition.Free &&
-            summary?.service.edition !== PlanEdition.Trial && (
-              <label>
-                <input type="checkbox" {...register("purchased")} />{" "}
-                线下增购（有效期 12 个月）
-              </label>
-            )}
-        </div>
+        <label className="border-t pt-4">
+          调整原因（选填）
+          <Input
+            placeholder="填写原因，便于追溯权益变更"
+            {...register("reason")}
+          />
+        </label>
       ) : (
         <p className="text-muted-foreground">修改套餐不会影响已开通的组织。</p>
       )}
@@ -494,14 +712,16 @@ function Editor({
           {error}
         </p>
       )}
-      <div className="flex gap-2">
-        <Button type="submit" disabled={isSubmitting}>
-          {giftAmount ? "调整积分" : "保存"}
-        </Button>
-        <Button type="button" variant="outline" onClick={cancel}>
-          取消
-        </Button>
-      </div>
+      {!org && (
+        <div className="flex gap-2">
+          <Button type="submit" disabled={isSubmitting}>
+            保存
+          </Button>
+          <Button type="button" variant="outline" onClick={cancel}>
+            取消
+          </Button>
+        </div>
+      )}
     </form>
   )
 }
@@ -698,55 +918,68 @@ export function Plans() {
     </div>
   )
 }
-function Usage({ rows }: { rows: Row[] }) {
-  if (!rows?.length)
-    return <p className="py-4 text-muted-foreground">暂无模型调用记录</p>
+function Usage({ rows, reload }: { rows: Row[]; reload: () => void }) {
+  const [size, setSize] = useState(10)
+  const [current, setPage] = useState(1)
+  const total = rows.length
+  const last = Math.max(1, Math.ceil(total / size))
+  const page = Math.min(last, current)
+  const items = rows.slice((page - 1) * size, page * size)
   return (
-    <div className="overflow-x-auto">
-      <table className="w-full text-left whitespace-nowrap">
-        <thead>
-          <tr>
-            {[
-              "调用时间",
-              "功能",
-              "任务",
-              "消耗积分",
-              "费率（入 / 出）",
-              "输入 Token",
-              "输出 Token",
-              "状态",
-              "模型",
-              "发起账号 ID",
-            ].map((v) => (
-              <th className="p-2" key={v}>
-                {v}
-              </th>
-            ))}
-          </tr>
-        </thead>
-        <tbody>
-          {rows.map((r) => (
-            <tr key={r.id} className="border-t">
-              {[
-                date(r.createdAt),
-                names[r.feature] || r.feature,
-                r.taskId,
-                credits(r.creditUnits),
-                r.inputRate + " / " + r.outputRate,
-                fmt(r.input),
-                fmt(r.output),
-                r.settled ? "已结算" : "预占中",
-                r.model,
-                r.actor,
-              ].map((v, j) => (
-                <td key={j} className="p-2">
-                  {v}
-                </td>
-              ))}
-            </tr>
-          ))}
-        </tbody>
-      </table>
+    <div className="mt-3 h-[380px] min-w-0 overflow-hidden">
+      <DataGrid<Row>
+        label="模型调用"
+        rowKey={(r) => String(r.id)}
+        showColumnPicker={false}
+        list={{
+          rows: items,
+          total,
+          page,
+          size,
+          last,
+          setPage,
+          setSize: (n) => {
+            setSize(n)
+            setPage(1)
+          },
+          data: { items, total },
+          loading: false,
+          error: undefined,
+          reload,
+        }}
+        emptyText="暂无模型调用记录"
+        columns={[
+          col<Row>("time", "调用时间", (r) => date(r.createdAt), 184),
+          col<Row>(
+            "feature",
+            "功能",
+            (r) => names[r.feature] || r.feature,
+            145
+          ),
+          col<Row>(
+            "task",
+            "任务",
+            (r) => (r.taskId ? "#" + r.taskId : "—"),
+            90
+          ),
+          col<Row>("credits", "消耗积分", (r) => credits(r.creditUnits), 110),
+          col<Row>(
+            "status",
+            "状态",
+            (r) => (r.settled ? "已结算" : "预占中"),
+            105
+          ),
+          col<Row>("model", "模型", (r) => r.model),
+          col<Row>(
+            "rates",
+            "费率（入 / 出）",
+            (r) => r.inputRate + " / " + r.outputRate
+          ),
+          col<Row>("input", "输入 Token", (r) => fmt(r.input), 125),
+          col<Row>("output", "输出 Token", (r) => fmt(r.output), 125),
+          col<Row>("actor", "发起账号 ID", (r) => r.actor, 190),
+        ]}
+      />
     </div>
   )
 }
@@ -823,6 +1056,7 @@ function Entries({ org }: { org?: string }) {
     >
       <DataGrid<Entry>
         list={list}
+        showColumnPicker={!org}
         label="积分流水"
         rowKey={(r) => String(r.id)}
         emptyText="暂无积分变动"
@@ -875,10 +1109,6 @@ export function Billing({
 }) {
   const r = useResource<Summary>("organizations/" + id + "/billing", admin)
   const [editing, edit] = useState(false)
-  const plans = useResource<PageResult<Plan>>(
-    editing ? "plans?options=true" : "",
-    admin
-  )
   const d = r.data
   if (!d)
     return (
@@ -886,37 +1116,21 @@ export function Billing({
         <Failure {...r} />
       </div>
     )
-  if (editing)
-    return (
-      <section className="workspace-panel workspace-form">
-        <div className="flex flex-wrap items-center justify-between gap-3 border-b pb-4">
-          <h3 className="text-base font-semibold">
-            调整权益 · {d.service.name}
-          </h3>
-          <Button variant="outline" size="sm" onClick={() => edit(false)}>
-            返回概览
-          </Button>
-        </div>
-        {plans.data ? (
-          <Editor
-            org={id}
-            summary={d}
-            plans={plans.data.items}
-            done={() => {
-              edit(false)
-              r.reload()
-              refreshOrganization()
-            }}
-            cancel={() => edit(false)}
-          />
-        ) : (
-          <Failure {...plans} />
-        )}
-      </section>
-    )
   return (
     <div className="@container">
-      <div className="grid grid-cols-1 items-start gap-4 @min-[960px]:grid-cols-[minmax(380px,2fr)_minmax(0,3fr)]">
+      {editing && (
+        <AdjustmentDialog
+          org={id}
+          summary={d}
+          done={() => {
+            edit(false)
+            r.reload()
+            refreshOrganization()
+          }}
+          cancel={() => edit(false)}
+        />
+      )}
+      <div className="grid grid-cols-1 items-start gap-4 @min-[960px]:grid-cols-[minmax(340px,1fr)_minmax(0,2fr)]">
         <section className="workspace-panel">
           <div className="mb-3 flex flex-wrap items-center justify-between gap-3 border-b pb-4">
             <ServiceHeading data={d} />
@@ -942,10 +1156,10 @@ export function Billing({
                 <Entries key={d.version + ":" + d.held} org={id} />
               </TabsContent>
               <TabsContent value="usage" className="min-w-0">
-                <p className="mb-2 text-xs text-muted-foreground">
-                  最近 50 次模型调用
+                <Usage rows={d.usage ?? []} reload={r.reload} />
+                <p className="mt-2 text-xs text-muted-foreground">
+                  仅展示最近 50 次模型调用
                 </p>
-                <Usage rows={d.usage} />
               </TabsContent>
             </Tabs>
           </section>

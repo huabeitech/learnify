@@ -47,6 +47,7 @@ type DataGridProps<T extends RowData> = {
   onSelectedRowsDragEnd?: () => void
   initialRowHeight?: RowHeightValue
   initialColumnPinning?: Partial<ColumnPinningState>
+  showColumnPicker?: boolean
   filters?: ReactNode
   actions?: ReactNode
 }
@@ -98,6 +99,7 @@ export function DataGrid<T extends RowData>({
   onSelectedRowsDragEnd,
   initialRowHeight = "short",
   initialColumnPinning,
+  showColumnPicker = true,
   filters,
   actions,
 }: DataGridProps<T>) {
@@ -134,58 +136,60 @@ export function DataGrid<T extends RowData>({
 
   return (
     <DashboardPage className="h-full min-h-0">
-      <DashboardToolbar
-        className="shrink-0"
-        actions={
-          <>
-            {hideableColumns.length > 0 && (
-              <DropdownMenu>
-                <DropdownMenuTrigger render={<Button variant="outline" />}>
-                  <Columns3 data-icon="inline-start" />
-                  显示列
-                </DropdownMenuTrigger>
-                <DropdownMenuContent align="end">
-                  <DropdownMenuGroup>
-                    {hideableColumns.map((column) => (
-                      <DropdownMenuCheckboxItem
-                        key={column.id}
-                        checked={column.getIsVisible()}
-                        disabled={
-                          column.getIsVisible() &&
-                          table.getVisibleLeafColumns().length === 1
-                        }
-                        closeOnClick={false}
-                        onCheckedChange={(visible) =>
-                          column.toggleVisibility(visible)
-                        }
-                      >
-                        {getColumnLabel(column)}
-                      </DropdownMenuCheckboxItem>
-                    ))}
-                  </DropdownMenuGroup>
-                </DropdownMenuContent>
-              </DropdownMenu>
-            )}
-            {actions}
-          </>
-        }
-      >
-        {filters}
-        {selectionEnabled && (
-          <Subscribe
-            source={table.store}
-            selector={(state) => Object.keys(state.rowSelection).length}
-          >
-            {(count) =>
-              count > 0 && (
-                <span className="text-sm text-muted-foreground">
-                  已选 {count} 行，可拖动
-                </span>
-              )
-            }
-          </Subscribe>
-        )}
-      </DashboardToolbar>
+      {(filters || actions || selectionEnabled || showColumnPicker) && (
+        <DashboardToolbar
+          className="shrink-0"
+          actions={
+            <>
+              {showColumnPicker && hideableColumns.length > 0 && (
+                <DropdownMenu>
+                  <DropdownMenuTrigger render={<Button variant="outline" />}>
+                    <Columns3 data-icon="inline-start" />
+                    显示列
+                  </DropdownMenuTrigger>
+                  <DropdownMenuContent align="end">
+                    <DropdownMenuGroup>
+                      {hideableColumns.map((column) => (
+                        <DropdownMenuCheckboxItem
+                          key={column.id}
+                          checked={column.getIsVisible()}
+                          disabled={
+                            column.getIsVisible() &&
+                            table.getVisibleLeafColumns().length === 1
+                          }
+                          closeOnClick={false}
+                          onCheckedChange={(visible) =>
+                            column.toggleVisibility(visible)
+                          }
+                        >
+                          {getColumnLabel(column)}
+                        </DropdownMenuCheckboxItem>
+                      ))}
+                    </DropdownMenuGroup>
+                  </DropdownMenuContent>
+                </DropdownMenu>
+              )}
+              {actions}
+            </>
+          }
+        >
+          {filters}
+          {selectionEnabled && (
+            <Subscribe
+              source={table.store}
+              selector={(state) => Object.keys(state.rowSelection).length}
+            >
+              {(count) =>
+                count > 0 && (
+                  <span className="text-sm text-muted-foreground">
+                    已选 {count} 行，可拖动
+                  </span>
+                )
+              }
+            </Subscribe>
+          )}
+        </DashboardToolbar>
+      )}
       {list.error ? (
         <ReadError error={list.error} retry={list.reload} />
       ) : (
