@@ -1,0 +1,109 @@
+import { expect, test } from "@playwright/test"
+
+for (const width of [1280, 375]) {
+  for (const theme of ["light", "dark"]) {
+    test(`试用提交后留在弹窗 ${width}px ${theme}`, async ({ page }) => {
+      await page.setViewportSize({ width, height: 720 })
+      await page.addInitScript((theme) => {
+        localStorage.setItem("learnify.access-token", "test")
+        localStorage.setItem("learnify-theme", theme)
+      }, theme)
+      const submissions: Record<string, unknown>[] = []
+      await page.route("**/api/v1/org/**", async (route) => {
+        const path = new URL(route.request().url()).pathname
+        let data: unknown = null
+        if (path.endsWith("/auth/me")) {
+          data = {
+            id: "1",
+            username: "admin",
+            displayName: "组织管理员",
+            organizationName: "试用测试组织",
+            isOrgAdmin: true,
+            email: "owner@example.com",
+            permissions: [],
+          }
+        } else if (path.endsWith("/training/workbench")) {
+          data = { totals: {}, schedule: [], courses: [], events: [] }
+        } else if (path.endsWith("/billing")) {
+          data = {
+            active: true,
+            cloud: true,
+            service: {
+              edition: "free",
+              name: "免费版",
+              members: 10,
+              storageMB: 1024,
+              mode: "once",
+              creditUnits: 10000,
+              features: [],
+            },
+            available: 0,
+            members: 1,
+            bytes: 0,
+            held: 0,
+            used: 0,
+            trialAvailable: true,
+            requests:
+              submissions.length === 2
+                ? [{ ...submissions[1], id: 1, accepted: false }]
+                : [],
+          }
+        } else if (path.endsWith("/billing/requests")) {
+          submissions.push(route.request().postDataJSON())
+          if (submissions.length === 1) {
+            await route.abort()
+            return
+          }
+        }
+        await route.fulfill({ json: { code: 0, data } })
+      })
+
+      await page.goto("/dashboard")
+      await expect(page.locator("html")).toHaveClass(new RegExp(theme))
+      await page.getByRole("button", { name: "咨询购买", exact: true }).click()
+      const dialog = page.getByRole("dialog")
+      await expect(dialog.getByLabel("意向购买人数")).toHaveValue("100")
+      await page.keyboard.press("Escape")
+      await expect(dialog).toBeHidden()
+
+      await page.goto("/dashboard?trial=300")
+      const contact = dialog.getByRole("textbox", { name: /^联系人/ })
+      const phone = dialog.getByLabel("联系电话")
+      const submit = dialog.getByRole("button", { name: "提交试用申请" })
+      await expect(dialog).toHaveAccessibleName("申请专业版试用")
+      await expect(dialog.getByLabel("意向购买人数")).toHaveCount(0)
+      await expect(dialog.getByText(/试用测试组织|审核通过后试用/)).toHaveCount(
+        0
+      )
+      await submit.click()
+      await expect(contact).toBeFocused()
+      await expect(dialog.getByText("请输入联系人")).toBeVisible()
+      await expect(dialog.getByText("请输入有效的联系电话")).toBeVisible()
+      expect(submissions).toHaveLength(0)
+
+      await contact.fill("试用联系人")
+      await phone.fill("13800138000")
+      await dialog.getByRole("checkbox").check()
+      await submit.click()
+      await expect(dialog.getByRole("alert")).toBeVisible()
+      await expect(contact).toHaveValue("试用联系人")
+      await submit.click()
+
+      await expect(dialog).toHaveAccessibleName("试用申请已提交")
+      await expect(dialog.getByText(/尽快.*联系.*协助开通试用/)).toBeVisible()
+      await expect(contact).toHaveCount(0)
+      expect(submissions).toHaveLength(2)
+      expect(submissions[1]).not.toHaveProperty("members")
+      const close = dialog.getByRole("button", { name: "关闭", exact: true })
+      await expect(close).toBeFocused()
+      const bounds = await dialog.boundingBox()
+      expect(bounds!.x).toBeGreaterThanOrEqual(0)
+      expect(bounds!.x + bounds!.width).toBeLessThanOrEqual(width)
+      await close.press("Enter")
+      await expect(dialog).toBeHidden()
+      await expect(
+        page.getByText("试用申请待审核，当前仍为免费版")
+      ).toBeVisible()
+    })
+  }
+}

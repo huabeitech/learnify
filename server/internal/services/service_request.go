@@ -56,6 +56,10 @@ func (*billingService) Inquire(
 	}
 	switch in.Members {
 	case 100, 300, 500, 1000:
+	case 0:
+		if !in.Trial {
+			return invalid("请选择意向人数")
+		}
 	default:
 		return invalid("请选择意向人数")
 	}

@@ -4,6 +4,9 @@ import (
 	"testing"
 
 	"learnify/server/internal/config"
+	"learnify/server/internal/entitlement"
+	"learnify/server/internal/model"
+	"learnify/server/internal/pkg/enums"
 	"learnify/server/internal/pkg/httpx"
 )
 
@@ -49,6 +52,65 @@ func TestOnboardingEntrypoints(t *testing.T) {
 	f.call("POST", inquiry, "", "{}", httpx.CodeUnauthorized, nil)
 	f.call("POST", inquiry, f.peerToken, "{}", httpx.CodeForbidden, nil)
 	f.call("POST", inquiry, f.token, "{}", httpx.CodeInvalidParam, nil)
+	testServiceInquiry(t, f, inquiry)
 	f.call("POST", resolve, "", "{}", httpx.CodeUnauthorized, nil)
 	f.call("POST", resolve, f.token, "{}", httpx.CodeForbidden, nil)
+}
+
+func testServiceInquiry(t *testing.T, f trainingFixture, inquiry string) {
+	t.Helper()
+	free := entitlement.Policy{
+		Name: "免费版", Code: "free", Edition: enums.PlanEditionFree, Enabled: true,
+		Members: 10, Storage: 1024, Mode: enums.CreditModeOnce,
+	}
+	trial := free
+	trial.Name, trial.Code, trial.Edition = "专业版试用", "trial", enums.PlanEditionTrial
+	if err := f.db.Create(&model.Plan{Code: trial.Code, Policy: entitlement.JSON(trial), Version: 1}).Error; err != nil {
+		t.Fatal(err)
+	}
+	if err := f.db.Model(&model.OrganizationEntitlement{}).Where("organization_id = ?", 1).
+		Update("policy", entitlement.JSON(free.Service(0, entitlement.Today()))).Error; err != nil {
+		t.Fatal(err)
+	}
+
+	f.call(
+		"POST",
+		inquiry,
+		f.token,
+		`{"trial":true,"phone":"13800138000","email":"owner@example.com"}`,
+		httpx.CodeInvalidParam,
+		nil,
+	)
+	f.call(
+		"POST",
+		inquiry,
+		f.token,
+		`{"trial":true,"contact":"测试联系人","email":"owner@example.com"}`,
+		httpx.CodeInvalidParam,
+		nil,
+	)
+	f.call(
+		"POST",
+		inquiry,
+		f.token,
+		`{"contact":"测试联系人","phone":"13800138000","email":"owner@example.com"}`,
+		httpx.CodeInvalidParam,
+		nil,
+	)
+	f.call(
+		"POST",
+		inquiry,
+		f.token,
+		`{"trial":true,"contact":"测试联系人","phone":"13800138000","email":"owner@example.com"}`,
+		httpx.CodeOK,
+		nil,
+	)
+	f.call(
+		"POST",
+		inquiry,
+		f.token,
+		`{"members":300,"contact":"测试联系人","phone":"13800138000","email":"owner@example.com"}`,
+		httpx.CodeOK,
+		nil,
+	)
 }

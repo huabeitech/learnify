@@ -1,6 +1,6 @@
 "use client"
 
-import { useState } from "react"
+import { useRef, useState } from "react"
 import { useSearchParams } from "next/navigation"
 import Link from "next/link"
 import { CheckCircle2, Circle } from "lucide-react"
@@ -14,6 +14,7 @@ import { Input } from "@/components/ui/input"
 import { Textarea } from "@/components/ui/textarea"
 import {
   Dialog,
+  DialogClose,
   DialogContent,
   DialogTitle,
   DialogDescription,
@@ -31,13 +32,14 @@ const schema = z.object({
     .trim()
     .regex(/^\+?[0-9][0-9 -]{5,28}[0-9]$/, "请输入有效的联系电话"),
   email: emailAddress.max(128, "邮箱过长"),
-  members: z.number(),
+  members: z.number().optional(),
   note: z.string().trim().max(500, "说明最多 500 字"),
   consent: z.boolean().refine((v) => v, "请同意使用联系资料"),
 })
 
-type Inquiry = Omit<z.infer<typeof schema>, "consent"> & {
+type Inquiry = Omit<z.infer<typeof schema>, "consent" | "members"> & {
   id: number
+  members: number
   trial: boolean
   accepted: boolean
   feedback: string
@@ -126,11 +128,12 @@ function InquiryForm({
   done,
 }: {
   trial: boolean
-  size: number
+  size?: number
   previous?: Inquiry
   done: () => void
 }) {
   const { profile } = useDashboardAccount()
+  const [submitted, setSubmitted] = useState(false)
   const {
     register,
     handleSubmit,
@@ -156,40 +159,59 @@ function InquiryForm({
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ ...values, trial }),
       })
-      toast.add({
-        type: "success",
-        title: trial
-          ? "申请已提交，审核期间可继续使用免费版"
-          : "咨询已提交，请留意工作人员联系",
-      })
+      if (trial) {
+        setSubmitted(true)
+      } else {
+        toast.add({ type: "success", title: "咨询已提交，请留意工作人员联系" })
+      }
       done()
     } catch (e) {
       setError("root", { message: errorMessage(e, "提交失败，请重试") })
     }
   })
+  if (submitted) {
+    return (
+      <>
+        <DialogTitle>试用申请已提交</DialogTitle>
+        <DialogDescription>
+          我们会尽快通过你填写的联系方式与你联系，协助开通试用。
+        </DialogDescription>
+        <DialogClose
+          render={<Button className="min-h-11" />}
+          ref={(button) => {
+            button?.focus()
+          }}
+        >
+          关闭
+        </DialogClose>
+      </>
+    )
+  }
   return (
     <>
       <DialogTitle>{trial ? "申请专业版试用" : "咨询购买专业版"}</DialogTitle>
-      <DialogDescription className="leading-6 break-words">
-        {profile?.organizationName} ·{" "}
-        {trial
-          ? "审核通过后试用 14 天，最多 10 个账号、1 GB 存储、100 AI 积分，含 SCORM。到期恢复免费版。"
-          : "工作人员将联系你确认规格、报价和服务期，线下付款后在当前组织开通。"}
-      </DialogDescription>
+      {!trial && (
+        <DialogDescription className="leading-6 break-words">
+          {profile?.organizationName} ·{" "}
+          工作人员将联系你确认规格、报价和服务期，线下付款后在当前组织开通。
+        </DialogDescription>
+      )}
       <form className="grid gap-4" onSubmit={submit} noValidate>
-        <label className="grid gap-2">
-          意向购买人数
-          <select
-            className="h-10 rounded-md border bg-background px-2"
-            {...register("members", { valueAsNumber: true })}
-          >
-            {sizes.map((n) => (
-              <option value={n} key={n}>
-                {n} 人
-              </option>
-            ))}
-          </select>
-        </label>
+        {!trial && (
+          <label className="grid gap-2">
+            意向购买人数
+            <select
+              className="h-10 rounded-md border bg-background px-2"
+              {...register("members", { valueAsNumber: true })}
+            >
+              {sizes.map((n) => (
+                <option value={n} key={n}>
+                  {n} 人
+                </option>
+              ))}
+            </select>
+          </label>
+        )}
         {(["contact", "phone", "email"] as const).map((key, i) => (
           <label key={key} className="grid gap-2">
             {["联系人", "联系电话", "联系邮箱"][i]}
@@ -226,7 +248,11 @@ function InquiryForm({
             {errors.root?.message || errors.consent?.message}
           </p>
         )}
-        <Button type="submit" disabled={isSubmitting}>
+        <Button
+          type="submit"
+          disabled={isSubmitting}
+          className={trial ? "min-h-11" : undefined}
+        >
           {isSubmitting ? "提交中…" : trial ? "提交试用申请" : "提交购买咨询"}
         </Button>
       </form>
@@ -250,6 +276,7 @@ export function CloudService({
   )
   const applying = intent === "trial"
   const previous = applying ? trial : purchase
+  const trialStatus = useRef<HTMLSpanElement>(null)
   function close() {
     change(null)
     const url = new URL(location.href)
@@ -274,7 +301,9 @@ export function CloudService({
           </Button>
         )}
         {trial && !trial.resolvedAt && (
-          <span role="status">试用申请待审核，当前仍为免费版</span>
+          <span ref={trialStatus} role="status" tabIndex={-1}>
+            试用申请待审核，当前仍为免费版
+          </span>
         )}
         {purchase && !purchase.resolvedAt && (
           <span role="status">
@@ -297,22 +326,25 @@ export function CloudService({
           if (!open) close()
         }}
       >
-        <DialogContent className="max-h-[90dvh] overflow-y-auto sm:max-w-md">
+        <DialogContent
+          className="max-h-[90dvh] overflow-y-auto sm:max-w-md"
+          finalFocus={() => (applying ? trialStatus.current : null) ?? true}
+        >
           {intent && (
             <InquiryForm
               trial={applying}
               previous={previous ?? data.requests?.[0]}
               size={
-                applying && sizes.includes(param)
-                  ? param
-                  : (previous?.members ??
-                    trial?.members ??
+                applying
+                  ? undefined
+                  : purchase?.members ||
+                    trial?.members ||
                     (sizes.includes(data.service.members)
                       ? data.service.members
-                      : 100))
+                      : 100)
               }
               done={() => {
-                close()
+                if (!applying) close()
                 reload()
               }}
             />
@@ -356,7 +388,8 @@ function PendingRequest({
   return (
     <section className="grid min-w-0 gap-2 rounded-md border p-4 break-words">
       <strong>
-        {row.trial ? "专业版试用申请" : "购买咨询"} · 意向 {row.members} 人
+        {row.trial ? "专业版试用申请" : "购买咨询"}
+        {row.members > 0 && ` · 意向 ${row.members} 人`}
       </strong>
       <p>
         {row.contact} · {row.phone} · {row.email} · {date(row.createdAt)}
@@ -416,7 +449,8 @@ export function ReviewRequests({
             .filter((r) => r.resolvedAt)
             .map((r) => (
               <p className="mt-2 break-words" key={r.id}>
-                {date(r.resolvedAt)} · {r.contact} · {r.members} 人 ·{" "}
+                {date(r.resolvedAt)} · {r.contact}
+                {r.members > 0 && ` · ${r.members} 人`} ·{" "}
                 {r.trial
                   ? r.accepted
                     ? "试用通过"
