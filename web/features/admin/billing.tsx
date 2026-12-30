@@ -797,72 +797,6 @@ export function Stats() {
     </div>
   )
 }
-function Overview({ data: d, org }: { data: Summary; org?: string }) {
-  const p = d.service
-  return (
-    <div className="grid min-w-0 grid-cols-1 gap-4">
-      <strong>
-        {p.name} ·{" "}
-        {d.active
-          ? p.edition === PlanEdition.Trial
-            ? "试用中"
-            : "服务中"
-          : "服务未生效或已到期"}{" "}
-        · {p.end ? "有效至 " + p.end : "永久有效"}
-      </strong>
-      <div className={grid}>
-        {[
-          ["启用学员", fmt(d.members) + " / " + fmt(p.members) + " 人"],
-          [
-            "存储空间",
-            (d.bytes / 1048576).toFixed(2) + " / " + fmt(p.storageMB) + " MB",
-          ],
-          [
-            "可用 AI 积分",
-            p.mode === CreditMode.Unlimited ? "不限" : credits(d.available),
-          ],
-        ].map(([k, v]) => (
-          <div key={k} className="border-l-2 border-primary pl-3">
-            <p className="text-muted-foreground">{k}</p>
-            <p className="mt-1 text-lg font-medium">{v}</p>
-          </div>
-        ))}
-      </div>
-      <ServiceAlerts data={d} />
-      <p>增值功能　{p.features.map((k) => names[k]).join("、") || "无"}</p>
-      {p.mode === CreditMode.Unlimited && d.held > 0 && (
-        <p>预占 {credits(d.held)} 积分</p>
-      )}
-      {p.mode !== CreditMode.Unlimited && (
-        <>
-          <p>
-            {p.mode === CreditMode.Monthly ? "每月" : "一次性"}{" "}
-            {credits(p.creditUnits)} 积分　已用 {credits(d.used)}　预占{" "}
-            {credits(d.held)}{" "}
-            {d.next && d.active && <>　周期结束 {date(d.next)}</>}
-          </p>
-          <div className="flex flex-wrap gap-x-6 gap-y-2 text-muted-foreground">
-            {d.batches?.map((b, i) => (
-              <span key={i}>
-                {b.source}剩余 {credits(b.available)} 积分
-                {b.end ? " · " + date(b.end) + " 到期" : ""}
-              </span>
-            ))}
-          </div>
-        </>
-      )}
-      <Ledger key={d.version + ":" + d.held} org={org} />
-      {org && (
-        <details>
-          <summary className="cursor-pointer">
-            模型调用明细（最近 50 次）
-          </summary>
-          <Usage rows={d.usage} />
-        </details>
-      )}
-    </div>
-  )
-}
 type Entry = {
   id: number
   type: CreditEntryType
@@ -872,18 +806,6 @@ type Entry = {
   createdAt: string
   delta: number
   balance: number
-}
-function Ledger({ org }: { org?: string }) {
-  const [open, setOpen] = useState(false)
-  return (
-    <details
-      className="min-w-0"
-      onToggle={(e) => setOpen(e.currentTarget.open)}
-    >
-      <summary className="cursor-pointer">积分流水</summary>
-      {open && <Entries org={org} />}
-    </details>
-  )
 }
 function Entries({ org }: { org?: string }) {
   const list = useDashboardPagedList<Entry>(
@@ -952,58 +874,175 @@ export function Billing({
   refreshOrganization: () => void
 }) {
   const r = useResource<Summary>("organizations/" + id + "/billing", admin)
-  const plans = useResource<PageResult<Plan>>("plans?options=true", admin)
   const [editing, edit] = useState(false)
-  if (!r.data) return <Failure {...r} />
-  function refresh() {
-    r.reload()
-    refreshOrganization()
-  }
+  const plans = useResource<PageResult<Plan>>(
+    editing ? "plans?options=true" : "",
+    admin
+  )
+  const d = r.data
+  if (!d)
+    return (
+      <div className="workspace-panel">
+        <Failure {...r} />
+      </div>
+    )
+  if (editing)
+    return (
+      <section className="workspace-panel workspace-form">
+        <div className="flex flex-wrap items-center justify-between gap-3 border-b pb-4">
+          <h3 className="text-base font-semibold">
+            调整权益 · {d.service.name}
+          </h3>
+          <Button variant="outline" size="sm" onClick={() => edit(false)}>
+            返回概览
+          </Button>
+        </div>
+        {plans.data ? (
+          <Editor
+            org={id}
+            summary={d}
+            plans={plans.data.items}
+            done={() => {
+              edit(false)
+              r.reload()
+              refreshOrganization()
+            }}
+            cancel={() => edit(false)}
+          />
+        ) : (
+          <Failure {...plans} />
+        )}
+      </section>
+    )
   return (
-    <section className="workspace-panel workspace-form grid grid-cols-1 gap-4">
-      <Overview data={r.data} org={id} />
-      <PendingUsage key={id} org={id} reload={r.reload} />
-      {editing && plans.data ? (
-        <Editor
-          org={id}
-          summary={r.data}
-          plans={plans.data.items}
-          done={() => {
-            edit(false)
-            refresh()
-          }}
-          cancel={() => edit(false)}
-        />
-      ) : (
-        <Button className="justify-self-start" onClick={() => edit(true)}>
-          调整权益
-        </Button>
-      )}
-      <details>
-        <summary>权益变更记录</summary>
-        {r.data.logs?.map((l, i) => {
-          const a = JSON.parse(l.detail)
-          return (
-            <p key={i} className="border-t py-2">
-              {date(l.createdAt)} · {l.actor} ·{" "}
-              {a.reconcile
-                ? "核对调用 #" + a.reconcile + " · " + fmt(a.tokens) + " Token"
-                : a.gift
-                  ? "调整 " + credits(a.gift) + " 积分"
-                  : a.before.name +
-                    " → " +
-                    a.after.name +
-                    " · " +
-                    fmt(a.after.members) +
-                    " 人 · " +
-                    credits(a.after.creditUnits) +
-                    " 积分"}
-              　{a.reason}
+    <div className="@container">
+      <div className="grid grid-cols-1 items-start gap-4 @min-[960px]:grid-cols-[minmax(380px,2fr)_minmax(0,3fr)]">
+        <section className="workspace-panel">
+          <div className="mb-3 flex flex-wrap items-center justify-between gap-3 border-b pb-4">
+            <ServiceHeading data={d} />
+            <Button size="sm" onClick={() => edit(true)}>
+              调整权益
+            </Button>
+          </div>
+          <ServiceDetails data={d} />
+        </section>
+        <div className="grid min-w-0 grid-cols-1 gap-3">
+          <PendingUsage key={id} org={id} reload={r.reload} />
+          <section className="workspace-panel">
+            <Tabs defaultValue="changes" className="min-w-0 gap-3">
+              <TabsList aria-label="权益记录" className="max-w-full">
+                <TabsTrigger value="changes">权益变更</TabsTrigger>
+                <TabsTrigger value="credits">积分流水</TabsTrigger>
+                <TabsTrigger value="usage">模型调用</TabsTrigger>
+              </TabsList>
+              <TabsContent value="changes" className="min-w-0">
+                <Changes logs={d.logs} />
+              </TabsContent>
+              <TabsContent value="credits" className="min-w-0">
+                <Entries key={d.version + ":" + d.held} org={id} />
+              </TabsContent>
+              <TabsContent value="usage" className="min-w-0">
+                <p className="mb-2 text-xs text-muted-foreground">
+                  最近 50 次模型调用
+                </p>
+                <Usage rows={d.usage} />
+              </TabsContent>
+            </Tabs>
+          </section>
+        </div>
+      </div>
+    </div>
+  )
+}
+
+function Changes({ logs }: { logs: Summary["logs"] }) {
+  if (!logs?.length)
+    return (
+      <p className="border-t py-12 text-center text-muted-foreground">
+        暂无权益变更记录
+      </p>
+    )
+  return (
+    <ol className="border-t">
+      {logs.map((l, i) => {
+        const a = JSON.parse(l.detail)
+        const title = a.reconcile
+          ? "核对调用 #" + a.reconcile
+          : a.gift
+            ? "调整 AI 积分"
+            : a.before.name + " → " + a.after.name
+        const detail = a.reconcile
+          ? fmt(a.tokens) + " Token"
+          : a.gift
+            ? credits(a.gift) + " 积分"
+            : fmt(a.after.members) +
+              " 人 · " +
+              (a.after.mode === CreditMode.Unlimited
+                ? "积分不限"
+                : credits(a.after.creditUnits) + " 积分")
+        return (
+          <li
+            key={i}
+            className="grid gap-1.5 border-b py-4 wrap-anywhere last:border-0"
+          >
+            <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
+              <h4 className="font-medium">{title}</h4>
+              <span className="text-sm tabular-nums">{detail}</span>
+            </div>
+            {a.reason && <p className="whitespace-pre-wrap">{a.reason}</p>}
+            <p className="flex flex-wrap gap-x-3 text-xs text-muted-foreground">
+              <span>{l.actor || "系统"}</span>
+              <time dateTime={l.createdAt}>{date(l.createdAt)}</time>
             </p>
-          )
-        })}
-      </details>
-    </section>
+          </li>
+        )
+      })}
+    </ol>
+  )
+}
+
+function serviceLabels(d: Summary) {
+  const p = d.service
+  const trial = p.edition === PlanEdition.Trial
+  const status = d.graceEnd
+    ? "宽限期"
+    : !d.active
+      ? "服务未生效或已到期"
+      : trial
+        ? "试用中"
+        : "服务中"
+  const expiry = d.graceEnd
+    ? "宽限期至 " + d.graceEnd
+    : p.end
+      ? "有效至 " + p.end + (trial && d.cloud ? "，到期恢复免费版" : "")
+      : "永久有效"
+  return { status, expiry }
+}
+function ServiceHeading({ data: d }: { data: Summary }) {
+  const { status, expiry } = serviceLabels(d)
+  return (
+    <div className="flex min-w-0 items-center gap-3">
+      <span className="rounded-lg grid size-10 shrink-0 place-items-center bg-primary/10 text-primary">
+        <BadgeCheck className="size-6" />
+      </span>
+      <div className="min-w-0">
+        <div className="flex flex-wrap items-center gap-2">
+          <h2 className="text-base font-semibold break-all">
+            {d.service.name}
+          </h2>
+          <span
+            className={
+              d.active && !d.graceEnd
+                ? "rounded bg-primary/10 px-2 py-0.5 text-xs text-primary"
+                : "text-xs text-destructive"
+            }
+          >
+            {status}
+          </span>
+        </div>
+        <p className="mt-0.5 text-xs text-muted-foreground">{expiry}</p>
+      </div>
+    </div>
   )
 }
 function ServiceAlerts({ data: d }: { data: Summary }) {
@@ -1174,19 +1213,7 @@ export function MyService() {
       </div>
     )
   const p = d.service
-  const trial = p.edition === PlanEdition.Trial
-  const status = d.graceEnd
-    ? "宽限期"
-    : !d.active
-      ? "服务未生效或已到期"
-      : trial
-        ? "试用中"
-        : "服务中"
-  const expiry = d.graceEnd
-    ? "宽限期至 " + d.graceEnd
-    : p.end
-      ? "有效至 " + p.end + (trial && d.cloud ? "，到期恢复免费版" : "")
-      : "永久有效"
+  const { status, expiry } = serviceLabels(d)
   return (
     <>
       <section
@@ -1194,26 +1221,7 @@ export function MyService() {
         className="workspace-panel @container grid min-w-0 gap-3 text-sm"
       >
         <div className="grid grid-cols-1 items-center gap-3 @min-[920px]:grid-cols-[auto_1fr_auto] @min-[920px]:gap-6">
-          <div className="flex min-w-0 items-center gap-3">
-            <span className="rounded-lg grid size-10 shrink-0 place-items-center bg-primary/10 text-primary">
-              <BadgeCheck className="size-6" />
-            </span>
-            <div className="min-w-0">
-              <div className="flex flex-wrap items-center gap-2">
-                <h2 className="text-base font-semibold break-all">{p.name}</h2>
-                <span
-                  className={
-                    d.active && !d.graceEnd
-                      ? "rounded bg-primary/10 px-2 py-0.5 text-xs text-primary"
-                      : "text-xs text-destructive"
-                  }
-                >
-                  {status}
-                </span>
-              </div>
-              <p className="mt-0.5 text-xs text-muted-foreground">{expiry}</p>
-            </div>
-          </div>
+          <ServiceHeading data={d} />
           <div className="grid grid-cols-3 gap-2 border-t pt-3 @min-[920px]:border-t-0 @min-[920px]:border-l @min-[920px]:pt-0 @min-[920px]:pl-6">
             {serviceMetrics(d).map(
               ({ icon: Icon, label, value, unit, limit }) => (
@@ -1309,8 +1317,8 @@ function PendingUsage({ org, reload }: { org: string; reload: () => void }) {
   if (list.error) return <Failure {...list} />
   if (list.data && !list.total) return null
   return (
-    <details className="min-w-0">
-      <summary className="cursor-pointer">
+    <details className="workspace-panel workspace-form min-w-0">
+      <summary className="cursor-pointer font-medium text-primary">
         未结算调用{list.data ? `（${list.total}）` : "（加载中…）"}
       </summary>
       {selected ? (
