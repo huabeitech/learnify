@@ -101,9 +101,7 @@ for (const width of [1280, 375]) {
       expect(bounds!.x + bounds!.width).toBeLessThanOrEqual(width)
       await close.press("Enter")
       await expect(dialog).toBeHidden()
-      await expect(
-        page.getByText("试用申请待审核，当前仍为免费版")
-      ).toBeVisible()
+      await expect(page.getByText("试用待审核")).toBeVisible()
     })
   }
 }

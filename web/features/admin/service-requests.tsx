@@ -301,8 +301,13 @@ export function CloudService({
           </Button>
         )}
         {trial && !trial.resolvedAt && (
-          <span ref={trialStatus} role="status" tabIndex={-1}>
-            试用申请待审核，当前仍为免费版
+          <span
+            ref={trialStatus}
+            className="text-xs whitespace-nowrap text-muted-foreground"
+            role="status"
+            tabIndex={-1}
+          >
+            试用待审核
           </span>
         )}
         {purchase && !purchase.resolvedAt && (

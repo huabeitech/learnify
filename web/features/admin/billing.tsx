@@ -19,7 +19,12 @@ import {
   Users,
   HardDrive,
   Sparkles,
-  Check,
+  FileQuestion,
+  FileInput,
+  Presentation,
+  ClipboardCheck,
+  Package,
+  type LucideIcon,
 } from "lucide-react"
 import {
   Dialog,
@@ -48,6 +53,13 @@ const names: Record<string, string> = {
   ai_courseware: "AI 智能课件",
   ai_grading: "AI 智能阅卷",
   scorm: "SCORM 课件",
+}
+const featureIcons: Record<string, LucideIcon> = {
+  ai_question_generation: FileQuestion,
+  ai_paper_import: FileInput,
+  ai_courseware: Presentation,
+  ai_grading: ClipboardCheck,
+  scorm: Package,
 }
 const unit = 10000
 const credits = (units: number) =>
@@ -881,7 +893,13 @@ function Entries({ org }: { org?: string }) {
     org ? admin : undefined
   )
   return (
-    <div className="mt-3 h-[380px] min-w-0 overflow-hidden">
+    <div
+      className={
+        org
+          ? "mt-3 h-[380px] min-w-0 overflow-hidden"
+          : "mt-3 h-[calc(100%-0.75rem)] min-h-72 min-w-0 overflow-hidden"
+      }
+    >
       <DataGrid<Entry>
         list={list}
         label="积分流水"
@@ -1125,18 +1143,24 @@ function ServiceDetails({ data: d }: { data: Summary }) {
       )}
       <div className="border-t pt-4">
         <h3 className="font-medium">增值功能</h3>
-        <div className="mt-3 grid gap-2 sm:grid-cols-2">
-          {p.features.length ? (
-            p.features.map((k) => (
-              <span key={k} className="flex items-center gap-2">
-                <Check className="size-4 text-primary" />
-                {names[k] ?? k}
-              </span>
-            ))
-          ) : (
-            <span className="text-muted-foreground">暂未开通增值功能</span>
-          )}
-        </div>
+        {p.features.length ? (
+          <ul className="mt-3 flex flex-wrap gap-2">
+            {p.features.map((k) => {
+              const Icon = featureIcons[k] ?? Package
+              return (
+                <li
+                  key={k}
+                  className="flex items-center gap-2 rounded-md bg-muted/70 px-3 py-2 break-all"
+                >
+                  <Icon aria-hidden className="size-4 shrink-0 text-primary" />
+                  {names[k] ?? k}
+                </li>
+              )
+            })}
+          </ul>
+        ) : (
+          <p className="mt-2 text-muted-foreground">暂未开通增值功能</p>
+        )}
       </div>
     </div>
   )
@@ -1229,7 +1253,7 @@ export function MyService() {
                 服务详情
                 <ChevronRight />
               </DialogTrigger>
-              <DialogContent className="h-[570px] max-h-[90dvh] grid-cols-1 grid-rows-[auto_minmax(0,1fr)] gap-5 sm:max-w-2xl sm:p-6">
+              <DialogContent className="h-[640px] max-h-[90dvh] w-[calc(100%-2rem)] grid-cols-1 grid-rows-[auto_minmax(0,1fr)] gap-5 sm:max-w-[800px] sm:p-6">
                 <div className="pr-7">
                   <DialogTitle className="break-all">
                     {p.name} · 服务详情
