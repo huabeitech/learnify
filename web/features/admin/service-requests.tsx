@@ -9,6 +9,7 @@ import { zodResolver } from "@hookform/resolvers/zod"
 import { useForm } from "react-hook-form"
 import { errorMessage, request } from "@/api/client"
 import { useDashboardAccount } from "@/components/dashboard-account"
+import { MessageDialog } from "@/components/dialog"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Textarea } from "@/components/ui/textarea"
@@ -376,6 +377,11 @@ export function RequestDecision({
 }) {
   const [feedback, setFeedback] = useState("")
   const [busy, change] = useState(false)
+  const [decision, setDecision] = useState<"approve" | "reject" | null>(null)
+  const approveButton = useRef<HTMLButtonElement>(null)
+  const rejectButton = useRef<HTMLButtonElement>(null)
+  const rejecting = decision === "reject"
+
   async function resolve(accepted: boolean) {
     change(true)
     try {
@@ -390,7 +396,9 @@ export function RequestDecision({
       })
       reload()
     } catch (e) {
-      toast.add({ type: "error", title: errorMessage(e, "处理失败") })
+      const message = errorMessage(e, "处理失败")
+      if (row.trial) throw new Error(message)
+      toast.add({ type: "error", title: message })
     } finally {
       change(false)
     }
@@ -416,19 +424,41 @@ export function RequestDecision({
         />{" "}
       </label>
       <div className="flex flex-wrap gap-2">
-        <Button disabled={busy} onClick={() => resolve(true)}>
+        <Button
+          ref={approveButton}
+          disabled={busy}
+          onClick={() =>
+            row.trial ? setDecision("approve") : void resolve(true)
+          }
+        >
           {busy ? "处理中…" : row.trial ? "通过并开通试用" : "标记已跟进"}
         </Button>
         {row.trial && (
           <Button
+            ref={rejectButton}
             variant="outline"
             disabled={busy || !feedback.trim()}
-            onClick={() => resolve(false)}
+            onClick={() => setDecision("reject")}
           >
             退回申请
           </Button>
         )}
       </div>
+      {decision && (
+        <MessageDialog
+          title={rejecting ? "确认退回试用申请？" : "确认开通专业版试用？"}
+          content={
+            rejecting
+              ? `退回后，系统将向 ${row.email} 发送未通过原因，申请人可再次提交申请。`
+              : "通过后将立即为该组织开通 14 天专业版试用，并按试用套餐分配权益。"
+          }
+          type={rejecting ? "warning" : "info"}
+          confirmText={rejecting ? "确认退回" : "确认开通"}
+          finalFocus={rejecting ? rejectButton : approveButton}
+          onCancel={() => setDecision(null)}
+          onConfirm={() => resolve(!rejecting)}
+        />
+      )}
     </div>
   )
 }
