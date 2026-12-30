@@ -40,12 +40,10 @@ type SMTPConfig struct {
 	FromName string `yaml:"fromName" env:"SMTP_FROM_NAME" default:"青禾学院"`
 }
 type Config struct {
-	SMTP              SMTPConfig `yaml:"smtp"`
-	CloudRegistration bool       `yaml:"cloudRegistration" env:"CLOUD_REGISTRATION"`
-	PublicWebURL      string     `yaml:"publicWebUrl"      env:"PUBLIC_WEB_URL"`
-	MailEncryptionKey string     `yaml:"mailEncryptionKey" env:"MAIL_ENCRYPTION_KEY" json:"-"`
+	PublicWebURL      string `yaml:"publicWebUrl"      env:"PUBLIC_WEB_URL"`
+	CloudRegistration bool   `yaml:"cloudRegistration" env:"CLOUD_REGISTRATION"`
+	MailEncryptionKey string `yaml:"mailEncryptionKey" env:"MAIL_ENCRYPTION_KEY" json:"-"`
 
-	CertificateImage CertificateImageConfig `yaml:"certificateImage"`
 	Scorm            ScormConfig            `yaml:"scorm"`
 	Agent            AgentConfig            `yaml:"agent"`
 	Storage          StorageConfig          `yaml:"storage"`
@@ -54,6 +52,8 @@ type Config struct {
 	DB               DBConfig               `yaml:"db"`
 	Logger           LoggerConfig           `yaml:"logger"`
 	Auth             AuthConfig             `yaml:"auth"`
+	SMTP             SMTPConfig             `yaml:"smtp"`
+	CertificateImage CertificateImageConfig `yaml:"certificateImage"`
 }
 
 type LoggerConfig struct {

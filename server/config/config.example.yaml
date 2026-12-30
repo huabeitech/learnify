@@ -1,3 +1,8 @@
+# 可选，组织管理员邮件激活。SMTP 使用隐式 TLS，密钥及密码通过环境变量设置。
+publicWebUrl: ""
+# 官方云端自助注册及套餐申请，需配置下方 SMTP 和邮件密钥
+cloudRegistration: false
+
 storage:
   provider: local
   oss:
@@ -62,16 +67,6 @@ scorm:
   maxFiles: 10000
   workers: 2
 
-# 可选，兼容 /images/generations 的图片服务。未配置时仍可使用本地模板与底图。
-certificateImage:
-  endpoint: "" # AI_IMAGE_ENDPOINT，例如 https://example.com/v1
-  model: "" # AI_IMAGE_MODEL
-  apiKey: "" # AI_IMAGE_API_KEY，部署时通过环境变量提供
-
-# 可选，组织管理员邮件激活。SMTP 使用隐式 TLS，密钥及密码通过环境变量设置。
-publicWebUrl: ""
-# 官方云端自助注册及套餐申请，需配置下方 SMTP 和邮件密钥
-cloudRegistration: false
 mailEncryptionKey: ""
 smtp:
   host: ""
@@ -80,3 +75,9 @@ smtp:
   password: ""
   from: ""
   fromName: "青禾学院"
+
+# 可选，兼容 /images/generations 的图片服务。未配置时仍可使用本地模板与底图。
+certificateImage:
+  endpoint: "" # AI_IMAGE_ENDPOINT，例如 https://example.com/v1
+  model: "" # AI_IMAGE_MODEL
+  apiKey: "" # AI_IMAGE_API_KEY，部署时通过环境变量提供
