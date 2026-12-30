@@ -22,7 +22,7 @@ import {
 import { toast } from "@/components/ui/toast"
 import { emailAddress, requiredText } from "@/lib/account-validation"
 import { PlanEdition } from "@/src/generated/enums"
-import { date, write } from "./api"
+import { write } from "./api"
 
 const sizes = [100, 300, 500, 1000]
 const schema = z.object({
@@ -360,30 +360,6 @@ export function CloudService({
   )
 }
 
-function PendingRequest({
-  row,
-  org,
-  reload,
-}: {
-  row: Inquiry
-  org: string
-  reload: () => void
-}) {
-  return (
-    <section className="grid min-w-0 gap-2 rounded-md border p-4 break-words">
-      <strong>
-        {row.trial ? "专业版试用申请" : "购买咨询"}
-        {row.members > 0 && ` · 意向 ${row.members} 人`}
-      </strong>
-      <p>
-        {row.contact} · {row.phone} · {row.email} · {date(row.createdAt)}
-      </p>
-      {row.note && <p className="whitespace-pre-wrap">{row.note}</p>}
-      <RequestDecision row={row} org={org} reload={reload} />
-    </section>
-  )
-}
-
 export function RequestDecision({
   row,
   org,
@@ -449,45 +425,5 @@ export function RequestDecision({
         )}
       </div>
     </div>
-  )
-}
-
-export function ReviewRequests({
-  data,
-  org,
-  reload,
-}: {
-  data: ServiceInfo
-  org: string
-  reload: () => void
-}) {
-  const rows = data.requests ?? []
-  return (
-    <>
-      {rows
-        .filter((r) => !r.resolvedAt)
-        .map((r) => (
-          <PendingRequest row={r} key={r.id} org={org} reload={reload} />
-        ))}
-      {rows.some((r) => r.resolvedAt) && (
-        <details>
-          <summary>最近处理的申请</summary>
-          {rows
-            .filter((r) => r.resolvedAt)
-            .map((r) => (
-              <p className="mt-2 break-words" key={r.id}>
-                {date(r.resolvedAt)} · {r.contact}
-                {r.members > 0 && ` · ${r.members} 人`} ·{" "}
-                {r.trial
-                  ? r.accepted
-                    ? "试用通过"
-                    : "试用已退回"
-                  : "购买咨询已跟进"}{" "}
-                {r.feedback}
-              </p>
-            ))}
-        </details>
-      )}
-    </>
   )
 }

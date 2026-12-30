@@ -1,6 +1,7 @@
 package integration
 
 import (
+	"bytes"
 	"encoding/json"
 	"fmt"
 	"testing"
@@ -35,6 +36,15 @@ func TestPlatformServiceRequests(t *testing.T) {
 		}
 		if err := f.db.Create(&row).Error; err != nil {
 			t.Fatal(err)
+		}
+	}
+	const orgs = "/api/v1/admin/organizations"
+	f.call(t, "GET", orgs+"?status=pending", token, "", 400, httpx.CodeInvalidParam)
+	for _, url := range []string{orgs, fmt.Sprintf("%s/%d", orgs, f.org.ID), fmt.Sprintf("%s/%d/billing", orgs, f.org.ID)} {
+		data := f.call(t, "GET", url, token, "", 200, 0)
+		if bytes.Contains(data, []byte(`"pendingRequests":`)) ||
+			bytes.Contains(data, []byte(`"requests":`)) {
+			t.Fatalf("unexpected service requests in %s", url)
 		}
 	}
 	for query, want := range map[string]int{

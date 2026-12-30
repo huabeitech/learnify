@@ -174,7 +174,7 @@ func serviceRequests(tx *gorm.DB, id uint64, out *dto.BillingSummary, platform b
 	p := out.Service
 	out.Cloud = config.Current().CloudRegistration &&
 		(p.Edition == enums.PlanEditionFree || p.Edition == enums.PlanEditionTrial || p.Edition == enums.PlanEditionPro)
-	if !platform && !out.Cloud {
+	if platform || !out.Cloud {
 		return nil
 	}
 	q := repositories.Use(tx)
@@ -188,9 +188,6 @@ func serviceRequests(tx *gorm.DB, id uint64, out *dto.BillingSummary, platform b
 	}
 	for _, row := range rows {
 		out.Requests = append(out.Requests, requestSummary(row))
-	}
-	if platform {
-		return nil
 	}
 	out.TrialAvailable, e = trialAvailable(tx, id, p)
 	if e != nil {

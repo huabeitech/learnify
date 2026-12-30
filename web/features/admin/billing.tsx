@@ -117,7 +117,6 @@ type Row = {
 import {
   CloudService,
   FirstTraining,
-  ReviewRequests,
   type ServiceInfo,
 } from "./service-requests"
 
@@ -963,7 +962,6 @@ export function Billing({
   return (
     <section className="workspace-panel workspace-form grid grid-cols-1 gap-4">
       <Overview data={r.data} org={id} />
-      <ReviewRequests data={r.data} org={id} reload={refresh} />
       <PendingUsage key={id} org={id} reload={r.reload} />
       {editing && plans.data ? (
         <Editor
