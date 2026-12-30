@@ -1,27 +1,81 @@
 <div align="center">
   <img src="web/public/brand/logo.svg" width="68" alt="">
   <h1>青禾学院 · Learnify</h1>
-  <p>可自部署的企业培训与在线考试系统</p>
+  <p><strong>开源、可自部署的企业培训与在线考试平台</strong></p>
   <p>
-    <strong><a href="https://qinghe.huabei.pro/">官网</a></strong> ·
-    <strong><a href="https://qinghe-app.huabei.pro/">在线体验</a></strong> ·
-    <strong><a href="https://qinghe.huabei.pro/docs/start/">使用文档</a></strong>
-  </p>
-  <p>
-    <a href="#本机体验">本机体验</a> ·
-    <a href="#产品截图">产品截图</a> ·
-    <a href="deploy/README.md">开发与部署</a> ·
-    <a href="#商业服务">商业服务</a>
+    <a href="https://qinghe.huabei.pro/">官网</a> ·
+    <a href="https://qinghe-app.huabei.pro/learn">学员端</a> ·
+    <a href="https://qinghe-app.huabei.pro/dashboard">管理端</a> ·
+    <a href="https://qinghe.huabei.pro/docs/start/">使用文档</a> ·
+    <a href="#本机体验">本机体验</a>
   </p>
 </div>
 
-培训负责人可以把入职手册做成分章课程，用现有题库发布练习，再组织限时考试、阅卷和查成绩。学员用同一个账号读课件、做题、查记录。课程、题库和学员数据可以保存在自己的服务器上。
+从新员工入职到岗位认证，Learnify 把课程、练习、考试和证书放在一起。学员打开首页，就知道今天要学什么、哪场考试快截止了。培训负责人可以跟进每个人的学习进度，查看答卷，按规则发放证书。
 
-![组织管理工作台展示近期练习、参与进度、课程和常用操作](.github/images/admin.png)
+已有培训手册和题库？可以用它们开课、组卷，也可以让 AI 协助制作互动课件、出题和阅卷。课程和学习记录可以留在自己的服务器上。
+
+![学员首页展示待完成的练习、考试截止时间和在学课程](.github/images/learner.png)
+
+## 从一门入职课开始
+
+以「开好第一次项目会」为例。把团队手册拆成会前、会中、会后三章，配上几道工作中会遇到的选择题，再把课程指派给新同事。其他同事也可以从开放课程里自主加入。
+
+**在手机上，学员可以读一章、练几题，随时回看自己的进度。**
+
+| 按章节学习 | 查看答题解析 | 回顾学习记录 |
+| :---: | :---: | :---: |
+| ![手机阅读课程中的会议邀请示例](.github/images/reader-mobile.png) | ![练习对照所选答案与正确答案，解释行动项应包含哪些信息](.github/images/practice-mobile.png) | ![个人中心展示学习趋势和最近练习](.github/images/profile-mobile.png) |
+
+「大家尽快确认场地」和「林晓周五前提交场地确认单」，哪一条更容易跟进？学员选错后，解析会指出一条行动项要写清负责人、截止时间和交付物。学员可以在错题本里重练，也可以收藏题目留作复习。
+
+<details>
+<summary>查看电脑端课程阅读界面</summary>
+
+![课程阅读页左侧切换章节，右侧定位本章内容](.github/images/reader.png)
+
+</details>
+
+## 培训负责人如何跟进
+
+在组织工作台，负责人可以看到近期安排、练习参与人数和课程报名情况。从学习记录可以进一步查看每位学员的章节进度，找出需要跟进的人。
+
+![组织工作台展示近期安排、课程报名、待办事项和最近动态](.github/images/admin.png)
+
+- **复用已有资料**。课程支持图文、PDF 和 SCORM 互动课件。已有的 Excel 题库可以批量导入，同一批题可以用于日常练习和正式考试。
+- **按岗位组织考核**。可以给课程加上结业考核，也可以单独安排考试。支持指定试卷或按知识点、题型随机抽题，设置限时、及格线和考试次数。
+- **复核考试结果**。有标准答案的客观题自动判分，问答题可以人工评阅。正式考试可按需打乱题目和选项顺序，也可以开启切屏检测，考后复核异常记录。
+- **按规则发证**。证书可以关联课程或考试，也可以手动颁发。学员在个人中心查看获得的证书，管理员保留发放记录。
+
+<details>
+<summary>查看同一组题目在题库和正式考试中的样子</summary>
+
+管理端可以筛选题型和知识点，核对选项与标准答案。
+
+![题库管理展示三道项目沟通题及其标准答案](.github/images/questions.png)
+
+考试时，学员可以查看剩余时间，通过答题卡定位未答的题目。
+
+![限时考试中的单选题、倒计时和答题卡](.github/images/exam.png)
+
+</details>
+
+## AI 能帮上什么忙
+
+- **制作互动课件**。上传培训资料，描述教学目标，生成可试学的互动课件。可以通过对话修改，满意后再创建课程。
+- **准备题库**。从课程章节或上传的资料生成题目，核对后再入库。已有 Word、PDF 试卷也可以用 AI 辅助导入。
+- **辅助阅卷**。按场次启用 AI 阅卷，评分依据不足时交给人工复核。需要调整评分标准时，可以在本场考试内对同一道题重新评阅。
+
+日常授课、练习、考试和人工阅卷无需 AI。使用 AI 需另行[配置 Agent 和模型服务](deploy/README.md#agent-配置)，互动课件还需[配置 SCORM 播放环境](deploy/README.md#scorm-课件)。相关资料或作答内容会发送给所配置的模型服务，请先确认数据使用范围。
 
 ## 本机体验
 
-准备好 Git、Docker Compose 2.24.4 或更高版本、OpenSSL 和 POSIX Shell。Windows 可在 WSL 中运行。首次启动从 Docker Hub 拉取 Server、Web、PostgreSQL 和 Caddy。无需登录或安装编译工具。
+想先试一遍？本机演示自带「新员工入职指南」和「项目会议三问」。用同一个组织管理员账号，先到[学员端](http://127.0.0.1:3100/learn)读课、做题，再到[管理端](http://127.0.0.1:3100/dashboard)查看学习记录。上面的截图使用虚构数据，另加了示例课程和考试。
+
+<details>
+<summary>用 Docker 启动本机演示</summary>
+
+准备 Git、Docker Compose 2.24.4 或更高版本、OpenSSL 和 POSIX Shell。Windows 可使用 WSL。
 
 ```sh
 git clone https://github.com/huabeitech/learnify.git
@@ -29,54 +83,18 @@ cd learnify
 sh deploy/demo/start.sh
 ```
 
-使用源码压缩包时，解压并进入根目录，直接运行最后一行。要体验本地源码的修改，改用 `sh deploy/demo/start.sh --build`。首次启动时，按终端提示设置平台管理员、组织名称和组织管理员。输入密码时终端不会回显。
-
-1. 用刚设置的平台管理员登录[平台后台](http://127.0.0.1:3100/admin/login)，查看已创建的组织。
-2. 用组织管理员登录[组织后台](http://127.0.0.1:3100/dashboard)，管理课程、练习和题库。
-3. 用同一个组织管理员账号打开[学员端](http://127.0.0.1:3100/learn)，学习「新员工入职指南」并完成「项目会议三问」。
-
-默认演示仅监听本机，使用独立的 PostgreSQL 和附件卷，无需 AI 密钥。需要运行技能脚本时可启用 [OpenSandbox 演示](deploy/demo/README.md#可选的-opensandbox-演示)。再次运行保留已有数据。[查看日志与重置方法](deploy/demo/README.md)。端口被占用时用 `DEMO_PORT=3101 sh deploy/demo/start.sh`。停止服务可运行 `docker compose -f deploy/demo/compose.yaml down`。请保管好启动时生成的 `deploy/demo/app.env`，不要把演示环境对外开放。
-
-## 能做什么
-
-| 场景 | 学员 | 培训负责人 |
-| --- | --- | --- |
-| 新员工入职 | 自主加入课程，按章节读图文、PDF | 编辑课程草稿、发布新版、查看学习记录 |
-| 岗位练习 | 逐题练习或背题，查看答案和解析 | 维护知识点，录入含公式的试题，批量导入 Excel 题库 |
-| 制度考核 | 限时作答、继续未完成的考试、查成绩 | 组卷、指定人员、发布考试、人工阅卷 |
-| 多组织培训 | 查看本人的课程与任务 | 按组织管理人员、部门、角色和权限 |
-
-Excel 题库可直接导入。Word、PDF 试卷的 AI 导入和课程 DOCX 转 PDF 需要[配置 Agent](deploy/README.md#agent-配置)。AI 导入会向模型服务发送原文或页面图片，请先确认资料允许发送。
-
-查看使用指南中的 [AI 课件制作](GUIDE.md#ai-课件制作)、[考试自动批卷](GUIDE.md#考试自动批卷)和[正式考试防作弊](GUIDE.md#正式考试防作弊)。
-
-## 产品截图
-
-以下截图来自上面的体验环境，使用虚构的组织、学员和课程。
-
-| 学员首页 | 课程阅读 |
-| --- | --- |
-| [![学员首页展示待练习和开放课程](.github/images/learner.png)](.github/images/learner.png) | [![课程阅读页展示章节、正文和本章目录](.github/images/reader.png)](.github/images/reader.png) |
-
-<details>
-<summary>查看管理端题库</summary>
-
-![题库中的选项和标准答案](.github/images/questions.png)
+首次启动按提示创建平台管理员、组织和组织管理员。[平台后台](http://127.0.0.1:3100/admin/login)使用独立的平台管理员账号。演示环境仅供本机使用，重启保留数据。详见[演示环境说明](deploy/demo/README.md)。
 
 </details>
 
-## 自行部署
+## 自行部署与支持
 
-使用 [Docker Compose](deploy/README.md#独立部署与升级) 部署 Server 和 Web，另备 PostgreSQL 和持久化附件存储。需要从源码运行时，参见[本地启动](deploy/README.md#本地启动)。
+Learnify 支持在自己的服务器上保存课程、题库、附件和学习记录。不同组织的数据和权限相互隔离，组织内可以按部门管理人员，按角色分配管理权限。
 
-## 商业服务
+自行部署无需购买服务。查看[部署与升级指南](deploy/README.md#独立部署与升级)，或就内网部署、数据迁移、定制开发和长期维护[提交商业咨询](https://github.com/huabeitech/learnify/issues/new?template=service.yml)。Issue 公开可见，请勿提交联系方式、账号、日志、合同或真实培训资料。
 
-自行部署无需购买服务。如需内网部署、数据迁移、定制开发或长期维护，可[提交商业咨询](https://github.com/huabeitech/learnify/issues/new?template=service.yml)，说明使用场景、人数范围和需求。服务范围、费用和验收方式由双方约定，开源许可保持不变。
+欢迎[参与贡献](CONTRIBUTING.md)。发现安全问题时，请按[安全策略](SECURITY.md)报告。
 
-Issue 公开可见。请勿提交联系方式、账号、日志、合同或真实培训资料。
-
-## 参与项目
-
-欢迎提交可复现的问题和改进建议。请先阅读[贡献指南](CONTRIBUTING.md)及[安全问题报告方式](SECURITY.md)。
+## 许可
 
 官方 Agent 以闭源 Docker 镜像提供，可免费自部署和商用，具体条款见镜像中的 `/app/LICENSE.txt`。本仓库的 Server、Web 和 shared 采用 [GNU AGPL v3.0](LICENSE)（`AGPL-3.0-only`）。允许商用。如果修改后通过网络向用户提供服务，须按第 13 条向与该版本远程交互的用户显著提供免费获取对应源代码的途径。另有许可声明的组件保留各自的许可，见[组件与许可说明](THIRD_PARTY_NOTICES.md)。
