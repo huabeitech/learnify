@@ -119,13 +119,7 @@ export function ProgressMeter({
   )
 }
 
-export function ProgressSummary({
-  data,
-  inlineDuration = false,
-}: {
-  data: Progress
-  inlineDuration?: boolean
-}) {
+export function ProgressSummary({ data }: { data: Progress }) {
   const value = Math.floor(data.progress ?? 0)
   const studyTime = "累计学习 " + duration(data.studySeconds)
   return (
@@ -140,7 +134,6 @@ export function ProgressSummary({
               {data.completedChapterCount}/{data.chapterCount} 章
             </>
           )}
-          {inlineDuration && " · " + studyTime}
         </span>
         <span
           className={cn(
@@ -152,9 +145,7 @@ export function ProgressSummary({
         </span>
       </div>
       <ProgressMeter value={value} complete={!!data.completedAt} />
-      {!inlineDuration && (
-        <span className="text-xs text-muted-foreground">{studyTime}</span>
-      )}
+      <span className="text-xs text-muted-foreground">{studyTime}</span>
     </div>
   )
 }
