@@ -236,23 +236,23 @@ export function WorkspaceTabs({
       {tabsEnabled && allowed && (
         <nav
           aria-label="已打开页面"
-          className="flex h-11 shrink-0 items-center gap-2 border-b bg-background px-3 md:px-4"
+          className="flex h-11 shrink-0 items-center gap-1 border-b bg-background px-3 md:h-9 md:px-4"
         >
-          <div className="no-scrollbar flex h-full min-w-0 flex-1 items-center gap-1.5 overflow-x-auto min-[360px]:max-md:gap-1">
+          <div className="no-scrollbar flex h-full min-w-0 flex-1 items-center gap-1 overflow-x-auto">
             {visible.map((t) => (
               <ContextMenu.Root key={t.path}>
                 <ContextMenu.Trigger className="workspace-page-tab">
                   <Link
                     ref={t.path === pathname ? activeLink : undefined}
                     aria-current={t.path === pathname ? "page" : undefined}
-                    className="flex h-full scroll-mx-8 items-center rounded-md pr-1 pl-3 text-[13px] whitespace-nowrap focus-visible:outline-offset-[-2px] max-[360px]:px-3 min-[360px]:max-md:pr-0 min-[360px]:max-md:pl-2"
+                    className="flex h-full scroll-mx-8 items-center rounded-md pl-2 text-[13px] whitespace-nowrap focus-visible:outline-offset-[-2px] max-[360px]:px-3"
                     href={t.href}
                   >
                     {title(t.path)}
                   </Link>
                   <button
                     aria-label={"关闭" + title(t.path)}
-                    className="mr-1 grid size-6 place-items-center rounded-sm opacity-70 hover:bg-foreground/10 hover:opacity-100 focus-visible:opacity-100 max-md:mr-0 max-md:size-8"
+                    className="mr-0.5 grid size-5 place-items-center rounded-sm opacity-70 hover:bg-foreground/10 hover:opacity-100 focus-visible:opacity-100 max-md:mr-0 max-md:size-8"
                     onClick={() => close([t.path])}
                   >
                     <X size={14} />
@@ -282,7 +282,7 @@ export function WorkspaceTabs({
           </div>
           <DropdownMenu>
             <DropdownMenuTrigger
-              className="grid size-8 shrink-0 place-items-center rounded-md text-muted-foreground hover:bg-muted hover:text-foreground aria-expanded:bg-muted"
+              className="grid size-8 shrink-0 place-items-center rounded-md text-muted-foreground hover:bg-muted hover:text-foreground aria-expanded:bg-muted md:size-7"
               aria-label="页签操作"
             >
               <Ellipsis size={18} />

@@ -92,7 +92,7 @@
       display: flex;
       flex: none;
       align-items: center;
-      height: 32px;
+      @apply h-8 md:h-6.5;
       border-radius: var(--radius);
       font-weight: 500;
       background: var(--muted);
