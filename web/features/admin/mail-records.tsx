@@ -3,13 +3,15 @@
 import {
   MailStatus,
   MailStatusLabels,
-  MailType,
+  type MailType,
   MailTypeLabels,
 } from "@/src/generated/enums"
-import { useEffect, useState } from "react"
+import { useEffect, useRef, useState } from "react"
 import Link from "next/link"
 import { RefreshCw } from "lucide-react"
-import { DashboardListPage } from "@/components/dashboard/list/dashboard-list-page"
+import { DataGrid, type DataGridColumn } from "@/components/data-grid/data-grid"
+import { dataGridActionsColumn } from "@/components/data-grid/row-actions"
+import { dialog } from "@/components/dialog/dialog"
 import { ReadError } from "@/components/dashboard/list/list-feedback"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
@@ -25,6 +27,7 @@ import {
   useResource,
 } from "@/hooks/use-dashboard-paged-list"
 import { admin, date } from "./api"
+import { col } from "./grid"
 
 type Row = {
   id: number
@@ -32,10 +35,11 @@ type Row = {
   organizationName: string
   recipient: string
   subject: string
+  type: MailType
   status: MailStatus
   attempts: number
   createdAt: string
-  updatedAt: string
+  sentAt: string | null
   canResend: boolean
 }
 type Detail = Row & {
@@ -59,7 +63,7 @@ function Status({ status }: { status: Row["status"] }) {
   return (
     <span
       className={
-        "inline-flex items-center gap-1.5 rounded-md bg-muted px-2 py-1 text-xs " +
+        "inline-flex items-center gap-1.5 rounded-md bg-muted px-2 py-1 text-xs whitespace-nowrap " +
         (status === MailStatus.Sent
           ? "text-success"
           : status === MailStatus.Failed
@@ -67,13 +71,13 @@ function Status({ status }: { status: Row["status"] }) {
             : "text-muted-foreground")
       }
     >
-      <span className="size-1.5 rounded-full bg-current" />
+      <span aria-hidden className="size-1.5 rounded-full bg-current" />
       {MailStatusLabels[status]}
     </span>
   )
 }
 function useDetail(id: number) {
-  const r = useResource<Detail>("mail-records/" + id, admin)
+  const r = useResource<Detail>(id ? "mail-records/" + id : "", admin)
   const { data, reload } = r
   useEffect(() => {
     if (
@@ -91,41 +95,32 @@ function useDetail(id: number) {
   }, [data, reload])
   return r
 }
+async function resend(row: Row, done: (id: number) => void) {
+  let recordId = 0
+  const confirmed = await dialog.confirm({
+    title: "重新发送激活邮件",
+    content: `确认向 ${row.recipient} 重新发送激活邮件？之前的激活链接将立即失效。`,
+    confirmText: "重新发送",
+    loadingText: "正在提交…",
+    type: "warning",
+    onConfirm: async () => {
+      const result = await admin<{ mailRecordId: number }>(
+        "mail-records/" + row.id + "/resend",
+        { method: "POST", body: "{}" }
+      )
+      recordId = result.mailRecordId
+    },
+  })
+  if (confirmed) {
+    done(recordId)
+    toast.add({ type: "success", title: "已重新提交激活邮件" })
+  }
+}
+
 function Resend({ row, done }: { row: Row; done: (id: number) => void }) {
-  const [busy, setBusy] = useState(false)
   if (!row.canResend) return null
   return (
-    <Button
-      size="sm"
-      variant="outline"
-      disabled={busy}
-      onClick={async () => {
-        if (
-          !window.confirm(
-            "确认向 " +
-              row.recipient +
-              " 重新发送激活邮件？之前的激活链接将立即失效。"
-          )
-        )
-          return
-        setBusy(true)
-        try {
-          const r = await admin<{ mailRecordId: number }>(
-            "mail-records/" + row.id + "/resend",
-            { method: "POST", body: "{}" }
-          )
-          done(r.mailRecordId)
-          toast.add({ type: "success", title: "已重新提交激活邮件" })
-        } catch (e) {
-          toast.add({
-            type: "error",
-            title: e instanceof Error ? e.message : "重发失败",
-          })
-        } finally {
-          setBusy(false)
-        }
-      }}
-    >
+    <Button size="sm" variant="outline" onClick={() => void resend(row, done)}>
       重新发送
     </Button>
   )
@@ -185,16 +180,32 @@ export function MailReceipt({
     </div>
   )
 }
-function MailDrawer({ id, done }: { id: number; done: (id: number) => void }) {
+function MailDrawer({
+  id,
+  close,
+  returnFocus,
+  done,
+}: {
+  id: number
+  close: () => void
+  returnFocus: () => void
+  done: (id: number) => void
+}) {
   const { data: r, error, reload } = useDetail(id)
   return (
     <Sheet
-      open
-      onOpenChange={(v) => {
-        if (!v) done(0)
+      open={id > 0}
+      onOpenChange={(open) => {
+        if (!open) close()
+      }}
+      onOpenChangeComplete={(open) => {
+        if (!open) returnFocus()
       }}
     >
-      <SheetContent className="data-[side=right]:w-full data-[side=right]:sm:max-w-xl">
+      <SheetContent
+        className="data-[side=right]:w-full data-[side=right]:sm:max-w-xl"
+        finalFocus={false}
+      >
         <SheetHeader className="border-b">
           <SheetTitle>邮件详情 #{id}</SheetTitle>
         </SheetHeader>
@@ -274,88 +285,162 @@ function MailDrawer({ id, done }: { id: number; done: (id: number) => void }) {
   )
 }
 export function MailRecords() {
-  const [query, setQuery] = useState(""),
-    [id, setId] = useState(0),
-    [subject, showSubject] = useState(false)
-  const list = useDashboardPagedList<Row>("mail-records?" + query, 10, admin)
+  const [query, setQuery] = useState("")
+  const [id, setId] = useState(0)
+  const gridContainer = useRef<HTMLDivElement>(null)
+  const sourceRow = useRef(0)
+  const list = useDashboardPagedList<Row>(
+    query ? "mail-records?" + query : "mail-records",
+    10,
+    admin
+  )
   const { rows, reload } = list
+
   useEffect(() => {
     if (
       !rows.some(
-        (r) =>
-          r.status === MailStatus.Pending || r.status === MailStatus.Sending
+        (row) =>
+          row.status === MailStatus.Pending || row.status === MailStatus.Sending
       )
     )
       return
     const timer = setTimeout(reload, 3000)
     return () => clearTimeout(timer)
   }, [rows, reload])
-  const select = "h-9 rounded-md border bg-background px-2 text-sm"
-  function done(id: number) {
-    setId(id)
-    list.reload()
+
+  function applyFilters(next: string) {
+    setQuery(next)
+    list.setPage(1)
+    if (next === query && list.page === 1) reload()
   }
+
+  function openDetail(recordId: number) {
+    sourceRow.current = recordId
+    setId(recordId)
+  }
+
+  function restoreFocus() {
+    const trigger = gridContainer.current?.querySelector<HTMLElement>(
+      `[role="gridcell"][data-row-id="${sourceRow.current}"][data-column-id="actions"] [data-slot="data-grid-row-actions-trigger"]`
+    )
+    trigger?.focus({ preventScroll: true })
+  }
+
+  function handleResent(recordId: number) {
+    setId(recordId)
+    reload()
+  }
+
+  const columns: DataGridColumn<Row>[] = [
+    {
+      id: "status",
+      header: "发送状态",
+      size: 112,
+      accessorFn: (row) => MailStatusLabels[row.status],
+      cell: ({ row }) => <Status status={row.original.status} />,
+    },
+    col("recipient", "收件邮箱", (row) => row.recipient, 168),
+    col("time", "创建时间", (row) => date(row.createdAt), 156),
+    col("type", "邮件类型", (row) => MailTypeLabels[row.type], 104),
+    {
+      id: "organization",
+      header: "所属组织",
+      size: 114,
+      accessorFn: (row) => row.organizationName,
+      cell: ({ row: { original } }) => (
+        <Link
+          className="truncate text-foreground hover:underline"
+          title={original.organizationName}
+          href={"/admin/organizations/" + original.organizationId}
+        >
+          {original.organizationName}
+        </Link>
+      ),
+    },
+    col("subject", "邮件主题", (row) => row.subject, 122),
+    col("attempts", "次数", (row) => row.attempts, 64),
+    col("sent", "发送成功时间", (row) => date(row.sentAt ?? undefined), 156),
+    dataGridActionsColumn<Row>(
+      (row) => ({
+        label: row.recipient,
+        primary: { label: "详情", onSelect: () => openDetail(row.id) },
+        items: [
+          row.canResend && {
+            label: "重新发送",
+            onSelect: () =>
+              void resend(row, (recordId) => {
+                sourceRow.current = row.id
+                handleResent(recordId)
+              }),
+          },
+        ],
+      }),
+      { inline: true }
+    ),
+  ]
+
   return (
-    <>
-      <DashboardListPage
+    <div ref={gridContainer} className="h-full min-h-[400px]">
+      <DataGrid
+        label="邮件记录"
         list={list}
-        rowKey={(r) => r.id}
-        emptyText="暂无邮件记录"
+        rowKey={(row) => String(row.id)}
+        columns={columns}
+        emptyText={query ? "没有匹配的邮件记录" : "暂无邮件记录"}
         filters={
           <form
             className="flex min-w-0 flex-wrap items-center gap-2"
-            onReset={() => {
-              setQuery("")
-              list.setPage(1)
-            }}
-            onSubmit={(e) => {
-              e.preventDefault()
-              setQuery(
-                new URLSearchParams(
-                  Array.from(new FormData(e.currentTarget), ([k, v]) => [
-                    k,
-                    String(v),
-                  ])
-                ).toString()
-              )
-              list.setPage(1)
-              list.reload()
+            onReset={() => applyFilters("")}
+            onSubmit={(event) => {
+              event.preventDefault()
+              const fields = new URLSearchParams()
+              for (const [key, value] of new FormData(event.currentTarget)) {
+                const text = String(value).trim()
+                if (text) fields.set(key, text)
+              }
+              applyFilters(fields.toString())
             }}
           >
             <Input
-              className="w-full sm:w-60"
+              className="w-full sm:w-52"
               aria-label="搜索邮件"
               name="keyword"
+              type="search"
               placeholder="收件邮箱、组织名称、主题"
             />
-            <select name="type" aria-label="邮件类型" className={select}>
+            <select
+              name="type"
+              aria-label="邮件类型"
+              className="h-8 rounded-sm border border-input bg-background px-2"
+            >
               <option value="">全部类型</option>
-              <option value={MailType.Activation}>
-                {MailTypeLabels[MailType.Activation]}
-              </option>
-            </select>
-            <select name="status" aria-label="发送状态" className={select}>
-              <option value="">全部状态</option>
-              {Object.entries(MailStatusLabels).map(([k, v]) => (
-                <option key={k} value={k}>
-                  {v}
+              {Object.entries(MailTypeLabels).map(([value, label]) => (
+                <option key={value} value={value}>
+                  {label}
                 </option>
               ))}
             </select>
-            <div className="flex flex-wrap items-center gap-1">
-              <Input
-                type="date"
-                name="start"
-                aria-label="开始日期"
-                className="w-36"
-              />
-              <span>至</span>
-              <Input
-                type="date"
-                name="end"
-                aria-label="结束日期"
-                className="w-36"
-              />
+            <select
+              name="status"
+              aria-label="发送状态"
+              className="h-8 rounded-sm border border-input bg-background px-2"
+            >
+              <option value="">全部状态</option>
+              {Object.entries(MailStatusLabels).map(([value, label]) => (
+                <option key={value} value={value}>
+                  {label}
+                </option>
+              ))}
+            </select>
+            <div className="flex max-w-full flex-wrap items-center gap-2">
+              <label className="flex items-center gap-1">
+                开始日期
+                <Input type="date" name="start" className="w-32" />
+              </label>
+              <label className="flex items-center gap-1">
+                结束日期
+                <Input type="date" name="end" className="w-32" />
+              </label>
             </div>
             <Button type="submit">查询</Button>
             <Button type="reset" variant="outline">
@@ -366,71 +451,19 @@ export function MailRecords() {
               variant="outline"
               size="icon"
               aria-label="刷新"
-              onClick={list.reload}
+              onClick={reload}
             >
               <RefreshCw />
             </Button>
-            <label className="flex items-center gap-1">
-              <input
-                type="checkbox"
-                checked={subject}
-                onChange={(e) => showSubject(e.target.checked)}
-              />
-              显示主题
-            </label>
           </form>
         }
-        columns={[
-          { key: "time", label: "创建时间", render: (r) => date(r.createdAt) },
-          { key: "type", label: "邮件类型", render: () => "账号激活" },
-          {
-            key: "org",
-            label: "所属组织",
-            render: (r) => (
-              <Link
-                className="text-foreground hover:underline"
-                href={"/admin/organizations/" + r.organizationId}
-              >
-                {r.organizationName}
-              </Link>
-            ),
-          },
-          { key: "recipient", label: "收件邮箱", render: (r) => r.recipient },
-          ...(subject
-            ? [
-                {
-                  key: "subject",
-                  label: "邮件主题",
-                  render: (r: Row) => r.subject,
-                },
-              ]
-            : []),
-          {
-            key: "status",
-            label: "发送状态",
-            render: (r) => <Status status={r.status} />,
-          },
-          { key: "attempts", label: "次数", render: (r) => r.attempts },
-          {
-            key: "last",
-            label: "最近发送时间",
-            render: (r) => (r.attempts ? date(r.updatedAt) : "—"),
-          },
-          {
-            key: "actions",
-            label: "操作",
-            render: (r) => (
-              <div className="flex gap-1">
-                <Button variant="ghost" size="sm" onClick={() => setId(r.id)}>
-                  详情
-                </Button>
-                <Resend row={r} done={done} />
-              </div>
-            ),
-          },
-        ]}
       />
-      {id > 0 && <MailDrawer key={id} id={id} done={done} />}
-    </>
+      <MailDrawer
+        id={id}
+        close={() => setId(0)}
+        returnFocus={restoreFocus}
+        done={handleResent}
+      />
+    </div>
   )
 }
