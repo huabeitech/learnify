@@ -13,6 +13,7 @@ import (
 	"unicode"
 	"unicode/utf8"
 
+	"learnify/server/internal/entitlement"
 	"learnify/server/internal/model"
 	"learnify/server/internal/pkg/constant"
 	"learnify/server/internal/pkg/dto"
@@ -196,6 +197,9 @@ func (s *userService) createUser(input dto.CreateUserRequest) (dto.UserResponse,
 		}
 		user.DepartmentID = input.DepartmentID
 	}
+	if err := entitlement.CheckMemberSlot(s.db(), tenant.ID(s.db())); err != nil {
+		return dto.UserResponse{}, err
+	}
 	err = s.query().User.Create(&user)
 	if err != nil {
 		return dto.UserResponse{}, err
@@ -319,6 +323,16 @@ func (s *userService) setUserStatus(actorID, userID string, status constant.User
 	if status == constant.UserStatusDisabled {
 		if err := ensureCanDisableUser(q, userID); err != nil {
 			return err
+		}
+	} else {
+		user, err := q.User.Clauses(lock).Where(q.User.ID.Eq(userID)).First()
+		if err != nil {
+			return err
+		}
+		if user.Status == constant.UserStatusDisabled && user.UserType == enums.UserTypeUser {
+			if err := entitlement.CheckMemberSlot(s.db(), tenant.ID(s.db())); err != nil {
+				return err
+			}
 		}
 	}
 	// 待激活账号只能通过激活链接转为启用，不能先停用再启用来跳过验证。

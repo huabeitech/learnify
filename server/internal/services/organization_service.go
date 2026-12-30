@@ -147,6 +147,11 @@ func (s *organizationService) provision(
 		if admin.Email != "" {
 			user.Email = &admin.Email
 		}
+		if user.Status == constant.UserStatusEnabled {
+			if err := entitlement.CheckMemberSlot(tx, org.ID); err != nil {
+				return err
+			}
+		}
 		if err := q.User.Create(user); err != nil {
 			return err
 		}

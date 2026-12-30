@@ -7,6 +7,7 @@ import (
 	"path/filepath"
 	"strings"
 
+	"learnify/server/internal/entitlement"
 	"learnify/server/internal/model"
 	"learnify/server/internal/pkg/httpx"
 	"learnify/server/internal/repositories"
@@ -57,7 +58,11 @@ func (*attachmentService) Upload(
 		Name: name, Size: int64(len(data)), ContentType: contentType,
 		StorageType: location.Provider, ObjectKey: location.ObjectKey, CreatedBy: user, UpdatedBy: user,
 	}
-	if err := q.Attachment.Create(a); err != nil {
+	tx := q.UnderlyingDB()
+	if err = entitlement.CheckStorage(tx, tenant.ID(tx), a.Size); err == nil {
+		err = q.Attachment.Create(a)
+	}
+	if err != nil {
 		return nil, errors.Join(err, location.Delete(context.WithoutCancel(ctx)))
 	}
 	return a, nil

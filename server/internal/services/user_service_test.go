@@ -7,6 +7,7 @@ import (
 	"time"
 
 	"learnify/server/internal/config"
+	"learnify/server/internal/entitlement"
 	"learnify/server/internal/model"
 	"learnify/server/internal/pkg/constant"
 	"learnify/server/internal/pkg/dto"
@@ -180,6 +181,9 @@ func TestSetUserStatusDisablesUserAndRevokesSessions(t *testing.T) {
 	db := openAuthTestDB(t)
 	sqls.SetDB(db)
 	admin := createAuthTestUser(t, db, "admin", constant.UserStatusEnabled)
+	if err := entitlement.Provision(db, 1, 0); err != nil {
+		t.Fatal(err)
+	}
 	user := createAuthTestUser(t, db, "operator", constant.UserStatusEnabled)
 	session := model.LoginSession{
 		UserID:    user.ID,

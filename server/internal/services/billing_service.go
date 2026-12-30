@@ -227,13 +227,9 @@ func (*billingService) Summary(
 		if err = serviceRequests(tx, id, &out, includeLogs); err != nil {
 			return err
 		}
-		a := q.Attachment
-		var size struct{ Bytes *int64 }
-		if err = a.Where(a.OrganizationID.Eq(id)).Select(a.Size.Sum().As("bytes")).Scan(&size); err != nil {
+		out.Bytes, err = entitlement.StorageBytes(tx, id)
+		if err != nil {
 			return err
-		}
-		if size.Bytes != nil {
-			out.Bytes = *size.Bytes
 		}
 		grants, err := entitlement.SyncGrants(tx, id, p)
 		if err != nil {

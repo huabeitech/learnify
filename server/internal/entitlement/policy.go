@@ -189,7 +189,8 @@ func (p Service) check(f string) error {
 	}
 	return nil
 }
-func Init(db *gorm.DB) error {
+
+func defaultPlans() []Policy {
 	trial := Policy{
 		Name:        "专业版试用",
 		Code:        "trial",
@@ -240,41 +241,21 @@ func Init(db *gorm.DB) error {
 			Mode:     enums.CreditModeUnlimited,
 		},
 	)
-	for _, p := range plans {
-		if err := db.Clauses(clause.OnConflict{DoNothing: true}).Create(&model.Plan{Code: p.Code, Policy: JSON(p), Version: 1}).Error; err != nil {
+	return plans
+}
+
+// SeedDefaults 只补齐缺失的套餐和默认费率，保留平台管理员的配置。
+func SeedDefaults(db *gorm.DB) error {
+	for _, policy := range defaultPlans() {
+		plan := model.Plan{Code: policy.Code, Policy: JSON(policy), Version: 1}
+		if err := db.Clauses(clause.OnConflict{DoNothing: true}).Create(&plan).Error; err != nil {
 			return err
 		}
 	}
-	if err := db.Clauses(clause.OnConflict{DoNothing: true}).Create(&model.AIModelRate{Model: "*", InputRate: 100, OutputRate: 100}).Error; err != nil {
-		return err
-	}
-	// Serialize admission across all writers, including imported members and generated files.
-	return db.Exec(`
- CREATE OR REPLACE FUNCTION learnify_check_capacity() RETURNS trigger LANGUAGE plpgsql AS $$
- DECLARE p jsonb; cap bigint; used bigint;
- BEGIN
- SELECT policy INTO p FROM organization_entitlement WHERE organization_id=NEW.organization_id FOR UPDATE;
- IF TG_TABLE_NAME='user' THEN
- IF NEW.user_type<>'user' OR NEW.status<>1 THEN RETURN NEW; END IF;
- IF TG_OP='UPDATE' AND OLD.status=1 AND OLD.user_type='user' AND OLD.organization_id=NEW.organization_id THEN RETURN NEW; END IF;
- cap:=(p->>'members')::bigint;
- IF cap>=0 THEN
- SELECT count(*) INTO used FROM "user" WHERE organization_id=NEW.organization_id AND user_type='user' AND status=1;
- IF used>=cap THEN RAISE EXCEPTION 'organization_member_limit'; END IF;
- END IF;
- ELSE
- cap:=(p->>'storageMB')::bigint*1048576;
- IF cap>=0 THEN
- SELECT coalesce(sum(size),0) INTO used FROM attachment WHERE organization_id=NEW.organization_id;
- IF used+NEW.size>cap THEN RAISE EXCEPTION 'organization_storage_limit'; END IF;
- END IF;
- END IF;
- RETURN NEW;
- END $$;
- CREATE OR REPLACE TRIGGER learnify_members BEFORE INSERT OR UPDATE OF status,user_type,organization_id ON "user" FOR EACH ROW EXECUTE FUNCTION learnify_check_capacity();
- CREATE OR REPLACE TRIGGER learnify_storage BEFORE INSERT ON attachment FOR EACH ROW EXECUTE FUNCTION learnify_check_capacity();
- `).Error
+	rate := model.AIModelRate{Model: "*", InputRate: 100, OutputRate: 100}
+	return db.Clauses(clause.OnConflict{DoNothing: true}).Create(&rate).Error
 }
+
 func Template(tx *gorm.DB, id uint64) (Policy, error) {
 	var row model.Plan
 	if err := tx.First(&row, id).Error; err != nil {

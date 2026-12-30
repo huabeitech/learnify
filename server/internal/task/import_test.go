@@ -11,6 +11,7 @@ import (
 	"time"
 
 	"learnify/server/internal/config"
+	"learnify/server/internal/entitlement"
 	"learnify/server/internal/model"
 	"learnify/server/internal/pkg/enums"
 	"learnify/server/internal/pkg/httpx"
@@ -46,6 +47,7 @@ func TestQuestionImportWorkflow(t *testing.T) {
 	)
 	org := model.Organization{Name: "测试", Code: "test"}
 	must(db.Create(&org).Error)
+	must(entitlement.Provision(db, org.ID, 0))
 	ctx := tenant.WithOrganization(context.Background(), org.ID)
 	scoped := tenant.DB(db, ctx)
 	q := repositories.Use(scoped)

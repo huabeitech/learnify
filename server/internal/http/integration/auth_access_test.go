@@ -68,6 +68,7 @@ func TestOrgAccessPolicies(t *testing.T) {
 	call("PATCH", status, admin, `{"status":2}`, httpx.CodeOK, nil)
 	call("GET", org+"/exams", token, "", httpx.CodeOK, nil)
 	call("GET", org+"/exams", admin, "", httpx.CodeOK, nil)
+	call("PATCH", status, admin, `{"status":1}`, httpx.CodeConflict, nil)
 	policy.Members = -1
 	save()
 	call("PATCH", status, admin, `{"status":1}`, httpx.CodeOK, nil)

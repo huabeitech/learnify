@@ -248,6 +248,9 @@ func completeActivation(
 	if e != nil {
 		return e
 	}
+	if err := entitlement.CheckMemberSlot(q.UnderlyingDB(), row.OrganizationID); err != nil {
+		return err
+	}
 	u, a := q.User, q.AccountActivation
 	now := time.Now()
 	pending := u.Where(

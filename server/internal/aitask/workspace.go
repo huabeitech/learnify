@@ -17,6 +17,7 @@ import (
 	"github.com/google/uuid"
 	"gorm.io/gorm"
 
+	"learnify/server/internal/entitlement"
 	"learnify/server/internal/model"
 	"learnify/server/internal/repositories"
 	"learnify/server/internal/storage"
@@ -264,6 +265,9 @@ func DiscardInputs(db *gorm.DB, files []*model.AIWorkspaceFile) {
 }
 
 func attach(tx *gorm.DB, user, name string, f *model.AIWorkspaceFile, data []byte) (uint64, error) {
+	if err := entitlement.CheckStorage(tx, tenant.ID(tx), f.Size); err != nil {
+		return 0, err
+	}
 	a := model.Attachment{
 		Name:        name,
 		Size:        f.Size,

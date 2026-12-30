@@ -78,6 +78,9 @@ func (*courseService) storeScorm(
 		UpdatedBy:   s.User,
 	}
 	err = s.Tx(func(tx *Scope) error {
+		if err := entitlement.CheckStorage(tx.DB, tenant.ID(tx.DB), file.Size); err != nil {
+			return err
+		}
 		if e := tx.Q.Attachment.Create(file); e != nil {
 			return e
 		}

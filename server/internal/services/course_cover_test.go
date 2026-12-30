@@ -10,9 +10,11 @@ import (
 	"testing"
 
 	"learnify/server/internal/config"
+	"learnify/server/internal/entitlement"
 	"learnify/server/internal/model"
 	"learnify/server/internal/pkg/dto"
 	"learnify/server/internal/pkg/enums"
+	"learnify/server/internal/pkg/httpx"
 	"learnify/server/internal/pkg/sqls"
 	"learnify/server/internal/storage"
 	"learnify/server/internal/tenant"
@@ -197,6 +199,9 @@ func TestCoursePDFAccessAndReplacement(t *testing.T) {
 		},
 	}
 	author := scoped(1)
+	if err := entitlement.Provision(db, 1, 0); err != nil {
+		t.Fatal(err)
+	}
 	first, err := CourseService.SaveDraft(author,
 		0,
 		course,
@@ -337,4 +342,39 @@ func TestCoursePDFAccessAndReplacement(t *testing.T) {
 		t.Fatalf("deleted course PDF accessible: %v", err)
 	}
 
+}
+
+func TestAttachmentStorageLimit(t *testing.T) {
+	db := openAuthTestDB(t)
+	tenant.Register(db)
+	config.SetCurrent(&config.Config{
+		AppEnv:  "test",
+		Storage: config.StorageConfig{Local: config.LocalStorageConfig{Dir: t.TempDir()}},
+	})
+	author := NewScope(db, "author")
+	policy := entitlement.Default()
+	policy.Storage = 1
+	if err := db.Create(&model.OrganizationEntitlement{OrganizationID: 1, Policy: entitlement.JSON(policy), Version: 1}).Error; err != nil {
+		t.Fatal(err)
+	}
+	upload := func(size int) error {
+		return author.Tx(func(tx *Scope) error {
+			_, err := AttachmentService.Upload(
+				tx.DB.Statement.Context,
+				tx.Q,
+				storage.CourseMaterial,
+				"quota.pdf",
+				make([]byte, size),
+				tx.User,
+			)
+			return err
+		})
+	}
+	if err := upload(1 << 20); err != nil {
+		t.Fatal(err)
+	}
+	var limit *httpx.CodeError
+	if err := upload(1); !errors.As(err, &limit) || limit.Code != httpx.CodeConflict {
+		t.Fatalf("超出存储容量 1 字节应返回冲突，实际为 %v", err)
+	}
 }

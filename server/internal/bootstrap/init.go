@@ -59,7 +59,7 @@ func InitMigrations() error {
 		if err := tx.AutoMigrate(model.Models...); err != nil {
 			return err
 		}
-		if err := entitlement.Init(tx); err != nil {
+		if err := entitlement.SeedDefaults(tx); err != nil {
 			return err
 		}
 		// AutoMigrate creates the expanded check but cannot replace the old two-value check.

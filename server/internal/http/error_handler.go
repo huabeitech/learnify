@@ -4,7 +4,6 @@ import (
 	"errors"
 	"log/slog"
 	"net/http"
-	"strings"
 
 	"learnify/server/internal/http/middleware"
 	"learnify/server/internal/logging"
@@ -29,10 +28,6 @@ func writeError(c *gin.Context, err error) {
 	if !errors.As(err, &codeError) {
 		var pgError *pgconn.PgError
 		switch {
-		case strings.Contains(err.Error(), "organization_member_limit"):
-			codeError = httpx.NewError(httpx.CodeConflict, "学员名额已满，请先停用不再使用的账号或升级套餐")
-		case strings.Contains(err.Error(), "organization_storage_limit"):
-			codeError = httpx.NewError(httpx.CodeConflict, "组织存储空间不足")
 		case errors.Is(err, gorm.ErrRecordNotFound):
 			codeError = httpx.NewError(httpx.CodeNotFound, "记录不存在")
 		case errors.Is(err, gorm.ErrDuplicatedKey),

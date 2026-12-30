@@ -13,6 +13,7 @@ import (
 	"gorm.io/gorm"
 
 	"learnify/server/internal/config"
+	"learnify/server/internal/entitlement"
 	"learnify/server/internal/model"
 	"learnify/server/internal/pkg/sqls"
 	"learnify/server/internal/repositories"
@@ -46,6 +47,7 @@ func setup(t *testing.T) (*gorm.DB, *gorm.DB) {
 	t.Cleanup(func() { _ = conn.Close() })
 	must(t, db.AutoMigrate(model.Models...))
 	tenant.Register(db)
+	must(t, entitlement.Provision(db, 11, 0))
 	config.SetCurrent(
 		&config.Config{
 			AppEnv: "test",
