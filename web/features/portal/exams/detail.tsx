@@ -6,8 +6,8 @@ import { MessageDialog } from "@/components/dialog"
 import Link from "next/link"
 import { useRef, useState } from "react"
 import { ApiError, errorMessage } from "@/api/client"
-import { ArrowRight } from "lucide-react"
-import { Badge } from "@/components/ui/badge"
+import { ArrowRight, ChevronRight, ClipboardList } from "lucide-react"
+import { LearnerSection, LearnerStatus } from "../learner-section"
 import { Button } from "@/components/ui/button"
 import { useResource } from "@/hooks/use-dashboard-paged-list"
 import {
@@ -125,90 +125,66 @@ function ExamOverview({
 
   return (
     <div className="flex flex-col gap-3 md:gap-4">
-      <header className="flex flex-col gap-2 pb-1">
-        <div className="flex min-h-11 flex-wrap items-center gap-x-3 gap-y-1">
-          <h1 className="text-xl leading-8 font-semibold wrap-anywhere md:text-2xl">
-            {exam.title}
-          </h1>
-          <Badge
-            variant="secondary"
-            className={cn(
-              "min-h-6",
-              exam.phase !== "closed" &&
-                "bg-(--learner-tint) text-(--learner-accent)"
-            )}
-          >
-            {examPhases[exam.phase]}
-          </Badge>
-        </div>
-        {exam.description && (
-          <p className="text-sm leading-6 wrap-anywhere whitespace-pre-wrap text-(--learner-muted)">
-            {exam.description}
-          </p>
-        )}
-      </header>
-      <dl
-        className={cn(
-          "grid grid-cols-2 divide-x divide-(--learner-control-border) rounded-[10px] py-3 md:py-4",
-          exam.phase === "closed"
-            ? "bg-card text-muted-foreground"
-            : "bg-(--learner-tint)"
-        )}
-      >
-        {times.map(([label, { date, time }]) => (
-          <div
-            key={label}
-            className="flex min-w-0 flex-col gap-2 px-3 md:gap-3 md:px-7"
-          >
-            <dt
-              className={cn(
-                "text-sm font-medium",
-                exam.phase !== "closed" && "text-(--learner-accent)"
-              )}
-            >
-              {label}
-            </dt>
-            <dd className="flex flex-wrap gap-x-2 text-base font-medium tabular-nums md:text-xl">
-              <span>{time ? date : "—"}</span>
-              {time && <span>{time}</span>}
-            </dd>
-          </div>
-        ))}
-      </dl>
       <div
         className={cn(
-          "grid gap-3 md:gap-6",
-          showStartPanel && "md:grid-cols-[minmax(0,5fr)_minmax(15rem,3fr)]"
+          "grid gap-3 md:gap-4",
+          showStartPanel && "lg:grid-cols-[5fr_3fr]"
         )}
       >
-        <section
-          className={cn(
-            "learner-panel p-3 md:px-6 md:py-5",
-            showStartPanel && "md:min-h-[225px]"
+        <section className="learner-panel min-w-0 px-3.5 py-4 md:p-5">
+          <header className="grid gap-2 md:grid-cols-[auto_minmax(0,1fr)] md:gap-x-4">
+            <span className="hidden size-14 items-center justify-center rounded-[10px] bg-(--learner-tint) text-(--learner-accent) md:row-span-2 md:flex">
+              <ClipboardList className="size-6" aria-hidden="true" />
+            </span>
+            <div className="flex min-w-0 items-start gap-2.5">
+              <h1 className="text-lg leading-7 font-semibold wrap-anywhere md:text-xl">
+                {exam.title}
+              </h1>
+              <LearnerStatus
+                className="mt-1"
+                tone={
+                  exam.phase === "scheduled"
+                    ? "warning"
+                    : exam.phase === "open"
+                      ? "active"
+                      : undefined
+                }
+              >
+                {examPhases[exam.phase]}
+              </LearnerStatus>
+            </div>
+            <dl className="flex flex-wrap gap-x-6 gap-y-1 text-[13px] text-(--learner-muted) tabular-nums">
+              {times.map(([label, { date, time }]) => (
+                <div key={label} className="flex gap-2">
+                  <dt>{label}</dt>
+                  <dd>{time ? `${date} ${time}` : "—"}</dd>
+                </div>
+              ))}
+            </dl>
+          </header>
+          {exam.description && (
+            <p className="mt-3 text-sm leading-6 wrap-anywhere whitespace-pre-wrap text-(--learner-muted)">
+              {exam.description}
+            </p>
           )}
-        >
-          <h2 className="mb-3 text-base font-semibold md:mb-4 md:text-lg">
-            考试规则
-          </h2>
+          <h2 className="sr-only">考试规则</h2>
           <dl
             className={cn(
-              "grid grid-cols-2 gap-x-4 gap-y-1.5 md:gap-y-4",
-              !showStartPanel && "md:grid-cols-4"
+              "mt-4 grid gap-3 border-t border-(--list-line) pt-4 md:mt-5 md:pt-5",
+              exam.totalScore ? "grid-cols-2 sm:grid-cols-4" : "grid-cols-3"
             )}
           >
             {facts.map(([label, value]) => (
               <div key={label}>
                 <dt className="text-[13px] text-(--learner-muted)">{label}</dt>
-                <dd className="mt-1 text-base font-semibold md:text-xl">
-                  {value}
-                </dd>
+                <dd className="mt-1 font-medium tabular-nums">{value}</dd>
               </div>
             ))}
           </dl>
         </section>
         {showStartPanel && (
-          <section className="learner-panel flex flex-col gap-3 p-3 md:px-6 md:py-5">
-            <h2 className="text-base font-semibold md:text-lg">开考须知</h2>
+          <section className="learner-panel flex flex-col gap-3 px-3.5 py-4 md:p-5">
+            <h2 className="text-base font-semibold">开考须知</h2>
             <div className="flex flex-col gap-1 text-sm leading-6 text-(--learner-muted)">
               <p>开考后开始计时，离开页面仍会计时。</p>
               <p>到达个人时限或考试截止时间时自动交卷。</p>
@@ -283,39 +259,37 @@ function ExamRecords({
   reload: () => void
 }) {
   return (
-    <section
-      aria-labelledby="exam-attempts"
-      className="learner-panel px-3 md:px-6"
-    >
-      <div className="flex min-h-14 items-center justify-between gap-3 border-b border-(--learner-border)">
-        <h2 id="exam-attempts" className="text-base font-semibold md:text-lg">
-          我的考试记录
-        </h2>
-        {(exam.phase === "open" ||
+    <LearnerSection
+      title="我的考试记录"
+      actions={
+        (exam.phase === "open" ||
           exam.attempts.some((attempt) => attempt.pendingReview)) && (
           <Button
             variant="ghost"
-            className="learner-action text-(--learner-accent) md:h-11"
+            className="learner-action text-(--learner-accent)"
             onClick={reload}
           >
             刷新状态
           </Button>
-        )}
-      </div>
+        )
+      }
+    >
       {exam.attempts.length === 0 ? (
-        <p className="py-5 font-medium">未参加此次考试</p>
+        <p className="py-8 text-center text-sm text-(--learner-muted)">
+          未参加此次考试
+        </p>
       ) : (
-        <ul className="divide-y divide-(--learner-border)">
+        <ul className="divide-y divide-(--list-line) px-3.5 md:px-5">
           {exam.attempts.map((attempt) => (
             <li
               key={attempt.id}
-              className="flex items-start justify-between gap-4 py-4 text-sm"
+              className="grid items-center gap-3 py-4 text-sm sm:grid-cols-[2fr_3fr] md:grid-cols-2"
             >
-              <div>
-                <p className="text-base font-medium">
+              <div className="flex flex-wrap items-center gap-x-3 gap-y-1 sm:flex-col sm:items-start">
+                <h3 className="text-[15px] font-medium">
                   第 {attempt.attemptNo} 次考试
-                </p>
-                <p className="mt-1 text-(--learner-muted)">
+                </h3>
+                <p className="text-[13px] text-(--learner-muted)">
                   {attempt.status === "in_progress"
                     ? "考试进行中"
                     : attempt.submitType === "forced"
@@ -325,64 +299,67 @@ function ExamRecords({
                         : "已交卷"}
                 </p>
                 {attempt.integrityStatus && (
-                  <span className="text-sm text-muted-foreground">
+                  <span className="text-[13px] text-(--learner-muted)">
                     切屏 {attempt.leaveCount} 次 ·{" "}
                     {integrityLabels[attempt.integrityStatus]}
                   </span>
                 )}
               </div>
-              {attempt.status === "submitted" && (
-                <div className="text-right">
-                  {attempt.score === null && attempt.gradingState !== "done" ? (
-                    <>
-                      <p className="text-base font-medium">
-                        {attempt.pendingReview ? "待阅卷" : "成绩待公布"}
+              {attempt.status === "submitted" &&
+                (attempt.score === null && attempt.gradingState !== "done" ? (
+                  <div className="flex flex-wrap items-center gap-2">
+                    <LearnerStatus tone="warning">
+                      {attempt.pendingReview ? "待阅卷" : "成绩待公布"}
+                    </LearnerStatus>
+                    {exam.phase !== "closed" && (
+                      <p className="text-[13px] text-(--learner-muted)">
+                        {attempt.pendingReview
+                          ? "阅卷完成且考试结束后公布成绩"
+                          : "考试结束后公布成绩"}
                       </p>
-                      {exam.phase !== "closed" && (
-                        <p className="mt-1 text-(--learner-muted)">
-                          {attempt.pendingReview
-                            ? "阅卷完成且考试结束后公布成绩"
-                            : "考试结束后公布成绩"}
+                    )}
+                  </div>
+                ) : (
+                  <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+                    <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+                      {attempt.score === null ? (
+                        <span className="font-medium">已阅卷</span>
+                      ) : (
+                        <p className="text-(--learner-muted) tabular-nums">
+                          <span className="text-2xl font-semibold text-foreground">
+                            {attempt.score}
+                          </span>{" "}
+                          / {exam.totalScore} 分
                         </p>
                       )}
-                    </>
-                  ) : (
-                    <>
-                      <p className="text-2xl font-semibold tabular-nums">
-                        {attempt.score == null
-                          ? "已阅卷"
-                          : `${attempt.score} / ${exam.totalScore} 分`}
-                      </p>
                       {attempt.passed !== null && (
-                        <p
-                          className={cn(
-                            "mt-1",
-                            attempt.passed ? "text-success" : "text-destructive"
-                          )}
+                        <LearnerStatus
+                          tone={attempt.passed ? "success" : "error"}
                         >
                           {attempt.passed ? "已通过" : "未通过"}
-                        </p>
+                        </LearnerStatus>
                       )}
-                      <Button
-                        nativeButton={false}
-                        render={
-                          <Link
-                            href={`/learn/exams/${exam.id}/attempt?attemptId=${attempt.id}&from=detail`}
-                          />
-                        }
-                        size="sm"
-                        variant="link"
-                      >
-                        查看成绩详情
-                      </Button>
-                    </>
-                  )}
-                </div>
-              )}
+                    </div>
+                    <Button
+                      nativeButton={false}
+                      render={
+                        <Link
+                          href={`/learn/exams/${exam.id}/attempt?attemptId=${attempt.id}&from=detail`}
+                        />
+                      }
+                      aria-label={`查看成绩详情 · 第 ${attempt.attemptNo} 次考试`}
+                      variant="outline"
+                      className="learner-action text-(--learner-accent) hover:text-(--learner-accent)"
+                    >
+                      查看成绩详情
+                      <ChevronRight data-icon="inline-end" aria-hidden="true" />
+                    </Button>
+                  </div>
+                ))}
             </li>
           ))}
         </ul>
       )}
-    </section>
+    </LearnerSection>
   )
 }
