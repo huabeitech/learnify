@@ -9,7 +9,8 @@ for (const width of [1280, 375]) {
         (theme) => localStorage.setItem("learnify-theme", theme),
         theme
       )
-      const writes: Array<{ accepted: boolean; feedback: string }> = []
+      const writes: Array<{ id: number; accepted: boolean; feedback: string }> =
+        []
       let fail = true
       let resolved = false
       const trial = {
@@ -74,11 +75,6 @@ for (const width of [1280, 375]) {
       await (approveNow ? approve : reject).click()
       const submit = dialog.getByRole("button", {
         name: approveNow ? "确认开通" : "确认退回",
-      })
-      await page.screenshot({
-        path: `/tmp/learnify-review-${width}-${theme}.png`,
-        fullPage: true,
-        animations: "disabled",
       })
       await submit.click()
       await expect(dialog.getByRole("alert")).toContainText("请稍后重试")
