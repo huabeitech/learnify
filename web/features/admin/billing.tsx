@@ -13,6 +13,22 @@ import { useForm, useWatch } from "react-hook-form"
 import { z } from "zod"
 import { zodResolver } from "@hookform/resolvers/zod"
 import { Button } from "@/components/ui/button"
+import {
+  BadgeCheck,
+  ChevronRight,
+  Users,
+  HardDrive,
+  Sparkles,
+  Check,
+} from "lucide-react"
+import {
+  Dialog,
+  DialogContent,
+  DialogTitle,
+  DialogTrigger,
+  DialogDescription,
+} from "@/components/ui/dialog"
+import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/ui/tabs"
 import { Input } from "@/components/ui/input"
 import { DataGrid } from "@/components/data-grid/data-grid"
 import { dataGridActionsColumn } from "@/components/data-grid/row-actions"
@@ -801,20 +817,7 @@ function Overview({ data: d, org }: { data: Summary; org?: string }) {
           </div>
         ))}
       </div>
-      {d.graceEnd && (
-        <p role="alert" className="text-destructive">
-          宽限期至 {d.graceEnd}，期间不发放新一期积分，到期后将转为免费版。
-        </p>
-      )}
-      {p.members > 0 && d.members > p.members && (
-        <p className="text-destructive">
-          启用人数超出 {d.members - p.members}{" "}
-          个名额，全员已暂停学习。请停用多余账号或升级套餐，人数符合上限后自动恢复。
-        </p>
-      )}
-      {p.storageMB >= 0 && d.bytes > p.storageMB * 1048576 && (
-        <p className="text-destructive">存储超额，原文件保留，暂停新增上传。</p>
-      )}
+      <ServiceAlerts data={d} />
       <p>增值功能　{p.features.map((k) => names[k]).join("、") || "无"}</p>
       {p.mode === CreditMode.Unlimited && d.held > 0 && (
         <p>预占 {credits(d.held)} 积分</p>
@@ -987,46 +990,279 @@ export function Billing({
     </section>
   )
 }
-export function MyService() {
-  const r = useResource<Summary>("/billing")
+function ServiceAlerts({ data: d }: { data: Summary }) {
+  const p = d.service
   return (
     <>
-      <div className="workspace-panel workspace-form grid min-w-0 grid-cols-1 items-center gap-3 lg:grid-cols-[1fr_auto]">
-        <details
-          className="min-w-0 open:col-span-full"
-          open={
-            r.data &&
-            (!r.data.active ||
-              !!r.data.graceEnd ||
-              (r.data.service.members > 0 &&
-                r.data.members > r.data.service.members))
-          }
-        >
-          <summary className="cursor-pointer font-medium">
-            我的服务　{r.data?.service.name}
-            {r.data?.cloud && (
-              <span className="ml-3 inline-block text-sm font-normal text-muted-foreground">
-                {r.data.members} / {r.data.service.members} 人 ·{" "}
-                {credits(r.data.available)} AI 积分
+      {" "}
+      {d.graceEnd && (
+        <p role="alert" className="text-destructive">
+          宽限期至 {d.graceEnd}，期间不发放新一期积分，到期后将转为免费版。
+        </p>
+      )}
+      {p.members > 0 && d.members > p.members && (
+        <p className="text-destructive">
+          启用人数超出 {d.members - p.members}{" "}
+          个名额，全员已暂停学习。请停用多余账号或升级套餐，人数符合上限后自动恢复。
+        </p>
+      )}
+      {p.storageMB >= 0 && d.bytes > p.storageMB * 1048576 && (
+        <p className="text-destructive">存储超额，原文件保留，暂停新增上传。</p>
+      )}
+    </>
+  )
+}
+
+function serviceMetrics(d: Summary) {
+  const p = d.service
+  const mb = d.bytes / 1048576
+  const gb = mb >= 1024
+  return [
+    {
+      icon: Users,
+      label: "启用学员",
+      value: fmt(d.members),
+      limit: p.members,
+      used: d.members,
+      unit: "人",
+    },
+    {
+      icon: HardDrive,
+      label: "存储空间",
+      value: (gb ? mb / 1024 : mb).toLocaleString("zh-CN", {
+        maximumFractionDigits: 2,
+      }),
+      limit: p.storageMB,
+      used: mb,
+      unit: gb ? "GB" : "MB",
+    },
+    {
+      icon: Sparkles,
+      label: "可用 AI 积分",
+      value: p.mode === CreditMode.Unlimited ? "不限" : credits(d.available),
+    },
+  ]
+}
+
+function ServiceDetails({ data: d }: { data: Summary }) {
+  const p = d.service
+  return (
+    <div className="grid gap-5 py-2 tabular-nums">
+      <ServiceAlerts data={d} />
+      {serviceMetrics(d).map(
+        ({ icon: Icon, label, value, unit, limit, used }) => (
+          <div key={label}>
+            <div className="flex flex-wrap items-center justify-between gap-1">
+              <span className="flex items-center gap-2">
+                <Icon className="size-4 text-muted-foreground" />
+                {label}
               </span>
-            )}
-            {r.data?.cloud && r.data.service.end && (
-              <span className="ml-3 inline-block text-sm font-normal text-muted-foreground">
-                {r.data.graceEnd
-                  ? "宽限期至 " + r.data.graceEnd
-                  : "有效至 " + r.data.service.end}
-                {r.data.service.edition === PlanEdition.Trial &&
-                  "，到期恢复免费版"}
+              <span>
+                <strong className="font-semibold">
+                  {value} {unit}
+                </strong>
+                {limit !== undefined && (
+                  <span className="text-muted-foreground">
+                    {" "}
+                    /{" "}
+                    {limit === -1
+                      ? "不限"
+                      : unit === "人"
+                        ? fmt(limit) + " 人"
+                        : limit >= 1024 && limit % 1024 === 0
+                          ? fmt(limit / 1024) + " GB"
+                          : fmt(limit) + " MB"}
+                  </span>
+                )}
               </span>
+            </div>
+            {limit !== undefined && limit > 0 && (
+              <div className="mt-2 h-1.5 overflow-hidden rounded-full bg-muted">
+                <div
+                  className={
+                    used > limit
+                      ? "h-full bg-destructive"
+                      : "h-full rounded-full bg-primary"
+                  }
+                  style={{ width: Math.min(100, (used / limit) * 100) + "%" }}
+                />
+              </div>
             )}
-          </summary>
-          <div className="pt-4">
-            {r.data ? <Overview data={r.data} /> : <Failure {...r} />}
           </div>
-        </details>
-        {r.data?.cloud && <CloudService data={r.data} reload={r.reload} />}
+        )
+      )}
+      {p.mode === CreditMode.Unlimited ? (
+        d.held > 0 && <p>预占 {credits(d.held)} 积分</p>
+      ) : (
+        <div className="-mt-2 grid gap-2 rounded-md bg-muted/60 p-3">
+          <div className="flex flex-wrap gap-x-5 gap-y-1">
+            <span>
+              {p.mode === CreditMode.Monthly ? "每月" : "一次性"}发放{" "}
+              {credits(p.creditUnits)}
+            </span>
+            <span>已用 {credits(d.used)}</span>
+            <span>预占 {credits(d.held)}</span>
+          </div>
+          {d.next && d.active && (
+            <p className="text-muted-foreground">本周期结束于 {date(d.next)}</p>
+          )}
+          {d.batches?.map((b, i) => (
+            <div
+              key={i}
+              className="flex flex-wrap justify-between gap-x-2 border-t pt-2"
+            >
+              <span>
+                {b.source}剩余 {credits(b.available)} 积分
+              </span>
+              {b.end && (
+                <span className="text-muted-foreground">
+                  {date(b.end)} 到期
+                </span>
+              )}
+            </div>
+          ))}
+        </div>
+      )}
+      <div className="border-t pt-4">
+        <h3 className="font-medium">增值功能</h3>
+        <div className="mt-3 grid gap-2 sm:grid-cols-2">
+          {p.features.length ? (
+            p.features.map((k) => (
+              <span key={k} className="flex items-center gap-2">
+                <Check className="size-4 text-primary" />
+                {names[k] ?? k}
+              </span>
+            ))
+          ) : (
+            <span className="text-muted-foreground">暂未开通增值功能</span>
+          )}
+        </div>
       </div>
-      {r.data?.cloud && <FirstTraining data={r.data} />}
+    </div>
+  )
+}
+
+export function MyService() {
+  const r = useResource<Summary>("/billing")
+  const d = r.data
+  if (!d)
+    return (
+      <div className="workspace-panel">
+        <Failure {...r} />
+      </div>
+    )
+  const p = d.service
+  const trial = p.edition === PlanEdition.Trial
+  const status = d.graceEnd
+    ? "宽限期"
+    : !d.active
+      ? "服务未生效或已到期"
+      : trial
+        ? "试用中"
+        : "服务中"
+  const expiry = d.graceEnd
+    ? "宽限期至 " + d.graceEnd
+    : p.end
+      ? "有效至 " + p.end + (trial && d.cloud ? "，到期恢复免费版" : "")
+      : "永久有效"
+  return (
+    <>
+      <section
+        aria-label="我的服务"
+        className="workspace-panel @container grid min-w-0 gap-3 text-sm"
+      >
+        <div className="grid grid-cols-1 items-center gap-3 @min-[920px]:grid-cols-[auto_1fr_auto] @min-[920px]:gap-6">
+          <div className="flex min-w-0 items-center gap-3">
+            <span className="rounded-lg grid size-10 shrink-0 place-items-center bg-primary/10 text-primary">
+              <BadgeCheck className="size-6" />
+            </span>
+            <div className="min-w-0">
+              <div className="flex flex-wrap items-center gap-2">
+                <h2 className="text-base font-semibold break-all">{p.name}</h2>
+                <span
+                  className={
+                    d.active && !d.graceEnd
+                      ? "rounded bg-primary/10 px-2 py-0.5 text-xs text-primary"
+                      : "text-xs text-destructive"
+                  }
+                >
+                  {status}
+                </span>
+              </div>
+              <p className="mt-0.5 text-xs text-muted-foreground">{expiry}</p>
+            </div>
+          </div>
+          <div className="grid grid-cols-3 gap-2 border-t pt-3 @min-[920px]:border-t-0 @min-[920px]:border-l @min-[920px]:pt-0 @min-[920px]:pl-6">
+            {serviceMetrics(d).map(
+              ({ icon: Icon, label, value, unit, limit }) => (
+                <div
+                  key={label}
+                  className="flex min-w-0 flex-col gap-1 break-words"
+                >
+                  <span className="flex items-center gap-1.5 text-xs text-muted-foreground sm:text-sm">
+                    <Icon className="hidden size-4 sm:block" />
+                    {label}
+                  </span>
+                  <span className="font-medium tabular-nums">
+                    {value}
+                    {unit === "人" && limit !== -1
+                      ? " / " + fmt(limit)
+                      : ""}{" "}
+                    {unit}
+                  </span>
+                </div>
+              )
+            )}
+          </div>
+          <div className="flex flex-wrap items-center gap-2 @min-[920px]:max-w-88">
+            {d.cloud && <CloudService data={d} reload={r.reload} />}
+            <Dialog>
+              <DialogTrigger
+                render={
+                  <Button
+                    variant="ghost"
+                    size="sm"
+                    className="ml-auto text-primary"
+                  />
+                }
+              >
+                服务详情
+                <ChevronRight />
+              </DialogTrigger>
+              <DialogContent className="h-[570px] max-h-[90dvh] grid-cols-1 grid-rows-[auto_minmax(0,1fr)] gap-5 sm:max-w-2xl sm:p-6">
+                <div className="pr-7">
+                  <DialogTitle className="break-all">
+                    {p.name} · 服务详情
+                  </DialogTitle>
+                  <DialogDescription className="mt-1">
+                    {status} · {expiry}
+                  </DialogDescription>
+                </div>
+                <Tabs defaultValue="overview" className="min-h-0 min-w-0 gap-3">
+                  <TabsList aria-label="服务详情" variant="line">
+                    <TabsTrigger value="overview">服务概览</TabsTrigger>
+                    <TabsTrigger value="credits">积分流水</TabsTrigger>
+                  </TabsList>
+                  <TabsContent
+                    value="overview"
+                    className="min-h-0 overflow-y-auto border-t pt-2"
+                  >
+                    <ServiceDetails data={d} />
+                  </TabsContent>
+                  <TabsContent
+                    value="credits"
+                    className="min-h-0 overflow-y-auto border-t"
+                  >
+                    <Entries />
+                  </TabsContent>
+                </Tabs>
+              </DialogContent>
+            </Dialog>
+          </div>
+        </div>
+        <ServiceAlerts data={d} />
+      </section>
+      {d.cloud && <FirstTraining data={d} />}
     </>
   )
 }
