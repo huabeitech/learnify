@@ -1,5 +1,5 @@
 "use client"
-import { createContext, useContext, useState, type ReactNode } from "react"
+import { useEffect, useState, type ReactNode } from "react"
 import { usePathname, useRouter } from "next/navigation"
 import { Building2, Users, BookOpen, ClipboardList } from "lucide-react"
 import { DashboardFields } from "@/components/dashboard-content"
@@ -15,7 +15,8 @@ import { ReadError } from "@/components/dashboard/list/list-feedback"
 import { useResource } from "@/hooks/use-dashboard-paged-list"
 
 import { admin, adminAvatarSrc, write, type Person } from "./api"
-import { Directory, Unit, Audit } from "./records"
+import { AdminContext, useAdmin, type Actions } from "./admin-context"
+import { Directory, OrganizationDialog, Audit } from "./records"
 import { Editor, type Edit } from "./editor"
 
 import { ServiceRequestList } from "./service-request-list"
@@ -34,11 +35,10 @@ const sections = [
   { href: "/admin/mail-records", title: "邮件记录" },
   { href: "/admin/logs", title: "操作日志" },
 ]
-const unit = /^\/admin\/organizations\/([1-9]\d*)$/
+const legacyOrganizationPath = /^\/admin\/organizations\/([1-9]\d*)$/
 function title(path: string) {
   if (path === home.href) return home.title
   if (path === "/admin/profile") return "个人资料"
-  if (unit.test(path)) return "组织详情 #" + path.split("/").pop()
   return sections.find((section) => section.href === path)?.title
 }
 
@@ -52,7 +52,9 @@ function AdminLogin({ layout }: { layout: "path" | "library" | "campus" }) {
         password: form.get("password"),
       })
       const next = new URLSearchParams(location.search).get("next") || ""
-      location.replace(title(next) ? next : "/admin")
+      location.replace(
+        title(next) || legacyOrganizationPath.test(next) ? next : "/admin"
+      )
     } catch (error) {
       setPending(false)
       throw error
@@ -63,8 +65,6 @@ function AdminLogin({ layout }: { layout: "path" | "library" | "campus" }) {
   )
 }
 
-const AdminContext = createContext<(Actions & { user: Person }) | null>(null)
-
 export function Platform({ children }: { children: ReactNode }) {
   const path = usePathname()
   if (path === "/admin/login") return <LoginView form={AdminLogin} />
@@ -72,6 +72,16 @@ export function Platform({ children }: { children: ReactNode }) {
 }
 function Workspace({ path, children }: { path: string; children: ReactNode }) {
   const router = useRouter()
+  const [organization, setOrganization] = useState<{
+    id: string
+    restoreFocus?: () => void
+  }>()
+  const legacyId = legacyOrganizationPath.exec(path)?.[1]
+  if (legacyId && legacyId !== organization?.id)
+    setOrganization({ id: legacyId })
+  useEffect(() => {
+    if (legacyId) router.replace("/admin/organizations")
+  }, [legacyId, router])
   const me = useResource<Person>("auth/me", admin)
   const [loggingOut, setLoggingOut] = useState(false)
   const [edit, setEdit] = useState<Edit>()
@@ -87,6 +97,7 @@ function Workspace({ path, children }: { path: string; children: ReactNode }) {
     }
   }
   const user = me.data
+  if (legacyId) return null
   if (!user)
     return (
       <div className="p-8">
@@ -97,12 +108,23 @@ function Workspace({ path, children }: { path: string; children: ReactNode }) {
         )}
       </div>
     )
+  const editor = edit && (
+    <Editor
+      edit={edit}
+      close={() => setEdit(undefined)}
+      saved={() => {
+        refresh()
+        me.reload()
+      }}
+    />
+  )
   const storageKey = "learnify.admin.tabs." + user.id
   return (
     <AdminContext.Provider
       value={{
         user,
-        open: (url) => router.push(url),
+        openOrganization: (id, restoreFocus) =>
+          setOrganization({ id: String(id), restoreFocus }),
         edit: setEdit,
         revision,
         refresh,
@@ -114,7 +136,7 @@ function Workspace({ path, children }: { path: string; children: ReactNode }) {
             home={home}
             sections={[]}
             items={sections}
-            pathname={unit.test(path) ? "/admin/organizations" : path}
+            pathname={path}
           />
         }
         header={
@@ -142,15 +164,19 @@ function Workspace({ path, children }: { path: string; children: ReactNode }) {
           {children}
         </WorkspaceTabs>
       </WorkspaceShell>
-      {edit && (
-        <Editor
-          edit={edit}
-          close={() => setEdit(undefined)}
-          saved={() => {
-            refresh()
-            me.reload()
+      {organization ? (
+        <OrganizationDialog
+          id={organization.id}
+          close={() => {
+            setOrganization(undefined)
+            if (organization.restoreFocus)
+              requestAnimationFrame(organization.restoreFocus)
           }}
-        />
+        >
+          {editor}
+        </OrganizationDialog>
+      ) : (
+        editor
       )}
     </AdminContext.Provider>
   )
@@ -166,10 +192,8 @@ export function PlatformPage() {
 }
 
 function Content({ path }: { path: string }) {
-  const context = useContext(AdminContext)
-  if (!context) return null
-  const { user, ...props } = context
-  const id = unit.exec(path)?.[1]
+  const { user, ...props } = useAdmin()
+  const router = useRouter()
   return (
     <div className="h-full text-sm">
       {path === "/admin" ? (
@@ -188,8 +212,6 @@ function Content({ path }: { path: string }) {
         <Stats />
       ) : path === "/admin/model-rates" ? (
         <ModelRates />
-      ) : id ? (
-        <Unit {...props} id={id} />
       ) : title(path) ? (
         <Directory
           {...props}
@@ -199,16 +221,10 @@ function Content({ path }: { path: string }) {
           organizations={path === "/admin/organizations"}
         />
       ) : (
-        <Button onClick={() => props.open("/admin")}>返回运营概览</Button>
+        <Button onClick={() => router.push("/admin")}>返回运营概览</Button>
       )}
     </div>
   )
-}
-export type Actions = {
-  open: (path: string) => void
-  edit: (e: Edit) => void
-  revision: number
-  refresh: () => void
 }
 function Overview({ edit, revision }: Pick<Actions, "edit" | "revision">) {
   const { data, error, reload } = useResource<Record<string, number>>(

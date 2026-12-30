@@ -158,13 +158,14 @@ for (const tabs of [false, true])
       .getByRole("button", { name: "详情 · 青禾", exact: true })
       .press("Enter")
     await expect(page.getByRole("heading", { name: "青禾" })).toBeVisible()
-    const reload = page.waitForRequest((r) =>
-      r.url().includes("/admin/api/organizations?")
-    )
-    await page.goBack()
-    const params = new URL((await reload).url()).searchParams
-    expect(params.get("keyword")).toBe("青禾")
-    expect(params.get("page")).toBe("2")
+    const dialog = page.getByRole("dialog", { name: "组织详情" })
+    await expect(dialog.getByRole("button", { name: "退出全屏" })).toBeVisible()
+    await expect(page).toHaveURL(/\/admin\/organizations$/)
+    await page.keyboard.press("Escape")
+    await expect(dialog).toHaveCount(0)
+    await expect(
+      page.getByRole("button", { name: "详情 · 青禾", exact: true })
+    ).toBeFocused()
     await expect(search).toHaveValue("青禾")
   })
 

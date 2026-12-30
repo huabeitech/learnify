@@ -7,7 +7,7 @@ import {
   MailTypeLabels,
 } from "@/src/generated/enums"
 import { useEffect, useRef, useState } from "react"
-import Link from "next/link"
+import { useAdmin } from "./admin-context"
 import { RefreshCw } from "lucide-react"
 import { DataGrid, type DataGridColumn } from "@/components/data-grid/data-grid"
 import { dataGridActionsColumn } from "@/components/data-grid/row-actions"
@@ -134,6 +134,7 @@ export function MailReceipt({
   created: boolean
   close: () => void
 }) {
+  const { openOrganization } = useAdmin()
   const [current, setCurrent] = useState(id)
   const { data: r, error, reload } = useDetail(current)
   return (
@@ -164,13 +165,16 @@ export function MailReceipt({
                     : "可在邮件记录中查看发送结果。"}
           </p>
           <div className="flex items-center gap-4">
-            <Link
+            <button
+              type="button"
               className="text-foreground underline underline-offset-4"
-              onClick={close}
-              href={"/admin/organizations/" + r.organizationId}
+              onClick={() => {
+                close()
+                openOrganization(r.organizationId)
+              }}
             >
               查看组织
-            </Link>
+            </button>
             <Resend row={r} done={setCurrent} />
           </div>
         </>
@@ -285,6 +289,7 @@ function MailDrawer({
   )
 }
 export function MailRecords() {
+  const { openOrganization } = useAdmin()
   const [query, setQuery] = useState("")
   const [id, setId] = useState(0)
   const gridContainer = useRef<HTMLDivElement>(null)
@@ -348,13 +353,14 @@ export function MailRecords() {
       size: 114,
       accessorFn: (row) => row.organizationName,
       cell: ({ row: { original } }) => (
-        <Link
+        <button
+          type="button"
           className="truncate text-foreground hover:underline"
           title={original.organizationName}
-          href={"/admin/organizations/" + original.organizationId}
+          onClick={() => openOrganization(original.organizationId)}
         >
           {original.organizationName}
-        </Link>
+        </button>
       ),
     },
     col("subject", "邮件主题", (row) => row.subject, 122),

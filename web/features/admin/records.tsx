@@ -1,6 +1,6 @@
 import { userStatusLabels } from "@/lib/user-status"
 import { dataGridActionsColumn } from "@/components/data-grid/row-actions"
-import { useState } from "react"
+import { useRef, useState } from "react"
 import { DataGrid, type DataGridColumn } from "@/components/data-grid/data-grid"
 import {
   useDashboardPagedList,
@@ -20,7 +20,11 @@ import {
   type Org,
 } from "./api"
 import { OrganizationFilter } from "./organization-filter"
-import type { Actions } from "./platform"
+import { useAdmin, type Actions } from "./admin-context"
+import { ProjectDialog } from "@/components/project-dialog"
+import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/ui/tabs"
+import { Building2, Users, BookOpen, ClipboardList } from "lucide-react"
+import { Billing } from "./billing"
 
 function StatusSwitch({
   target,
@@ -64,7 +68,7 @@ export function Directory({
   organizations,
   currentAdminId,
   orgId,
-  open,
+  openOrganization,
   edit,
   refresh,
   revision,
@@ -75,6 +79,7 @@ export function Directory({
 }) {
   const [search, setSearch] = useState(""),
     [filter, setFilter] = useState("")
+  const gridContainer = useRef<HTMLDivElement>(null)
   const administrators = !!currentAdminId
   const title = administrators
     ? "平台管理员"
@@ -132,7 +137,14 @@ export function Directory({
         label: org.name,
         primary: {
           label: "详情",
-          onSelect: () => open("/admin/organizations/" + org.id),
+          onSelect: () =>
+            openOrganization(org.id, () =>
+              gridContainer.current
+                ?.querySelector<HTMLElement>(
+                  `[data-row-id="${org.id}"][data-column-id="actions"] [data-slot="data-grid-row-actions-trigger"]`
+                )
+                ?.focus({ preventScroll: true })
+            ),
         },
         items: [
           { label: "编辑", onSelect: () => edit({ kind: "rename", org }) },
@@ -155,7 +167,7 @@ export function Directory({
       (u) => u.email || "—",
       200
     ),
-    ...(!administrators
+    ...(!administrators && !orgId
       ? [col<Person>("org", "所属组织", (u) => u.organizationName)]
       : []),
     col(
@@ -226,7 +238,7 @@ export function Directory({
     list.reload()
   }
   return (
-    <div className="h-full min-h-[400px]">
+    <div ref={gridContainer} className="h-full min-h-[400px]">
       <DataGrid<Org | Person>
         actions={
           administrators ? (
@@ -301,89 +313,134 @@ export function Directory({
     </div>
   )
 }
-import { Billing } from "./billing"
-export function Unit({ id, ...props }: Actions & { id: string }) {
+export function OrganizationDialog({
+  id,
+  close,
+  children,
+}: {
+  id: string
+  close: () => void
+  children: React.ReactNode
+}) {
+  const props = useAdmin()
+  const [tab, setTab] = useState("users")
   const {
     data: o,
     error,
     reload,
   } = useResource<Org>("organizations/" + id + "?v=" + props.revision, admin)
-  const [activeTab, setActiveTab] = useState(0)
-  if (!o) return error ? <ReadError error={error} retry={reload} /> : "加载中…"
   return (
-    <div className="flex h-full min-w-0 flex-col gap-3 md:gap-4">
-      <div className="workspace-panel workspace-form shrink-0">
-        <div className="flex flex-wrap items-center gap-2">
-          <div className="mr-auto flex min-w-0 flex-wrap items-center gap-2">
-            <h1 className="text-base font-semibold wrap-anywhere">{o.name}</h1>
-            <State enabled={o.enabled} />
-          </div>
-          <Button
-            variant="outline"
-            onClick={() => props.edit({ kind: "rename", org: o })}
-          >
-            编辑
-          </Button>
-          <Button
-            variant="outline"
-            onClick={() => props.edit({ kind: "orgStatus", org: o })}
-          >
-            {o.enabled ? "停用组织" : "启用组织"}
-          </Button>
-        </div>
-        <div className="mt-3 flex flex-wrap items-center justify-between gap-4">
-          <div className="flex min-w-0 flex-wrap gap-x-5 gap-y-2 wrap-anywhere">
-            <span>
-              <span className="text-muted-foreground">编码 </span>
-              {o.code}
-            </span>
-            <span>
-              <span className="text-muted-foreground">创建于 </span>
-              {date(o.createdAt)}
-            </span>
-            <span>
-              <span className="text-muted-foreground">管理员 </span>
-              {o.admins?.join("、") || "—"}
-            </span>
-          </div>
-          <dl className="workspace-stats grid grid-cols-3 max-sm:w-full">
-            <div>
-              <dt>用户</dt>
-              <dd>{o.users}</dd>
-            </div>
-            <div>
-              <dt>课程</dt>
-              <dd>{o.courses}</dd>
-            </div>
-            <div>
-              <dt>正式考试</dt>
-              <dd>{o.exams}</dd>
-            </div>
-          </dl>
-        </div>
-        <div className="workspace-section-tabs mt-3 flex">
-          {["组织用户", "操作记录", "服务与权益"].map((v, i) => (
-            <Button
-              key={v}
-              variant="ghost"
-              aria-pressed={activeTab === i}
-              onClick={() => setActiveTab(i)}
-            >
-              {v}
-            </Button>
-          ))}
-        </div>
-      </div>
-      <div className="min-h-[400px] flex-1">
-        {activeTab === 2 ? (
-          <Billing id={id} refreshOrganization={reload} />
-        ) : activeTab ? (
-          <Audit orgId={id} revision={props.revision} />
+    <ProjectDialog
+      open
+      title="组织详情"
+      size="xxl"
+      allowFullscreen
+      defaultFullscreen
+      bodyScrollable={false}
+      contentClassName="h-[88dvh]"
+      headerClassName="border-b"
+      bodyClassName="workspace-canvas overflow-y-auto p-3 sm:p-5"
+      onOpenChange={(open) => {
+        if (!open) close()
+      }}
+    >
+      {!o ? (
+        error ? (
+          <ReadError error={error} retry={reload} />
         ) : (
-          <Directory orgId={id} {...props} />
-        )}
-      </div>
-    </div>
+          <p role="status">正在加载组织信息…</p>
+        )
+      ) : (
+        <div className="flex h-full min-w-0 flex-col gap-4">
+          <section className="workspace-panel grid shrink-0 grid-cols-1 items-center gap-5 lg:grid-cols-[minmax(0,1fr)_auto]">
+            <div className="min-w-0">
+              <div className="flex flex-wrap items-center gap-2">
+                <span className="grid size-9 place-items-center rounded-md bg-primary/10 text-primary">
+                  <Building2 className="size-5" />
+                </span>
+                <h2 className="text-lg font-semibold wrap-anywhere">
+                  {o.name}
+                </h2>
+                <State enabled={o.enabled} />
+                <div className="flex items-center gap-1">
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    onClick={() => props.edit({ kind: "rename", org: o })}
+                  >
+                    编辑
+                  </Button>
+                  <Button
+                    variant="ghost"
+                    size="sm"
+                    onClick={() => props.edit({ kind: "orgStatus", org: o })}
+                  >
+                    {o.enabled ? "停用组织" : "启用组织"}
+                  </Button>
+                </div>
+              </div>
+              <dl className="mt-3 flex flex-wrap gap-x-5 gap-y-1.5">
+                {Object.entries({
+                  组织编码: o.code,
+                  管理员: o.admins?.join("、") || "—",
+                  创建时间: date(o.createdAt),
+                }).map(([label, value]) => (
+                  <div className="flex min-w-0 gap-2" key={label}>
+                    <dt className="shrink-0 text-muted-foreground">{label}</dt>
+                    <dd className="wrap-anywhere">{value}</dd>
+                  </div>
+                ))}
+              </dl>
+            </div>
+            <dl className="grid grid-cols-3 divide-x">
+              {[
+                { label: "启用学员", value: o.users, icon: Users },
+                { label: "课程", value: o.courses, icon: BookOpen },
+                { label: "正式考试", value: o.exams, icon: ClipboardList },
+              ].map(({ label, value, icon: Icon }) => (
+                <div
+                  key={label}
+                  className="grid justify-items-center gap-1 sm:min-w-28 sm:px-5"
+                >
+                  <dt className="flex items-center gap-1.5 text-muted-foreground">
+                    <Icon className="hidden size-4 sm:block" />
+                    {label}
+                  </dt>
+                  <dd className="text-xl font-semibold tabular-nums">
+                    {value}
+                  </dd>
+                </div>
+              ))}
+            </dl>
+          </section>
+          <Tabs
+            value={tab}
+            onValueChange={setTab}
+            className="min-h-[460px] flex-1 gap-3"
+          >
+            <TabsList
+              variant="line"
+              className="max-w-full gap-3"
+              aria-label="组织详情"
+            >
+              <TabsTrigger value="users">组织用户</TabsTrigger>
+              <TabsTrigger value="logs">操作记录</TabsTrigger>
+              <TabsTrigger value="billing">服务与权益</TabsTrigger>
+            </TabsList>
+            <TabsContent value="users" className="min-h-0">
+              <Directory orgId={id} {...props} />
+            </TabsContent>
+            <TabsContent value="logs" className="min-h-0">
+              <Audit orgId={id} revision={props.revision} />
+            </TabsContent>
+            <TabsContent value="billing" className="min-h-0 overflow-y-auto">
+              <Billing id={id} refreshOrganization={props.refresh} />
+            </TabsContent>
+          </Tabs>
+        </div>
+      )}
+      {children}
+    </ProjectDialog>
   )
 }
 const actions: Record<string, string> = {

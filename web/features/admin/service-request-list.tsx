@@ -1,7 +1,7 @@
 "use client"
 
 import { useState } from "react"
-import Link from "next/link"
+import { useAdmin } from "./admin-context"
 import { RefreshCw } from "lucide-react"
 import { DataGrid } from "@/components/data-grid/data-grid"
 import { dataGridActionsColumn } from "@/components/data-grid/row-actions"
@@ -66,6 +66,7 @@ function RequestSheet({
   close: () => void
   done: () => void
 }) {
+  const { openOrganization } = useAdmin()
   return (
     <Sheet
       open
@@ -87,12 +88,13 @@ function RequestSheet({
           <dl className="grid grid-cols-[5rem_minmax(0,1fr)] gap-y-4">
             <dt className="text-muted-foreground">所属组织</dt>
             <dd>
-              <Link
+              <button
+                type="button"
                 className="font-medium text-primary hover:underline"
-                href={"/admin/organizations/" + row.organizationId}
+                onClick={() => openOrganization(row.organizationId)}
               >
                 {row.organizationName || "组织 #" + row.organizationId}
-              </Link>
+              </button>
             </dd>
             {Object.entries({
               联系人: row.contact,
