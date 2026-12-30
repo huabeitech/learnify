@@ -239,7 +239,7 @@ export function PortalUserCenterPage({
               <TabsList
                 variant="line"
                 aria-label="个人资料设置"
-                className="portal-profile-tabs"
+                className="learner-panel-tabs"
               >
                 <TabsTrigger
                   value="profile"

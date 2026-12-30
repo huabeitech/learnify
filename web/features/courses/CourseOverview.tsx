@@ -31,10 +31,10 @@ export type CourseOverviewData = Progress & {
 } & Pick<CourseDetail, "title" | "summary" | "introduction" | "lessons"> & {
     coverUrl: string | File
   }
-const panel = "rounded-md bg-card"
+
 function OverviewDirectory({ lessons }: { lessons: Lesson[] }) {
   return (
-    <ol className="grid px-4 pb-3 md:px-8 md:pb-5">
+    <ol className="grid px-3 pb-3 md:px-8 md:pb-5">
       {lessons.map((lesson, index) => {
         const ContentIcon =
           lesson.kind === LessonKind.Scorm
@@ -111,11 +111,12 @@ export function CourseOverview({
   const lessons = data.lessons
   const scorm = lessons.filter((x) => x.kind === LessonKind.Scorm).length
   const pdf = lessons.filter((x) => x.kind === LessonKind.PDF).length
+  const text = lessons.length - pdf - scorm
   const introduction = cleanIntroductionHtml(data.introduction).trim()
   return (
-    <div className="grid min-w-0 gap-3 md:gap-5 md:pt-2">
-      <section className={cn(panel, "min-w-0 overflow-hidden")}>
-        <div className="grid items-start gap-3 p-3 md:grid-cols-[minmax(0,0.85fr)_minmax(0,1.5fr)] md:gap-7 md:p-7 xl:grid-cols-[380px_minmax(0,1fr)] xl:gap-8 xl:p-8">
+    <div className="grid min-w-0 gap-3 md:gap-4">
+      <section className="learner-panel min-w-0 overflow-hidden">
+        <div className="grid items-start gap-3 p-3 md:grid-cols-[minmax(0,0.85fr)_minmax(0,1.5fr)] md:gap-7 md:p-8 xl:grid-cols-[380px_minmax(0,1fr)] xl:gap-8">
           {cover ?? <CourseCover source={data.coverUrl} className="w-full" />}
           <div className="flex min-w-0 flex-col gap-3 md:gap-4 md:self-center">
             <div className="flex items-start gap-x-6 gap-y-2 max-md:flex-wrap">
@@ -167,15 +168,20 @@ export function CourseOverview({
               )}
               {!!lessons.length && (
                 <div className="flex items-center gap-2">
-                  <dt className="flex items-center gap-2 text-muted-foreground">
+                  <dt className="flex shrink-0 items-center gap-2 text-muted-foreground">
                     <BookOpen className="size-4" aria-hidden />
                     内容形式
                   </dt>
                   <dd className="font-medium">
                     {[
-                      lessons.length > pdf + scorm && "图文",
-                      pdf > 0 && "文档",
-                      scorm > 0 && "SCORM",
+                      text > 0 &&
+                        (text === lessons.length ? "图文" : `${text} 节图文`),
+                      pdf > 0 &&
+                        (pdf === lessons.length ? "文档" : `${pdf} 节文档`),
+                      scorm > 0 &&
+                        (scorm === lessons.length
+                          ? "SCORM"
+                          : `${scorm} 节 SCORM`),
                     ]
                       .filter(Boolean)
                       .join("、")}
@@ -244,54 +250,32 @@ export function CourseOverview({
           </div>
         </div>
       </section>
-      <section className={cn(panel, "min-w-0")}>
+      <section className="learner-panel min-h-80 min-w-0">
         <Tabs
           value={directory && !data.standalone ? "directory" : "introduction"}
           onValueChange={(value) => onDirectoryChange(value === "directory")}
-          className="min-w-0 gap-0"
+          className="min-w-0"
         >
-          <div className="flex flex-wrap items-center justify-between gap-x-4 border-b px-4 md:px-8">
+          <div className="border-b border-(--list-line) px-3 md:px-5">
             <TabsList
               variant="line"
               activateOnFocus
               aria-label="课程详情"
-              className="min-h-11 gap-5 p-0 md:min-h-15 md:gap-8"
+              className="learner-panel-tabs"
             >
-              <TabsTrigger
-                value="introduction"
-                className="min-h-11 rounded-none px-0 text-sm after:bg-(--learner-accent) group-data-horizontal/tabs:after:bottom-0 md:min-h-15 data-active:text-(--learner-accent) dark:data-active:text-(--learner-accent)"
-              >
+              <TabsTrigger value="introduction" className="min-h-11 px-3">
                 课程介绍
               </TabsTrigger>
               {!data.standalone && (
-                <TabsTrigger
-                  value="directory"
-                  className="min-h-11 gap-2 rounded-none px-0 text-sm after:bg-(--learner-accent) group-data-horizontal/tabs:after:bottom-0 md:min-h-15 data-active:text-(--learner-accent) dark:data-active:text-(--learner-accent)"
-                >
+                <TabsTrigger value="directory" className="min-h-11 px-3">
                   课程目录
-                  <Badge
-                    variant="secondary"
-                    className="h-5 min-w-5 px-1.5 tabular-nums"
-                  >
-                    {lessons.length}
-                  </Badge>
                 </TabsTrigger>
               )}
             </TabsList>
-            <span className="hidden text-xs text-muted-foreground sm:block">
-              {[
-                lessons.length > pdf + scorm &&
-                  `${lessons.length - pdf - scorm} 节图文`,
-                pdf > 0 && `${pdf} 节文档`,
-                scorm > 0 && !data.standalone && `${scorm} 节 SCORM`,
-              ]
-                .filter(Boolean)
-                .join(" · ")}
-            </span>
           </div>
           <TabsContent
             value="introduction"
-            className="min-w-0 px-4 py-6 md:px-8 md:py-8"
+            className="min-w-0 px-3 pt-4 pb-6 md:px-8 md:pt-6"
           >
             {introduction ? (
               <div
