@@ -56,6 +56,7 @@ function PracticeRow({
   else if (practice.started) action = "继续练习"
   return (
     <LearnerTaskRow
+      highlightOnHover={false}
       href={`/learn/practice/${practice.id}${practice.completed ? "?mode=answer" : ""}`}
       newTab
       title={practice.title}

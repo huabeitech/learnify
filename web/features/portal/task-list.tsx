@@ -246,6 +246,7 @@ export function learnerDate(value?: string | null) {
 export function LearnerTaskRow({
   href,
   newTab,
+  highlightOnHover = true,
   title,
   status,
   tone,
@@ -258,6 +259,7 @@ export function LearnerTaskRow({
 }: {
   href?: string
   newTab?: boolean
+  highlightOnHover?: boolean
   title: string
   status?: string
   tone?: "active" | "warning" | "success"
@@ -269,7 +271,12 @@ export function LearnerTaskRow({
   actionType?: "entry" | "primary" | "history"
 }) {
   return (
-    <div className="relative -mx-3.5 grid min-h-20 grid-cols-[minmax(0,1fr)_auto] items-start gap-x-2 gap-y-1 px-3.5 py-2.5 hover:bg-(--list-hover) md:-mx-5 md:px-5 @2xl/list:grid-cols-[7.75rem_minmax(0,1fr)_auto_auto] @2xl/list:items-center @2xl/list:gap-x-[22px] @2xl/list:py-3">
+    <div
+      className={cn(
+        "relative -mx-3.5 grid min-h-20 grid-cols-[minmax(0,1fr)_auto] items-start gap-x-2 gap-y-1 px-3.5 py-2.5 md:-mx-5 md:px-5 @2xl/list:grid-cols-[7.75rem_minmax(0,1fr)_auto_auto] @2xl/list:items-center @2xl/list:gap-x-[22px] @2xl/list:py-3",
+        highlightOnHover && "hover:bg-(--list-hover)"
+      )}
+    >
       <div className="col-start-1 row-start-3 self-end text-xs text-(--learner-muted) @2xl/list:row-span-2 @2xl/list:row-start-1 @2xl/list:self-center @2xl/list:pr-3">
         <span className="@2xl/list:block @2xl/list:text-sm">{date}</span>
         {time && (
