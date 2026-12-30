@@ -3,7 +3,7 @@
 import {
   MailStatus,
   MailStatusLabels,
-  type MailType,
+  MailType,
   MailTypeLabels,
 } from "@/src/generated/enums"
 import { useEffect, useRef, useState } from "react"
@@ -230,7 +230,9 @@ function MailDrawer({
                   所属组织: r.organizationName,
                   发件人: r.sender,
                   收件邮箱: r.recipient,
-                  账号激活: r.pending ? "待激活" : "已开通",
+                  ...(r.type === MailType.Activation
+                    ? { 账号激活: r.pending ? "待激活" : "已开通" }
+                    : {}),
                   操作人: r.operator,
                   创建时间: date(r.createdAt),
                   发送次数: r.attempts,

@@ -53,6 +53,7 @@ for (const width of [1280, 375]) {
                       ...submissions[1],
                       id: 1,
                       accepted: false,
+                      feedback: trialResolved ? "请补充信息" : "",
                       resolvedAt: trialResolved
                         ? "2026-12-30T00:00:00Z"
                         : undefined,
@@ -124,9 +125,14 @@ for (const width of [1280, 375]) {
 
       trialResolved = true
       await page.goto("/dashboard")
-      await expect(
-        page.getByRole("button", { name: "重新申请试用" })
-      ).toBeEnabled()
+      const applyAgain = page.getByRole("button", { name: "申请专业版试用" })
+      await expect(applyAgain).toBeEnabled()
+      await expect(page.getByText(/试用申请未通过|请补充信息/)).toHaveCount(0)
+      await applyAgain.click()
+      await expect(dialog).toHaveAccessibleName("申请专业版试用")
+      await expect(contact).toHaveValue("试用联系人")
+      await page.keyboard.press("Escape")
+      await expect(applyAgain).toBeFocused()
 
       trialAvailable = false
       for (const [currentEdition, label] of [

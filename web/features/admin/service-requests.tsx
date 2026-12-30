@@ -275,9 +275,7 @@ export function CloudService({
   const trialLabel = trialPending
     ? "试用待审核"
     : canApply
-      ? trial
-        ? "重新申请试用"
-        : "申请专业版试用"
+      ? "申请专业版试用"
       : data.service.edition === PlanEdition.Trial
         ? "试用中"
         : data.service.edition === PlanEdition.Pro
@@ -325,9 +323,6 @@ export function CloudService({
           <span role="status">
             {purchase.members} 人档咨询已提交，等待电话或邮件联系
           </span>
-        )}
-        {data.trialAvailable && trial?.resolvedAt && !trial.accepted && (
-          <span className="break-all">试用申请未通过 · {trial.feedback}</span>
         )}
         {purchase?.resolvedAt && (
           <span className="break-all">购买咨询已跟进 {purchase.feedback}</span>

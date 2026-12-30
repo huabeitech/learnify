@@ -23,11 +23,18 @@ var mailStatusLabelMap = map[MailStatus]string{
 type MailType string
 
 const (
-	MailTypeActivation MailType = "activation"
+	MailTypeActivation    MailType = "activation"
+	MailTypeTrialRejected MailType = "trial_rejected"
 )
 
 var mailTypeLabelMap = map[MailType]string{
-	MailTypeActivation: "账号激活",
+	MailTypeActivation:    "账号激活",
+	MailTypeTrialRejected: "试用申请未通过",
+}
+
+func (value MailType) Valid() bool {
+	_, ok := mailTypeLabelMap[value]
+	return ok
 }
 
 func (value MailStatus) Valid() bool {

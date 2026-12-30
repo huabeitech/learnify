@@ -2,6 +2,7 @@ package services
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"net/mail"
 	"regexp"
@@ -10,12 +11,14 @@ import (
 
 	"learnify/server/internal/config"
 	"learnify/server/internal/entitlement"
+	mailer "learnify/server/internal/mail"
 	"learnify/server/internal/model"
 	"learnify/server/internal/pkg/dto"
 	"learnify/server/internal/pkg/enums"
 	"learnify/server/internal/pkg/sqls"
 	"learnify/server/internal/repositories"
 
+	"github.com/google/uuid"
 	"gorm.io/gorm"
 )
 
@@ -166,7 +169,44 @@ func (*billingService) Resolve(
 		}
 		now := time.Now()
 		row.ResolvedAt, row.Operator, row.Accepted, row.Feedback = &now, actor, in.Accepted, in.Feedback
-		return r.Save(row)
+		if e = r.Save(row); e != nil {
+			return e
+		}
+		if row.Trial && !row.Accepted {
+			return queueTrialRejection(tx, row)
+		}
+		return nil
+	})
+}
+
+func queueTrialRejection(tx *gorm.DB, row *model.ServiceRequest) error {
+	if err := mailer.ValidateSMTP(); err != nil {
+		return err
+	}
+	q := repositories.Use(tx)
+	o := q.Organization
+	org, err := o.Select(o.Name).Where(o.ID.Eq(row.OrganizationID)).Take()
+	if err != nil {
+		return err
+	}
+	content, err := json.Marshal(mailer.Content{
+		Title:     "专业版试用申请未通过",
+		Intro:     "您好，" + row.Contact + "。您为「" + org.Name + "」提交的青禾学院专业版试用申请未通过审核。",
+		Highlight: &mailer.Field{Label: "未通过原因", Value: row.Feedback},
+		Note:      "如需再次申请，请登录青禾学院，在组织管理端首页提交申请。",
+	})
+	if err != nil {
+		return err
+	}
+	smtp := config.Current().SMTP
+	// 拒绝通知只发送一次，使用版本 0，与从版本 1 开始的账号激活记录区分。
+	return q.MailRecord.Create(&model.MailRecord{
+		Type: enums.MailTypeTrialRejected, BusinessID: row.ID, BusinessVersion: 0,
+		OrganizationID: row.OrganizationID, OrganizationName: org.Name,
+		Sender: smtp.From, SenderName: smtp.FromName, Recipient: row.Email,
+		Subject: "【青禾学院】专业版试用申请未通过", Content: string(content),
+		MessageID: "<" + uuid.NewString() + "@" + strings.SplitN(smtp.From, "@", 2)[1] + ">",
+		Status:    enums.MailStatusPending, NextAttemptAt: time.Now(), OperatorName: row.Operator,
 	})
 }
 
@@ -187,7 +227,11 @@ func serviceRequests(tx *gorm.DB, id uint64, out *dto.BillingSummary, platform b
 		return e
 	}
 	for _, row := range rows {
-		out.Requests = append(out.Requests, requestSummary(row))
+		summary := requestSummary(row)
+		if row.Trial && !row.Accepted {
+			summary.Feedback = ""
+		}
+		out.Requests = append(out.Requests, summary)
 	}
 	out.TrialAvailable, e = trialAvailable(tx, id, p)
 	if e != nil {

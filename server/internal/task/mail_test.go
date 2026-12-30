@@ -4,6 +4,7 @@ import (
 	"context"
 	"learnify/server/internal/mail"
 	"learnify/server/internal/model"
+	"learnify/server/internal/pkg/enums"
 	"learnify/server/internal/pkg/sqls"
 	"testing"
 	"time"
@@ -30,6 +31,7 @@ func TestMailRetryAndFailure(t *testing.T) {
 			t.Fatal(e)
 		}
 		r := model.MailRecord{
+			Type:             enums.MailTypeActivation,
 			BusinessID:       a.ID,
 			BusinessVersion:  version,
 			Status:           "pending",
@@ -69,4 +71,25 @@ func TestMailRetryAndFailure(t *testing.T) {
 			t.Fatal("history", e)
 		}
 	}
+	rejected := model.MailRecord{
+		Type: enums.MailTypeTrialRejected, BusinessID: a.ID, Status: enums.MailStatusPending,
+		Recipient: "applicant@example.test",
+	}
+	if e = db.Create(&rejected).Error; e != nil {
+		t.Fatal(e)
+	}
+	send := func(_ context.Context, record *model.MailRecord) *mail.Failure {
+		if record.ID != rejected.ID || record.Recipient != rejected.Recipient {
+			t.Fatalf("unexpected delivery: %+v", record)
+		}
+		return nil
+	}
+	if e = runMail(context.Background(), db, send); e != nil {
+		t.Fatal(e)
+	}
+	if e = db.First(&rejected, rejected.ID).Error; e != nil ||
+		rejected.Status != enums.MailStatusSent {
+		t.Fatalf("rejection delivery status: %s, err: %v", rejected.Status, e)
+	}
+
 }

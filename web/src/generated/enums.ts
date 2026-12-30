@@ -139,9 +139,11 @@ export const MailStatusLabels: Record<MailStatus, string> = {
 
 export enum MailType {
   Activation = 'activation',
+  TrialRejected = 'trial_rejected',
 }
 export const MailTypeLabels: Record<MailType, string> = {
   [MailType.Activation]: '账号激活',
+  [MailType.TrialRejected]: '试用申请未通过',
 };
 
 export enum PaperImportStatus {

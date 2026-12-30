@@ -53,16 +53,18 @@ func runMail(
 				return e
 			}
 		}
-		a := q.AccountActivation
-		n, e := a.Where(a.ID.Eq(r.BusinessID), a.Version.Eq(r.BusinessVersion), a.UsedAt.IsNull(), a.RevokedAt.IsNull(), a.ExpiresAt.Gt(now)).
-			Count()
-		if e != nil {
-			return e
-		}
-		if n == 0 {
-			_, e = m.Where(m.ID.Eq(r.ID)).
-				UpdateSimple(m.Status.Value(string(enums.MailStatusCancelled)), m.PayloadEncrypted.Value(""))
-			return e
+		if r.Type == enums.MailTypeActivation {
+			a := q.AccountActivation
+			n, e := a.Where(a.ID.Eq(r.BusinessID), a.Version.Eq(r.BusinessVersion), a.UsedAt.IsNull(), a.RevokedAt.IsNull(), a.ExpiresAt.Gt(now)).
+				Count()
+			if e != nil {
+				return e
+			}
+			if n == 0 {
+				_, e = m.Where(m.ID.Eq(r.ID)).
+					UpdateSimple(m.Status.Value(string(enums.MailStatusCancelled)), m.PayloadEncrypted.Value(""))
+				return e
+			}
 		}
 		record = r
 		r.Attempts++

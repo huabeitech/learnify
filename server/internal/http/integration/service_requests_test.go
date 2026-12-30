@@ -7,8 +7,11 @@ import (
 	"testing"
 	"time"
 
+	"learnify/server/internal/config"
+	"learnify/server/internal/entitlement"
 	"learnify/server/internal/model"
 	"learnify/server/internal/pkg/dto"
+	"learnify/server/internal/pkg/enums"
 	"learnify/server/internal/pkg/httpx"
 )
 
@@ -27,6 +30,7 @@ func TestPlatformServiceRequests(t *testing.T) {
 			OrganizationID: f.org.ID,
 			Trial:          i != 12,
 			Contact:        "张三",
+			Email:          "applicant@example.test",
 			CreatedAt:      now,
 		}
 		if i > 0 {
@@ -68,7 +72,62 @@ func TestPlatformServiceRequests(t *testing.T) {
 
 	resolve := fmt.Sprintf("/api/v1/admin/organizations/%d/billing/resolve", f.org.ID)
 	body := `{"id":1,"accepted":false,"feedback":"请补充信息"}`
+	f.call(t, "POST", resolve, token, body, 400, httpx.CodeInvalidParam)
+	cfg := config.Current()
+	cfg.SMTP = config.SMTPConfig{
+		Host:     "smtp.example.test",
+		Port:     465,
+		Username: "sender",
+		Password: "test",
+		From:     "sender@example.test",
+	}
+	cfg.CloudRegistration = true
+	config.SetCurrent(&cfg)
+	free := entitlement.Policy{
+		Name:    "免费版",
+		Code:    "free",
+		Edition: enums.PlanEditionFree,
+		Enabled: true,
+	}
+	trial := free
+	trial.Code, trial.Edition = "trial", enums.PlanEditionTrial
+	if err := f.db.Create(&model.Plan{Code: trial.Code, Policy: entitlement.JSON(trial), Version: 1}).Error; err != nil {
+		t.Fatal(err)
+	}
+	if err := f.db.Model(&model.OrganizationEntitlement{}).Where("organization_id = ?", f.org.ID).
+		Update("policy", entitlement.JSON(free.Service(0, entitlement.Today()))).Error; err != nil {
+		t.Fatal(err)
+	}
 	f.call(t, "POST", resolve, token, body, 200, 0)
+	f.call(t, "POST", resolve, token, body, 409, httpx.CodeConflict)
+	var records []model.MailRecord
+	if err := f.db.Find(&records).Error; err != nil || len(records) != 1 {
+		t.Fatalf("mail records: count=%d, err=%v", len(records), err)
+	}
+	record := records[0]
+	if record.Recipient != "applicant@example.test" || record.Type != enums.MailTypeTrialRejected ||
+		record.Status != enums.MailStatusPending || record.BusinessID != 1 {
+		t.Fatalf("unexpected mail record: %+v", record)
+	}
+	const mails = "/api/v1/admin/mail-records"
+	f.call(t, "GET", mails+"?type=trial_rejected", token, "", 200, 0)
+	detail := f.call(t, "GET", fmt.Sprintf("%s/%d", mails, record.ID), token, "", 200, 0)
+	if !bytes.Contains(detail, []byte("请补充信息")) {
+		t.Fatalf("rejection reason missing from mail preview: %s", detail)
+	}
+	billing := f.call(t, "GET", "/api/v1/org/billing", f.tenantLogin.AccessToken, "", 200, 0)
+	if bytes.Contains(billing, []byte("请补充信息")) {
+		t.Fatalf("rejection reason exposed in tenant billing: %s", billing)
+	}
+	f.call(
+		t,
+		"POST",
+		"/api/v1/org/billing/requests",
+		f.tenantLogin.AccessToken,
+		`{"trial":true,"contact":"张三","phone":"13800138000","email":"applicant@example.test"}`,
+		200,
+		0,
+	)
 	var history dto.PageResult[dto.PlatformServiceRequest]
 	data := f.call(t, "GET", path+"?status=returned", token, "", 200, 0)
 	if err := json.Unmarshal(data, &history); err != nil || len(history.Items) != 2 ||

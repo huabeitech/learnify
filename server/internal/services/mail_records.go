@@ -32,7 +32,9 @@ func mailSummary(r *model.MailRecord, a *model.AccountActivation) dto.MailSummar
 		CreatedAt:        r.CreatedAt,
 		UpdatedAt:        r.UpdatedAt,
 		SentAt:           r.SentAt,
-		CanResend: a != nil && a.Version == r.BusinessVersion && a.UsedAt == nil &&
+		CanResend: r.Type == enums.MailTypeActivation && a != nil &&
+			a.Version == r.BusinessVersion &&
+			a.UsedAt == nil &&
 			a.RevokedAt == nil &&
 			(r.Status == enums.MailStatusFailed || r.Status == enums.MailStatusSent),
 	}
@@ -43,7 +45,7 @@ func MailRecords(ctx context.Context, in dto.MailQuery) (dto.PageResult[dto.Mail
 	q := repositories.Use(sqls.DB().WithContext(ctx))
 	m := q.MailRecord
 	query := m.WithContext(ctx)
-	if in.Type != "" && in.Type != enums.MailTypeActivation ||
+	if in.Type != "" && !in.Type.Valid() ||
 		in.Status != "" && !in.Status.Valid() {
 		return result, entitlement.Invalid("邮件筛选条件错误")
 	}
@@ -82,16 +84,20 @@ func MailRecords(ctx context.Context, in dto.MailQuery) (dto.PageResult[dto.Mail
 	}
 	ids := make([]uint64, 0, len(rows))
 	for _, r := range rows {
-		ids = append(ids, r.BusinessID)
+		if r.Type == enums.MailTypeActivation {
+			ids = append(ids, r.BusinessID)
+		}
 	}
 	a := q.AccountActivation
-	records, e := a.Where(a.ID.In(ids...)).Find()
-	if e != nil {
-		return result, e
-	}
 	byID := map[uint64]*model.AccountActivation{}
-	for _, v := range records {
-		byID[v.ID] = v
+	if len(ids) > 0 {
+		records, err := a.Where(a.ID.In(ids...)).Find()
+		if err != nil {
+			return result, err
+		}
+		for _, v := range records {
+			byID[v.ID] = v
+		}
 	}
 	for _, r := range rows {
 		result.Items = append(result.Items, mailSummary(r, byID[r.BusinessID]))
@@ -108,12 +114,15 @@ func MailRecord(ctx context.Context, id uint64) (dto.MailDetail, error) {
 	if e != nil {
 		return d, e
 	}
-	row, e := a.Where(a.ID.Eq(r.BusinessID)).First()
-	if e != nil {
-		return d, e
+	var activation *model.AccountActivation
+	if r.Type == enums.MailTypeActivation {
+		activation, e = a.Where(a.ID.Eq(r.BusinessID)).First()
+		if e != nil {
+			return d, e
+		}
+		d.Pending = activation.UsedAt == nil && activation.RevokedAt == nil
 	}
-	d.MailSummary = mailSummary(r, row)
-	d.Pending = row.UsedAt == nil && row.RevokedAt == nil
+	d.MailSummary = mailSummary(r, activation)
 	d.Recipient = r.Recipient
 	d.Sender = r.SenderName + " <" + r.Sender + ">"
 	d.Operator = r.OperatorName

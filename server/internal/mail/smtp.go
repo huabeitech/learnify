@@ -24,6 +24,7 @@ import (
 
 	"learnify/server/internal/config"
 	"learnify/server/internal/model"
+	"learnify/server/internal/pkg/enums"
 	"learnify/server/internal/pkg/httpx"
 
 	"github.com/google/uuid"
@@ -41,17 +42,25 @@ func encryption() (cipher.AEAD, error) {
 	return cipher.NewGCMWithRandomNonce(block)
 }
 
-func Validate() error {
-	cfg := config.Current()
-	s := cfg.SMTP
+func ValidateSMTP() error {
+	s := config.Current().SMTP
 	invalid := func(msg string) error { return httpx.NewError(httpx.CodeInvalidParam, msg) }
 	if s.Host == "" || s.Password == "" || s.Username == "" || s.Port < 1 || s.Port > 65535 {
-		return invalid("SMTP 邮件服务未配置完整，请联系系统管理员或改用初始密码")
+		return invalid("SMTP 邮件服务未配置完整，请联系系统管理员")
 	}
 	from, e := mail.ParseAddress(s.From)
 	if e != nil || from.Address != s.From || strings.ContainsAny(s.FromName, "\r\n") {
 		return invalid("SMTP 发件人配置无效")
 	}
+	return nil
+}
+
+func Validate() error {
+	if err := ValidateSMTP(); err != nil {
+		return err
+	}
+	cfg := config.Current()
+	invalid := func(msg string) error { return httpx.NewError(httpx.CodeInvalidParam, msg) }
 	u, e := url.Parse(cfg.PublicWebURL)
 	if e != nil || u.Hostname() == "" || u.User != nil || u.RawQuery != "" || u.Fragment != "" ||
 		u.Path != "" && u.Path != "/" ||
@@ -77,6 +86,13 @@ func Seal(r *model.MailRecord, token string) error {
 }
 
 func message(r *model.MailRecord) ([]byte, error) {
+	var content Content
+	if err := json.Unmarshal([]byte(r.Content), &content); err != nil {
+		return nil, err
+	}
+	if r.Type == enums.MailTypeTrialRejected {
+		return encodeMessage(r, content, "")
+	}
 	a, e := encryption()
 	if e != nil {
 		return nil, e
@@ -87,10 +103,6 @@ func message(r *model.MailRecord) ([]byte, error) {
 	}
 	link, e := a.Open(nil, nil, data, []byte(r.MessageID+r.Recipient))
 	if e != nil {
-		return nil, e
-	}
-	var content Content
-	if e = json.Unmarshal([]byte(r.Content), &content); e != nil {
 		return nil, e
 	}
 	return encodeMessage(r, content, string(link))
@@ -160,7 +172,11 @@ type Failure struct {
 }
 
 func Send(ctx context.Context, r *model.MailRecord) *Failure {
-	if Validate() != nil {
+	validate := Validate
+	if r.Type == enums.MailTypeTrialRejected {
+		validate = ValidateSMTP
+	}
+	if validate() != nil {
 		return &Failure{"config", "SMTP 或邮件密钥配置不完整", true}
 	}
 	body, e := message(r)
