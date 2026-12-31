@@ -6,6 +6,7 @@ import { hasAgent, localEnv } from "./local-env.mjs"
 const port = Number(localEnv("server").env.SERVER_PORT ?? 8080)
 const origin = `http://127.0.0.1:${port}`
 const groups = new Set()
+const agentGroups = new Set()
 const stop = new AbortController()
 
 for (const signal of ["SIGINT", "SIGTERM", "SIGHUP"]) {
@@ -15,11 +16,11 @@ for (const signal of ["SIGINT", "SIGTERM", "SIGHUP"]) {
 // Each command owns a process group, including go run's binary and Next workers.
 function start(command, args, env = process.env, optional = false) {
   const child = spawn(command, args, { detached: true, stdio: "inherit", env })
-  if (child.pid) groups.add(child.pid)
+  const childGroups = optional ? agentGroups : groups
+  if (child.pid) childGroups.add(child.pid)
   function onFailure(error) {
     if (!optional) return fail(error)
     if (!stop.signal.aborted) {
-      groups.delete(child.pid)
       console.warn(
         "[dev] Agent 已退出，Server 和 Web 继续运行。",
         error.message
@@ -39,7 +40,7 @@ function fail(error) {
   stop.abort()
 }
 
-function signalGroups(signal) {
+function signalGroups(groups, signal) {
   for (const pid of groups) {
     try {
       process.kill(-pid, signal)
@@ -50,13 +51,13 @@ function signalGroups(signal) {
   }
 }
 
-async function shutdown() {
-  signalGroups("SIGTERM")
-  // Allow the worker to drain and return unfinished tasks.
+async function stopGroups(groups) {
+  if (!groups.size) return
+  signalGroups(groups, "SIGTERM")
   const deadline = Date.now() + 25000
   while (groups.size) {
     await sleep(100)
-    signalGroups(Date.now() >= deadline ? "SIGKILL" : 0)
+    signalGroups(groups, Date.now() >= deadline ? "SIGKILL" : 0)
     if (groups.size && Date.now() > deadline + 3000) {
       throw new Error(`Failed to stop process groups: ${[...groups]}`)
     }
@@ -95,14 +96,11 @@ try {
     probe.listen(port, "127.0.0.1", () => probe.close(resolve))
   })
   if (!stop.signal.aborted) {
-    console.log("[dev] 正在启动 Server，等待健康检查通过", origin)
     start("go", ["-C", "server", "run", "./cmd/server"])
     await waitForServer()
   }
   if (!stop.signal.aborted) {
-    console.log("[dev] ✓ Server 已就绪", origin)
     if (hasAgent) {
-      console.log("[dev] 正在从本地源码启动 Agent")
       start(
         "go",
         ["-C", "agent", "run", "./cmd/agent"],
@@ -112,12 +110,7 @@ try {
         },
         true
       )
-    } else {
-      console.log("[dev] 未检出 Agent 源码，已跳过")
     }
-    console.log(
-      "[dev] 正在启动 Web，访问地址见 Next.js 输出。按 Ctrl+C 停止全部服务。"
-    )
     start("pnpm", ["--dir", "web", "dev"], {
       ...process.env,
       LEARNIFY_API_ORIGIN: process.env.LEARNIFY_API_ORIGIN ?? origin,
@@ -129,5 +122,10 @@ try {
 } catch (error) {
   fail(error)
 } finally {
-  await shutdown()
+  try {
+    // Keep the Server available while the Agent reports draining and finishes its work.
+    await stopGroups(agentGroups)
+  } finally {
+    await stopGroups(groups)
+  }
 }
