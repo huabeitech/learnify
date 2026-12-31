@@ -13,6 +13,7 @@ import (
 type User struct {
 	ID                 string              `gorm:"type:uuid;primaryKey"`                                                                                                                                           // 用户ID
 	OrganizationID     *uint64             `gorm:"index;check:ck_user_identity_v2,(user_type='user' AND coalesce(organization_id,0)>0) OR (user_type='admin' AND (organization_id IS NULL OR organization_id>0))"` // 所属组织ID，普通用户必填，平台管理员可选
+	InvitationID       *uint64             `gorm:"index"`                                                                                                                                                          // 原始入组邀请，手动添加时为空
 	DepartmentID       *uint64             `gorm:"index"`                                                                                                                                                          // 所属部门ID
 	UserType           enums.UserType      `gorm:"type:varchar(16);not null;default:user;index"`                                                                                                                   // 用户类型
 	Username           string              `gorm:"type:varchar(64);not null;uniqueIndex:uk_user_username"`                                                                                                         // 登录用户名

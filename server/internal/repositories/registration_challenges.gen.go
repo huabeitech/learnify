@@ -24,6 +24,7 @@ func newRegistrationChallenge(db *gorm.DB, opts ...gen.DOOption) registrationCha
 	tableName := _registrationChallenge.registrationChallengeDo.TableName()
 	_registrationChallenge.ALL = field.NewAsterisk(tableName)
 	_registrationChallenge.Email = field.NewString(tableName, "email")
+	_registrationChallenge.InvitationID = field.NewUint64(tableName, "invitation_id")
 	_registrationChallenge.CodeHash = field.NewString(tableName, "code_hash")
 	_registrationChallenge.TicketHash = field.NewString(tableName, "ticket_hash")
 	_registrationChallenge.Attempts = field.NewInt(tableName, "attempts")
@@ -39,14 +40,15 @@ func newRegistrationChallenge(db *gorm.DB, opts ...gen.DOOption) registrationCha
 type registrationChallenge struct {
 	registrationChallengeDo
 
-	ALL        field.Asterisk
-	Email      field.String
-	CodeHash   field.String
-	TicketHash field.String
-	Attempts   field.Int
-	ExpiresAt  field.Time
-	SentAt     field.Time
-	Source     field.String
+	ALL          field.Asterisk
+	Email        field.String
+	InvitationID field.Uint64
+	CodeHash     field.String
+	TicketHash   field.String
+	Attempts     field.Int
+	ExpiresAt    field.Time
+	SentAt       field.Time
+	Source       field.String
 
 	fieldMap map[string]field.Expr
 }
@@ -64,6 +66,7 @@ func (r registrationChallenge) As(alias string) *registrationChallenge {
 func (r *registrationChallenge) updateTableName(table string) *registrationChallenge {
 	r.ALL = field.NewAsterisk(table)
 	r.Email = field.NewString(table, "email")
+	r.InvitationID = field.NewUint64(table, "invitation_id")
 	r.CodeHash = field.NewString(table, "code_hash")
 	r.TicketHash = field.NewString(table, "ticket_hash")
 	r.Attempts = field.NewInt(table, "attempts")
@@ -86,8 +89,9 @@ func (r *registrationChallenge) GetFieldByName(fieldName string) (field.OrderExp
 }
 
 func (r *registrationChallenge) fillFieldMap() {
-	r.fieldMap = make(map[string]field.Expr, 7)
+	r.fieldMap = make(map[string]field.Expr, 8)
 	r.fieldMap["email"] = r.Email
+	r.fieldMap["invitation_id"] = r.InvitationID
 	r.fieldMap["code_hash"] = r.CodeHash
 	r.fieldMap["ticket_hash"] = r.TicketHash
 	r.fieldMap["attempts"] = r.Attempts

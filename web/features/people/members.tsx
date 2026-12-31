@@ -2,6 +2,7 @@
 
 import { Permission } from "@/src/generated/permissions"
 
+import { Invitations } from "./invitations"
 import { userStatusLabels } from "@/lib/user-status"
 import { z } from "zod"
 import {
@@ -254,6 +255,13 @@ export function MemberList({
               >
                 第三方登录配置
               </Button>
+            )}
+            {canCreate && (
+              <Invitations
+                organization={user.organizationName || ""}
+                departmentId={departmentId}
+                departments={departments}
+              />
             )}
             {canCreate && (
               <Button onClick={() => setDialog({ kind: "create" })}>

@@ -13,6 +13,14 @@ func registerManagementRoutes(r *Router) {
 	// 组织管理端的每组路由都需要声明至少一个权限，多个权限满足其一即可。
 	r = r.Management()
 	r.Route("/users", registerMembers)
+	// 邀请允许直接创建组织成员，与手动新增用户共用权限。
+	r.Require(constant.PermissionUserCreate).Route("/invitations", func(r *Router) {
+		r.GET("/options", handle(auth.InvitationOptions))
+		r.GET("", handle(auth.Invitations))
+		r.POST("", handle(auth.CreateInvitation))
+		r.GET("/:id/members", handle(auth.InvitationMembers))
+		r.POST("/:id/revoke", handle(auth.RevokeInvitation))
+	})
 	r.Route("/roles", registerRoles)
 	r.Require(constant.PermissionRoleView).GET("/permissions", handle(auth.ListPermissions))
 	r.Route("/departments", registerDepartments)

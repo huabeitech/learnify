@@ -9,6 +9,8 @@ type Registration struct {
 }
 
 type RegistrationProof struct {
+	SameOrganization  bool   `json:"sameOrganization,omitempty"`
+	Disabled          bool   `json:"disabled,omitempty"`
 	Ticket            string `json:"ticket,omitempty"`
 	Existing          bool   `json:"existing"`
 	PendingActivation bool   `json:"pendingActivation"`

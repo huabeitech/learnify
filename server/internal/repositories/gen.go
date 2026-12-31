@@ -62,6 +62,7 @@ var (
 	ExternalLoginChallenge    *externalLoginChallenge
 	ImportTask                *importTask
 	ImportTaskItem            *importTaskItem
+	Invitation                *invitation
 	KnowledgePoint            *knowledgePoint
 	LoginCredentialLog        *loginCredentialLog
 	LoginSession              *loginSession
@@ -152,6 +153,7 @@ func SetDefault(db *gorm.DB, opts ...gen.DOOption) {
 	ExternalLoginChallenge = &Q.ExternalLoginChallenge
 	ImportTask = &Q.ImportTask
 	ImportTaskItem = &Q.ImportTaskItem
+	Invitation = &Q.Invitation
 	KnowledgePoint = &Q.KnowledgePoint
 	LoginCredentialLog = &Q.LoginCredentialLog
 	LoginSession = &Q.LoginSession
@@ -243,6 +245,7 @@ func Use(db *gorm.DB, opts ...gen.DOOption) *Query {
 		ExternalLoginChallenge:    newExternalLoginChallenge(db, opts...),
 		ImportTask:                newImportTask(db, opts...),
 		ImportTaskItem:            newImportTaskItem(db, opts...),
+		Invitation:                newInvitation(db, opts...),
 		KnowledgePoint:            newKnowledgePoint(db, opts...),
 		LoginCredentialLog:        newLoginCredentialLog(db, opts...),
 		LoginSession:              newLoginSession(db, opts...),
@@ -335,6 +338,7 @@ type Query struct {
 	ExternalLoginChallenge    externalLoginChallenge
 	ImportTask                importTask
 	ImportTaskItem            importTaskItem
+	Invitation                invitation
 	KnowledgePoint            knowledgePoint
 	LoginCredentialLog        loginCredentialLog
 	LoginSession              loginSession
@@ -430,6 +434,7 @@ func (q *Query) clone(db *gorm.DB) *Query {
 		ExternalLoginChallenge:    q.ExternalLoginChallenge.clone(db),
 		ImportTask:                q.ImportTask.clone(db),
 		ImportTaskItem:            q.ImportTaskItem.clone(db),
+		Invitation:                q.Invitation.clone(db),
 		KnowledgePoint:            q.KnowledgePoint.clone(db),
 		LoginCredentialLog:        q.LoginCredentialLog.clone(db),
 		LoginSession:              q.LoginSession.clone(db),
@@ -530,6 +535,7 @@ func (q *Query) ReplaceDB(db *gorm.DB) *Query {
 		ExternalLoginChallenge:    q.ExternalLoginChallenge.replaceDB(db),
 		ImportTask:                q.ImportTask.replaceDB(db),
 		ImportTaskItem:            q.ImportTaskItem.replaceDB(db),
+		Invitation:                q.Invitation.replaceDB(db),
 		KnowledgePoint:            q.KnowledgePoint.replaceDB(db),
 		LoginCredentialLog:        q.LoginCredentialLog.replaceDB(db),
 		LoginSession:              q.LoginSession.replaceDB(db),
@@ -620,6 +626,7 @@ type queryCtx struct {
 	ExternalLoginChallenge    IExternalLoginChallengeDo
 	ImportTask                IImportTaskDo
 	ImportTaskItem            IImportTaskItemDo
+	Invitation                IInvitationDo
 	KnowledgePoint            IKnowledgePointDo
 	LoginCredentialLog        ILoginCredentialLogDo
 	LoginSession              ILoginSessionDo
@@ -710,6 +717,7 @@ func (q *Query) WithContext(ctx context.Context) *queryCtx {
 		ExternalLoginChallenge:    q.ExternalLoginChallenge.WithContext(ctx),
 		ImportTask:                q.ImportTask.WithContext(ctx),
 		ImportTaskItem:            q.ImportTaskItem.WithContext(ctx),
+		Invitation:                q.Invitation.WithContext(ctx),
 		KnowledgePoint:            q.KnowledgePoint.WithContext(ctx),
 		LoginCredentialLog:        q.LoginCredentialLog.WithContext(ctx),
 		LoginSession:              q.LoginSession.WithContext(ctx),
