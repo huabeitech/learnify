@@ -71,7 +71,8 @@ export function PortalAccountMenu() {
   const name = profile.displayName.trim() || profile.username || "用户"
   return (
     <div
-      className="flex items-center"
+      data-open={menuMode !== null ? "" : undefined}
+      className="flex items-center rounded-[10px] transition-colors hover:bg-accent hover:text-accent-foreground data-open:bg-accent data-open:text-accent-foreground"
       onPointerEnter={(event) => {
         if (isMobile || event.pointerType !== "mouse") return
         closeDelay.clear()
@@ -91,7 +92,7 @@ export function PortalAccountMenu() {
         href={userCenterHref}
         onNavigate={() => setMenuMode(null)}
         aria-label={`${name}，个人中心`}
-        className="flex min-h-9 items-center gap-2 rounded-md px-1 text-sm font-medium transition-colors hover:bg-accent hover:text-accent-foreground focus-visible:outline-2 focus-visible:outline-ring max-md:min-h-11 max-md:min-w-11 max-md:justify-center"
+        className="flex min-h-9 items-center gap-2 rounded-md pl-2 text-sm font-medium focus-visible:outline-2 focus-visible:outline-ring max-md:min-h-11 max-md:min-w-11 max-md:justify-center max-md:pl-0"
       >
         <Avatar className="size-[30px]">
           <AvatarImage src={avatar} alt="" />
@@ -110,7 +111,7 @@ export function PortalAccountMenu() {
       >
         <DropdownMenuTrigger
           id={triggerId}
-          className="portal-account-trigger hidden size-8 place-items-center rounded-md transition-colors hover:bg-accent hover:text-accent-foreground md:grid"
+          className="portal-account-trigger hidden h-9 w-8 place-items-center rounded-md md:grid"
           aria-label={`${name}，账号菜单`}
         >
           <ChevronDown aria-hidden="true" className="size-4" />
