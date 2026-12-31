@@ -59,6 +59,7 @@ func registerMembers(r *Router) {
 	r.Require(constant.PermissionUserCreate).POST("", handle(auth.CreateUser))
 
 	r.Route("/:id", func(r *Router) {
+		r.Require(constant.PermissionUserView).GET("/avatar", handle(auth.MemberAvatar))
 		r.Require(constant.PermissionUserUpdate).PATCH("", handle(auth.UpdateUser))
 		r.Require(constant.PermissionUserStatusUpdate).
 			PATCH("/status", handle(auth.UpdateUserStatus))

@@ -17,9 +17,15 @@ import {
 } from "@/lib/account-validation"
 
 import { toast } from "@/components/ui/toast"
-import { useState } from "react"
+import {
+  Avatar,
+  AvatarFallback,
+  AvatarImage,
+  avatarInitial,
+} from "@/components/ui/avatar"
+import { useEffect, useState } from "react"
 import { PlusIcon, RefreshCwIcon } from "lucide-react"
-import { errorMessage } from "@/api/client"
+import { errorMessage, requestFile } from "@/api/client"
 import { Button } from "@/components/ui/button"
 import { Checkbox } from "@/components/ui/checkbox"
 import { Field, FieldDescription, FieldLabel } from "@/components/ui/field"
@@ -57,6 +63,45 @@ import { departmentOptions, type DepartmentNode } from "./department-tree"
 type MemberDialog =
   | { kind: "create" | "settings" }
   | { kind: "edit" | "reset" | "roles" | "identities"; member: Member }
+
+function MemberAvatar({ member }: { member: Member }) {
+  const [src, setSrc] = useState<string>()
+  const { id, avatarUrl } = member
+
+  useEffect(() => {
+    if (!avatarUrl) return
+    const controller = new AbortController()
+    let objectUrl: string | undefined
+    void requestFile(
+      `/users/${encodeURIComponent(id)}/avatar`,
+      {
+        signal: controller.signal,
+        cache: "no-store",
+      },
+      10_000
+    )
+      .then((response) => response.blob())
+      .then((blob) => {
+        if (controller.signal.aborted) return
+        objectUrl = URL.createObjectURL(blob)
+        setSrc(objectUrl)
+      })
+      .catch(() => {
+        // 加载失败时继续显示姓名首字。
+      })
+    return () => {
+      controller.abort()
+      if (objectUrl) URL.revokeObjectURL(objectUrl)
+    }
+  }, [id, avatarUrl])
+
+  return (
+    <Avatar size="sm" aria-hidden>
+      <AvatarImage src={src} alt="" />
+      <AvatarFallback>{avatarInitial(memberName(member))}</AvatarFallback>
+    </Avatar>
+  )
+}
 
 const memberSchema = z.object({
   displayName: requiredText("请输入显示名称"),
@@ -123,6 +168,18 @@ export function MemberList({
   }
 
   const columns: DataGridColumn<Member>[] = [
+    {
+      id: "avatar",
+      header: "头像",
+      size: 88,
+      minSize: 88,
+      cell: ({ row: { original: member } }) => (
+        <MemberAvatar
+          key={`${member.id}:${member.avatarUrl ?? ""}`}
+          member={member}
+        />
+      ),
+    },
     {
       id: "id",
       header: "编号",

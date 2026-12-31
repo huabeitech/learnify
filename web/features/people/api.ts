@@ -16,6 +16,7 @@ export type Member = {
   id: string
   username: string
   displayName: string
+  avatarUrl?: string
   email: string | null
   phone: string
   departmentId: number | null

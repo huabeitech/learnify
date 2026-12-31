@@ -211,6 +211,10 @@ func testSelfAvatar(t *testing.T, router http.Handler, token, userID string) {
 			t.Fatal(err)
 		}
 		call("GET", url, token, nil, 404, httpx.CodeNotFound)
+		memberAvatar := "/api/v1/org/users/" + member.ID + "/avatar"
+		call("GET", memberAvatar, token, nil, 200, 0)
+		call("GET", memberAvatar, "", nil, 401, httpx.CodeUnauthorized)
+		call("GET", memberAvatar, other.AccessToken, nil, 404, httpx.CodeNotFound)
 		enrolled := repositories.Use(tenant.DB(sqls.DB(), ctx)).CourseEnrollment
 		for _, id := range []string{member.ID, userID} {
 			if err := enrolled.Create(&model.CourseEnrollment{UserID: id, CourseID: 1}); err != nil {

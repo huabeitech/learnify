@@ -39,6 +39,19 @@ func Avatar(c *gin.Context) error {
 	if err != nil {
 		return err
 	}
+	return streamAvatar(c, file)
+}
+
+func MemberAvatar(c *gin.Context) error {
+	file, err := services.UserService.WithContext(c.Request.Context()).
+		OpenMemberAvatar(c.Param("id"))
+	if err != nil {
+		return err
+	}
+	return streamAvatar(c, file)
+}
+
+func streamAvatar(c *gin.Context, file io.ReadCloser) error {
 	defer file.Close()
 	c.Writer.Header().Set("Cache-Control", "private, no-store")
 	return httpx.Stream(c, http.StatusOK, "image/png", file)

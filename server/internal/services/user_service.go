@@ -641,7 +641,20 @@ func (s *userService) OpenAvatar(user dto.UserResponse, id string) (io.ReadClose
 		query = query.Join(e, e.UserID.EqCol(u.ID), e.OrganizationID.EqCol(u.OrganizationID)).
 			Where(e.OrganizationID.Eq(*user.OrganizationID))
 	}
-	current, err := query.First()
+	return s.openStoredAvatar(query.First())
+}
+
+func (s *userService) OpenMemberAvatar(id string) (io.ReadCloser, error) {
+	organizationID := tenant.ID(s.db())
+	if organizationID == 0 {
+		return nil, httpx.NewError(httpx.CodeNotFound, "头像不存在")
+	}
+	u := s.query().User
+	return s.openStoredAvatar(u.Select(u.AvatarURL, u.AvatarStorageType, u.AvatarObjectKey).
+		Where(u.ID.Eq(id), u.OrganizationID.Eq(organizationID)).First())
+}
+
+func (s *userService) openStoredAvatar(current *model.User, err error) (io.ReadCloser, error) {
 	if errors.Is(err, gorm.ErrRecordNotFound) {
 		return nil, httpx.NewError(httpx.CodeNotFound, "头像不存在")
 	}
