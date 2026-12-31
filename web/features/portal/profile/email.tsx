@@ -1,6 +1,6 @@
 "use client"
 
-import { useState } from "react"
+import { useId, useState } from "react"
 import { z } from "zod"
 import {
   useEmailVerification,
@@ -76,7 +76,7 @@ function EmailFields({
               <Button
                 type="button"
                 variant="outline"
-                className="min-h-11"
+                className="w-26 tabular-nums"
                 disabled={busy || seconds > 0}
                 onClick={getCode}
               >
@@ -111,6 +111,7 @@ export function ProfileEmail({
   email?: string | null
   disabled: boolean
 }) {
+  const formId = useId()
   const [open, setOpen] = useState(false)
   const {
     wait: seconds,
@@ -151,12 +152,12 @@ export function ProfileEmail({
     <>
       <Field>
         <FieldLabel>邮箱</FieldLabel>
-        <div className="flex items-center justify-between gap-2">
-          <span className="min-w-0 break-all">{email || "未绑定"}</span>
+        <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+          <span className="min-w-0 wrap-anywhere">{email || "未绑定"}</span>
           <Button
             type="button"
-            variant="outline"
-            className="min-h-11"
+            variant="link"
+            className="px-0 text-(--learner-accent)"
             disabled={disabled}
             onClick={() => setOpen(true)}
           >
@@ -169,28 +170,9 @@ export function ProfileEmail({
         onOpenChange={(value) => {
           if (!pending) setOpen(value)
         }}
-        size="sm"
-        title={title}
-        description={
-          email ? (
-            <span className="break-all">
-              当前邮箱为 {email}，修改后请使用新邮箱登录。
-            </span>
-          ) : (
-            "验证通过后，可使用邮箱登录。"
-          )
-        }
-      >
-        <ValidatedForm
-          method="post"
-          schema={schema}
-          save={save}
-          className="grid min-w-0 gap-4"
-        >
-          <EmailFields busy={pending} send={send} seconds={seconds} />
+        footer={
           <div className="flex justify-end gap-2">
             <Button
-              className="min-h-11"
               variant="outline"
               type="button"
               disabled={pending}
@@ -198,7 +180,7 @@ export function ProfileEmail({
             >
               取消
             </Button>
-            <Button className="min-h-11" type="submit" disabled={pending}>
+            <Button form={formId} type="submit" disabled={pending}>
               {saving
                 ? "正在提交…"
                 : sending
@@ -208,6 +190,27 @@ export function ProfileEmail({
                     : "确认绑定"}
             </Button>
           </div>
+        }
+        size="sm"
+        title={title}
+        description={
+          email ? (
+            <span className="wrap-anywhere">
+              当前邮箱为 {email}，修改后请使用新邮箱登录。
+            </span>
+          ) : (
+            "验证通过后，可使用邮箱登录。"
+          )
+        }
+      >
+        <ValidatedForm
+          id={formId}
+          method="post"
+          schema={schema}
+          save={save}
+          className="grid min-w-0 gap-4 md:gap-5"
+        >
+          <EmailFields busy={pending} send={send} seconds={seconds} />
         </ValidatedForm>
       </ProjectDialog>
     </>

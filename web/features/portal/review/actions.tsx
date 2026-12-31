@@ -84,7 +84,7 @@ export function FavoriteButton({
       variant={variant}
       className={
         variant === "link"
-          ? "h-8 px-0 text-xs font-normal text-muted-foreground md:h-auto"
+          ? "px-0 font-normal text-muted-foreground"
           : "learner-action px-2 md:h-11"
       }
       aria-pressed={!!item.favorite}

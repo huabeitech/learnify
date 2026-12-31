@@ -98,7 +98,7 @@ function RecordRow({
       {action && (
         <Button
           variant={tone === "active" ? "default" : "secondary"}
-          className="learner-action col-start-2 row-start-2 min-w-22 justify-self-end md:h-8 md:min-w-24 @min-[700px]:col-start-4 @min-[700px]:row-start-1 @min-[700px]:w-full"
+          className="learner-action col-start-2 row-start-2 min-w-22 justify-self-end md:min-w-24 @min-[700px]:col-start-4 @min-[700px]:row-start-1 @min-[700px]:w-full"
           aria-label={action + " · " + title + "，" + iteration}
           nativeButton={!!onContinue}
           onClick={onContinue}

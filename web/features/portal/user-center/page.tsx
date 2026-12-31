@@ -280,7 +280,7 @@ export function PortalUserCenterPage({
                   <div className="mx-4 border-t py-4 md:hidden">
                     <Button
                       variant="outline"
-                      className="min-h-11"
+                      className="learner-submit"
                       disabled={busy || loggingOut}
                       onClick={async () => {
                         if (dirty && !(await confirmLeave())) return

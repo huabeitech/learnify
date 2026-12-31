@@ -187,7 +187,6 @@ function LearnerRecordList({ exam }: { exam: boolean }) {
             {exam && (
               <CourseFilter
                 label="考试来源"
-                className="min-h-[34px] text-[13px] leading-5"
                 options={[
                   { value: "", label: "全部来源" },
                   { value: "course", label: "课程考核" },
@@ -218,7 +217,7 @@ function LearnerRecordList({ exam }: { exam: boolean }) {
             action={
               <Button
                 variant="outline"
-                className="learner-action md:min-h-9"
+                className="learner-action"
                 onClick={reload}
               >
                 重试
@@ -240,7 +239,7 @@ function LearnerRecordList({ exam }: { exam: boolean }) {
               filtered ? (
                 <Button
                   variant="outline"
-                  className="learner-action md:min-h-9"
+                  className="learner-action"
                   onClick={() => {
                     setInput({ keyword, draft: "" })
                     replaceFilters({
@@ -256,7 +255,7 @@ function LearnerRecordList({ exam }: { exam: boolean }) {
               ) : (
                 <Button
                   variant="outline"
-                  className="learner-action md:min-h-9"
+                  className="learner-action"
                   nativeButton={false}
                   render={
                     <Link href={exam ? "/learn/exams" : "/learn/practice"} />

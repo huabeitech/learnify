@@ -112,7 +112,7 @@ export function LearnerFilters({
           type="search"
           value={keyword}
           onChange={(e) => onSearch(e.target.value)}
-          className="h-9 pl-9 text-base md:h-[34px] md:text-[13px]"
+          className="pl-9"
         />
         {mobileSearchBar && keyword && (
           <button
@@ -137,7 +137,7 @@ export function LearnerFilters({
         >
           <SelectTrigger
             aria-label={filterLabel}
-            className="min-h-9 w-30 max-w-2/5 text-[13px] leading-5 max-[375px]:w-full max-[375px]:max-w-full md:min-h-[34px] md:w-34"
+            className="w-30 max-w-2/5 max-[375px]:w-full max-[375px]:max-w-full md:w-34"
           >
             <SelectValue className="min-w-0">
               <span className="truncate">
@@ -210,7 +210,7 @@ export function LearnerPagination({
     <footer
       aria-label={label + "分页"}
       className={cn(
-        "max-[375px]:[&_[data-slot=select-trigger]]:w-full max-md:[&_button]:h-8 max-md:[&_button]:text-[13px] max-md:[&>div]:text-[13px]",
+        "max-[375px]:[&_[data-slot=select-trigger]]:w-full max-md:[&>div]:text-[13px]",
         unboxed ? "mt-3 md:mt-6" : "mx-3 py-3 md:mx-6 md:py-4",
         !unboxed && "border-t border-(--list-line)"
       )}

@@ -299,11 +299,11 @@ function PracticeSession({
               <BrandLogo />
             </Link>
           </header>
-          <div className="portal-container flex flex-col items-start gap-3 pt-3 md:gap-4 md:pt-7">
+          <div className="practice-mode-picker portal-container flex flex-col items-start gap-3 pt-3 md:gap-4 md:pt-7">
             <Button
               variant="ghost"
               nativeButton={false}
-              className="h-8 px-0 text-(--learner-accent) md:h-11"
+              className="px-0 text-(--learner-accent)"
               render={<Link href="/learn/practice" />}
             >
               <ArrowLeft data-icon="inline-start" aria-hidden="true" />{" "}
@@ -350,7 +350,7 @@ function PracticeSession({
                     <Button
                       variant={nextMode === "answer" ? "default" : "outline"}
                       className={cn(
-                        "learner-submit min-w-32 md:h-11 md:min-w-38",
+                        "learner-submit min-w-32 md:min-w-38",
                         nextMode !== "answer" &&
                           "border-(--learner-control-border) text-(--learner-accent)"
                       )}

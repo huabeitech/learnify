@@ -1,6 +1,7 @@
 "use client"
 
 import "@/features/portal/portal.css"
+import "@/features/portal/controls.css"
 import { useEffect, type ReactNode } from "react"
 import { usePathname, useRouter } from "next/navigation"
 

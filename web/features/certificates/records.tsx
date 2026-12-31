@@ -306,7 +306,7 @@ export function Records({ mine = false }: { mine?: boolean }) {
                         : "有效期至 " + row.until}
                     </span>
                   </p>
-                  <div className="learner-certificate-actions mt-auto flex flex-wrap items-center justify-between gap-1 border-t border-(--list-line) pt-2">
+                  <div className="mt-auto flex flex-wrap items-center justify-between gap-1 border-t border-(--list-line) pt-2">
                     <Button
                       variant="link"
                       className="px-0 text-(--learner-accent)"

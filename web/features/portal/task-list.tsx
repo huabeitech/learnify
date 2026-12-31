@@ -158,7 +158,7 @@ function TaskGroup<T extends TaskIdentity>({
                 aria-disabled={list.loadingMore || undefined}
                 onClick={list.loadMore}
                 className={cn(
-                  "learner-action w-full border-(--learner-control-border) text-(--learner-accent) md:h-11 md:w-36",
+                  "learner-action w-full border-(--learner-control-border) text-(--learner-accent) md:w-36",
                   list.loadingMore &&
                     "bg-(--answer-feedback) text-(--learner-muted)"
                 )}
@@ -325,7 +325,7 @@ export function LearnerTaskRow({
             />
           }
           aria-label={`${action} · ${title}`}
-          className="col-start-2 row-span-2 row-start-2 h-8 min-w-22 self-end px-3 text-[13px] leading-5 after:absolute after:inset-0 @2xl/list:col-start-4 @2xl/list:row-start-1 @2xl/list:w-26 @2xl/list:self-center md:@2xl/list:h-[34px]"
+          className="learner-task-link col-start-2 row-span-2 row-start-2 min-w-22 self-end px-3 after:absolute after:inset-0 @2xl/list:col-start-4 @2xl/list:row-start-1 @2xl/list:w-26 @2xl/list:self-center"
         >
           {action}
         </Button>

@@ -270,7 +270,7 @@ function Collection({ favorites }: { favorites: boolean }) {
                       />
                       <Button
                         variant="link"
-                        className="h-8 px-0 text-xs font-normal text-(--learner-accent) md:h-auto"
+                        className="px-0 font-normal text-(--learner-accent)"
                         onClick={() => select(item)}
                       >
                         {item.submitted ? "查看解析" : "查看试题"}

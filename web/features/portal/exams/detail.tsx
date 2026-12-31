@@ -193,16 +193,13 @@ function ExamOverview({
               )}
             </div>
             {exam.active ? (
-              <Button
-                className="learner-submit mt-auto md:h-11"
-                onClick={resume}
-              >
+              <Button className="learner-submit mt-auto" onClick={resume}>
                 继续考试{" "}
                 <ArrowRight data-icon="inline-end" aria-hidden="true" />
               </Button>
             ) : exam.nextAttempt > 0 ? (
               <Button
-                className="learner-submit mt-auto md:h-11"
+                className="learner-submit mt-auto"
                 onClick={() => {
                   setError("")
                   setConfirm(true)
@@ -214,7 +211,7 @@ function ExamOverview({
             ) : (
               <Button
                 variant="outline"
-                className="learner-submit mt-auto md:h-11"
+                className="learner-submit mt-auto"
                 onClick={reload}
               >
                 刷新状态

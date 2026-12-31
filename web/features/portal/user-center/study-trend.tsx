@@ -1,4 +1,5 @@
 import { useState } from "react"
+import { Button } from "@/components/ui/button"
 import { LearnerSection } from "../learner-section"
 import { cn } from "@/lib/utils"
 
@@ -40,10 +41,11 @@ export function StudyTrend({
         actions={
           <div className="flex gap-1" role="group" aria-label="统计范围">
             {[7, 30].map((n) => (
-              <button
+              <Button
+                variant="ghost"
                 key={n}
                 type="button"
-                className="min-h-[30px] cursor-pointer rounded-md px-2 text-[13px] text-muted-foreground hover:bg-muted aria-pressed:bg-(--learner-tint) aria-pressed:font-medium aria-pressed:text-(--learner-accent) md:min-h-8 md:px-3"
+                className="px-2 text-muted-foreground aria-pressed:bg-(--learner-tint) aria-pressed:font-medium aria-pressed:text-(--learner-accent) md:px-3"
                 aria-pressed={range === n}
                 onClick={() => {
                   setRange(n)
@@ -51,7 +53,7 @@ export function StudyTrend({
                 }}
               >
                 近 {n} 天
-              </button>
+              </Button>
             ))}
           </div>
         }

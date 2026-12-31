@@ -38,8 +38,7 @@ html:not(.dark) .learner-portal {
   border-color: var(--input);
 }
 @media (width >= 48rem) {
-  .learner-portal .learner-action,
-  .learner-certificate-actions button {
+  .learner-portal .learner-action {
     min-height: 0;
     height: 34px;
     font-size: 13px;
@@ -77,7 +76,6 @@ html:has(.portal-header) {
 }
 @media (width < 48rem) {
   .learner-action,
-  .learner-certificate-actions button,
   .learner-submit {
     position: relative;
     height: 32px;
@@ -89,7 +87,6 @@ html:has(.portal-header) {
   }
   /* Keep the hit area independent of the painted button. */
   .learner-action::before,
-  .learner-certificate-actions button::before,
   .learner-submit::before {
     content: "";
     position: absolute;
@@ -162,23 +159,9 @@ html:has(.portal-header) {
 .portal-profile-form {
   max-width: 560px;
 }
-.portal-profile-form input {
-  min-height: 36px;
-  background: var(--background);
-  border-color: var(--border);
-  font-size: 14px;
-}
 .portal-profile-form input[readonly] {
   background: var(--muted);
   color: var(--muted-foreground);
-}
-.portal-profile-form .portal-profile-submit {
-  background: var(--primary);
-  color: var(--primary-foreground);
-  min-height: 36px;
-}
-.portal-profile-form .portal-profile-submit:hover {
-  background: color-mix(in oklab, var(--primary) 80%, transparent);
 }
 @media (width < 48rem) {
   .learner-panel-tabs {
@@ -186,10 +169,6 @@ html:has(.portal-header) {
   }
   .portal-profile-form {
     margin: 8px 0;
-  }
-  .portal-profile-form input {
-    font-size: 16px;
-    min-height: 36px;
   }
 }
 
@@ -240,15 +219,6 @@ html:has(.portal-header) {
   opacity: 1;
 }
 
-.record-filters input[type="search"],
-.course-toolbar input[type="search"] {
-  height: 34px;
-}
-.record-filters [data-slot="select-trigger"],
-.course-toolbar [data-slot="select-trigger"] {
-  min-height: 34px;
-}
-
 @container list (width < 40rem) {
   .course-toolbar {
     flex-direction: column;
@@ -270,14 +240,7 @@ html:has(.portal-header) {
     flex-direction: row;
     padding: 0;
   }
-  .course-toolbar input[type="search"] {
-    font-size: 16px;
-
-    &::placeholder { font-size: 14px; }
-  }
-  .course-toolbar [data-slot="select-trigger"] {
-    font-size: 14px;
-  }
+  .course-toolbar input::placeholder { font-size: 14px; }
   .course-toolbar form [data-slot="select-trigger"] {
     width: 8rem;
     max-width: 40%;

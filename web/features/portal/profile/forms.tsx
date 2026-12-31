@@ -86,7 +86,7 @@ export function PortalProfileForm({
   }
 
   return (
-    <div className="portal-profile-form m-4 space-y-6">
+    <div className="portal-profile-form m-4 space-y-4 md:space-y-5">
       <Field>
         <FieldLabel>头像</FieldLabel>
         <AvatarEditor src={avatar} disabled={busy} onConfirm={changeAvatar} />
@@ -141,11 +141,7 @@ export function PortalProfileForm({
             )}
           </ValidatedField>
           <div className="flex">
-            <Button
-              className="portal-profile-submit learner-submit"
-              type="submit"
-              disabled={busy}
-            >
+            <Button className="learner-submit" type="submit" disabled={busy}>
               {busy && !uploading ? "正在保存…" : "保存资料"}
             </Button>
           </div>
@@ -246,11 +242,7 @@ export function PortalPasswordForm({
           )}
         </ValidatedField>
         <div className="flex">
-          <Button
-            className="portal-profile-submit learner-submit"
-            type="submit"
-            disabled={busy}
-          >
+          <Button className="learner-submit" type="submit" disabled={busy}>
             {busy ? "正在提交…" : "修改密码"}
           </Button>
         </div>

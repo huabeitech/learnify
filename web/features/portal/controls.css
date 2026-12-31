@@ -1,0 +1,123 @@
+/* 仅常规门户和练习模式选择页。课程阅读、练习作答和考试作答共用外壳，不能按外壳全局设置。 */
+.learner-portal :is(#portal-content, .practice-mode-picker),
+body:has(.learner-portal #portal-content) :is([data-slot="dialog-content"], [data-slot="alert-dialog-content"]) {
+  --learner-compact: 32px;
+  --learner-standard: 36px;
+  --learner-target: 44px;
+  --control-radius: 6px;
+
+  & :is([data-slot="button"], [data-slot="input"], [data-slot="textarea"], [data-slot="select-trigger"]) {
+    border-radius: var(--control-radius);
+  }
+
+  & :is([data-slot="input"], [data-slot="select-trigger"]) {
+    height: var(--learner-standard);
+    font-size: 14px;
+  }
+
+  & [data-slot="input"]:not([type="search"]) {
+    padding-left: 12px;
+  }
+
+  & [data-slot="field"][data-orientation="vertical"] {
+    gap: 8px;
+  }
+
+  & [data-slot="button"]:where([data-size="default"], [data-size="sm"]),
+  & [data-slot="select-trigger"][data-size="sm"],
+  & footer [data-slot="select-trigger"] {
+    height: var(--learner-compact);
+    min-height: 0;
+    font-size: 13px;
+  }
+
+  & [data-slot="button"].learner-submit,
+  &:is([data-slot="dialog-content"], [data-slot="alert-dialog-content"]) [data-slot="button"][data-size="default"] {
+    height: var(--learner-standard);
+    min-height: 0;
+    padding-inline: 14px;
+    font-size: 14px;
+  }
+
+  @media (width < 48rem) {
+    & :is([data-slot="input"], [data-slot="textarea"]) {
+      font-size: 16px;
+    }
+
+    /* 整行链接已有覆盖整行的点击区域，不能改变其定位参照。 */
+    & [data-slot="button"]:is([data-size="default"], [data-size="sm"]):not(.learner-task-link),
+    & [data-slot="select-trigger"] {
+      position: relative;
+    }
+
+    & [data-slot="button"]:not(.learner-task-link)::before,
+    & [data-slot="select-trigger"]::before,
+    & [data-slot="dialog-close"]::before {
+      content: "";
+      position: absolute;
+      top: 50%;
+      inset-inline: auto;
+      left: 50%;
+      width: max(100%, var(--learner-target));
+      height: var(--learner-target);
+      transform: translate(-50%, -50%);
+    }
+  }
+}
+
+/* Portal 浮层不继承页面变量，按当前页面限定弹窗样式。 */
+body:has(.learner-portal #portal-content) :is([data-slot="dialog-content"], [data-slot="alert-dialog-content"]) {
+  --dialog-inset: 24px;
+  border-radius: 12px;
+
+  & [data-slot="dialog-title"],
+  &[data-slot="alert-dialog-content"] h2 {
+    font-size: 18px;
+    line-height: 24px;
+  }
+
+  & [data-slot="dialog-footer"] [data-slot="button"],
+  &[data-slot="alert-dialog-content"] [data-slot="button"] {
+    min-width: 72px;
+  }
+
+  & [data-slot="dialog-footer"] {
+    flex-flow: row wrap;
+    justify-content: flex-end;
+  }
+
+  &[data-slot="dialog-content"]:not([data-dialog-layout]) {
+    padding-inline: var(--dialog-inset);
+    & [data-slot="dialog-footer"] {
+      margin-inline: calc(-1 * var(--dialog-inset));
+      padding-inline: var(--dialog-inset);
+    }
+  }
+
+  &[data-dialog-layout="standard"] {
+    & [data-slot="dialog-header"] {
+      padding-left: var(--dialog-inset);
+    }
+    & :is([data-slot="dialog-body"], [data-slot="dialog-footer"]) {
+      padding: 16px var(--dialog-inset);
+    }
+  }
+
+  @media (width < 48rem) {
+    --dialog-inset: 16px;
+
+    &[data-slot="alert-dialog-content"] {
+      padding: var(--dialog-inset);
+    }
+
+    & [data-slot="project-dialog-controls"] {
+      gap: 16px;
+      & button {
+        position: relative;
+      }
+      &:has(button:nth-child(2)) + [data-slot="dialog-header"] {
+        padding-right: 92px;
+      }
+    }
+  }
+}

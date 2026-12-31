@@ -478,18 +478,12 @@ function CourseNavigation({
               ]}
               value={kind}
               onChange={(value) => changeFilter("kind", value)}
-              className={cn(
-                "min-h-[34px] w-34 text-[13px] leading-5",
-                kind && "text-(--learner-accent)"
-              )}
+              className={cn("w-34", kind && "text-(--learner-accent)")}
             />
             <LearningStateSelect
               value={state}
               onChange={(value) => changeFilter("state", value)}
-              className={cn(
-                "min-h-[34px] w-34 text-[13px] leading-5",
-                state && "text-(--learner-accent)"
-              )}
+              className={cn("w-34", state && "text-(--learner-accent)")}
             />
           </div>
         )
