@@ -32,7 +32,7 @@ func TestLearningAccessAndPublication(t *testing.T) {
 	check(db.AutoMigrate(model.Models...))
 	tenant.Register(db)
 	scoped := tenant.DB(db, tenant.WithOrganization(context.Background(), 1))
-	user := model.User{Username: "learner"}
+	user := model.User{Username: new("learner")}
 	check(scoped.Create(&user).Error)
 	s := NewScope(scoped, user.ID)
 	in := dto.CourseDraftInput{

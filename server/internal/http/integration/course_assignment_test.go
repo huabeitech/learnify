@@ -46,7 +46,7 @@ func TestFixedCourseAssignments(t *testing.T) {
 		t.Fatal("unlisted assigned course")
 	}
 	// Changes to the employee directory must not change a published roster.
-	check(f.svc.Q.User.Create(&model.User{Username: "new-staff"}))
+	check(f.svc.Q.User.Create(&model.User{Username: new("new-staff")}))
 	var roster dto.PageResult[dto.AssignmentMember]
 	f.call("GET", task+"/members?state=pending", f.token, "", httpx.CodeOK, &roster)
 	if roster.Total != 3 {

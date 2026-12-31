@@ -61,7 +61,7 @@ func (*certificateService) Options(
 				out.People,
 				dto.CertificateOption{
 					ID:           v.ID,
-					Name:         strings.TrimSpace(v.DisplayName + " (" + v.Username + ")"),
+					Name:         certificatePersonName(v),
 					Department:   dep,
 					DepartmentID: v.DepartmentID,
 				},
@@ -502,10 +502,7 @@ func (*certificateService) Issues(
 				return out, err
 			}
 			for _, person := range people {
-				names[person.ID] = person.Username
-				if person.DisplayName != "" {
-					names[person.ID] = person.DisplayName + " (" + person.Username + ")"
-				}
+				names[person.ID] = certificatePersonName(person)
 			}
 		}
 	}
@@ -579,4 +576,14 @@ func (*certificateService) Verify(
 		Until:  v.Until,
 		Status: v.Status,
 	}, nil
+}
+
+func certificatePersonName(user *model.User) string {
+	if user.DisplayName == "" {
+		return user.UsernameText()
+	}
+	if user.Username == nil {
+		return user.DisplayName
+	}
+	return user.DisplayName + " (" + *user.Username + ")"
 }

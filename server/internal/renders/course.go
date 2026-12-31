@@ -42,7 +42,7 @@ func Courses(q *repositories.Query, rows []*model.Course) ([]dto.CourseListItem,
 	for _, user := range people {
 		names[user.ID] = user.DisplayName
 		if user.DisplayName == "" {
-			names[user.ID] = user.Username
+			names[user.ID] = user.UsernameText()
 		}
 	}
 	for _, row := range rows {

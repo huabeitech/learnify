@@ -369,7 +369,6 @@ func (*invitationService) Join(
 		scoped := tenant.WithOrganization(ctx, row.OrganizationID)
 		db := tenant.DB(tx, scoped)
 		user, e := UserService.WithDB(db).createUser(dto.CreateUserRequest{
-			Username:     registrationUsername(),
 			DisplayName:  in.Name,
 			Email:        target.email,
 			Password:     in.Password,

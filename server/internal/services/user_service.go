@@ -8,6 +8,7 @@ import (
 	"io"
 	"log/slog"
 	"net/mail"
+	"regexp"
 	"strings"
 	"time"
 	"unicode"
@@ -164,12 +165,21 @@ func (s *userService) createUser(
 	input dto.CreateUserRequest,
 	invitationID *uint64,
 ) (*model.User, error) {
-	input.Username = strings.TrimSpace(input.Username)
+	input.Username = normalizeUsername(input.Username)
 	input.Email = strings.TrimSpace(input.Email)
 	input.Phone = strings.TrimSpace(input.Phone)
 	input.DisplayName = strings.TrimSpace(input.DisplayName)
-	if input.Username == "" {
-		return nil, httpx.NewError(httpx.CodeInvalidParam, "username is required")
+	if input.Username == "" && input.Email == "" {
+		return nil, invalid("登录账号和邮箱至少填写一项")
+	}
+	if input.Username != "" && !usernamePattern.MatchString(input.Username) {
+		return nil, invalid(usernameFormatError)
+	}
+	if input.DisplayName == "" {
+		input.DisplayName = input.Username
+	}
+	if err := validateProfileFields(input.DisplayName, input.Email, input.Phone); err != nil {
+		return nil, err
 	}
 	if err := validatePassword(input.Password); err != nil {
 		return nil, err
@@ -182,14 +192,11 @@ func (s *userService) createUser(
 	if input.Email != "" {
 		email = &input.Email
 	}
-	if input.DisplayName == "" {
-		input.DisplayName = input.Username
-	}
 	now := time.Now()
 	user := model.User{
 		InvitationID:      invitationID,
 		UserType:          enums.UserTypeUser,
-		Username:          input.Username,
+		Username:          optionalUsername(input.Username),
 		Email:             email,
 		Phone:             input.Phone,
 		DisplayName:       input.DisplayName,
@@ -243,8 +250,8 @@ func (s *userService) updateUser(
 	input.Email = strings.TrimSpace(input.Email)
 	input.Phone = strings.TrimSpace(input.Phone)
 	input.DisplayName = strings.TrimSpace(input.DisplayName)
-	if input.DisplayName == "" {
-		return dto.UserResponse{}, httpx.NewError(httpx.CodeInvalidParam, "displayName is required")
+	if err := validateProfileFields(input.DisplayName, input.Email, input.Phone); err != nil {
+		return dto.UserResponse{}, err
 	}
 	q := s.query()
 	user, err := q.User.Clauses(clause.Locking{Strength: "UPDATE"}).
@@ -256,7 +263,7 @@ func (s *userService) updateUser(
 	if user.Status == constant.UserStatusPendingActivation {
 		return dto.UserResponse{}, permissionDenied()
 	}
-	// 兼容旧客户端回传原邮箱，普通编辑永远不写邮箱，包括空值。
+	// 邮箱只能通过独立的验证流程修改。
 	if input.Email != "" && (user.Email == nil || input.Email != *user.Email) {
 		return dto.UserResponse{}, invalid("请在个人中心验证新邮箱")
 	}
@@ -447,13 +454,25 @@ func validatePassword(password string) error {
 	return nil
 }
 
-func (s *userService) UsernameAvailable(userID, username string) (bool, error) {
-	username = strings.TrimSpace(username)
-	if username == "" || utf8.RuneCountInString(username) > 64 ||
-		strings.ContainsFunc(username, unicode.IsSpace) {
-		return false, httpx.NewError(httpx.CodeInvalidParam, "登录账号需为 1–64 个字符，且不能包含空白字符")
+const usernameFormatError = "登录账号需为 4–32 位字母、数字、下划线或短横线"
+
+var usernamePattern = regexp.MustCompile(`^[a-z0-9_-]{4,32}$`)
+
+func normalizeUsername(raw string) string { return strings.ToLower(strings.TrimSpace(raw)) }
+
+func optionalUsername(name string) *string {
+	if name == "" {
+		return nil
 	}
-	// Account names are globally unique, so this availability-only query intentionally crosses tenants.
+	return &name
+}
+
+func (s *userService) UsernameAvailable(userID, username string) (bool, error) {
+	username = normalizeUsername(username)
+	if !usernamePattern.MatchString(username) {
+		return false, invalid(usernameFormatError)
+	}
+	// 登录账号全局唯一，只有查重时跨组织查询。
 	q := repositories.Use(s.db().WithContext(tenant.WithOrganization(s.db().Statement.Context, 0)))
 	query := q.User.Where(q.User.Username.Eq(username))
 	if userID != "" {
@@ -464,27 +483,42 @@ func (s *userService) UsernameAvailable(userID, username string) (bool, error) {
 }
 
 func (s *userService) UpdateProfile(userID string, input dto.UpdateProfileRequest) error {
-	input.Username = strings.TrimSpace(input.Username)
-	input.DisplayName = strings.TrimSpace(input.DisplayName)
-	input.Email = strings.TrimSpace(input.Email)
-	input.Phone = strings.TrimSpace(input.Phone)
-	if err := s.checkUsername(userID, input.Username); err != nil {
+	return s.db().Transaction(func(tx *gorm.DB) error {
+		_, err := s.WithDB(tx).
+			updateUser(userID, dto.UpdateUserRequest{DisplayName: input.DisplayName, Email: input.Email, Phone: input.Phone})
+		return err
+	})
+}
+
+func (s *userService) ChangeUsername(userID, username, password string) error {
+	username = normalizeUsername(username)
+	if err := s.checkUsername(userID, username); err != nil {
 		return err
 	}
-	if err := validateProfileFields(input.DisplayName, input.Email, input.Phone); err != nil {
-		return err
+	if password == "" {
+		return invalid("请输入当前密码")
 	}
 	err := s.db().Transaction(func(tx *gorm.DB) error {
-		scoped := s.WithDB(tx)
-		if _, err := scoped.updateUser(userID, dto.UpdateUserRequest{DisplayName: input.DisplayName, Email: input.Email, Phone: input.Phone}); err != nil {
+		u := repositories.Use(tx).User
+		user, err := u.Clauses(lock).
+			Where(u.ID.Eq(userID), u.Status.Eq(int16(constant.UserStatusEnabled))).
+			First()
+		if err != nil {
 			return err
 		}
-		q := scoped.query()
-		return sqls.Affected(
-			q.User.Where(q.User.ID.Eq(userID)).UpdateSimple(q.User.Username.Value(input.Username)),
-		)
+		if user.UsernameText() == username {
+			return invalid("新登录账号与当前账号相同")
+		}
+		if bcrypt.CompareHashAndPassword([]byte(user.PasswordHash), []byte(password)) != nil {
+			return invalid("当前密码错误")
+		}
+		return sqls.Affected(u.Where(u.ID.Eq(userID)).UpdateSimple(u.Username.Value(username)))
 	})
-	return s.userWriteError(err, userID, input.Username, httpx.CodeInvalidParam)
+	if err != nil {
+		return s.userWriteError(err, userID, username, httpx.CodeInvalidParam)
+	}
+	slog.Info("用户更新登录账号", "userID", userID)
+	return nil
 }
 
 func (s *userService) userWriteError(err error, userID, username string, code int) error {
@@ -647,7 +681,7 @@ func userDetail(db *gorm.DB, user model.User, withPermissions bool) (dto.UserRes
 		return dto.UserResponse{
 			AvatarURL: user.AvatarURL, ID: user.ID,
 			UserType:     user.UserType,
-			Username:     user.Username,
+			Username:     user.UsernameText(),
 			Email:        user.Email,
 			DepartmentID: user.DepartmentID,
 			DisplayName:  user.DisplayName,
@@ -689,7 +723,7 @@ func organizationUserDetail(
 		UserType:           user.UserType,
 		RoleNames:          []string{},
 		ID:                 user.ID,
-		Username:           user.Username,
+		Username:           user.UsernameText(),
 		Email:              user.Email,
 		Phone:              user.Phone,
 		DepartmentID:       user.DepartmentID,

@@ -28,7 +28,7 @@ func TestOptionalAnswerScoring(t *testing.T) {
 	org := model.Organization{Code: "optional", Name: "测试组织"}
 	must(db.Create(&org).Error)
 	svc := NewScope(tenant.DB(db, tenant.WithOrganization(t.Context(), org.ID)), "author")
-	learner := model.User{Username: "learner", PasswordHash: "unused"}
+	learner := model.User{Username: new("learner"), PasswordHash: "unused"}
 	must(svc.Q.User.Create(&learner))
 	svc = NewScope(svc.DB, learner.ID)
 	text := questioncontent.FromText

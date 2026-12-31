@@ -241,20 +241,44 @@ func (s *platformService) EditMember(
 	ctx context.Context,
 	org uint64,
 	id string,
-	input dto.UpdateProfileRequest,
+	input dto.AdminUpdateUserRequest,
 ) error {
 	scoped := s.organizationUsers(ctx, org)
-	u := scoped.query().User
-	if _, err := u.Select(u.ID).Where(u.ID.Eq(id), u.OrganizationID.Eq(org), u.UserType.Eq(string(enums.UserTypeUser))).First(); err != nil {
+	username := normalizeUsername(input.Username)
+	err := scoped.db().Transaction(func(tx *gorm.DB) error {
+		svc := scoped.WithDB(tx)
+		u := svc.query().User
+		user, err := u.Clauses(lock).
+			Where(u.ID.Eq(id), u.OrganizationID.Eq(org), u.UserType.Eq(string(enums.UserTypeUser))).
+			First()
+		if err != nil {
+			return err
+		}
+		if username != user.UsernameText() {
+			if err := svc.checkUsername(id, username); err != nil {
+				return err
+			}
+			if err := sqls.Affected(u.Where(u.ID.Eq(id)).UpdateSimple(u.Username.Value(username))); err != nil {
+				return err
+			}
+		}
+		_, err = svc.updateUser(
+			id,
+			dto.UpdateUserRequest{
+				DisplayName: input.DisplayName,
+				Phone:       input.Phone,
+				Email:       input.Email,
+			},
+		)
 		return err
-	}
-	return scoped.UpdateProfile(id, input)
+	})
+	return scoped.userWriteError(err, id, username, httpx.CodeInvalidParam)
 }
 
 // EnsurePlatformAdmin provisions once; existing accounts and passwords are never overwritten.
 func (s *platformService) EnsurePlatformAdmin(ctx context.Context) error {
 	input := config.Current().Auth.InitialAdmin
-	username := strings.TrimSpace(input.Username)
+	username := normalizeUsername(input.Username)
 	email := strings.TrimSpace(input.Email)
 	q := s.query()
 	// 初始管理员可以改名，不能再根据配置中的旧用户名重复初始化。
@@ -273,6 +297,9 @@ func (s *platformService) EnsurePlatformAdmin(ctx context.Context) error {
 		return errors.New(
 			"platform administrator username and password must be configured together",
 		)
+	}
+	if !usernamePattern.MatchString(username) {
+		return invalid(usernameFormatError)
 	}
 	existing, err := q.User.WithContext(ctx).Where(q.User.Username.Eq(username)).First()
 	if err == nil {
@@ -307,7 +334,7 @@ func (s *platformService) createAdministrator(
 	}
 	now := time.Now()
 	user := &model.User{
-		Username: username, DisplayName: name, Email: &email, Phone: phone,
+		Username: &username, DisplayName: name, Email: &email, Phone: phone,
 		UserType: enums.UserTypeAdmin, Status: constant.UserStatusEnabled,
 		PasswordHash: string(hash), PasswordChangedAt: &now,
 	}
@@ -334,7 +361,7 @@ func (s *platformService) SaveAdministrator(
 		return id, err
 	}
 	svc := UserService.WithDB(s.db().WithContext(ctx))
-	username := strings.TrimSpace(in.Username)
+	username := normalizeUsername(in.Username)
 	if err := svc.checkUsername(id, username); err != nil {
 		return id, err
 	}

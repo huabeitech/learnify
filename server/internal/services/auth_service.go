@@ -1,6 +1,7 @@
 package services
 
 import (
+	"cmp"
 	"context"
 	"crypto/rand"
 	"crypto/sha256"
@@ -75,16 +76,11 @@ func (s *authService) loginWithAccount(
 	account = strings.TrimSpace(account)
 	q := s.query()
 	entry := userEntryConditions(q, userType)
-	match := q.User.Username.Eq(account)
-	if byEmail {
+	match := q.User.Username.Eq(normalizeUsername(account))
+	if byEmail || strings.Contains(account, "@") {
 		match = q.User.Email.Eq(account)
 	}
 	user, err := q.User.Where(match).Where(entry...).First()
-	// Resolve a username first, even when it looks like an email address.
-	// Never retry another identity after a status or password failure.
-	if !byEmail && strings.Contains(account, "@") && errors.Is(err, gorm.ErrRecordNotFound) {
-		user, err = q.User.Where(q.User.Email.Eq(account)).Where(entry...).First()
-	}
 	if userType == enums.UserTypeAdmin {
 		l := q.LoginCredentialLog
 		attempts := l.Where(l.Account.Eq(account))
@@ -155,7 +151,7 @@ func (s *authService) issueSession(
 		return q.LoginCredentialLog.Create(
 			&model.LoginCredentialLog{
 				UserID:    &user.ID,
-				Account:   user.Username,
+				Account:   cmp.Or(user.UsernameText(), text(user.Email)),
 				Method:    method,
 				Success:   true,
 				ClientIP:  meta.ClientIP,

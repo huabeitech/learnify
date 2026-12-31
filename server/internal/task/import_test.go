@@ -51,7 +51,7 @@ func TestQuestionImportWorkflow(t *testing.T) {
 	ctx := tenant.WithOrganization(context.Background(), org.ID)
 	scoped := tenant.DB(db, ctx)
 	q := repositories.Use(scoped)
-	u := model.User{Username: "worker"}
+	u := model.User{Username: new("worker")}
 	must(q.User.Create(&u))
 	role := model.Role{RoleType: enums.RoleTypeOrgAdmin}
 	must(q.Role.Create(&role))

@@ -74,6 +74,12 @@ func (u UserResponse) HasAnyPermission(permissions ...constant.PermissionDefinit
 
 // UpdateProfileRequest contains only self-service editable fields.
 type UpdateProfileRequest struct {
+	DisplayName string `json:"displayName"`
+	Email       string `json:"email"`
+	Phone       string `json:"phone"`
+}
+
+type AdminUpdateUserRequest struct {
 	Username    string `json:"username"`
 	DisplayName string `json:"displayName"`
 	Email       string `json:"email"`

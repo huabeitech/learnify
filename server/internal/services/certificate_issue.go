@@ -35,7 +35,7 @@ func (*certificateService) issue(
 	}
 	out.Name = person.DisplayName
 	if out.Name == "" {
-		out.Name = person.Username
+		out.Name = person.UsernameText()
 	}
 	if person.Status != 1 || out.Name == "" {
 		out.Skip = "人员不可用"

@@ -104,7 +104,7 @@ func TestEmailChange(t *testing.T) {
 	must(
 		s.UpdateProfile(
 			user.ID,
-			dto.UpdateProfileRequest{Username: user.Username, DisplayName: "updated"},
+			dto.UpdateProfileRequest{DisplayName: "updated"},
 		),
 	)
 	var stored model.User

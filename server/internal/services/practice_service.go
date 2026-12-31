@@ -49,7 +49,7 @@ func (*practiceService) People(
 	for _, r := range rows {
 		name := r.DisplayName
 		if name == "" {
-			name = r.Username
+			name = r.UsernameText()
 		}
 		out = append(out, dto.PracticeAudiencePerson{
 			PracticePerson: dto.PracticePerson{ID: r.ID, Name: name},

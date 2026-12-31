@@ -7,6 +7,8 @@ import { userStatusLabels } from "@/lib/user-status"
 import { z } from "zod"
 import {
   mismatch,
+  loginUsername,
+  usernameHint,
   optionalEmail,
   passwordFields,
   passwordMatch,
@@ -62,8 +64,12 @@ const memberSchema = z.object({
 const createMemberSchema = memberSchema
   .extend({
     email: optionalEmail,
-    username: requiredText("请输入用户名"),
+    username: z.union([z.literal(""), loginUsername]),
     ...passwordFields,
+  })
+  .refine(({ username, email }) => !!username || !!email, {
+    path: ["username"],
+    message: "登录账号和邮箱至少填写一项",
   })
   .refine(passwordMatch, mismatch)
 
@@ -131,9 +137,9 @@ export function MemberList({
           </div>
           <div
             className="truncate text-muted-foreground"
-            title={member.username}
+            title={member.username || "未设置登录账号"}
           >
-            {member.username}
+            {member.username || "未设置登录账号"}
           </div>
         </>
       ),
@@ -390,14 +396,23 @@ function MemberEditor({
         saved(Boolean(member))
       }}
     >
-      <TextField
-        label="用户名"
-        name="username"
-        defaultValue={member?.username}
-        disabled={Boolean(member)}
-        autoComplete="username"
-        required
-      />
+      {member ? (
+        <Field>
+          <FieldLabel>登录账号</FieldLabel>
+          <div className="wrap-anywhere">{member.username || "未设置"}</div>
+        </Field>
+      ) : (
+        <div className="grid gap-2">
+          <TextField
+            label="登录账号"
+            name="username"
+            autoComplete="username"
+            maxLength={32}
+            placeholder="填写邮箱后可留空"
+          />
+          <FieldDescription>{usernameHint}</FieldDescription>
+        </div>
+      )}
       <TextField
         label="显示名称"
         name="displayName"
@@ -416,6 +431,7 @@ function MemberEditor({
         <TextField
           label="邮箱"
           name="email"
+          revalidate={["username"]}
           type="email"
           autoComplete="email"
         />

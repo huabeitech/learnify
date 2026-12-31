@@ -41,7 +41,7 @@ func TestExamPublishFreezesSourcesAndDeduplicatesAudience(t *testing.T) {
 	must(s.Q.Department.Create(&parent))
 	child := model.Department{Name: "信息安全部", ParentID: parent.ID}
 	must(s.Q.Department.Create(&child))
-	user := model.User{Username: "exam-user", PasswordHash: "unused", DepartmentID: &child.ID}
+	user := model.User{Username: new("exam-user"), PasswordHash: "unused", DepartmentID: &child.ID}
 	must(s.Q.User.Create(&user))
 	s = NewScope(s.DB, user.ID)
 	direct := dto.ExamAudience{Audience: dto.Audience{Users: []string{user.ID, user.ID},
@@ -160,7 +160,7 @@ func TestExamPublishFreezesSourcesAndDeduplicatesAudience(t *testing.T) {
 	roster, err := ExamService.Roster(s,
 		id,
 		dto.PageQuery{Page: 1, PageSize: 10},
-		user.Username,
+		user.UsernameText(),
 		"not_started",
 	)
 	must(err)

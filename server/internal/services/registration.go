@@ -12,7 +12,6 @@ import (
 	"learnify/server/internal/pkg/sqls"
 	"learnify/server/internal/repositories"
 
-	"github.com/google/uuid"
 	"gorm.io/gorm"
 	"gorm.io/gorm/clause"
 )
@@ -20,10 +19,6 @@ import (
 type registrationService struct{}
 
 var RegistrationService = &registrationService{}
-
-func registrationUsername() string {
-	return "user_" + strings.ReplaceAll(uuid.NewString(), "-", "")[:16]
-}
 
 func onboardingTarget(raw string, invitationID uint64) (emailTarget, error) {
 	purpose := enums.EmailVerificationPurposeRegister
@@ -44,7 +39,7 @@ func (*registrationService) SendCode(ctx context.Context, raw, ip string) error 
 	return EmailVerificationService.Send(sqls.DB().WithContext(ctx), target, ip)
 }
 
-// 邮箱所有权验证通过后才返回账号状态。登录时用户名优先，需同时检查两个字段。
+// 邮箱所有权验证通过后才返回账号状态。
 func registrationAccount(tx *gorm.DB, email string, orgID uint64) (dto.RegistrationProof, error) {
 	u, err := emailLoginAccount(tx, email)
 	if err != nil || u == nil {
@@ -145,7 +140,6 @@ func (*registrationService) Complete(
 			PlanID:         free.PlanID,
 			ActivationMode: "password",
 			Admin: dto.CreateUserRequest{
-				Username:    registrationUsername(),
 				Email:       target.email,
 				Password:    in.Password,
 				DisplayName: "组织管理员",
@@ -155,7 +149,7 @@ func (*registrationService) Complete(
 		if e != nil {
 			return e
 		}
-		user, e := q.User.Where(q.User.OrganizationID.Eq(org.ID), q.User.Username.Eq(input.Admin.Username)).
+		user, e := q.User.Where(q.User.OrganizationID.Eq(org.ID), q.User.Email.Eq(target.email)).
 			First()
 		if e != nil {
 			return e

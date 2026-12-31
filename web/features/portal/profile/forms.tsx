@@ -10,6 +10,7 @@ import {
   request,
 } from "@/api/client"
 import { useAccount } from "@/components/account-provider"
+import { ProfileUsername } from "@/components/profile-username"
 import { ValidatedForm, ValidatedField } from "@/components/validated-form"
 import { AvatarEditor } from "@/components/avatar-editor"
 import { Button } from "@/components/ui/button"
@@ -69,7 +70,6 @@ export function PortalProfileForm({
         method: "PUT",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
-          username: user.username,
           displayName: String(form.get("displayName")).trim(),
           phone: String(form.get("phone")).trim(),
         }),
@@ -92,6 +92,7 @@ export function PortalProfileForm({
         <AvatarEditor src={avatar} disabled={busy} onConfirm={changeAvatar} />
       </Field>
       <ProfileEmail email={user.email} disabled={busy} />
+      <ProfileUsername username={user.username} disabled={!!busy} />
       <ValidatedForm
         schema={profileSchema}
         method="post"
@@ -99,15 +100,6 @@ export function PortalProfileForm({
         onChange={() => setDirty(true)}
       >
         <FieldGroup className="gap-4 md:gap-5">
-          <Field>
-            <FieldLabel htmlFor="portal-username">登录账号</FieldLabel>
-            <Input
-              id="portal-username"
-              value={user.username}
-              readOnly
-              autoComplete="username"
-            />
-          </Field>
           <ValidatedField name="displayName">
             {(input) => (
               <>

@@ -112,7 +112,8 @@ function MemberTable({
       enableHiding: false,
     },
     {
-      accessorKey: "username",
+      id: "username",
+      accessorFn: (member) => member.username || "未设置",
       header: "用户名",
       size: 180,
       minSize: 120,

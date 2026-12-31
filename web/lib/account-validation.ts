@@ -31,3 +31,11 @@ export const mismatch = {
 export const passwordSchema = z
   .object(passwordFields)
   .refine(passwordMatch, mismatch)
+
+export const usernameHint =
+  "4–32 位英文字母、数字、下划线或短横线，字母自动转为小写"
+export const loginUsername = z
+  .string()
+  .trim()
+  .regex(/^[A-Za-z0-9_-]{4,32}$/, usernameHint)
+  .toLowerCase()

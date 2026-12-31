@@ -37,7 +37,7 @@ func TestPracticeDynamicEligibilityAndAttempts(t *testing.T) {
 	s := NewScope(tenant.DB(db, ctx), "author")
 	d := model.Department{Name: "客服"}
 	must(s.Q.Department.Create(&d))
-	u := model.User{Username: "learner", PasswordHash: "test"}
+	u := model.User{Username: new("learner"), PasswordHash: "test"}
 	must(s.Q.User.Create(&u))
 	learner := NewScope(s.DB, u.ID)
 	question := dto.Question{
@@ -194,7 +194,7 @@ func TestPracticeDynamicEligibilityAndAttempts(t *testing.T) {
 			}
 			return list
 		}
-		outsider := model.User{Username: "review-outsider", PasswordHash: "unused"}
+		outsider := model.User{Username: new("review-outsider"), PasswordHash: "unused"}
 		if err := s.Q.User.Create(&outsider); err != nil {
 			t.Fatal(err)
 		}
@@ -546,7 +546,7 @@ func TestEssayPracticeSelfAssessment(t *testing.T) {
 	org := model.Organization{Code: "essay-practice", Name: "问答练习"}
 	must(db.Create(&org).Error)
 	service := NewScope(tenant.DB(db, tenant.WithOrganization(t.Context(), org.ID)), "author")
-	user := model.User{Username: "learner", PasswordHash: "unused"}
+	user := model.User{Username: new("learner"), PasswordHash: "unused"}
 	must(service.Q.User.Create(&user))
 	learner := NewScope(service.DB, user.ID)
 

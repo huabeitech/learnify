@@ -127,7 +127,8 @@ func TestInvitationJoin(t *testing.T) {
 	joined, e := service.Join(ctx, input, dto.RequestMeta{})
 	must(e)
 	u := joined.User
-	if u.IsOrgAdmin || len(u.RoleIDs) != 0 || u.MustChangePassword || joined.AccessToken == "" ||
+	if u.Username != "" || u.IsOrgAdmin || len(u.RoleIDs) != 0 || u.MustChangePassword ||
+		joined.AccessToken == "" ||
 		u.DisplayName != "林晓" ||
 		text(u.Email) != "lin@example.com" ||
 		*u.DepartmentID != dept.ID ||

@@ -1,6 +1,7 @@
 package services
 
 import (
+	"cmp"
 	"context"
 	"encoding/json"
 	"errors"
@@ -59,7 +60,7 @@ func issueActivation(
 		Highlight: &mailer.Field{Label: "账号激活", Value: "请在 72 小时内点击下方按钮设置登录密码，完成管理员账号激活。"},
 		Fields: []mailer.Field{
 			{Label: "组织名称", Value: org.Name},
-			{Label: "登录账号", Value: u.Username},
+			{Label: "登录账号", Value: cmp.Or(u.UsernameText(), text(u.Email))},
 			{Label: "服务套餐", Value: plan.Name},
 			{Label: "服务到期时间", Value: end},
 		},
@@ -226,7 +227,10 @@ func Activate(
 		if e != nil {
 			return e
 		}
-		result = dto.ActivationInfo{Organization: org.Name, Username: user.Username}
+		result = dto.ActivationInfo{
+			Organization: org.Name,
+			Username:     cmp.Or(user.UsernameText(), text(user.Email)),
+		}
 		if !confirm {
 			return nil
 		}

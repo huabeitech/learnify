@@ -60,13 +60,17 @@ func TestSelfProfileAPI(t *testing.T) {
 		{"GET", "/org/auth/username-available?username=profile-user", "", true, 0},
 		{"GET", "/org/auth/username-available", "", true, httpx.CodeInvalidParam},
 		{"PUT", "/org/auth/profile", `{`, true, httpx.CodeInvalidParam},
-		{"PUT", "/org/auth/profile", `{"username":"bad name","displayName":"Name"}`, true, httpx.CodeInvalidParam},
+		{"PUT", "/org/auth/username", `{}`, false, httpx.CodeUnauthorized},
+		{"PUT", "/org/auth/username", `{"username":"bad name","currentPassword":"password123"}`, true, httpx.CodeInvalidParam},
+		{"PUT", "/org/auth/username", `{"username":"renamed-user","currentPassword":"wrong"}`, true, httpx.CodeInvalidParam},
+		{"PUT", "/org/auth/username", `{"username":"Renamed-User","currentPassword":"password123"}`, true, 0},
+		{"PUT", "/org/auth/username", `{"username":"renamed-user","currentPassword":"password123"}`, true, httpx.CodeInvalidParam},
 		{"PUT", "/org/auth/profile", `{"username":"renamed-user","displayName":"New Name","email":"hello@example.com","phone":"123"}`, true, httpx.CodeInvalidParam},
 		{"POST", "/org/auth/email/code", `{}`, false, httpx.CodeUnauthorized},
 		{"PUT", "/org/auth/email", `{}`, false, httpx.CodeUnauthorized},
 		{"POST", "/org/auth/email/code", `{"email":"bad"}`, true, httpx.CodeInvalidParam},
 		{"PUT", "/org/auth/email", `{"email":"new@example.com"}`, true, httpx.CodeInvalidParam},
-		{"PUT", "/org/auth/profile", `{"username":"renamed-user","displayName":"New Name","phone":"123"}`, true, 0},
+		{"PUT", "/org/auth/profile", `{"username":"bypass","displayName":"New Name","phone":"123"}`, true, 0},
 		{"GET", "/org/auth/me", "", true, 0},
 	} {
 		req := httptest.NewRequest(tc.method, "/api/v1"+tc.path, bytes.NewBufferString(tc.body))
@@ -218,4 +222,82 @@ func testSelfAvatar(t *testing.T, router http.Handler, token, userID string) {
 		call("GET", second, login.AccessToken, nil, 404, httpx.CodeNotFound)
 	})
 
+}
+
+func TestOptionalLoginUsername(t *testing.T) {
+	f := newPlatformFixture(t)
+	token := f.tenantLogin.AccessToken
+	const users = "/api/v1/org/users"
+	f.call(
+		t,
+		"POST",
+		users,
+		token,
+		`{"displayName":"缺少凭证","password":"Password123"}`,
+		400,
+		httpx.CodeInvalidParam,
+	)
+	f.call(
+		t,
+		"POST",
+		users,
+		token,
+		`{"displayName":"成员","username":"test@example.com","password":"Password123"}`,
+		400,
+		httpx.CodeInvalidParam,
+	)
+	for _, email := range []string{"one@example.test", "two@example.test"} {
+		f.call(
+			t,
+			"POST",
+			users,
+			token,
+			`{"displayName":"成员","email":"`+email+`","password":"Password123"}`,
+			201,
+			0,
+		)
+	}
+	var n int64
+	if err := f.db.Model(&model.User{}).Where("username IS NULL").Count(&n).Error; err != nil ||
+		n != 2 {
+		t.Fatalf("unset usernames: %d %v", n, err)
+	}
+	login := func(account string) (dto.LoginResponse, error) {
+		return services.AuthService.Login(
+			t.Context(),
+			account,
+			"Password123",
+			dto.RequestMeta{},
+			enums.UserTypeUser,
+		)
+	}
+	const email = "one@example.test"
+	session, err := login(email)
+	if err != nil || session.User.Username != "" {
+		t.Fatalf("email login: %v", err)
+	}
+	change := func(name string, status, code int) {
+		f.call(
+			t,
+			"PUT",
+			"/api/v1/org/auth/username",
+			session.AccessToken,
+			`{"username":"`+name+`","currentPassword":"Password123"}`,
+			status,
+			code,
+		)
+	}
+	change("Tenant-Admin", 400, httpx.CodeInvalidParam)
+	change("First_Name", 200, 0)
+	change("", 400, httpx.CodeInvalidParam)
+	change("new-name", 200, 0)
+	if _, err := login("first_name"); err == nil {
+		t.Fatal("old account still works")
+	}
+	for _, account := range []string{"NEW-Name", email} {
+		result, err := login(account)
+		if err != nil || result.User.ID != session.User.ID || result.User.Username != "new-name" {
+			t.Fatalf("login %s: %v", account, err)
+		}
+	}
 }

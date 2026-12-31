@@ -17,11 +17,10 @@ import (
 	"gorm.io/gorm"
 )
 
-// 用户名优先于邮箱登录，检查占用时必须同时匹配两个字段。
 func emailLoginAccount(tx *gorm.DB, email string) (*model.User, error) {
 	q := repositories.Use(tx).User
 	address := strings.ToLower(email)
-	u, err := q.Where(q.Email.Lower().Eq(address)).Or(q.Username.Lower().Eq(address)).First()
+	u, err := q.Where(q.Email.Lower().Eq(address)).First()
 	if errors.Is(err, gorm.ErrRecordNotFound) {
 		return nil, nil
 	}

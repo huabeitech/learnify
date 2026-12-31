@@ -117,7 +117,7 @@ func (*examService) DecideIntegrity(
 		}
 		name := user.DisplayName
 		if name == "" {
-			name = user.Username
+			name = user.UsernameText()
 		}
 		err = tx.Q.ExamEvent.Create(
 			&model.ExamEvent{

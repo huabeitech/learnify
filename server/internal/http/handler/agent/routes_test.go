@@ -61,7 +61,7 @@ func testOrganization(t *testing.T) (*gorm.DB, *services.Scope) {
 	ctx := tenant.WithOrganization(t.Context(), org.ID)
 	scoped := tenant.DB(db, ctx)
 	q := repositories.Use(scoped)
-	actor := model.User{Username: "editor"}
+	actor := model.User{Username: new("editor")}
 	must(q.User.Create(&actor))
 	role := model.Role{RoleType: enums.RoleTypeOrgAdmin}
 	must(q.Role.Create(&role))

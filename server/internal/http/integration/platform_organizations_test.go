@@ -309,8 +309,8 @@ func (f *platformFixture) isolation(t *testing.T, otherTenantLogin dto.LoginResp
 	}
 	q := repositories.Use(f.db)
 	for i, invalid := range []model.User{
-		{Username: "invalid-no-tenant", UserType: enums.UserTypeUser},
-		{Username: "invalid-type", UserType: enums.UserType("unknown")},
+		{Username: new("invalid-no-tenant"), UserType: enums.UserTypeUser},
+		{Username: new("invalid-type"), UserType: enums.UserType("unknown")},
 	} {
 		if err := q.User.Create(&invalid); err == nil {
 			t.Fatalf("identity constraint accepted case %d", i)

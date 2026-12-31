@@ -179,7 +179,7 @@ func TestPracticeLearnerAPI(t *testing.T) {
 		}
 		get("", false, httpx.CodeUnauthorized)
 		get("?status=unknown", true, httpx.CodeInvalidParam)
-		other := model.User{Username: "another-learner", PasswordHash: "unused"}
+		other := model.User{Username: new("another-learner"), PasswordHash: "unused"}
 		check(svc.Q.User.Create(&other))
 		check(services.PracticeService.Start(services.NewScope(svc.DB, other.ID), disabled))
 		if result := get("", true, httpx.CodeOK); result.Total != 0 || result.Items == nil {

@@ -579,7 +579,7 @@ func examUserName(user *model.User) string {
 	if strings.TrimSpace(user.DisplayName) != "" {
 		return user.DisplayName
 	}
-	return user.Username
+	return user.UsernameText()
 }
 
 func (*examService) People(
@@ -595,7 +595,7 @@ func (*examService) People(
 				PracticePerson: dto.PracticePerson{ID: row.ID, Name: examUserName(row)},
 				DepartmentID:   row.DepartmentID,
 			},
-			Username: row.Username,
+			Username: row.UsernameText(),
 		})
 	}
 	return dto.NewPageResult(out, total), err

@@ -1,6 +1,7 @@
 package services
 
 import (
+	"cmp"
 	"context"
 	"crypto/rand"
 	"encoding/base32"
@@ -9,7 +10,6 @@ import (
 	"regexp"
 	"strings"
 	"time"
-	"unicode"
 
 	"learnify/server/internal/entitlement"
 	mailer "learnify/server/internal/mail"
@@ -73,7 +73,7 @@ func (s *organizationService) provision(
 		return nil, 0, errors.New("database is not configured")
 	}
 	name = strings.TrimSpace(name)
-	admin.Username = strings.TrimSpace(admin.Username)
+	admin.Username = normalizeUsername(admin.Username)
 	admin.Email = strings.TrimSpace(admin.Email)
 	admin.DisplayName = strings.TrimSpace(admin.DisplayName)
 	admin.Phone = strings.TrimSpace(admin.Phone)
@@ -83,15 +83,16 @@ func (s *organizationService) provision(
 			return nil, 0, httpx.NewError(httpx.CodeInvalidParam, "管理员邮箱格式错误")
 		}
 	}
-	if strings.ContainsFunc(admin.Username, unicode.IsSpace) ||
-		len([]rune(admin.DisplayName)) > 64 ||
+	if admin.Username != "" && !usernamePattern.MatchString(admin.Username) {
+		return nil, 0, invalid(usernameFormatError)
+	}
+	if len([]rune(admin.DisplayName)) > 64 ||
 		len([]rune(admin.Phone)) > 32 {
 		return nil, 0, httpx.NewError(httpx.CodeInvalidParam, "请检查用户名、姓名和手机号")
 	}
 	if name == "" ||
 		len([]rune(name)) > 128 ||
-		admin.Username == "" ||
-		len([]rune(admin.Username)) > 64 ||
+		(admin.Username == "" && admin.Email == "") ||
 		len(admin.Email) > 128 {
 		return nil, 0, httpx.NewError(httpx.CodeInvalidParam, "请检查组织名称及管理员用户名")
 	}
@@ -129,12 +130,13 @@ func (s *organizationService) provision(
 		q := repositories.Use(tenant.DB(tx, tenant.WithOrganization(ctx, org.ID)))
 		now := time.Now()
 		user := &model.User{
-			Username: admin.Username, MustChangePassword: admin.MustChangePassword,
-			DisplayName:       admin.DisplayName,
-			PasswordHash:      string(hash),
-			Status:            constant.UserStatusEnabled,
-			PasswordChangedAt: &now,
-			Phone:             admin.Phone,
+			Username:           optionalUsername(admin.Username),
+			MustChangePassword: admin.MustChangePassword,
+			DisplayName:        admin.DisplayName,
+			PasswordHash:       string(hash),
+			Status:             constant.UserStatusEnabled,
+			PasswordChangedAt:  &now,
+			Phone:              admin.Phone,
 		}
 		if byMail {
 			user.MustChangePassword = false
@@ -142,7 +144,7 @@ func (s *organizationService) provision(
 			user.PasswordChangedAt = nil
 		}
 		if user.DisplayName == "" {
-			user.DisplayName = user.Username
+			user.DisplayName = cmp.Or(admin.Username, "组织管理员")
 		}
 		if admin.Email != "" {
 			user.Email = &admin.Email

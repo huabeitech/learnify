@@ -33,7 +33,7 @@ func TestLoginAndPasswordChangeRevokesSession(t *testing.T) {
 		t.Fatal(err)
 	}
 	user := model.User{
-		Username:     "admin",
+		Username:     new("admin"),
 		DisplayName:  constant.RoleSuperAdminName,
 		PasswordHash: string(passwordHash),
 		Status:       constant.UserStatusEnabled,
@@ -156,7 +156,7 @@ func TestUpdateUserUpdatesProfileWithoutUsername(t *testing.T) {
 	if err := db.First(&stored, "id = ?", user.ID).Error; err != nil {
 		t.Fatal(err)
 	}
-	if stored.Username != "admin" || stored.DisplayName != "系统管理员" ||
+	if stored.UsernameText() != "admin" || stored.DisplayName != "系统管理员" ||
 		stored.Email == nil || *stored.Email != "admin@example.com" ||
 		stored.Phone != "13800000000" {
 		t.Fatalf("stored user = %+v", stored)
@@ -361,7 +361,7 @@ func createAuthTestUser(
 		t.Fatal(err)
 	}
 	user := model.User{
-		Username:     username,
+		Username:     &username,
 		DisplayName:  username,
 		PasswordHash: string(passwordHash),
 		Status:       status,
@@ -388,7 +388,7 @@ func TestLoginByEmail(t *testing.T) {
 	if err := db.Model(&user).Update("email", email).Error; err != nil {
 		t.Fatal(err)
 	}
-	for _, account := range []string{user.Username, "missing@example.com"} {
+	for _, account := range []string{user.UsernameText(), "missing@example.com"} {
 		if _, err := AuthService.LoginByEmail(context.Background(), account, "password-123", dto.RequestMeta{}, enums.UserTypeUser); !errors.Is(
 			err,
 			ErrInvalidCredentials,
@@ -408,7 +408,7 @@ func TestLoginByEmail(t *testing.T) {
 	}
 }
 
-func TestTenantLoginAccountPrecedence(t *testing.T) {
+func TestTenantLoginWithUsernameOrEmail(t *testing.T) {
 	setAuthTestConfig(t)
 	db := openAuthTestDB(t)
 	sqls.SetDB(db)
@@ -416,7 +416,7 @@ func TestTenantLoginAccountPrecedence(t *testing.T) {
 	ctx := context.Background()
 	q := repositories.Use(db)
 	user := createAuthTestUser(t, db, "learner", constant.UserStatusEnabled)
-	if result, err := AuthService.Login(ctx, user.Username, "password-123", dto.RequestMeta{}, enums.UserTypeUser); err != nil ||
+	if result, err := AuthService.Login(ctx, user.UsernameText(), "password-123", dto.RequestMeta{}, enums.UserTypeUser); err != nil ||
 		result.User.ID != user.ID {
 		t.Fatalf("username without email: user=%s err=%v", result.User.ID, err)
 	}
@@ -437,37 +437,7 @@ func TestTenantLoginAccountPrecedence(t *testing.T) {
 		}
 	}
 
-	// A username and another user's email can have the same value.
-	other := createAuthTestUser(t, db, email, constant.UserStatusEnabled)
-	if err := UserService.ChangePassword(other.ID, "password-123", "other-password-123"); err != nil {
-		t.Fatal(err)
-	}
-	result, err := AuthService.Login(
-		ctx,
-		email,
-		"other-password-123",
-		dto.RequestMeta{},
-		enums.UserTypeUser,
-	)
-	if err != nil || result.User.ID != other.ID {
-		t.Fatalf("username did not take precedence: user=%s err=%v", result.User.ID, err)
-	}
-	if _, err := AuthService.Login(ctx, email, "password-123", dto.RequestMeta{}, enums.UserTypeUser); !errors.Is(
-		err,
-		ErrInvalidCredentials,
-	) {
-		t.Fatalf("wrong password fell through to email: %v", err)
-	}
-	if _, err := q.User.Where(q.User.ID.Eq(other.ID)).UpdateSimple(q.User.Status.Value(int16(constant.UserStatusDisabled))); err != nil {
-		t.Fatal(err)
-	}
-	if _, err := AuthService.Login(ctx, email, "password-123", dto.RequestMeta{}, enums.UserTypeUser); !errors.Is(
-		err,
-		ErrAccountDisabled,
-	) {
-		t.Fatalf("disabled username fell through to email: %v", err)
-	}
-	result, err = AuthService.LoginByEmail(
+	result, err := AuthService.LoginByEmail(
 		ctx,
 		email,
 		"password-123",

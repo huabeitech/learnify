@@ -215,7 +215,7 @@ func TestCoursePDFAccessAndReplacement(t *testing.T) {
 		t.Fatal(err)
 	}
 	old := first.Lessons[0]
-	user := model.User{Username: "pdf-learner"}
+	user := model.User{Username: new("pdf-learner")}
 	if err = author.DB.Create(&user).Error; err != nil {
 		t.Fatal(err)
 	}

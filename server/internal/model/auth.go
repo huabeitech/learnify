@@ -16,7 +16,7 @@ type User struct {
 	InvitationID       *uint64             `gorm:"index"`                                                                                                                                                          // 原始入组邀请，手动添加时为空
 	DepartmentID       *uint64             `gorm:"index"`                                                                                                                                                          // 所属部门ID
 	UserType           enums.UserType      `gorm:"type:varchar(16);not null;default:user;index"`                                                                                                                   // 用户类型
-	Username           string              `gorm:"type:varchar(64);not null;uniqueIndex:uk_user_username"`                                                                                                         // 登录用户名
+	Username           *string             `gorm:"type:varchar(64);uniqueIndex:uk_user_username"`                                                                                                                  // 登录用户名
 	Email              *string             `gorm:"type:varchar(128);uniqueIndex:uk_user_email"`                                                                                                                    // 用户邮箱
 	Phone              string              `gorm:"type:varchar(32);index:idx_user_phone"`                                                                                                                          // 手机号
 	DisplayName        string              `gorm:"type:varchar(128);not null;default:''"`                                                                                                                          // 显示名称
@@ -30,6 +30,13 @@ type User struct {
 	PasswordChangedAt  *time.Time          // 最近修改密码的时间
 	CreatedAt          time.Time           // 创建时间
 	UpdatedAt          time.Time           // 更新时间
+}
+
+func (u *User) UsernameText() string {
+	if u.Username == nil {
+		return ""
+	}
+	return *u.Username
 }
 
 // Role 表示组织内的内置或自定义角色。

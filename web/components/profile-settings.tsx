@@ -3,6 +3,7 @@
 import { dialog } from "@/components/dialog"
 import { currentPagePath, loginHref } from "@/lib/login-redirect"
 
+import { ProfileUsername } from "@/components/profile-username"
 import { ValidatedForm, ValidatedField } from "@/components/validated-form"
 import { z } from "zod"
 import {
@@ -225,7 +226,6 @@ function ProfileForm({
         method: "PUT",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
-          username: user.username,
           displayName,
           email,
           phone,
@@ -247,6 +247,11 @@ function ProfileForm({
         disabled={!!busy}
         onConfirm={changeAvatar}
       />
+      <ProfileUsername
+        username={user.username}
+        disabled={!!busy}
+        onSaved={(username) => onUpdate({ ...user, username })}
+      />
       <ValidatedForm
         schema={z.object({
           displayName: requiredText("请输入姓名"),
@@ -257,15 +262,6 @@ function ProfileForm({
         onChange={() => setDirty(true)}
       >
         <FieldGroup className="[&_[data-slot=field-label]]:leading-[22px]">
-          <Field>
-            <FieldLabel htmlFor="profile-username">登录账号</FieldLabel>
-            <Input
-              id="profile-username"
-              className={profileInputClass}
-              value={user.username}
-              readOnly
-            />
-          </Field>
           <ValidatedField name="displayName">
             {(input) => (
               <>

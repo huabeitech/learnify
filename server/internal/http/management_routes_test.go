@@ -71,13 +71,13 @@ func newLearnerSession(t *testing.T) string {
 	if err != nil {
 		t.Fatal(err)
 	}
-	learner := model.User{Username: "learner", PasswordHash: owner.PasswordHash}
+	learner := model.User{Username: new("learner"), PasswordHash: owner.PasswordHash}
 	if err := u.Create(&learner); err != nil {
 		t.Fatal(err)
 	}
 	login, err := services.AuthService.Login(
 		ctx,
-		learner.Username,
+		learner.UsernameText(),
 		password,
 		dto.RequestMeta{},
 		enums.UserTypeUser,

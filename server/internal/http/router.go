@@ -83,6 +83,7 @@ func registerOrganizationRoutes(org *Router) {
 		r.PUT("/avatar", handle(auth.UpdateAvatar))
 		r.GET("/avatar/:id", handle(auth.Avatar))
 		r.PUT("/profile", handle(auth.UpdateProfile))
+		r.PUT("/username", handle(auth.ChangeUsername))
 		r.POST("/email/code", handle(auth.SendEmailChangeCode))
 		r.PUT("/email", handle(auth.ChangeEmail))
 		r.GET("/username-available", handle(auth.UsernameAvailable))

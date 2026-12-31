@@ -38,7 +38,7 @@ func PlatformUsers(
 			name = names[*value.OrganizationID]
 		}
 		items = append(items, dto.PlatformUserResponse{
-			ID: value.ID, Username: value.Username, DisplayName: value.DisplayName,
+			ID: value.ID, Username: value.UsernameText(), DisplayName: value.DisplayName,
 			Email: value.Email, Phone: value.Phone, UserType: value.UserType,
 			OrganizationID: value.OrganizationID, OrganizationName: name, Status: value.Status,
 			LastLoginAt: value.LastLoginAt, CreatedAt: value.CreatedAt,

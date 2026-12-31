@@ -64,24 +64,24 @@ func newTrainingFixture(t *testing.T) trainingFixture {
 	u := svc.Q.User
 	owner, err := u.Where(u.ID.Eq(login.User.ID)).First()
 	check(err)
-	grader := model.User{Username: "exam-grader", PasswordHash: owner.PasswordHash}
+	grader := model.User{Username: new("exam-grader"), PasswordHash: owner.PasswordHash}
 	check(u.Create(&grader))
 	role, err := svc.Q.Role.Where(svc.Q.Role.RoleType.Eq("org_admin")).First()
 	check(err)
 	check(svc.Q.UserRole.Create(&model.UserRole{UserID: grader.ID, RoleID: role.ID}))
 	graded, err := services.AuthService.Login(
 		ctx,
-		grader.Username,
+		grader.UsernameText(),
 		password,
 		dto.RequestMeta{},
 		enums.UserTypeUser,
 	)
 	check(err)
-	peer := model.User{Username: "exam-peer", PasswordHash: owner.PasswordHash}
+	peer := model.User{Username: new("exam-peer"), PasswordHash: owner.PasswordHash}
 	check(u.Create(&peer))
 	peerLogin, err := services.AuthService.Login(
 		ctx,
-		peer.Username,
+		peer.UsernameText(),
 		password,
 		dto.RequestMeta{},
 		enums.UserTypeUser,

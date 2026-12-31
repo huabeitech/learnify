@@ -326,7 +326,7 @@ export function Editor({
           [
             platform ? "平台管理员" : v.name || user?.organizationName,
             location.origin + (platform ? "/admin/login" : "/login"),
-            platform
+            platform || !(v.username?.trim() || user?.username)
               ? "登录邮箱 " + (v.email || user?.email)
               : "用户名 " + (v.username?.trim() || user?.username),
             "初始密码 " + v.password,
@@ -462,7 +462,7 @@ export function Editor({
               {field("name", "组织名称", true, "", "text", 128)}
               <h3 className="border-t pt-4 font-semibold">首位组织管理员</h3>
               <div className="grid gap-3 sm:grid-cols-2">
-                {field("username", "用户名", true)}
+                {field("username", "用户名", true, "", "text", 32)}
                 {field("displayName", "姓名")}
                 {field("email", "邮箱", mode === "email", "", "email", 128)}
                 {field("phone", "手机号", false, "", "tel", 32)}
@@ -504,7 +504,14 @@ export function Editor({
           )}
           {accountForm && (
             <div className="grid gap-4 sm:grid-cols-2 sm:gap-x-5">
-              {field("username", "用户名", true, user?.username)}
+              {field(
+                "username",
+                "用户名",
+                kind !== "memberEdit" || !!user?.username,
+                user?.username,
+                "text",
+                32
+              )}
               {kind === "memberEdit" ? (
                 <div className="grid gap-2">
                   <span>邮箱</span>
@@ -553,7 +560,8 @@ export function Editor({
           )}
           {status && (
             <p className="break-all">
-              确定{action}「{org?.name || user?.username}」吗？
+              确定{action}「{org?.name || user?.username || user?.displayName}
+              」吗？
               {disable
                 ? "现有登录会话将失效，相关业务数据将保留。"
                 : "启用后允许重新登录。"}
@@ -566,8 +574,8 @@ export function Editor({
           )}
           {kind === "reset" && (
             <p>
-              重置 {user?.organizationName} 的 {user?.username}{" "}
-              的密码后，现有会话将失效。
+              重置 {user?.organizationName} 的{" "}
+              {user?.username || user?.displayName} 的密码后，现有会话将失效。
             </p>
           )}
           {kind === "password" &&

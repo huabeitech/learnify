@@ -404,6 +404,20 @@ func UpdateProfile(c *gin.Context) error {
 	return httpx.WriteJSON(c, nil)
 }
 
+func ChangeUsername(c *gin.Context) error {
+	var in struct {
+		Username        string `json:"username"`
+		CurrentPassword string `json:"currentPassword"`
+	}
+	if err := params.ReadBody(c, &in); err != nil {
+		return err
+	}
+	if err := services.UserService.WithContext(c.Request.Context()).ChangeUsername(actorID(c), in.Username, in.CurrentPassword); err != nil {
+		return err
+	}
+	return httpx.WriteJSON(c, nil)
+}
+
 func UsernameAvailable(c *gin.Context) error {
 	available, err := services.UserService.WithContext(c.Request.Context()).
 		UsernameAvailable(actorID(c), c.Query("username"))

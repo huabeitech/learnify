@@ -92,7 +92,8 @@ func TestCloudOnboarding(t *testing.T) {
 	}
 	login, e := complete()
 	must(e)
-	if !login.User.IsOrgAdmin || login.AccessToken == "" || login.User.OrganizationID == nil {
+	if login.User.Username != "" || !login.User.IsOrgAdmin || login.AccessToken == "" ||
+		login.User.OrganizationID == nil {
 		t.Fatal("missing admin session")
 	}
 	if _, e = complete(); e == nil {

@@ -116,7 +116,7 @@ func TestPlatformAdminWithTenantUsesEntryPermissions(t *testing.T) {
 		t.Fatal(err)
 	}
 	colleague := &model.User{
-		Username:     "dual-colleague",
+		Username:     new("dual-colleague"),
 		PasswordHash: bound.PasswordHash,
 		Status:       bound.Status,
 	}
@@ -154,7 +154,7 @@ func TestPlatformAdminWithTenantUsesEntryPermissions(t *testing.T) {
 			t.Fatalf("updated role: %+v, %v", updated, err)
 		}
 		member, err := services.AuthService.Login(ctx,
-			colleague.Username,
+			colleague.UsernameText(),
 			"Password-123!",
 			dto.RequestMeta{}, enums.UserTypeUser)
 		if err != nil {
@@ -260,7 +260,7 @@ func TestPlatformAdminWithTenantUsesEntryPermissions(t *testing.T) {
 		t.Fatal(err)
 	}
 	colleagueLogin, err := services.AuthService.Login(ctx,
-		colleague.Username,
+		colleague.UsernameText(),
 		"Password-123!",
 		dto.RequestMeta{}, enums.UserTypeUser)
 	if err != nil {

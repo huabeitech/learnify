@@ -41,7 +41,7 @@ function StatusSwitch({
   const label =
     "enabled" in target
       ? target.name + "的组织状态"
-      : target.username + "的账号状态"
+      : (target.username || target.displayName) + "的账号状态"
   return (
     <EnabledSwitch
       checked={checked}
@@ -158,7 +158,7 @@ export function Directory({
     col(
       "username",
       "用户名",
-      (u) => u.username,
+      (u) => u.username || "未设置",
       administrators ? 120 : undefined
     ),
     col(
@@ -192,7 +192,7 @@ export function Directory({
     col("last", "最近登录", (u) => date(u.lastLoginAt), 188),
     dataGridActionsColumn<Person>(
       (user) => ({
-        label: user.username,
+        label: user.username || user.displayName,
         primary: {
           label: user.status === 3 ? "重发邮件" : "编辑",
           onSelect: () =>
