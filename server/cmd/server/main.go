@@ -17,19 +17,27 @@ import (
 	"learnify/server/internal/pkg/sqls"
 	"learnify/server/internal/scheduler"
 	"learnify/server/internal/storage"
+
+	"github.com/gin-gonic/gin"
 )
 
 func main() {
-	path := flag.String("config", "config/config.yaml", "configuration file")
-	flag.Parse()
-	if err := run(*path); err != nil {
+	if err := prepare(); err != nil {
+		slog.Error("server stopped", "error", err)
+		os.Exit(1)
+	}
+
+	if err := httpServe(); err != nil {
 		slog.Error("server stopped", "error", err)
 		os.Exit(1)
 	}
 }
 
-func run(path string) error {
-	if err := bootstrap.InitConfig(path); err != nil {
+func prepare() error {
+	path := flag.String("config", "config/config.yaml", "configuration file")
+	flag.Parse()
+
+	if err := bootstrap.InitConfig(*path); err != nil {
 		return err
 	}
 	if _, _, err := storage.Default(); err != nil {
@@ -41,6 +49,14 @@ func run(path string) error {
 	if err := bootstrap.InitMigrations(); err != nil {
 		return err
 	}
+
+	// 启动时跳过逐条路由输出，保留 Gin 的其他调试信息。
+	gin.DebugPrintRouteFunc = func(string, string, string, int) {}
+
+	return nil
+}
+
+func httpServe() error {
 	cfg := config.Current()
 	srv := &http.Server{
 		Addr:              cfg.HTTPAddr(),
