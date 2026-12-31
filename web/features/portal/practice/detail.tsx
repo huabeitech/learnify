@@ -367,8 +367,8 @@ function PracticeSession({
         </>
       ) : (
         <>
-          <header className="portal-container relative space-y-3 pt-4 md:pt-5 min-[68rem]:-mb-4">
-            <div className="flex flex-wrap items-start justify-between gap-x-4 gap-y-2 md:flex-nowrap">
+          <header className="portal-container relative space-y-3 pt-3 md:pt-4 min-[68rem]:-mb-4 min-[68rem]:pt-5">
+            <div className="learner-panel flex flex-wrap items-center justify-between gap-x-4 gap-y-2 p-3 md:flex-nowrap md:px-[15px] md:py-4 min-[68rem]:pr-[23px] min-[68rem]:pl-[29px]">
               <div className="min-w-0 text-lg leading-8 wrap-anywhere md:text-xl md:leading-[34px]">
                 <h1 className="inline font-semibold">{detail.title}</h1>
                 {readOnly && (
