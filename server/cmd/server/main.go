@@ -5,6 +5,7 @@ import (
 	"errors"
 	"flag"
 	"log/slog"
+	"net"
 	"net/http"
 	"os"
 	"os/signal"
@@ -40,6 +41,7 @@ func prepare() error {
 	if err := bootstrap.InitConfig(*path); err != nil {
 		return err
 	}
+	printBanner()
 	if _, _, err := storage.Default(); err != nil {
 		return err
 	}
@@ -63,13 +65,18 @@ func httpServe() error {
 		Handler:           api.NewRouter(),
 		ReadHeaderTimeout: cfg.ReadHeaderTimeout(),
 	}
+	listener, err := net.Listen("tcp", srv.Addr)
+	if err != nil {
+		return err
+	}
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
 	if db := sqls.DB(); db != nil {
 		go scheduler.Run(ctx, db)
 	}
 	result := make(chan error, 1)
-	go func() { result <- srv.ListenAndServe() }()
+	go func() { result <- srv.Serve(listener) }()
+	slog.Info("Learnify listening", "addr", listener.Addr().String())
 	select {
 	case err := <-result:
 		return err

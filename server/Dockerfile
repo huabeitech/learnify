@@ -5,7 +5,8 @@ COPY server/go.mod server/go.sum ./
 RUN go mod download
 COPY shared/ ../shared/
 COPY server/ ./
-RUN --mount=type=cache,target=/root/.cache/go-build CGO_ENABLED=0 go build -trimpath -o /out/learnify-server ./cmd/server
+ARG BUILD_VERSION=dev
+RUN --mount=type=cache,target=/root/.cache/go-build CGO_ENABLED=0 go build -trimpath -ldflags="-X main.version=${BUILD_VERSION}" -o /out/learnify-server ./cmd/server
 
 FROM ubuntu:24.04
 COPY --from=build /etc/ssl/certs/ca-certificates.crt /etc/ssl/certs/
