@@ -16,6 +16,15 @@ test.beforeEach(async ({ page }) => {
       permissions: [],
     })
   )
+  await page.route("**/org/learning-overview", (route) =>
+    ok(route, {
+      completedCourses: 0,
+      studySeconds: 0,
+      answered: 0,
+      validCertificates: 0,
+      days: [],
+    })
+  )
 })
 
 test("问答题保存失败可以切题，返回重试前不能交卷", async ({ page }) => {

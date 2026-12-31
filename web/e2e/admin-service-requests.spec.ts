@@ -83,10 +83,12 @@ for (const width of [1440, 375]) {
         fullPage: true,
       })
       await button("退回申请").click()
+      await button("确认退回").click()
       await button("跟进 · 青山教育").click()
       await button("标记已跟进").click()
       await button("审核 · 松林学院").click()
       await button("通过并开通试用").click()
+      await button("确认开通").click()
       await expect(page.getByText("暂无待处理申请")).toBeVisible()
       expect(rows.map((r) => r.accepted)).toEqual([false, true, true])
       await page
