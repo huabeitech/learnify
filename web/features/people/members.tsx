@@ -137,7 +137,7 @@ export function MemberList({
       minSize: 140,
       accessorFn: (member) => member.displayName,
     },
-     {
+    {
       id: "username",
       header: "登录账号",
       size: 164,
@@ -277,7 +277,7 @@ export function MemberList({
     >
       <DataGrid
         label="人员列表"
-        initialRowHeight="medium"
+        initialColumnPinning={{ end: ["actions"] }}
         list={list}
         rowKey={(member) => member.id}
         filters={

@@ -335,7 +335,7 @@ export function Departments({ user }: { user: CurrentUser }) {
 
   return (
     <>
-      <Workspace side={side} label="调整部门列表宽度">
+      <Workspace side={side} label="调整部门列表宽度" initialPosition={12}>
         {view ? (
           <MemberList
             user={user}

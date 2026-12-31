@@ -38,7 +38,9 @@ export function Workspace({
   side,
   children,
   label,
+  initialPosition,
 }: {
+  initialPosition?: number
   side: ReactNode
   children?: ReactNode
   label: string
@@ -55,6 +57,7 @@ export function Workspace({
       className="max-[850px]:grid-rows-[minmax(0,min(28%,180px))_minmax(0,1fr)]"
       resizeLabel={label}
       minWidth={176}
+      initialPosition={initialPosition}
     >
       <ScrollArea
         horizontal

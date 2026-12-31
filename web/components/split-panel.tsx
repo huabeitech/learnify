@@ -14,6 +14,7 @@ import { cn } from "@/lib/utils"
 type SplitPanelProps = ComponentPropsWithoutRef<"div"> & {
   left: ReactNode
   resizeLabel: string
+  initialPosition?: number
   minWidth?: number
   maxWidthRatio?: number
 }
@@ -22,6 +23,7 @@ export function SplitPanel({
   left,
   children,
   resizeLabel,
+  initialPosition = 30,
   minWidth = 232,
   maxWidthRatio = 0.55,
   className,
@@ -29,8 +31,8 @@ export function SplitPanel({
   ...props
 }: SplitPanelProps) {
   const leftId = useId()
-  const [position, setPosition] = useState(30)
-  const resizeStart = useRef({ x: 0, position: 30, range: 1 })
+  const [position, setPosition] = useState(initialPosition)
+  const resizeStart = useRef({ x: 0, position: initialPosition, range: 1 })
   const hasLeftPanel = left != null && left !== false
 
   return (
