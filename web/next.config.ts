@@ -2,6 +2,9 @@ import type { NextConfig } from "next"
 
 const nextConfig: NextConfig = {
   devIndicators: false,
+  turbopack: {
+    root: __dirname,
+  },
   output: process.env.LEARNIFY_STANDALONE === "1" ? "standalone" : undefined,
   experimental: {
     proxyClientMaxBodySize: 52 * 1024 * 1024,
