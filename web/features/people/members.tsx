@@ -169,6 +169,13 @@ export function MemberList({
 
   const columns: DataGridColumn<Member>[] = [
     {
+      id: "id",
+      header: "编号",
+      size: 164,
+      minSize: 140,
+      accessorFn: (member) => member.id,
+    },
+    {
       id: "avatar",
       header: "头像",
       size: 88,
@@ -179,13 +186,6 @@ export function MemberList({
           member={member}
         />
       ),
-    },
-    {
-      id: "id",
-      header: "编号",
-      size: 164,
-      minSize: 140,
-      accessorFn: (member) => member.id,
     },
     {
       id: "displayName",
