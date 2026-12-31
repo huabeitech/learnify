@@ -25,7 +25,7 @@ func TestUserValidationReturnsCodeError(t *testing.T) {
 		{"last admin", ErrLastEnabledAdmin},
 	}
 	// Empty names fail before any database access.
-	_, createErr := UserService.createUser(dto.CreateUserRequest{})
+	_, createErr := UserService.createUser(dto.CreateUserRequest{}, nil)
 	cases = append(cases, struct {
 		name string
 		err  error

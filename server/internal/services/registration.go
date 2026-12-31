@@ -35,8 +35,12 @@ type registrationService struct {
 
 var RegistrationService = &registrationService{send: mailer.SendRegistrationCode}
 
-func registrationEmail(raw string) (string, error) {
-	if !config.Current().CloudRegistration {
+func registrationUsername() string {
+	return "user_" + strings.ReplaceAll(uuid.NewString(), "-", "")[:16]
+}
+
+func registrationEmail(raw string, invitationID uint64) (string, error) {
+	if invitationID == 0 && !config.Current().CloudRegistration {
 		return "", invalid("当前站点未开放自助注册")
 	}
 	email := strings.ToLower(strings.TrimSpace(raw))
@@ -55,7 +59,16 @@ func codeDigest(email, code string) string {
 }
 
 func (s *registrationService) SendCode(ctx context.Context, raw, ip string) error {
-	email, err := registrationEmail(raw)
+	return s.sendCode(ctx, raw, ip, 0)
+}
+
+// 验证码和一次性凭据均绑定用途。邀请入组不依赖云端开放注册，仍共用邮箱和来源限频。
+func (s *registrationService) sendCode(
+	ctx context.Context,
+	raw, ip string,
+	invitationID uint64,
+) error {
+	email, err := registrationEmail(raw, invitationID)
 	if err != nil {
 		return err
 	}
@@ -95,6 +108,7 @@ func (s *registrationService) SendCode(ctx context.Context, raw, ip string) erro
 		if now.Sub(row.SentAt) < time.Minute {
 			return httpx.NewError(httpx.CodeTooManyRequests, "请在 60 秒后重新发送")
 		}
+		row.InvitationID = invitationID
 		row.SentAt, row.Source = now, source
 		row.CodeHash, row.TicketHash, row.Attempts = codeDigest(email, code), "", 0
 		row.ExpiresAt = now.Add(10 * time.Minute)
@@ -114,7 +128,7 @@ func (s *registrationService) SendCode(ctx context.Context, raw, ip string) erro
 }
 
 // 邮箱所有权验证通过后才返回账号状态。登录时用户名优先，需同时检查两个字段。
-func registrationAccount(tx *gorm.DB, email string) (dto.RegistrationProof, error) {
+func registrationAccount(tx *gorm.DB, email string, orgID uint64) (dto.RegistrationProof, error) {
 	q := repositories.Use(tx).User
 	u, err := q.Where(q.Email.Lower().Eq(email)).Or(q.Username.Lower().Eq(email)).First()
 	if errors.Is(err, gorm.ErrRecordNotFound) {
@@ -125,16 +139,26 @@ func registrationAccount(tx *gorm.DB, email string) (dto.RegistrationProof, erro
 	}
 	return dto.RegistrationProof{
 		Existing:          true,
+		SameOrganization:  orgID != 0 && u.OrganizationID != nil && *u.OrganizationID == orgID,
+		Disabled:          orgID != 0 && u.Status == constant.UserStatusDisabled,
 		PendingActivation: u.Status == constant.UserStatusPendingActivation,
 	}, nil
 }
 
-func (*registrationService) Verify(
+func (s *registrationService) Verify(
 	ctx context.Context,
 	in dto.Registration,
 ) (dto.RegistrationProof, error) {
+	return s.verify(ctx, in, 0, 0)
+}
+
+func (*registrationService) verify(
+	ctx context.Context,
+	in dto.Registration,
+	invitationID, orgID uint64,
+) (dto.RegistrationProof, error) {
 	var out dto.RegistrationProof
-	email, err := registrationEmail(in.Email)
+	email, err := registrationEmail(in.Email, invitationID)
 	if err != nil {
 		return out, err
 	}
@@ -151,7 +175,8 @@ func (*registrationService) Verify(
 		if e != nil {
 			return e
 		}
-		if row.CodeHash == "" || row.Attempts >= 5 || !row.ExpiresAt.After(time.Now()) {
+		if row.InvitationID != invitationID || row.CodeHash == "" || row.Attempts >= 5 ||
+			!row.ExpiresAt.After(time.Now()) {
 			return bad
 		}
 		if !hmac.Equal([]byte(row.CodeHash), []byte(codeDigest(email, in.Code))) {
@@ -159,7 +184,7 @@ func (*registrationService) Verify(
 			row.Attempts++
 			return q.Save(row)
 		}
-		out, e = registrationAccount(tx, email)
+		out, e = registrationAccount(tx, email, orgID)
 		if e != nil {
 			return e
 		}
@@ -201,27 +226,14 @@ func (*registrationService) Complete(
 	meta dto.RequestMeta,
 ) (dto.LoginResponse, error) {
 	var out dto.LoginResponse
-	email, err := registrationEmail(in.Email)
+	email, err := registrationEmail(in.Email, 0)
 	if err != nil {
 		return out, err
 	}
 	err = sqls.DB().WithContext(ctx).Transaction(func(tx *gorm.DB) error {
 		q := repositories.Use(tx)
-		r := q.RegistrationChallenge
-		row, e := r.Clauses(lock).Where(r.Email.Eq(email)).First()
-		if e != nil && !errors.Is(e, gorm.ErrRecordNotFound) {
+		if e := consumeRegistrationTicket(tx, email, in.Ticket, 0); e != nil {
 			return e
-		}
-		if e != nil || in.Ticket == "" || row.TicketHash != hashToken(in.Ticket) ||
-			!row.ExpiresAt.After(time.Now()) {
-			return invalid("邮箱验证已失效，请重新验证")
-		}
-		match, e := registrationAccount(tx, email)
-		if e != nil {
-			return e
-		}
-		if match.Existing {
-			return conflict("此邮箱已注册，请直接登录")
 		}
 		free, e := cloudPlan(tx, enums.PlanEditionFree)
 		if e != nil {
@@ -232,7 +244,7 @@ func (*registrationService) Complete(
 			PlanID:         free.PlanID,
 			ActivationMode: "password",
 			Admin: dto.CreateUserRequest{
-				Username:    "user_" + strings.ReplaceAll(uuid.NewString(), "-", "")[:16],
+				Username:    registrationUsername(),
 				Email:       email,
 				Password:    in.Password,
 				DisplayName: "组织管理员",
@@ -252,8 +264,31 @@ func (*registrationService) Complete(
 		if e != nil {
 			return e
 		}
-		row.TicketHash = ""
-		return r.Save(row)
+		return nil
 	})
 	return out, err
+}
+
+// 与开户和创建会话共用事务，任何一步失败都允许使用原凭据重试。
+func consumeRegistrationTicket(tx *gorm.DB, email, ticket string, invitationID uint64) error {
+	r := repositories.Use(tx).RegistrationChallenge
+	row, e := r.Clauses(lock).Where(r.Email.Eq(email)).First()
+	if e != nil && !errors.Is(e, gorm.ErrRecordNotFound) {
+		return e
+	}
+	if e != nil || row.InvitationID != invitationID || ticket == "" ||
+		row.TicketHash != hashToken(ticket) ||
+		!row.ExpiresAt.After(time.Now()) {
+		return invalid("邮箱验证已失效，请重新验证")
+	}
+	match, e := registrationAccount(tx, email, 0)
+	if e != nil {
+		return e
+	}
+	if match.Existing {
+		return conflict("此邮箱已注册，请直接登录")
+	}
+
+	row.TicketHash = ""
+	return r.Save(row)
 }

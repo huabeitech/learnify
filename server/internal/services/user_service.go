@@ -149,28 +149,34 @@ func (s *userService) Create(
 		0,
 		func(scope accountScope, actor dto.UserResponse) error {
 			scoped := &userService{scope}
-			var createErr error
-			result, createErr = scoped.createUser(input)
+			user, createErr := scoped.createUser(input, nil)
+			if createErr != nil {
+				return createErr
+			}
+			result, createErr = userDetail(scoped.db(), *user, false)
 			return createErr
 		},
 	)
 	return result, s.userWriteError(err, "", input.Username, httpx.CodeConflict)
 }
 
-func (s *userService) createUser(input dto.CreateUserRequest) (dto.UserResponse, error) {
+func (s *userService) createUser(
+	input dto.CreateUserRequest,
+	invitationID *uint64,
+) (*model.User, error) {
 	input.Username = strings.TrimSpace(input.Username)
 	input.Email = strings.TrimSpace(input.Email)
 	input.Phone = strings.TrimSpace(input.Phone)
 	input.DisplayName = strings.TrimSpace(input.DisplayName)
 	if input.Username == "" {
-		return dto.UserResponse{}, httpx.NewError(httpx.CodeInvalidParam, "username is required")
+		return nil, httpx.NewError(httpx.CodeInvalidParam, "username is required")
 	}
 	if err := validatePassword(input.Password); err != nil {
-		return dto.UserResponse{}, err
+		return nil, err
 	}
 	hash, err := bcrypt.GenerateFromPassword([]byte(input.Password), bcrypt.DefaultCost)
 	if err != nil {
-		return dto.UserResponse{}, err
+		return nil, err
 	}
 	var email *string
 	if input.Email != "" {
@@ -181,6 +187,7 @@ func (s *userService) createUser(input dto.CreateUserRequest) (dto.UserResponse,
 	}
 	now := time.Now()
 	user := model.User{
+		InvitationID:      invitationID,
 		UserType:          enums.UserTypeUser,
 		Username:          input.Username,
 		Email:             email,
@@ -193,18 +200,18 @@ func (s *userService) createUser(input dto.CreateUserRequest) (dto.UserResponse,
 	if input.DepartmentID != nil && *input.DepartmentID > 0 {
 		q := s.query()
 		if _, err := q.Department.Where(q.Department.ID.Eq(*input.DepartmentID)).First(); err != nil {
-			return dto.UserResponse{}, err
+			return nil, err
 		}
 		user.DepartmentID = input.DepartmentID
 	}
 	if err := entitlement.CheckMemberSlot(s.db(), tenant.ID(s.db())); err != nil {
-		return dto.UserResponse{}, err
+		return nil, err
 	}
 	err = s.query().User.Create(&user)
 	if err != nil {
-		return dto.UserResponse{}, err
+		return nil, err
 	}
-	return userDetail(s.db(), user, false)
+	return &user, nil
 }
 
 func (s *userService) Update(

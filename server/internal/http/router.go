@@ -95,6 +95,15 @@ func registerOrganizationRoutes(org *Router) {
 func registerLoginRoutes(orgAuth *Router) {
 	orgAuth.POST("/login", handle(auth.Login))
 
+	// 学员凭邀请加入已有组织，与云端注册新组织分开。
+	orgAuth.Route("/join", func(r *Router) {
+		r.Use(middleware.BodyLimit(4096))
+		r.GET("/:token", handle(auth.PreviewInvitation))
+		r.POST("/code", handle(auth.SendInvitationCode))
+		r.POST("/verify", handle(auth.VerifyInvitation))
+		r.POST("", handle(auth.JoinOrganization))
+	})
+
 	// 注册流程包括查询注册选项、发送和校验验证码、创建账号。
 	orgAuth.Route("/registration", func(r *Router) {
 		r.Use(middleware.BodyLimit(4096))

@@ -9,6 +9,7 @@ export type CurrentUser = {
   email: string | null
   phone: string
   organizationName?: string
+  organizationId?: number
   avatarUrl: string
   isOrgAdmin?: boolean
   permissions?: string[]

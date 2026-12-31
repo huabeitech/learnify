@@ -4,13 +4,14 @@ import "time"
 
 // RegistrationChallenge 每个邮箱保留最近一次验证，发送新验证码时旧凭据失效。
 type RegistrationChallenge struct {
-	Email      string    `gorm:"primaryKey;size:128"` // 注册邮箱
-	CodeHash   string    // 验证码摘要
-	TicketHash string    // 验证后一次性凭据摘要
-	Attempts   int       // 连续验证失败次数
-	ExpiresAt  time.Time `gorm:"index"` // 当前凭据失效时间
-	SentAt     time.Time // 最近发送时间
-	Source     string    `gorm:"index"` // 来源地址摘要
+	Email        string    `gorm:"primaryKey;size:128"` // 注册邮箱
+	InvitationID uint64    `gorm:"not null;default:0"`  // 绑定的学员邀请，0 表示云端注册组织
+	CodeHash     string    // 验证码摘要
+	TicketHash   string    // 验证后一次性凭据摘要
+	Attempts     int       // 连续验证失败次数
+	ExpiresAt    time.Time `gorm:"index"` // 当前凭据失效时间
+	SentAt       time.Time // 最近发送时间
+	Source       string    `gorm:"index"` // 来源地址摘要
 }
 
 // ServiceRequest 组织管理员提交的专业版试用申请或线下购买咨询。

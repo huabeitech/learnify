@@ -25,6 +25,7 @@ func newUser(db *gorm.DB, opts ...gen.DOOption) user {
 	_user.ALL = field.NewAsterisk(tableName)
 	_user.ID = field.NewString(tableName, "id")
 	_user.OrganizationID = field.NewUint64(tableName, "organization_id")
+	_user.InvitationID = field.NewUint64(tableName, "invitation_id")
 	_user.DepartmentID = field.NewUint64(tableName, "department_id")
 	_user.UserType = field.NewString(tableName, "user_type")
 	_user.Username = field.NewString(tableName, "username")
@@ -53,6 +54,7 @@ type user struct {
 	ALL                field.Asterisk
 	ID                 field.String
 	OrganizationID     field.Uint64
+	InvitationID       field.Uint64
 	DepartmentID       field.Uint64
 	UserType           field.String
 	Username           field.String
@@ -87,6 +89,7 @@ func (u *user) updateTableName(table string) *user {
 	u.ALL = field.NewAsterisk(table)
 	u.ID = field.NewString(table, "id")
 	u.OrganizationID = field.NewUint64(table, "organization_id")
+	u.InvitationID = field.NewUint64(table, "invitation_id")
 	u.DepartmentID = field.NewUint64(table, "department_id")
 	u.UserType = field.NewString(table, "user_type")
 	u.Username = field.NewString(table, "username")
@@ -119,9 +122,10 @@ func (u *user) GetFieldByName(fieldName string) (field.OrderExpr, bool) {
 }
 
 func (u *user) fillFieldMap() {
-	u.fieldMap = make(map[string]field.Expr, 18)
+	u.fieldMap = make(map[string]field.Expr, 19)
 	u.fieldMap["id"] = u.ID
 	u.fieldMap["organization_id"] = u.OrganizationID
+	u.fieldMap["invitation_id"] = u.InvitationID
 	u.fieldMap["department_id"] = u.DepartmentID
 	u.fieldMap["user_type"] = u.UserType
 	u.fieldMap["username"] = u.Username

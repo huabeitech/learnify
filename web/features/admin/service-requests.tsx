@@ -99,7 +99,7 @@ export function FirstTraining({ data }: { data: ServiceInfo }) {
       </div>
       <p className="text-muted-foreground">
         {data.members < 2
-          ? "在组织架构中新增用户，将登录地址、账号和初始密码安全交给学员。学员无需注册组织。"
+          ? "在组织架构中邀请学员，通过链接或二维码加入。也可以手动新增用户，将登录信息安全交给学员。"
           : !training.published
             ? "新建一门图文课程，可以使用示例内容，预览后发布并上架。"
             : !training.assigned
