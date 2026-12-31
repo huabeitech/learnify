@@ -4,6 +4,12 @@ import * as React from "react"
 import { Avatar as AvatarPrimitive } from "@base-ui/react/avatar"
 import { cn } from "cn"
 
+const graphemes = new Intl.Segmenter(undefined, { granularity: "grapheme" })
+
+export function avatarInitial(name: string) {
+  return graphemes.segment(name.trim()).containing(0)?.segment ?? ""
+}
+
 function Avatar({
   className,
   size = "default",

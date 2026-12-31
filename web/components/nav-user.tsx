@@ -12,7 +12,12 @@ import { useWorkspacePreferences } from "@/components/dashboard/workspace-prefer
 import { Switch } from "@/components/ui/switch"
 import { Skeleton } from "@/components/ui/skeleton"
 
-import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar"
+import {
+  Avatar,
+  AvatarFallback,
+  AvatarImage,
+  avatarInitial,
+} from "@/components/ui/avatar"
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -100,10 +105,7 @@ export function AccountMenu({
     }
   }
 
-  const initials = Array.from(name)
-    .slice(0, /[\p{Script=Han}]/u.test(name) ? 1 : 2)
-    .join("")
-    .toUpperCase()
+  const initial = avatarInitial(name.toUpperCase())
 
   return (
     <DropdownMenu>
@@ -118,7 +120,7 @@ export function AccountMenu({
       >
         <Avatar>
           <AvatarImage src={avatar} alt={name} />
-          <AvatarFallback>{initials}</AvatarFallback>
+          <AvatarFallback>{initial}</AvatarFallback>
         </Avatar>
         <span className="hidden min-w-0 truncate font-medium sm:block">
           {name}
@@ -136,7 +138,7 @@ export function AccountMenu({
             <div className="flex items-center gap-2 px-1 py-1.5 text-left text-sm">
               <Avatar>
                 <AvatarImage src={avatar} alt={name} />
-                <AvatarFallback>{initials}</AvatarFallback>
+                <AvatarFallback>{initial}</AvatarFallback>
               </Avatar>
               <div className="grid flex-1 text-left text-sm leading-tight">
                 <span className="truncate font-medium">{name}</span>

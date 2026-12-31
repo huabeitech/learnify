@@ -11,7 +11,12 @@ import Link from "next/link"
 import { usePathname } from "next/navigation"
 import { useId, useState } from "react"
 import { useAccount } from "@/components/account-provider"
-import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar"
+import {
+  Avatar,
+  AvatarFallback,
+  AvatarImage,
+  avatarInitial,
+} from "@/components/ui/avatar"
 import { Skeleton } from "@/components/ui/skeleton"
 import { canAccessDashboard } from "@/lib/dashboard-menu"
 import type { CurrentUser } from "@/lib/profile"
@@ -83,7 +88,7 @@ function AccountPanel({
         <Avatar className="size-11 @min-[48rem]/portal:size-14">
           <AvatarImage src={avatar} alt="" />
           <AvatarFallback className="bg-(--learner-tint) font-semibold text-(--learner-accent)">
-            {Array.from(name).slice(0, 2).join("")}
+            {avatarInitial(name)}
           </AvatarFallback>
         </Avatar>
         <div className="min-w-0 flex-1 @min-[48rem]/portal:w-full @min-[48rem]/portal:flex-none">

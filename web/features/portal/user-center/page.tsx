@@ -9,7 +9,12 @@ import { Building2, ChartNoAxesColumn, UserRound } from "lucide-react"
 import { errorMessage } from "@/api/client"
 import { useAccount } from "@/components/account-provider"
 import { Button } from "@/components/ui/button"
-import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar"
+import {
+  Avatar,
+  AvatarFallback,
+  AvatarImage,
+  avatarInitial,
+} from "@/components/ui/avatar"
 import {
   Card,
   CardHeader,
@@ -147,9 +152,7 @@ export function PortalUserCenterPage({
               <>
                 <Avatar className="size-16 md:@max-[78rem]/portal:col-start-1 md:@max-[78rem]/portal:row-span-2 md:@max-[78rem]/portal:row-start-1 md:@max-[78rem]/portal:size-10">
                   <AvatarImage src={avatar} alt="" />
-                  <AvatarFallback>
-                    {Array.from(name).slice(0, 2).join("")}
-                  </AvatarFallback>
+                  <AvatarFallback>{avatarInitial(name)}</AvatarFallback>
                 </Avatar>
                 <CardTitle className="w-full break-all md:@max-[78rem]/portal:col-start-2 md:@max-[78rem]/portal:row-start-1 md:@max-[78rem]/portal:self-end">
                   {name}

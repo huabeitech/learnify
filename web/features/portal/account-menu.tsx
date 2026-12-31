@@ -8,7 +8,12 @@ import { canAccessDashboard } from "@/lib/dashboard-menu"
 import { AccountThemeMenu } from "@/components/account-theme-menu"
 import { errorMessage } from "@/api/client"
 import { useAccount } from "@/components/account-provider"
-import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar"
+import {
+  Avatar,
+  AvatarFallback,
+  AvatarImage,
+  avatarInitial,
+} from "@/components/ui/avatar"
 import { Button } from "@/components/ui/button"
 import { Skeleton } from "@/components/ui/skeleton"
 import { toast } from "@/components/ui/toast"
@@ -90,9 +95,7 @@ export function PortalAccountMenu() {
       >
         <Avatar className="size-[30px]">
           <AvatarImage src={avatar} alt="" />
-          <AvatarFallback>
-            {Array.from(name).slice(0, 2).join("")}
-          </AvatarFallback>
+          <AvatarFallback>{avatarInitial(name)}</AvatarFallback>
         </Avatar>
         <span className="hidden max-w-20 truncate md:block">{name}</span>
       </Link>
