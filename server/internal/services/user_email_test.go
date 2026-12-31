@@ -19,14 +19,9 @@ func TestEmailChange(t *testing.T) {
 	user := createAuthTestUser(t, db, "member", constant.UserStatusEnabled)
 	s := UserService.WithDB(db)
 	in := dto.ChangeEmailRequest{Email: "first@example.com", CurrentPassword: "password-123"}
-	var notified string
 	send := func() error { return s.SendEmailChangeCode(user.ID, in.Email, "localhost") }
 	change := func() error {
-		return s.changeEmail(
-			user.ID,
-			in,
-			func(_ context.Context, email string) error { notified = email; return nil },
-		)
+		return s.ChangeEmail(user.ID, in)
 	}
 	must := func(err error) {
 		t.Helper()
@@ -61,8 +56,8 @@ func TestEmailChange(t *testing.T) {
 	}
 	in.CurrentPassword = "password-123"
 	must(change())
-	if notified != "" || change() == nil {
-		t.Fatal("first binding or replay")
+	if change() == nil {
+		t.Fatal("accepted replay")
 	}
 	login := func(email string) (dto.LoginResponse, error) {
 		return AuthService.Login(
@@ -105,9 +100,7 @@ func TestEmailChange(t *testing.T) {
 	must(err)
 	_, _, err = AuthService.CurrentUser(session.AccessToken, enums.UserTypeUser)
 	must(err)
-	if notified != "first@example.com" {
-		t.Fatal("missing old address notice")
-	}
+
 	must(
 		s.UpdateProfile(
 			user.ID,

@@ -145,22 +145,6 @@ func SendVerificationCode(
 	})
 }
 
-func NotifyEmailChanged(ctx context.Context, email string) error {
-	if err := ValidateSMTP(); err != nil {
-		return err
-	}
-	return sendAccountMessage(
-		ctx,
-		email,
-		"青禾学院账号邮箱已修改",
-		Content{
-			Title: "账号邮箱已修改",
-			Intro: "你的青禾学院账号已换绑邮箱，此地址不再作为该账号的登录邮箱。",
-			Note:  "如非本人操作，请立即联系组织管理员。",
-		},
-	)
-}
-
 func sendAccountMessage(ctx context.Context, email, subject string, content Content) error {
 	cfg := config.Current().SMTP
 	record := &model.MailRecord{

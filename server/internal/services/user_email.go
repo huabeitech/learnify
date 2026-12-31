@@ -1,12 +1,9 @@
 package services
 
 import (
-	"context"
 	"errors"
-	"log/slog"
 	"strings"
 
-	mailer "learnify/server/internal/mail"
 	"learnify/server/internal/model"
 	"learnify/server/internal/pkg/constant"
 	"learnify/server/internal/pkg/dto"
@@ -75,14 +72,6 @@ func (s *userService) SendEmailChangeCode(id, raw, ip string) error {
 }
 
 func (s *userService) ChangeEmail(id string, in dto.ChangeEmailRequest) error {
-	return s.changeEmail(id, in, mailer.NotifyEmailChanged)
-}
-
-func (s *userService) changeEmail(
-	id string,
-	in dto.ChangeEmailRequest,
-	notify func(context.Context, string) error,
-) error {
 	target, err := changeEmailTarget(id, in.Email)
 	if err != nil {
 		return err
@@ -90,7 +79,6 @@ func (s *userService) changeEmail(
 	if in.CurrentPassword == "" {
 		return invalid("请输入当前密码")
 	}
-	var previous *string
 	err = EmailVerificationService.VerifyAndConsume(
 		s.db(),
 		target,
@@ -106,18 +94,9 @@ func (s *userService) changeEmail(
 			) != nil {
 				return verificationRejected{invalid("当前密码错误")}
 			}
-			previous = user.Email
 			u := repositories.Use(tx).User
 			return sqls.Affected(u.Where(u.ID.Eq(id)).UpdateSimple(u.Email.Value(target.email)))
 		},
 	)
-	if err != nil {
-		return s.userWriteError(err, id, "", httpx.CodeInvalidParam)
-	}
-	if previous != nil && *previous != "" {
-		if err = notify(context.WithoutCancel(s.db().Statement.Context), *previous); err != nil {
-			slog.Warn("旧邮箱变更通知发送失败", "userID", id)
-		}
-	}
-	return nil
+	return s.userWriteError(err, id, "", httpx.CodeInvalidParam)
 }
