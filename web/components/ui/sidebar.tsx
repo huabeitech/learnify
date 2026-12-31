@@ -25,8 +25,6 @@ import {
 } from "@/components/ui/tooltip"
 import { PanelLeftIcon } from "lucide-react"
 
-const SIDEBAR_COOKIE_NAME = "sidebar_state"
-const SIDEBAR_COOKIE_MAX_AGE = 60 * 60 * 24 * 7
 const SIDEBAR_WIDTH = "16rem"
 const SIDEBAR_WIDTH_MOBILE = "18rem"
 const SIDEBAR_WIDTH_ICON = "3rem"
@@ -55,6 +53,7 @@ function useSidebar() {
 
 function SidebarProvider({
   mobileMaxWidth,
+  storageKey,
   defaultOpen = true,
   open: openProp,
   onOpenChange: setOpenProp,
@@ -64,6 +63,7 @@ function SidebarProvider({
   ...props
 }: React.ComponentProps<"div"> & {
   mobileMaxWidth?: number
+  storageKey?: string
   defaultOpen?: boolean
   open?: boolean
   onOpenChange?: (open: boolean) => void
@@ -73,7 +73,17 @@ function SidebarProvider({
 
   // This is the internal state of the sidebar.
   // We use openProp and setOpenProp for control from outside the component.
-  const [_open, _setOpen] = React.useState(defaultOpen)
+  const [_open, _setOpen] = React.useState(() => {
+    if (storageKey) {
+      try {
+        const stored = localStorage.getItem(storageKey)
+        if (stored === "true" || stored === "false") return stored === "true"
+      } catch {
+        // Fall back to the default when browser storage is unavailable.
+      }
+    }
+    return defaultOpen
+  })
   const open = openProp ?? _open
   const setOpen = React.useCallback(
     (value: boolean | ((value: boolean) => boolean)) => {
@@ -84,10 +94,15 @@ function SidebarProvider({
         _setOpen(openState)
       }
 
-      // This sets the cookie to keep the sidebar state.
-      document.cookie = `${SIDEBAR_COOKIE_NAME}=${openState}; path=/; max-age=${SIDEBAR_COOKIE_MAX_AGE}`
+      if (storageKey) {
+        try {
+          localStorage.setItem(storageKey, String(openState))
+        } catch {
+          // The sidebar remains usable when browser storage is unavailable.
+        }
+      }
     },
-    [setOpenProp, open]
+    [setOpenProp, open, storageKey]
   )
 
   // Helper to toggle the sidebar.

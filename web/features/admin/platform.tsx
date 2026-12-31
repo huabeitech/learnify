@@ -131,6 +131,7 @@ function Workspace({ path, children }: { path: string; children: ReactNode }) {
       }}
     >
       <WorkspaceShell
+        platform="admin"
         sidebar={
           <AppSidebar
             home={home}

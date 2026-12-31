@@ -60,6 +60,7 @@ export function DashboardNavigation({ children }: { children: ReactNode }) {
     .filter((section) => section.items.length > 0)
   return (
     <WorkspaceShell
+      platform="dashboard"
       sidebar={
         <AppSidebar
           home={dashboardHome}
@@ -128,16 +129,19 @@ export function WorkspaceHeader({
 }
 
 export function WorkspaceShell({
+  platform,
   sidebar,
   header,
   children,
 }: {
+  platform: "dashboard" | "admin"
   sidebar: ReactNode
   header: ReactNode
   children: ReactNode
 }) {
   return (
     <SidebarProvider
+      storageKey={`learnify.${platform}.sidebar-open`}
       mobileMaxWidth={900}
       style={
         {
