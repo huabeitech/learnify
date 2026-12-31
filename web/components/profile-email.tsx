@@ -107,9 +107,11 @@ function EmailFields({
 export function ProfileEmail({
   email,
   disabled,
+  onSaved,
 }: {
   email?: string | null
   disabled: boolean
+  onSaved?: (email: string) => void
 }) {
   const formId = useId()
   const [open, setOpen] = useState(false)
@@ -129,16 +131,18 @@ export function ProfileEmail({
     if (pending) return
     setSaving(true)
     try {
+      const input = schema.parse(Object.fromEntries(form))
       await request(
         "/auth/email",
         {
           method: "PUT",
           headers: { "Content-Type": "application/json" },
-          body: JSON.stringify(schema.parse(Object.fromEntries(form))),
+          body: JSON.stringify(input),
         },
         35000
       )
       setOpen(false)
+      onSaved?.(input.email)
       window.dispatchEvent(new Event(profileUpdatedEvent))
       toast.add({
         type: "success",
@@ -157,7 +161,7 @@ export function ProfileEmail({
           <Button
             type="button"
             variant="link"
-            className="px-0 text-(--learner-accent)"
+            className="px-0"
             disabled={disabled}
             onClick={() => setOpen(true)}
           >

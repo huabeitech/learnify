@@ -16,7 +16,7 @@ import { profileUpdatedEvent } from "@/lib/profile"
 function Availability({ current }: { current: string }) {
   const result = loginUsername.safeParse(useWatch({ name: "username" }))
   const name = result.data
-  const [checked, setChecked] = useState<{ name: string; available: boolean }>()
+  const [takenName, setTakenName] = useState<string>()
   useEffect(() => {
     if (!name || name === current) return
     const controller = new AbortController()
@@ -26,10 +26,11 @@ function Availability({ current }: { current: string }) {
           "/auth/username-available?username=" + encodeURIComponent(name),
           { signal: controller.signal, cache: "no-store" }
         )
-        if (!controller.signal.aborted) setChecked({ name, available })
+        if (!controller.signal.aborted)
+          setTakenName(available ? undefined : name)
       } catch {
         // 查重失败时仍可提交，由服务端最终校验。
-        if (!controller.signal.aborted) setChecked(undefined)
+        if (!controller.signal.aborted) setTakenName(undefined)
       }
     }, 350)
     return () => {
@@ -37,17 +38,10 @@ function Availability({ current }: { current: string }) {
       controller.abort()
     }
   }, [current, name])
-  if (!name || name === current || checked?.name !== name) return null
+  if (!name || name === current || takenName !== name) return null
   return (
-    <p
-      role="status"
-      className={
-        checked.available
-          ? "text-sm text-muted-foreground"
-          : "text-sm text-destructive"
-      }
-    >
-      {checked.available ? "该登录账号可用" : "该登录账号已被使用"}
+    <p role="status" className="text-sm text-destructive">
+      该登录账号已被使用
     </p>
   )
 }

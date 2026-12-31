@@ -3,12 +3,12 @@
 import { dialog } from "@/components/dialog"
 import { currentPagePath, loginHref } from "@/lib/login-redirect"
 
+import { ProfileEmail } from "@/components/profile-email"
 import { ProfileUsername } from "@/components/profile-username"
 import { ValidatedForm, ValidatedField } from "@/components/validated-form"
 import { z } from "zod"
 import {
   requiredText,
-  optionalEmail,
   newPassword as passwordRule,
   mismatch,
 } from "@/lib/account-validation"
@@ -217,7 +217,6 @@ function ProfileForm({
   async function save(form: FormData) {
     if (busy) return
     const displayName = String(form.get("displayName")).trim()
-    const email = String(form.get("email")).trim()
     const phone = String(form.get("phone")).trim()
 
     setBusy("profile")
@@ -227,11 +226,10 @@ function ProfileForm({
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           displayName,
-          email,
           phone,
         }),
       })
-      update({ displayName, email, phone }, "个人资料已保存")
+      update({ displayName, phone }, "个人资料已保存")
       setDirty(false)
     } catch (error) {
       throw new Error(errorMessage(error, "个人资料保存失败"))
@@ -247,6 +245,11 @@ function ProfileForm({
         disabled={!!busy}
         onConfirm={changeAvatar}
       />
+      <ProfileEmail
+        email={user.email}
+        disabled={!!busy}
+        onSaved={(email) => onUpdate({ ...user, email })}
+      />
       <ProfileUsername
         username={user.username}
         disabled={!!busy}
@@ -255,7 +258,6 @@ function ProfileForm({
       <ValidatedForm
         schema={z.object({
           displayName: requiredText("请输入姓名"),
-          email: optionalEmail,
         })}
         method="post"
         save={save}
@@ -275,23 +277,6 @@ function ProfileForm({
                   autoComplete="name"
                   disabled={busy === "profile"}
                   required
-                />
-              </>
-            )}
-          </ValidatedField>
-          <ValidatedField name="email">
-            {(input) => (
-              <>
-                <FieldLabel htmlFor="profile-email">邮箱</FieldLabel>
-                <Input
-                  id="profile-email"
-                  {...input}
-                  className={profileInputClass}
-                  type="email"
-                  defaultValue={user.email ?? ""}
-                  maxLength={128}
-                  autoComplete="email"
-                  disabled={busy === "profile"}
                 />
               </>
             )}

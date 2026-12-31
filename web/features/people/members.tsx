@@ -124,43 +124,78 @@ export function MemberList({
 
   const columns: DataGridColumn<Member>[] = [
     {
-      id: "user",
-      header: "用户",
-      accessorFn: memberName,
-      size: 186,
-      minSize: 120,
-      enableHiding: false,
-      cell: ({ row: { original: member } }) => (
-        <>
-          <div className="truncate font-medium" title={memberName(member)}>
-            {memberName(member)}
-          </div>
-          <div
-            className="truncate text-muted-foreground"
-            title={member.username || "未设置登录账号"}
-          >
-            {member.username || "未设置登录账号"}
-          </div>
-        </>
-      ),
+      id: "id",
+      header: "编号",
+      size: 164,
+      minSize: 140,
+      accessorFn: (member) => member.id,
     },
     {
-      id: "contact",
-      header: "联系方式",
-      accessorFn: (member) =>
-        [member.email, member.phone].filter(Boolean).join(" / ") || "—",
-      size: 224,
-      minSize: 150,
-      cell: ({ row: { original: member } }) => (
-        <>
-          <div className="truncate" title={member.email ?? undefined}>
-            {member.email || "—"}
-          </div>
-          <div className="truncate text-muted-foreground" title={member.phone}>
-            {member.phone || "—"}
-          </div>
-        </>
-      ),
+      id: "displayName",
+      header: "姓名",
+      size: 164,
+      minSize: 140,
+      accessorFn: (member) => member.displayName,
+    },
+     {
+      id: "username",
+      header: "登录账号",
+      size: 164,
+      minSize: 140,
+      accessorFn: (member) => member.username,
+    },
+    // {
+    //   id: "user",
+    //   header: "用户",
+    //   accessorFn: memberName,
+    //   size: 186,
+    //   minSize: 120,
+    //   enableHiding: false,
+    //   cell: ({ row: { original: member } }) => (
+    //     <>
+    //       <div className="truncate font-medium" title={memberName(member)}>
+    //         {memberName(member)}
+    //       </div>
+    //       <div
+    //         className="truncate text-muted-foreground"
+    //         title={member.username || "未设置登录账号"}
+    //       >
+    //         {member.username || "未设置登录账号"}
+    //       </div>
+    //     </>
+    //   ),
+    // },
+    // {
+    //   id: "contact",
+    //   header: "联系方式",
+    //   accessorFn: (member) =>
+    //     [member.email, member.phone].filter(Boolean).join(" / ") || "—",
+    //   size: 224,
+    //   minSize: 150,
+    //   cell: ({ row: { original: member } }) => (
+    //     <>
+    //       <div className="truncate" title={member.email ?? undefined}>
+    //         {member.email || "—"}
+    //       </div>
+    //       <div className="truncate text-muted-foreground" title={member.phone}>
+    //         {member.phone || "—"}
+    //       </div>
+    //     </>
+    //   ),
+    // },
+    {
+      id: "email",
+      header: "邮箱",
+      size: 164,
+      minSize: 140,
+      accessorFn: (member) => member.email,
+    },
+    {
+      id: "phone",
+      header: "电话",
+      size: 164,
+      minSize: 140,
+      accessorFn: (member) => member.phone,
     },
     {
       id: "status",

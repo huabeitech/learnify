@@ -10,6 +10,7 @@ import {
   request,
 } from "@/api/client"
 import { useAccount } from "@/components/account-provider"
+import { ProfileEmail } from "@/components/profile-email"
 import { ProfileUsername } from "@/components/profile-username"
 import { ValidatedForm, ValidatedField } from "@/components/validated-form"
 import { AvatarEditor } from "@/components/avatar-editor"
@@ -28,7 +29,6 @@ import {
   type CurrentUser,
 } from "@/lib/profile"
 import { currentPagePath, loginHref } from "@/lib/login-redirect"
-import { ProfileEmail } from "./email"
 import { profileSchema, profilePasswordSchema } from "./schemas"
 
 export type FormStateProps = {
