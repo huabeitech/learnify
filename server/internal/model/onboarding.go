@@ -1,17 +1,25 @@
 package model
 
-import "time"
+import (
+	"time"
 
-// RegistrationChallenge 每个邮箱保留最近一次验证，发送新验证码时旧凭据失效。
-type RegistrationChallenge struct {
-	Email        string    `gorm:"primaryKey;size:128"` // 注册邮箱
-	InvitationID uint64    `gorm:"not null;default:0"`  // 绑定的学员邀请，0 表示云端注册组织
-	CodeHash     string    // 验证码摘要
-	TicketHash   string    // 验证后一次性凭据摘要
-	Attempts     int       // 连续验证失败次数
-	ExpiresAt    time.Time `gorm:"index"` // 当前凭据失效时间
-	SentAt       time.Time // 最近发送时间
-	Source       string    `gorm:"index"` // 来源地址摘要
+	"learnify/server/internal/pkg/enums"
+)
+
+// EmailVerification 每次发送一条记录，保留限频窗口内的历史发送次数。
+type EmailVerification struct {
+	ID           uint64                         `gorm:"primaryKey"`              // 发送记录 ID
+	Purpose      enums.EmailVerificationPurpose `gorm:"not null;size:32"`        // 验证用途
+	Email        string                         `gorm:"not null;size:128;index"` // 收件邮箱
+	UserID       string                         `gorm:"index"`                   // 换绑用户，其他用途为空
+	InvitationID uint64                         // 邀请 ID，其他用途为 0
+	CodeHash     string                         // 验证码摘要
+	TicketHash   string                         // 分步验证的一次性凭据摘要
+	Attempts     int                            // 连续验证失败次数
+	Source       string                         `gorm:"index"` // 来源地址摘要
+	SentAt       time.Time                      `gorm:"index"` // 发送时间
+	ExpiresAt    time.Time                      `gorm:"index"` // 当前验证码或凭据失效时间
+	ConsumedAt   *time.Time                     // 完成验证流程的时间
 }
 
 // ServiceRequest 组织管理员提交的专业版试用申请或线下购买咨询。

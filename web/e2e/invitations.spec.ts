@@ -88,7 +88,31 @@ test("修改邮箱清空验证码，验证后才能创建学员并进入学习�
         organizationId: 1,
         department: "研发中心 / 前端组",
       }
-    if (path === "auth/join/code") data = null
+    if (path === "learning-overview")
+      data = {
+        completedCourses: 0,
+        studySeconds: 0,
+        answered: 0,
+        validCertificates: 0,
+        days: [],
+      }
+    if (path === "learner-home/courses") data = { items: [], mine: false }
+    if (path === "learner-home/schedule")
+      data = {
+        pendingCourses: 0,
+        pendingPractices: 0,
+        openExams: 0,
+        tasks: [],
+        records: false,
+        serverNow: new Date().toISOString(),
+      }
+    if (path === "auth/join/code") {
+      expect(request.postDataJSON()).toEqual({
+        token,
+        email: expect.any(String),
+      })
+      data = null
+    }
     if (path === "auth/join/verify") {
       const body = request.postDataJSON()
       if (body.code !== "123456")

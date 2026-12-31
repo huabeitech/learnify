@@ -61,7 +61,12 @@ func TestSelfProfileAPI(t *testing.T) {
 		{"GET", "/org/auth/username-available", "", true, httpx.CodeInvalidParam},
 		{"PUT", "/org/auth/profile", `{`, true, httpx.CodeInvalidParam},
 		{"PUT", "/org/auth/profile", `{"username":"bad name","displayName":"Name"}`, true, httpx.CodeInvalidParam},
-		{"PUT", "/org/auth/profile", `{"username":"renamed-user","displayName":"New Name","email":"hello@example.com","phone":"123"}`, true, 0},
+		{"PUT", "/org/auth/profile", `{"username":"renamed-user","displayName":"New Name","email":"hello@example.com","phone":"123"}`, true, httpx.CodeInvalidParam},
+		{"POST", "/org/auth/email/code", `{}`, false, httpx.CodeUnauthorized},
+		{"PUT", "/org/auth/email", `{}`, false, httpx.CodeUnauthorized},
+		{"POST", "/org/auth/email/code", `{"email":"bad"}`, true, httpx.CodeInvalidParam},
+		{"PUT", "/org/auth/email", `{"email":"new@example.com"}`, true, httpx.CodeInvalidParam},
+		{"PUT", "/org/auth/profile", `{"username":"renamed-user","displayName":"New Name","phone":"123"}`, true, 0},
 		{"GET", "/org/auth/me", "", true, 0},
 	} {
 		req := httptest.NewRequest(tc.method, "/api/v1"+tc.path, bytes.NewBufferString(tc.body))
@@ -79,7 +84,8 @@ func TestSelfProfileAPI(t *testing.T) {
 		if err := json.Unmarshal(rec.Body.Bytes(), &envelope); err != nil {
 			t.Fatal(err)
 		}
-		if envelope.Code != tc.code || envelope.Data == nil {
+		if rec.Code != httpx.HTTPStatus(tc.code) || envelope.Code != tc.code ||
+			envelope.Data == nil {
 			t.Fatalf("%s: %s", tc.path, rec.Body.String())
 		}
 		if tc.path == "/org/auth/me" {
@@ -87,7 +93,7 @@ func TestSelfProfileAPI(t *testing.T) {
 			if err := json.Unmarshal(envelope.Data, &user); err != nil {
 				t.Fatal(err)
 			}
-			if user.Username != "renamed-user" {
+			if user.Email != nil || user.Username != "renamed-user" {
 				t.Fatalf("existing session not refreshed: %+v", user)
 			}
 		}

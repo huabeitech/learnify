@@ -216,7 +216,16 @@ func (f *platformFixture) editMember(t *testing.T, otherTenantLogin dto.LoginRes
 		otherTenantLogin.User.ID,
 	)
 	t.Run("edit organization user from platform", func(t *testing.T) {
-		const edit = `{"username":"new-member","displayName":"王华","email":"hua@example.test","phone":"13800138001"}`
+		f.call(
+			t,
+			"PUT",
+			memberPath,
+			f.root.AccessToken,
+			`{"username":"new-member","displayName":"王华","email":"hua@example.test"}`,
+			400,
+			httpx.CodeInvalidParam,
+		)
+		const edit = `{"username":"new-member","displayName":"王华","phone":"13800138001"}`
 		token := f.root.AccessToken
 		f.call(t, "PUT", memberPath, "", edit, 401, httpx.CodeUnauthorized)
 		f.call(t, "PUT", memberPath, otherTenantLogin.AccessToken, edit, 403, httpx.CodeForbidden)
@@ -243,8 +252,7 @@ func (f *platformFixture) editMember(t *testing.T, otherTenantLogin dto.LoginRes
 			t.Fatal(err)
 		}
 		if got.Username != "new-member" || got.DisplayName != "王华" || got.Phone != "13800138001" ||
-			got.Email == nil ||
-			*got.Email != "hua@example.test" ||
+			got.Email != nil ||
 			!got.IsOrgAdmin {
 			t.Fatal("user profile or permissions changed unexpectedly")
 		}

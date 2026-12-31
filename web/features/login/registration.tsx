@@ -4,6 +4,11 @@ import { ArrowRight, Check, Eye, EyeOff, Mail } from "lucide-react"
 import { useRouter, useSearchParams } from "next/navigation"
 import { useEffect, useRef, useState } from "react"
 import { z } from "zod"
+import {
+  useEmailVerification,
+  emailVerificationCode,
+} from "@/hooks/use-email-verification"
+import { EmailVerificationPurpose } from "@/src/generated/enums"
 import { request, setAccessToken, errorMessage } from "@/api/client"
 import { useAccount } from "@/components/account-provider"
 import { PortalLayout } from "@/features/portal/layout"
@@ -30,7 +35,7 @@ import { cn } from "@/lib/utils"
 const path = "/auth/registration"
 const schemas = {
   email: z.object({ email: z.string().trim().pipe(emailAddress) }),
-  verify: z.object({ code: z.string().regex(/^\d{6}$/, "请输入 6 位验证码") }),
+  verify: z.object({ code: emailVerificationCode }),
   create: z.object({
     name: requiredText("请输入组织名称").max(128, "组织名称最多 128 个字符"),
     password: newPassword,
@@ -134,9 +139,13 @@ function RegistrationForm({
   const router = useRouter()
   const options = useResource<{ enabled: boolean }>(path)
   const [step, change] = useState<keyof typeof titles>("email")
-  const [email, setEmail] = useState("")
+  const {
+    email,
+    wait,
+    send: sendCode,
+    sentAt,
+  } = useEmailVerification({ purpose: EmailVerificationPurpose.Register })
   const [proof, setProof] = useState<Proof>()
-  const [wait, setWait] = useState(0)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState("")
   const [consent, agree] = useState(false)
@@ -146,16 +155,8 @@ function RegistrationForm({
   useEffect(() => {
     if (profile) router.replace(canAccessDashboard(profile) ? home : "/learn")
   }, [profile, home, router])
-  useEffect(() => {
-    if (!wait) return
-    const id = setTimeout(() => setWait(wait - 1), 1000)
-    return () => clearTimeout(id)
-  }, [wait])
-
   async function send(address: string) {
-    await post("/code", { email: address })
-    setEmail(address)
-    setWait(60)
+    await sendCode(address)
     change("verify")
   }
   async function run(action: () => Promise<void>) {
@@ -242,7 +243,7 @@ function RegistrationForm({
       {step !== "existing" && (
         <ValidatedForm
           className="grid gap-5"
-          key={step}
+          key={step === "verify" ? sentAt : step}
           schema={schemas[step]}
           method="post"
           save={save}

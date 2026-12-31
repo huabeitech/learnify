@@ -58,10 +58,13 @@ type MemberDialog =
 
 const memberSchema = z.object({
   displayName: requiredText("请输入显示名称"),
-  email: optionalEmail,
 })
 const createMemberSchema = memberSchema
-  .extend({ username: requiredText("请输入用户名"), ...passwordFields })
+  .extend({
+    email: optionalEmail,
+    username: requiredText("请输入用户名"),
+    ...passwordFields,
+  })
   .refine(passwordMatch, mismatch)
 
 export function MemberList({
@@ -364,7 +367,6 @@ function MemberEditor({
       action={async (form) => {
         const data = {
           displayName: formText(form, "displayName").trim(),
-          email: formText(form, "email"),
           phone: formText(form, "phone"),
           departmentId: department,
         }
@@ -380,6 +382,7 @@ function MemberEditor({
 
           await write("/users", "POST", {
             ...data,
+            email: formText(form, "email"),
             username,
             password: formText(form, "password"),
           })
@@ -401,13 +404,22 @@ function MemberEditor({
         defaultValue={member?.displayName}
         required
       />
-      <TextField
-        label="邮箱"
-        name="email"
-        type="email"
-        defaultValue={member?.email ?? ""}
-        autoComplete="email"
-      />
+      {member ? (
+        <Field>
+          <FieldLabel>邮箱</FieldLabel>
+          <div className="break-all">{member.email || "未绑定"}</div>
+          <FieldDescription>
+            邮箱由成员本人在个人中心验证后修改。
+          </FieldDescription>
+        </Field>
+      ) : (
+        <TextField
+          label="邮箱"
+          name="email"
+          type="email"
+          autoComplete="email"
+        />
+      )}
       <Field>
         <FieldLabel htmlFor="member-department">所属部门</FieldLabel>
         <TreeSelect

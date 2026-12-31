@@ -231,7 +231,7 @@ export function Editor({
             creating ? "POST" : "PUT",
             {
               displayName: v.displayName,
-              email: v.email,
+              ...(kind === "memberEdit" ? {} : { email: v.email }),
               phone: v.phone,
               username: v.username.trim(),
               ...(creating ? { password: v.password } : {}),
@@ -505,13 +505,23 @@ export function Editor({
           {accountForm && (
             <div className="grid gap-4 sm:grid-cols-2 sm:gap-x-5">
               {field("username", "用户名", true, user?.username)}
-              {field(
-                "email",
-                platform ? "登录邮箱" : "邮箱",
-                platform,
-                user?.email ?? "",
-                "email",
-                128
+              {kind === "memberEdit" ? (
+                <div className="grid gap-2">
+                  <span>邮箱</span>
+                  <span className="break-all">{user?.email || "未绑定"}</span>
+                  <span className="text-xs text-muted-foreground">
+                    邮箱由成员本人在个人中心验证后修改。
+                  </span>
+                </div>
+              ) : (
+                field(
+                  "email",
+                  "登录邮箱",
+                  platform,
+                  user?.email ?? "",
+                  "email",
+                  128
+                )
               )}
               {field("displayName", "姓名", true, user?.displayName)}
               {field("phone", "手机号", false, user?.phone, "tel", 32)}

@@ -123,24 +123,51 @@ func message(r *model.MailRecord) ([]byte, error) {
 	return encodeMessage(r, content, string(link))
 }
 
-func SendRegistrationCode(ctx context.Context, email, code string) error {
-	return sendEmailCode(ctx, email, code, "青禾学院注册验证码", "验证注册邮箱", "你正在注册青禾学院免费版。")
+func SendVerificationCode(
+	ctx context.Context,
+	purpose enums.EmailVerificationPurpose,
+	email, code string,
+) error {
+	var subject, title, intro string
+	switch purpose {
+	case enums.EmailVerificationPurposeRegister:
+		subject, title, intro = "青禾学院注册验证码", "验证注册邮箱", "你正在注册青禾学院免费版。"
+	case enums.EmailVerificationPurposeInvitation:
+		subject, title, intro = "青禾学院学员邀请验证码", "验证学员邮箱", "你正在通过邀请加入青禾学院的组织。"
+	case enums.EmailVerificationPurposeChangeEmail:
+		subject, title, intro = "青禾学院邮箱验证码", "验证新邮箱", "你正在为青禾学院账号绑定新邮箱。"
+	default:
+		return errors.New("不支持的邮箱验证用途")
+	}
+	return sendAccountMessage(ctx, email, subject, Content{
+		Title: title, Intro: intro + "请在 10 分钟内输入以下验证码。",
+		Highlight: &Field{Label: "验证码", Value: code}, Note: "请勿将验证码告知他人。如非本人操作，请忽略此邮件。",
+	})
 }
 
-func SendInvitationCode(ctx context.Context, email, code string) error {
-	return sendEmailCode(ctx, email, code, "青禾学院学员邀请验证码", "验证学员邮箱", "你正在通过邀请加入青禾学院的组织。")
+func NotifyEmailChanged(ctx context.Context, email string) error {
+	if err := ValidateSMTP(); err != nil {
+		return err
+	}
+	return sendAccountMessage(
+		ctx,
+		email,
+		"青禾学院账号邮箱已修改",
+		Content{
+			Title: "账号邮箱已修改",
+			Intro: "你的青禾学院账号已换绑邮箱，此地址不再作为该账号的登录邮箱。",
+			Note:  "如非本人操作，请立即联系组织管理员。",
+		},
+	)
 }
 
-func sendEmailCode(ctx context.Context, email, code, subject, title, intro string) error {
+func sendAccountMessage(ctx context.Context, email, subject string, content Content) error {
 	cfg := config.Current().SMTP
 	record := &model.MailRecord{
 		Recipient: email, Sender: cfg.From, SenderName: cfg.FromName,
 		Subject: subject, MessageID: "<" + uuid.NewString() + "@" + strings.SplitN(cfg.From, "@", 2)[1] + ">",
 	}
-	body, err := encodeMessage(record, Content{
-		Title: title, Intro: intro + "请在 10 分钟内输入以下验证码。",
-		Highlight: &Field{Label: "验证码", Value: code}, Note: "请勿将验证码告知他人。如非本人操作，请忽略此邮件。",
-	}, "")
+	body, err := encodeMessage(record, content, "")
 	if err != nil {
 		return err
 	}

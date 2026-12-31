@@ -49,6 +49,7 @@ var (
 	CreditGrant               *creditGrant
 	DailyStudy                *dailyStudy
 	Department                *department
+	EmailVerification         *emailVerification
 	EntitlementChange         *entitlementChange
 	Exam                      *exam
 	ExamAttempt               *examAttempt
@@ -96,7 +97,6 @@ var (
 	QuestionKnowledgePoint    *questionKnowledgePoint
 	QuestionMistake           *questionMistake
 	QuestionOption            *questionOption
-	RegistrationChallenge     *registrationChallenge
 	Role                      *role
 	RolePermission            *rolePermission
 	ServiceRequest            *serviceRequest
@@ -140,6 +140,7 @@ func SetDefault(db *gorm.DB, opts ...gen.DOOption) {
 	CreditGrant = &Q.CreditGrant
 	DailyStudy = &Q.DailyStudy
 	Department = &Q.Department
+	EmailVerification = &Q.EmailVerification
 	EntitlementChange = &Q.EntitlementChange
 	Exam = &Q.Exam
 	ExamAttempt = &Q.ExamAttempt
@@ -187,7 +188,6 @@ func SetDefault(db *gorm.DB, opts ...gen.DOOption) {
 	QuestionKnowledgePoint = &Q.QuestionKnowledgePoint
 	QuestionMistake = &Q.QuestionMistake
 	QuestionOption = &Q.QuestionOption
-	RegistrationChallenge = &Q.RegistrationChallenge
 	Role = &Q.Role
 	RolePermission = &Q.RolePermission
 	ServiceRequest = &Q.ServiceRequest
@@ -232,6 +232,7 @@ func Use(db *gorm.DB, opts ...gen.DOOption) *Query {
 		CreditGrant:               newCreditGrant(db, opts...),
 		DailyStudy:                newDailyStudy(db, opts...),
 		Department:                newDepartment(db, opts...),
+		EmailVerification:         newEmailVerification(db, opts...),
 		EntitlementChange:         newEntitlementChange(db, opts...),
 		Exam:                      newExam(db, opts...),
 		ExamAttempt:               newExamAttempt(db, opts...),
@@ -279,7 +280,6 @@ func Use(db *gorm.DB, opts ...gen.DOOption) *Query {
 		QuestionKnowledgePoint:    newQuestionKnowledgePoint(db, opts...),
 		QuestionMistake:           newQuestionMistake(db, opts...),
 		QuestionOption:            newQuestionOption(db, opts...),
-		RegistrationChallenge:     newRegistrationChallenge(db, opts...),
 		Role:                      newRole(db, opts...),
 		RolePermission:            newRolePermission(db, opts...),
 		ServiceRequest:            newServiceRequest(db, opts...),
@@ -325,6 +325,7 @@ type Query struct {
 	CreditGrant               creditGrant
 	DailyStudy                dailyStudy
 	Department                department
+	EmailVerification         emailVerification
 	EntitlementChange         entitlementChange
 	Exam                      exam
 	ExamAttempt               examAttempt
@@ -372,7 +373,6 @@ type Query struct {
 	QuestionKnowledgePoint    questionKnowledgePoint
 	QuestionMistake           questionMistake
 	QuestionOption            questionOption
-	RegistrationChallenge     registrationChallenge
 	Role                      role
 	RolePermission            rolePermission
 	ServiceRequest            serviceRequest
@@ -421,6 +421,7 @@ func (q *Query) clone(db *gorm.DB) *Query {
 		CreditGrant:               q.CreditGrant.clone(db),
 		DailyStudy:                q.DailyStudy.clone(db),
 		Department:                q.Department.clone(db),
+		EmailVerification:         q.EmailVerification.clone(db),
 		EntitlementChange:         q.EntitlementChange.clone(db),
 		Exam:                      q.Exam.clone(db),
 		ExamAttempt:               q.ExamAttempt.clone(db),
@@ -468,7 +469,6 @@ func (q *Query) clone(db *gorm.DB) *Query {
 		QuestionKnowledgePoint:    q.QuestionKnowledgePoint.clone(db),
 		QuestionMistake:           q.QuestionMistake.clone(db),
 		QuestionOption:            q.QuestionOption.clone(db),
-		RegistrationChallenge:     q.RegistrationChallenge.clone(db),
 		Role:                      q.Role.clone(db),
 		RolePermission:            q.RolePermission.clone(db),
 		ServiceRequest:            q.ServiceRequest.clone(db),
@@ -522,6 +522,7 @@ func (q *Query) ReplaceDB(db *gorm.DB) *Query {
 		CreditGrant:               q.CreditGrant.replaceDB(db),
 		DailyStudy:                q.DailyStudy.replaceDB(db),
 		Department:                q.Department.replaceDB(db),
+		EmailVerification:         q.EmailVerification.replaceDB(db),
 		EntitlementChange:         q.EntitlementChange.replaceDB(db),
 		Exam:                      q.Exam.replaceDB(db),
 		ExamAttempt:               q.ExamAttempt.replaceDB(db),
@@ -569,7 +570,6 @@ func (q *Query) ReplaceDB(db *gorm.DB) *Query {
 		QuestionKnowledgePoint:    q.QuestionKnowledgePoint.replaceDB(db),
 		QuestionMistake:           q.QuestionMistake.replaceDB(db),
 		QuestionOption:            q.QuestionOption.replaceDB(db),
-		RegistrationChallenge:     q.RegistrationChallenge.replaceDB(db),
 		Role:                      q.Role.replaceDB(db),
 		RolePermission:            q.RolePermission.replaceDB(db),
 		ServiceRequest:            q.ServiceRequest.replaceDB(db),
@@ -613,6 +613,7 @@ type queryCtx struct {
 	CreditGrant               ICreditGrantDo
 	DailyStudy                IDailyStudyDo
 	Department                IDepartmentDo
+	EmailVerification         IEmailVerificationDo
 	EntitlementChange         IEntitlementChangeDo
 	Exam                      IExamDo
 	ExamAttempt               IExamAttemptDo
@@ -660,7 +661,6 @@ type queryCtx struct {
 	QuestionKnowledgePoint    IQuestionKnowledgePointDo
 	QuestionMistake           IQuestionMistakeDo
 	QuestionOption            IQuestionOptionDo
-	RegistrationChallenge     IRegistrationChallengeDo
 	Role                      IRoleDo
 	RolePermission            IRolePermissionDo
 	ServiceRequest            IServiceRequestDo
@@ -704,6 +704,7 @@ func (q *Query) WithContext(ctx context.Context) *queryCtx {
 		CreditGrant:               q.CreditGrant.WithContext(ctx),
 		DailyStudy:                q.DailyStudy.WithContext(ctx),
 		Department:                q.Department.WithContext(ctx),
+		EmailVerification:         q.EmailVerification.WithContext(ctx),
 		EntitlementChange:         q.EntitlementChange.WithContext(ctx),
 		Exam:                      q.Exam.WithContext(ctx),
 		ExamAttempt:               q.ExamAttempt.WithContext(ctx),
@@ -751,7 +752,6 @@ func (q *Query) WithContext(ctx context.Context) *queryCtx {
 		QuestionKnowledgePoint:    q.QuestionKnowledgePoint.WithContext(ctx),
 		QuestionMistake:           q.QuestionMistake.WithContext(ctx),
 		QuestionOption:            q.QuestionOption.WithContext(ctx),
-		RegistrationChallenge:     q.RegistrationChallenge.WithContext(ctx),
 		Role:                      q.Role.WithContext(ctx),
 		RolePermission:            q.RolePermission.WithContext(ctx),
 		ServiceRequest:            q.ServiceRequest.WithContext(ctx),

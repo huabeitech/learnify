@@ -24,11 +24,9 @@ import (
 	"gorm.io/gorm/clause"
 )
 
-type invitationService struct{ codes registrationService }
+type invitationService struct{}
 
-var InvitationService = &invitationService{
-	codes: registrationService{send: mailer.SendInvitationCode},
-}
+var InvitationService = &invitationService{}
 
 const (
 	maxInvitationUses = 99999
@@ -322,15 +320,19 @@ func (*invitationService) Preview(
 	return out, e
 }
 
-func (s *invitationService) SendCode(ctx context.Context, in dto.InvitationJoin, ip string) error {
+func (*invitationService) SendCode(ctx context.Context, in dto.InvitationJoin, ip string) error {
 	row, _, e := resolveInvitation(sqls.DB().WithContext(ctx), in.Token, false)
 	if e != nil {
 		return e
 	}
-	return s.codes.sendCode(ctx, in.Email, ip, row.ID)
+	target, err := onboardingTarget(in.Email, row.ID)
+	if err != nil {
+		return err
+	}
+	return EmailVerificationService.Send(sqls.DB().WithContext(ctx), target, ip)
 }
 
-func (s *invitationService) Verify(
+func (*invitationService) Verify(
 	ctx context.Context,
 	in dto.InvitationJoin,
 ) (dto.RegistrationProof, error) {
@@ -338,7 +340,7 @@ func (s *invitationService) Verify(
 	if e != nil {
 		return dto.RegistrationProof{}, e
 	}
-	return s.codes.verify(ctx, in.Registration, row.ID, row.OrganizationID)
+	return verifyOnboarding(ctx, in.Registration, row.ID, row.OrganizationID)
 }
 
 func (*invitationService) Join(
@@ -357,11 +359,11 @@ func (*invitationService) Join(
 		if e != nil {
 			return e
 		}
-		email, e := registrationEmail(in.Email, row.ID)
+		target, e := onboardingTarget(in.Email, row.ID)
 		if e != nil {
 			return e
 		}
-		if e = consumeRegistrationTicket(tx, email, in.Ticket, row.ID); e != nil {
+		if e = consumeOnboarding(tx, target, in.Ticket); e != nil {
 			return e
 		}
 		scoped := tenant.WithOrganization(ctx, row.OrganizationID)
@@ -369,7 +371,7 @@ func (*invitationService) Join(
 		user, e := UserService.WithDB(db).createUser(dto.CreateUserRequest{
 			Username:     registrationUsername(),
 			DisplayName:  in.Name,
-			Email:        email,
+			Email:        target.email,
 			Password:     in.Password,
 			DepartmentID: &row.DepartmentID,
 		}, &row.ID)

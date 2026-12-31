@@ -246,10 +246,6 @@ func (s *userService) updateUser(
 	if input.DisplayName == "" {
 		return dto.UserResponse{}, httpx.NewError(httpx.CodeInvalidParam, "displayName is required")
 	}
-	var email *string
-	if input.Email != "" {
-		email = &input.Email
-	}
 	q := s.query()
 	user, err := q.User.Clauses(clause.Locking{Strength: "UPDATE"}).
 		Where(q.User.ID.Eq(userID)).
@@ -259,6 +255,10 @@ func (s *userService) updateUser(
 	}
 	if user.Status == constant.UserStatusPendingActivation {
 		return dto.UserResponse{}, permissionDenied()
+	}
+	// 兼容旧客户端回传原邮箱，普通编辑永远不写邮箱，包括空值。
+	if input.Email != "" && (user.Email == nil || input.Email != *user.Email) {
+		return dto.UserResponse{}, invalid("请在个人中心验证新邮箱")
 	}
 	// Login and password changes also update UpdatedAt. Only compare editable fields.
 	if input.Expected != nil {
@@ -277,11 +277,6 @@ func (s *userService) updateUser(
 		q.User.DisplayName.Value(input.DisplayName),
 		q.User.Phone.Value(input.Phone),
 	}
-	if email == nil {
-		assignments = append(assignments, q.User.Email.Null())
-	} else {
-		assignments = append(assignments, q.User.Email.Value(*email))
-	}
 	if input.DepartmentID != nil {
 		if *input.DepartmentID == 0 {
 			assignments = append(assignments, q.User.DepartmentID.Null())
@@ -299,7 +294,7 @@ func (s *userService) updateUser(
 	}
 	user.DisplayName = input.DisplayName
 	user.Phone = input.Phone
-	user.Email = email
+
 	return userDetail(s.db(), *user, false)
 }
 

@@ -69,6 +69,17 @@ export const CreditModeLabels: Record<CreditMode, string> = {
   [CreditMode.Unlimited]: '不限',
 };
 
+export enum EmailVerificationPurpose {
+  Register = 'register',
+  Invitation = 'invitation',
+  ChangeEmail = 'change_email',
+}
+export const EmailVerificationPurposeLabels: Record<EmailVerificationPurpose, string> = {
+  [EmailVerificationPurpose.Register]: '组织注册',
+  [EmailVerificationPurpose.Invitation]: '邀请入组',
+  [EmailVerificationPurpose.ChangeEmail]: '邮箱换绑',
+};
+
 export enum ExamAttemptStatus {
   InProgress = 'in_progress',
   Submitted = 'submitted',

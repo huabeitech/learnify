@@ -2,48 +2,26 @@ package services
 
 import (
 	"context"
-	"encoding/base64"
 	"testing"
 	"time"
 
-	"learnify/server/internal/config"
 	"learnify/server/internal/entitlement"
 	"learnify/server/internal/model"
 	"learnify/server/internal/pkg/dto"
 	"learnify/server/internal/pkg/enums"
-	"learnify/server/internal/pkg/sqls"
 )
 
 func TestCloudOnboarding(t *testing.T) {
 	ctx := context.Background()
 	db := openAuthTestDB(t).WithContext(ctx)
-	sqls.SetDB(db)
-	cfg := config.Config{
-		PublicWebURL:      "https://app.example.com",
-		MailEncryptionKey: base64.StdEncoding.EncodeToString(make([]byte, 32)),
-		SMTP: config.SMTPConfig{
-			Host:     "localhost",
-			Port:     465,
-			Username: "test",
-			Password: "test",
-			From:     "test@example.com",
-		},
-	}
-	config.SetCurrent(&cfg)
+	cfg, mail := setupEmailVerification(t, db)
 	must := func(err error) {
 		t.Helper()
 		if err != nil {
 			t.Fatal(err)
 		}
 	}
-	var code string
-	s := registrationService{send: func(_ context.Context, email, value string) error {
-		if email != "test@example.com" || len(value) != 6 {
-			t.Fatal("incorrect mail")
-		}
-		code = value
-		return nil
-	}}
+	s := RegistrationService
 	in := dto.Registration{Email: "Test@example.com", Name: "测试组织", Password: "Password123"}
 	send := func() error { return s.SendCode(ctx, in.Email, "localhost") }
 	if send() == nil {
@@ -54,7 +32,10 @@ func TestCloudOnboarding(t *testing.T) {
 	if send() == nil {
 		t.Fatal("allowed a second send")
 	}
-	old := code
+	if mail.email != "test@example.com" || mail.purpose != enums.EmailVerificationPurposeRegister {
+		t.Fatal("incorrect mail")
+	}
+	old := mail.code
 	in.Code = "xxxxxx"
 	for range 5 {
 		if _, e := s.Verify(ctx, in); e == nil {
@@ -67,17 +48,17 @@ func TestCloudOnboarding(t *testing.T) {
 	}
 	resend := func() {
 		must(
-			db.Model(&model.RegistrationChallenge{}).
+			db.Model(&model.EmailVerification{}).
 				Where("email=?", "test@example.com").
 				Update("sent_at", time.Now().Add(-time.Hour)).
 				Error,
 		)
 		must(send())
-		in.Code = code
+		in.Code = mail.code
 	}
 	resend()
 	must(
-		db.Model(&model.RegistrationChallenge{}).
+		db.Model(&model.EmailVerification{}).
 			Where("email=?", "test@example.com").
 			Update("expires_at", time.Now().Add(-time.Hour)).
 			Error,

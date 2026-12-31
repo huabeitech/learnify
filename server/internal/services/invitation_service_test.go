@@ -2,36 +2,20 @@ package services
 
 import (
 	"context"
-	"encoding/base64"
 	"strings"
 	"testing"
 	"time"
 
-	"learnify/server/internal/config"
 	"learnify/server/internal/model"
 	"learnify/server/internal/pkg/dto"
 	"learnify/server/internal/pkg/enums"
-	"learnify/server/internal/pkg/sqls"
 	"learnify/server/internal/tenant"
 )
 
 func TestInvitationJoin(t *testing.T) {
 	ctx := context.Background()
 	db := openAuthTestDB(t).WithContext(ctx)
-	sqls.SetDB(db)
-	cfg := config.Config{
-		PublicWebURL:      "https://app.example.com",
-		MailEncryptionKey: base64.StdEncoding.EncodeToString(make([]byte, 32)),
-		SMTP: config.SMTPConfig{
-			Host:     "localhost",
-			Port:     465,
-			Username: "test",
-			Password: "test",
-			From:     "school@example.com",
-		},
-	}
-	config.SetCurrent(&cfg)
-	t.Cleanup(func() { sqls.SetDB(nil); config.SetCurrent(nil) })
+	cfg, mail := setupEmailVerification(t, db)
 	must := func(e error) {
 		t.Helper()
 		if e != nil {
@@ -52,12 +36,7 @@ func TestInvitationJoin(t *testing.T) {
 	s := NewScope(scoped, owner.ID)
 	dept := model.Department{Name: "前端组"}
 	must(s.Q.Department.Create(&dept))
-	var code string
-	service := invitationService{
-		codes: registrationService{
-			send: func(_ context.Context, _ string, value string) error { code = value; return nil },
-		},
-	}
+	service := InvitationService
 	create := func(limit int) dto.Invitation {
 		t.Helper()
 		v, err := service.Create(
@@ -83,7 +62,10 @@ func TestInvitationJoin(t *testing.T) {
 	blocked.Email = "blocked@example.com"
 	must(service.SendCode(ctx, blocked, "localhost"))
 	blocked.Code = "000000"
-	if code == blocked.Code {
+	if mail.purpose != enums.EmailVerificationPurposeInvitation {
+		t.Fatal("邀请邮件用途错误")
+	}
+	if mail.code == blocked.Code {
 		blocked.Code = "111111"
 	}
 	for range 5 {
@@ -91,7 +73,7 @@ func TestInvitationJoin(t *testing.T) {
 			t.Fatal("错误验证码通过验证")
 		}
 	}
-	blocked.Code = code
+	blocked.Code = mail.code
 	if _, err := service.Verify(ctx, blocked); err == nil {
 		t.Fatal("达到错误次数上限后验证码仍可使用")
 	}
@@ -100,7 +82,7 @@ func TestInvitationJoin(t *testing.T) {
 	if service.SendCode(ctx, input, "localhost") == nil {
 		t.Fatal("未限制重复发送")
 	}
-	input.Code = code
+	input.Code = mail.code
 	other := input
 	other.Token = token(second)
 	if _, err := service.Verify(ctx, other); err == nil {
@@ -175,13 +157,13 @@ func TestInvitationJoin(t *testing.T) {
 		t.Fatal("未记录入组")
 	}
 	must(
-		db.Model(&model.RegistrationChallenge{}).
+		db.Model(&model.EmailVerification{}).
 			Where("email=?", "lin@example.com").
 			Update("sent_at", time.Now().Add(-time.Hour)).
 			Error,
 	)
 	must(service.SendCode(ctx, other, "localhost"))
-	other.Code = code
+	other.Code = mail.code
 	existing, e := service.Verify(ctx, other)
 	must(e)
 	if !existing.Existing || !existing.SameOrganization || existing.Ticket != "" {

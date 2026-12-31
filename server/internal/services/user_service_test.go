@@ -121,6 +121,13 @@ func TestUpdateUserUpdatesProfileWithoutUsername(t *testing.T) {
 	sqls.SetDB(db)
 	user := createAuthTestUser(t, db, "admin", constant.UserStatusEnabled)
 
+	email := "admin@example.com"
+	if err := db.Model(&user).Update("email", email).Error; err != nil {
+		t.Fatal(err)
+	}
+	if _, err := UserService.Update(user.ID, user.ID, dto.UpdateUserRequest{DisplayName: "changed", Email: "other@example.com"}); err == nil {
+		t.Fatal("accepted email change")
+	}
 	original := &dto.UserEditSnapshot{DisplayName: user.DisplayName, Phone: user.Phone}
 	if user.Email != nil {
 		original.Email = *user.Email
@@ -128,8 +135,8 @@ func TestUpdateUserUpdatesProfileWithoutUsername(t *testing.T) {
 	updated, err := UserService.Update(user.ID, user.ID, dto.UpdateUserRequest{
 		Expected:    original,
 		DisplayName: "系统管理员",
-		Email:       "admin@example.com",
-		Phone:       "13800000000",
+
+		Phone: "13800000000",
 	})
 	if err != nil {
 		t.Fatalf("UpdateUser() error = %v", err)

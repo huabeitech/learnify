@@ -27,6 +27,7 @@ import {
   type CurrentUser,
 } from "@/lib/profile"
 import { currentPagePath, loginHref } from "@/lib/login-redirect"
+import { ProfileEmail } from "./email"
 import { profileSchema, profilePasswordSchema } from "./schemas"
 
 export type FormStateProps = {
@@ -70,7 +71,6 @@ export function PortalProfileForm({
         body: JSON.stringify({
           username: user.username,
           displayName: String(form.get("displayName")).trim(),
-          email: String(form.get("email")).trim(),
           phone: String(form.get("phone")).trim(),
         }),
       })
@@ -91,6 +91,7 @@ export function PortalProfileForm({
         <FieldLabel>头像</FieldLabel>
         <AvatarEditor src={avatar} disabled={busy} onConfirm={changeAvatar} />
       </Field>
+      <ProfileEmail email={user.email} disabled={busy} />
       <ValidatedForm
         schema={profileSchema}
         method="post"
@@ -119,22 +120,6 @@ export function PortalProfileForm({
                   autoComplete="name"
                   disabled={busy}
                   required
-                />
-              </>
-            )}
-          </ValidatedField>
-          <ValidatedField name="email">
-            {(input) => (
-              <>
-                <FieldLabel htmlFor="portal-email">邮箱</FieldLabel>
-                <Input
-                  {...input}
-                  id="portal-email"
-                  type="email"
-                  defaultValue={user.email ?? ""}
-                  maxLength={128}
-                  autoComplete="email"
-                  disabled={busy}
                 />
               </>
             )}

@@ -1,9 +1,15 @@
 "use client"
 
-import { useState, useEffect } from "react"
+import { useState } from "react"
 import Link from "next/link"
 import { useRouter } from "next/navigation"
 import { z } from "zod"
+import {
+  useEmailVerification,
+  emailVerificationCode,
+  emailCodeFields,
+} from "@/hooks/use-email-verification"
+import { EmailVerificationPurpose } from "@/src/generated/enums"
 import { useForm, useWatch } from "react-hook-form"
 import { zodResolver } from "@hookform/resolvers/zod"
 import { Check, CircleCheck, Eye, EyeOff, Mail, Network } from "lucide-react"
@@ -43,7 +49,7 @@ const identity = z.object({
     .max(128, "邮箱最多 128 个字符")
     .toLowerCase()
     .pipe(emailAddress),
-  code: z.string().regex(/^\d{6}$/, "请填写 6 位邮箱验证码"),
+  code: emailVerificationCode,
 })
 function post<T>(path: string, body: object) {
   return request<T>(
@@ -147,8 +153,15 @@ export function JoinInvitation({ token }: { token: string }) {
 function JoinForm({ token }: { token: string }) {
   const router = useRouter()
   const [verified, setVerified] = useState<Verified>()
-  const [sent, setSent] = useState({ email: "", wait: 0 })
-  const [sending, setSending] = useState(false)
+  const {
+    wait,
+    sending,
+    sentTo,
+    send: sendCode,
+  } = useEmailVerification({
+    purpose: EmailVerificationPurpose.Invitation,
+    token,
+  })
   const [saving, setSaving] = useState(false)
   const form = useForm<z.infer<typeof identity>>({
     resolver: zodResolver(identity),
@@ -160,40 +173,8 @@ function JoinForm({ token }: { token: string }) {
     setError,
   } = form
   const currentEmail = useWatch({ control: form.control, name: "email" })
-  const sentHere =
-    sent.email !== "" && currentEmail.trim().toLowerCase() === sent.email
-  useEffect(() => {
-    if (!sent.wait) return
-    const id = setTimeout(
-      () => setSent((s) => ({ ...s, wait: Math.max(0, s.wait - 1) })),
-      1000
-    )
-    return () => clearTimeout(id)
-  }, [sent.wait])
-  async function send() {
-    if (
-      sending ||
-      isSubmitting ||
-      !(await form.trigger("email", { shouldFocus: true }))
-    )
-      return
-    const email = form.getValues("email").trim().toLowerCase()
-    setSending(true)
-    try {
-      await post("/code", { token, email })
-      setSent({ email, wait: 60 })
-      form.resetField("code")
-      form.setFocus("code")
-    } catch (e) {
-      setError(
-        "email",
-        { message: errorMessage(e, "发送失败，请重试") },
-        { shouldFocus: true }
-      )
-    } finally {
-      setSending(false)
-    }
-  }
+  const sentHere = sentTo(currentEmail)
+  const { getCode, clearCode } = emailCodeFields(form, sendCode)
   const next = form.handleSubmit(async ({ name, email, code }) => {
     if (sending) return
     if (!sentHere) {
@@ -212,8 +193,7 @@ function JoinForm({ token }: { token: string }) {
     }
   })
   function change() {
-    form.resetField("code")
-    setSent({ email: "", wait: 0 })
+    clearCode()
     setVerified(undefined)
   }
   async function join(data: FormData) {
@@ -345,7 +325,7 @@ function JoinForm({ token }: { token: string }) {
               id="email"
               type="email"
               {...register("email", {
-                onChange: () => form.resetField("code"),
+                onChange: clearCode,
               })}
               readOnly={sending || isSubmitting}
               aria-invalid={!!errors.email}
@@ -374,16 +354,14 @@ function JoinForm({ token }: { token: string }) {
                 type="button"
                 className="h-11 border-primary text-(--learner-accent)"
                 variant="outline"
-                disabled={
-                  sending || isSubmitting || (sentHere && sent.wait > 0)
-                }
-                onClick={send}
+                disabled={sending || isSubmitting || (sentHere && wait > 0)}
+                onClick={getCode}
               >
                 {sending
                   ? "发送中…"
                   : sentHere
-                    ? sent.wait
-                      ? sent.wait + " 秒后重发"
+                    ? wait
+                      ? wait + " 秒后重发"
                       : "重新发送"
                     : "发送验证码"}
               </Button>

@@ -40,7 +40,7 @@ func TestProfileGlobalUsernameAndAtomicUpdate(t *testing.T) {
 		!available {
 		t.Fatalf("own username: %v %v", available, err)
 	}
-	if err := service.UpdateProfile(user.ID, dto.UpdateProfileRequest{Username: " new-account ", DisplayName: "New Name", Email: "new@example.com", Phone: "123"}); err != nil {
+	if err := service.UpdateProfile(user.ID, dto.UpdateProfileRequest{Username: " new-account ", DisplayName: "New Name", Phone: "123"}); err != nil {
 		t.Fatal(err)
 	}
 	q := service.query()

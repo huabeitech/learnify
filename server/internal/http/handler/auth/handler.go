@@ -412,3 +412,27 @@ func UsernameAvailable(c *gin.Context) error {
 	}
 	return httpx.WriteJSON(c, available)
 }
+
+func SendEmailChangeCode(c *gin.Context) error {
+	var in struct {
+		Email string `json:"email"`
+	}
+	if err := params.ReadBody(c, &in); err != nil {
+		return err
+	}
+	if err := services.UserService.WithContext(c.Request.Context()).SendEmailChangeCode(actorID(c), in.Email, c.ClientIP()); err != nil {
+		return err
+	}
+	return httpx.WriteJSON(c, nil)
+}
+
+func ChangeEmail(c *gin.Context) error {
+	var in dto.ChangeEmailRequest
+	if err := params.ReadBody(c, &in); err != nil {
+		return err
+	}
+	if err := services.UserService.WithContext(c.Request.Context()).ChangeEmail(actorID(c), in); err != nil {
+		return err
+	}
+	return httpx.WriteJSON(c, nil)
+}

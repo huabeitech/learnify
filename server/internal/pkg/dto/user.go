@@ -79,3 +79,9 @@ type UpdateProfileRequest struct {
 	Email       string `json:"email"`
 	Phone       string `json:"phone"`
 }
+
+type ChangeEmailRequest struct {
+	Email           string `json:"email"`
+	CurrentPassword string `json:"currentPassword"`
+	Code            string `json:"code"`
+}
