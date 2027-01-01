@@ -71,7 +71,7 @@ func validatedEmail(raw string) (string, error) {
 }
 
 // 注册和邀请沿用同一限频范围，换绑单独按账号和收件人限频。
-func (t emailTarget) reserve(tx *gorm.DB, source, code string) error {
+func (t emailTarget) reserve(tx *gorm.DB, source string, row *model.EmailVerification) error {
 	q := repositories.Use(tx).EmailVerification
 	address := strings.ToLower(t.email)
 	group := "onboarding:"
@@ -80,7 +80,11 @@ func (t emailTarget) reserve(tx *gorm.DB, source, code string) error {
 		string(enums.EmailVerificationPurposeInvitation),
 	}
 	recipient := q.Where(q.Email.Lower().Eq(address))
-	if t.purpose == enums.EmailVerificationPurposeChangeEmail {
+	switch t.purpose {
+	case enums.EmailVerificationPurposeResetPassword:
+		group = "reset-password:"
+		purposes = []string{string(t.purpose)}
+	case enums.EmailVerificationPurposeChangeEmail:
 		group = "change-email:"
 		purposes = []string{string(t.purpose)}
 		recipient = recipient.Or(q.UserID.Eq(t.userID))
@@ -114,9 +118,11 @@ func (t emailTarget) reserve(tx *gorm.DB, source, code string) error {
 	if recent > 0 {
 		return httpx.NewError(httpx.CodeTooManyRequests, "请在 60 秒后重新发送")
 	}
-	// 重发淘汰同一账号的换绑码，或同一邮箱的注册及邀请凭据。
+	// 重发只淘汰本用途组内的旧凭据。
 	previous := q.Where(q.Email.Eq(t.email))
-	if t.userID != "" {
+	if t.purpose == enums.EmailVerificationPurposeResetPassword {
+		previous = recipient
+	} else if t.userID != "" {
 		previous = q.Where(q.UserID.Eq(t.userID))
 	}
 	if _, err = q.Where(q.Purpose.In(purposes...), previous, q.ConsumedAt.IsNull()).UpdateSimple(q.CodeHash.Value(""), q.TicketHash.Value(""), q.ConsumedAt.Value(now)); err != nil {
@@ -125,18 +131,17 @@ func (t emailTarget) reserve(tx *gorm.DB, source, code string) error {
 	if _, err = q.Where(q.ExpiresAt.Lt(now), q.SentAt.Lt(now.Add(-emailCodeTTL))).Delete(); err != nil {
 		return err
 	}
-	return q.Create(
-		&model.EmailVerification{
-			Purpose:      t.purpose,
-			Email:        t.email,
-			UserID:       t.userID,
-			InvitationID: t.invitationID,
-			Source:       source,
-			SentAt:       now,
-			ExpiresAt:    now.Add(emailCodeTTL),
-			CodeHash:     t.digest(code),
-		},
-	)
+	row.Purpose = t.purpose
+	row.Email = t.email
+	row.UserID = t.userID
+	row.InvitationID = t.invitationID
+	row.Source = source
+	row.SentAt = now
+	row.ExpiresAt = now.Add(emailCodeTTL)
+	if t.purpose == enums.EmailVerificationPurposeResetPassword {
+		row.ExpiresAt = now.Add(passwordResetTTL)
+	}
+	return q.Create(row)
 }
 
 func (s emailVerificationService) Send(db *gorm.DB, t emailTarget, ip string) error {
@@ -148,7 +153,9 @@ func (s emailVerificationService) Send(db *gorm.DB, t emailTarget, ip string) er
 		return err
 	}
 	code := fmt.Sprintf("%0*d", emailCodeLength, number.Int64())
-	if err = db.Transaction(func(tx *gorm.DB) error { return t.reserve(tx, hashToken(ip), code) }); err != nil {
+	if err = db.Transaction(func(tx *gorm.DB) error {
+		return t.reserve(tx, hashToken(ip), &model.EmailVerification{CodeHash: t.digest(code)})
+	}); err != nil {
 		return err
 	}
 	if err = s.deliver(db.Statement.Context, t.purpose, t.email, code); err != nil {

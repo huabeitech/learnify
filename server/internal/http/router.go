@@ -66,6 +66,12 @@ func registerPublicRoutes(api *Router) {
 // registerOrganizationRoutes 注册 /org 下学员端和管理端共用的账号接口，并按访问条件分组。
 func registerOrganizationRoutes(org *Router) {
 	org.Route("/auth", registerLoginRoutes)
+	org.Route("/auth/password-reset", func(r *Router) {
+		r.Use(middleware.BodyLimit(4096))
+		r.POST("/request", handle(auth.RequestPasswordReset))
+		r.POST("/verify", handle(auth.VerifyPasswordReset))
+		r.POST("/confirm", handle(auth.ConfirmPasswordReset))
+	})
 	org.GET("/public-certificates/:token", handle(training.VerifyCertificate))
 
 	// 首次登录尚未修改密码时，也要能查询当前账号、退出和修改密码。

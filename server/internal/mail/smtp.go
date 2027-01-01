@@ -139,19 +139,38 @@ func SendVerificationCode(
 	default:
 		return errors.New("不支持的邮箱验证用途")
 	}
-	return sendAccountMessage(ctx, email, subject, Content{
+	return sendAccountMessage(ctx, email, subject, "", Content{
 		Title: title, Intro: intro + "请在 10 分钟内输入以下验证码。",
 		Highlight: &Field{Label: "验证码", Value: code}, Note: "请勿将验证码告知他人。如非本人操作，请忽略此邮件。",
 	})
 }
 
-func sendAccountMessage(ctx context.Context, email, subject string, content Content) error {
+func SendPasswordReset(ctx context.Context, email, ticket string) error {
+	link := strings.TrimRight(
+		config.Current().PublicWebURL,
+		"/",
+	) + "/reset-password#" + ticket
+	return sendAccountMessage(ctx, email, "【青禾学院】重置登录密码", link, Content{
+		Title: "重置登录密码", Intro: "请在 30 分钟内点击下方按钮设置新密码。链接仅可使用一次。", Action: "重置密码", Note: "如非本人操作，请忽略此邮件，你的密码不会发生变化。",
+	})
+}
+
+func SendPasswordChanged(ctx context.Context, email string) error {
+	if err := ValidateSMTP(); err != nil {
+		return err
+	}
+	return sendAccountMessage(ctx, email, "【青禾学院】登录密码已重置", "", Content{
+		Title: "登录密码已重置", Intro: "你的登录密码已重置，所有设备均需重新登录。", Note: "如非本人操作，请立即联系组织管理员。",
+	})
+}
+
+func sendAccountMessage(ctx context.Context, email, subject, link string, content Content) error {
 	cfg := config.Current().SMTP
 	record := &model.MailRecord{
 		Recipient: email, Sender: cfg.From, SenderName: cfg.FromName,
 		Subject: subject, MessageID: "<" + uuid.NewString() + "@" + strings.SplitN(cfg.From, "@", 2)[1] + ">",
 	}
-	body, err := encodeMessage(record, content, "")
+	body, err := encodeMessage(record, content, link)
 	if err != nil {
 		return err
 	}

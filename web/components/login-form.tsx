@@ -227,7 +227,12 @@ export function CredentialsForm({
             path && "min-[960px]:text-left"
           )}
         >
-          忘记密码？请联系组织管理员
+          <Link
+            href="/forgot-password"
+            className="inline-flex min-h-11 items-center text-primary hover:underline"
+          >
+            忘记密码？
+          </Link>
         </p>
       )}
     </>

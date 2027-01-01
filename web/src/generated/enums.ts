@@ -73,11 +73,13 @@ export enum EmailVerificationPurpose {
   Register = 'register',
   Invitation = 'invitation',
   ChangeEmail = 'change_email',
+  ResetPassword = 'reset_password',
 }
 export const EmailVerificationPurposeLabels: Record<EmailVerificationPurpose, string> = {
   [EmailVerificationPurpose.Register]: '组织注册',
   [EmailVerificationPurpose.Invitation]: '邀请入组',
   [EmailVerificationPurpose.ChangeEmail]: '邮箱换绑',
+  [EmailVerificationPurpose.ResetPassword]: '密码重置',
 };
 
 export enum ExamAttemptStatus {

@@ -85,3 +85,51 @@ test("热更新通道无响应时，已登录管理员从根路径直接进入�
       .filter({ visible: true })
   ).toBeVisible()
 })
+
+test("忘记密码与一次性重置链接", async ({ page }) => {
+  const ticket = "12." + "a".repeat(43)
+  let used = false
+  await page.route("**/org/auth/password-reset/*", (route) => {
+    const req = route.request()
+    const body = req.postDataJSON()
+    if (req.url().endsWith("/request"))
+      expect(body).toEqual({ email: "member@example.com" })
+    else {
+      expect(body.ticket).toBe(ticket)
+      if (used)
+        return route.fulfill({
+          status: 400,
+          json: { code: 40000, message: "重置链接已失效" },
+        })
+      if (req.url().endsWith("/confirm")) {
+        expect(body.password).toBe("changed123")
+        used = true
+      }
+    }
+    return route.fulfill({ json: { code: 0, data: null } })
+  })
+  await page.goto("/login")
+  await page.getByRole("link", { name: "忘记密码？" }).click()
+  await page.getByRole("button", { name: "发送重置邮件" }).click()
+  await expect(page.getByLabel("邮箱", { exact: true })).toBeFocused()
+  await page.getByLabel("邮箱", { exact: true }).fill("member@example.com")
+  await page.keyboard.press("Enter")
+  await expect(page.getByText(/如果该邮箱已关联/)).toBeVisible()
+  await expect(
+    page.getByRole("button", { name: /秒后重新发送/ })
+  ).toBeDisabled()
+  const url = "/reset-password#" + ticket
+  await page.goto(url)
+  await page.getByLabel("新密码", { exact: true }).fill("changed123")
+  await page.getByLabel("确认新密码").fill("changed124")
+  await page.getByRole("button", { name: "重置密码" }).click()
+  await expect(page.getByText("两次输入的密码不一致")).toBeVisible()
+  await page.getByLabel("确认新密码").fill("changed123")
+  await page.keyboard.press("Enter")
+  await expect(page.getByRole("heading", { name: "密码已重置" })).toBeVisible()
+  await page.getByRole("link", { name: "返回登录" }).click()
+  await expect(page.getByLabel("账号")).toBeVisible()
+  await page.goto(url)
+  await page.getByRole("link", { name: "重新申请" }).click()
+  await expect(page.getByLabel("邮箱")).toBeVisible()
+})

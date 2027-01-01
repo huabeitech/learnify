@@ -10,10 +10,11 @@ export const emailVerificationCode = z
   .regex(/^\d{6}$/, "请输入 6 位验证码")
 
 type VerificationOptions =
-  | { purpose: Purpose.Register | Purpose.ChangeEmail }
+  | { purpose: Purpose.Register | Purpose.ChangeEmail | Purpose.ResetPassword }
   | { purpose: Purpose.Invitation; token: string }
 
 const endpoints = {
+  [Purpose.ResetPassword]: "/auth/password-reset/request",
   [Purpose.Register]: "/auth/registration/code",
   [Purpose.Invitation]: "/auth/join/code",
   [Purpose.ChangeEmail]: "/auth/email/code",
