@@ -170,3 +170,38 @@ func TestEmailVerificationSourceLimit(t *testing.T) {
 		t.Fatal(err)
 	}
 }
+
+func TestEmailVerificationCleanup(t *testing.T) {
+	db := openAuthTestDB(t)
+	setupEmailVerification(t, db)
+	now := time.Now()
+	old := now.Add(-2 * emailSourceWindow)
+	expired := now.Add(-time.Minute)
+	rows := []model.EmailVerification{
+		{Email: "expired@example.com", SentAt: old, ExpiresAt: expired},
+		{Email: "recent@example.com", SentAt: now.Add(-2 * time.Minute), ExpiresAt: expired},
+		{Email: "ticket@example.com", SentAt: old, ExpiresAt: now.Add(time.Minute)},
+	}
+	if err := db.Create(&rows).Error; err != nil {
+		t.Fatal(err)
+	}
+	target := emailTarget{purpose: enums.EmailVerificationPurposeRegister, email: "new@example.com"}
+	if err := EmailVerificationService.Send(db, target, "source"); err != nil {
+		t.Fatal(err)
+	}
+	var count int64
+	if err := db.Model(&model.EmailVerification{}).Count(&count).Error; err != nil || count != 4 {
+		t.Fatalf("发送时不应清理记录: count=%d err=%v", count, err)
+	}
+	if err := EmailVerificationService.Cleanup(t.Context(), db); err != nil {
+		t.Fatal(err)
+	}
+	var kept []model.EmailVerification
+	if err := db.Order("id").Find(&kept).Error; err != nil {
+		t.Fatal(err)
+	}
+	if len(kept) != 3 || kept[0].ID != rows[1].ID || kept[1].ID != rows[2].ID ||
+		kept[2].Email != target.email {
+		t.Fatalf("清理后保留记录错误: %+v", kept)
+	}
+}

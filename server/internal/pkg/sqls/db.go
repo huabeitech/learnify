@@ -73,3 +73,17 @@ func Affected(result gen.ResultInfo, err error) error {
 	}
 	return nil
 }
+
+// LockTransactionKeys 按调用方指定的固定顺序加锁，事务结束时自动释放。
+// SQLite 单元测试没有 PostgreSQL 的事务级咨询锁。
+func LockTransactionKeys(tx *gorm.DB, keys ...string) error {
+	if tx.Dialector.Name() == "sqlite" {
+		return nil
+	}
+	for _, key := range keys {
+		if err := tx.Exec("SELECT pg_advisory_xact_lock(hashtextextended(?, 0))", key).Error; err != nil {
+			return err
+		}
+	}
+	return nil
+}

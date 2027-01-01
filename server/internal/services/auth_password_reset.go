@@ -62,7 +62,7 @@ func issuePasswordReset(db *gorm.DB, email, ip string) (string, string, error) {
 			purpose: enums.EmailVerificationPurposeResetPassword,
 			email:   strings.ToLower(email),
 		}
-		if err := target.reserve(tx, hashToken(ip), &row); err != nil {
+		if err := target.recordSend(tx, ip, passwordResetTTL, &row); err != nil {
 			return err
 		}
 		// 不可找回的账号仅保留限频记录。只向账号实际绑定的邮箱投递。

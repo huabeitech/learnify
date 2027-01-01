@@ -53,6 +53,9 @@ func newScheduler(ctx context.Context, db *gorm.DB) *cron.Cron {
 	c.Schedule(cron.Every(time.Second), serial(&imports, func() {
 		run(ctx, db, "execute import", task.Execute)
 	}))
+	c.Schedule(cron.Every(time.Hour), cron.FuncJob(func() {
+		run(ctx, db, "清理过期邮箱验证记录", services.EmailVerificationService.Cleanup)
+	}))
 	c.Schedule(cron.Every(time.Hour), serial(&imports, func() {
 		run(ctx, db, "clean expired imports", task.Cleanup)
 	}))
