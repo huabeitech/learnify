@@ -109,7 +109,7 @@ func (f *platformFixture) createOrganization(t *testing.T) dto.LoginResponse {
 	if err := json.Unmarshal(createdData, &createdOrg); err != nil {
 		t.Fatal(err)
 	}
-	if !regexp.MustCompile(`^org-[a-z2-7]{8}$`).MatchString(createdOrg.Code) {
+	if !regexp.MustCompile(`^[A-Z2-7]{10}$`).MatchString(createdOrg.Code) {
 		t.Fatalf("unexpected generated organization code %q", createdOrg.Code)
 	}
 	for _, tenant := range []struct {

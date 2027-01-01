@@ -4,7 +4,6 @@ import (
 	"cmp"
 	"context"
 	"crypto/rand"
-	"encoding/base32"
 	"errors"
 	"net/mail"
 	"regexp"
@@ -26,6 +25,8 @@ import (
 	"gorm.io/gorm"
 	"gorm.io/gorm/clause"
 )
+
+const generatedOrganizationCodeLength = 10
 
 var OrganizationService = &organizationService{}
 
@@ -201,11 +202,7 @@ func createOrganizationRecord(tx *gorm.DB, org *model.Organization) error {
 
 	// Ignore only code conflicts so concurrent creates can retry in the same transaction.
 	for range 5 {
-		var random [5]byte
-		if _, err := rand.Read(random[:]); err != nil {
-			return err
-		}
-		org.Code = "org-" + strings.ToLower(base32.StdEncoding.EncodeToString(random[:]))
+		org.Code = rand.Text()[:generatedOrganizationCodeLength]
 		result := tx.Clauses(clause.OnConflict{
 			Columns:   []clause.Column{{Name: "code"}},
 			DoNothing: true,
