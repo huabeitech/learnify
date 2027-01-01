@@ -41,9 +41,6 @@ func (*gradingService) SaveReview(
 		if err != nil {
 			return err
 		}
-		if err := ExamService.checkExamRecusal(tx, exam); err != nil {
-			return err
-		}
 		if in.StandardItemID != 0 || in.Standard != "" {
 			if !exam.AIGrading || in.Complete || len(in.Items) > 0 {
 				return invalid("请单独提交本场考试的评分标准")

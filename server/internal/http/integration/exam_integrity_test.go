@@ -127,7 +127,7 @@ func TestExamWindowTransferAndReview(t *testing.T) {
 		t.Fatal(got)
 	}
 	f.call("POST", path+"/submit", f.token, "", httpx.CodeOK, nil)
-	f.call("GET", audit, f.token, "", httpx.CodeForbidden, nil)
+	f.call("GET", audit, f.token, "", httpx.CodeOK, nil)
 	f.call("GET", audit, f.otherToken, "", httpx.CodeNotFound, nil)
 	f.call("GET", audit, f.peerToken, "", httpx.CodeForbidden, nil)
 	f.call("GET", audit, "", "", httpx.CodeUnauthorized, nil)

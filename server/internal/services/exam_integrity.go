@@ -16,21 +16,6 @@ import (
 	"gorm.io/gorm"
 )
 
-func (*examService) checkExamRecusal(s *Scope, exam *model.Exam) error {
-	if exam.Integrity == nil || examPhase(exam, time.Now()) == dto.ExamClosed {
-		return nil
-	}
-	p := s.Q.ExamParticipant
-	count, err := p.Where(p.ExamID.Eq(exam.ID), p.UserID.Eq(s.User)).Count()
-	if err != nil {
-		return err
-	}
-	if count > 0 {
-		return httpx.NewError(httpx.CodeForbidden, "你在本场应考名单中，考试结束前不能查看或评阅答卷")
-	}
-	return nil
-}
-
 func (*examService) integrityAttempt(
 	s *Scope,
 	id, attemptID string,
@@ -39,9 +24,6 @@ func (*examService) integrityAttempt(
 	e, a := s.Q.Exam, s.Q.ExamAttempt
 	exam, err := e.Where(e.ID.Eq(id), e.PublishedAt.IsNotNull(), e.Integrity.IsNotNull()).First()
 	if err != nil {
-		return nil, nil, err
-	}
-	if err = ExamService.checkExamRecusal(s, exam); err != nil {
 		return nil, nil, err
 	}
 	query := a.Where(

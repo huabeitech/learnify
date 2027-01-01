@@ -149,9 +149,6 @@ func (*examService) AttemptDetail(
 	if err != nil {
 		return dto.ExamAttemptDetail{}, err
 	}
-	if err = ExamService.checkExamRecusal(s, exam); err != nil {
-		return dto.ExamAttemptDetail{}, err
-	}
 	attempt, err := a.Where(a.ID.Eq(attemptID), a.ExamID.Eq(id)).First()
 	if err != nil {
 		return dto.ExamAttemptDetail{}, err

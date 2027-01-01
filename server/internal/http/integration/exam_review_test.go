@@ -68,7 +68,8 @@ func TestMixedExamReview(t *testing.T) {
 		t.Fatalf("unexpected mixed paper: %+v", active.Items)
 	}
 	attempt := base + "/attempts/" + active.ID
-	review := "/api/v1/org/training/exams/" + id + "/attempts/" + active.ID + "/review"
+	detailPath := "/api/v1/org/training/exams/" + id + "/attempts/" + active.ID
+	review := detailPath + "/review"
 	ans := fmt.Sprintf("%s/answers/%d", attempt, essays[0].ID)
 	call(
 		"PUT",
@@ -132,7 +133,8 @@ func TestMixedExamReview(t *testing.T) {
 			points,
 		)
 	}
-	call("PUT", review, token, score(0, 5, false, essays[0].ID), httpx.CodeForbidden, nil)
+	// 应考身份不影响管理端查看答卷和阅卷，学员端仍按原规则公布成绩。
+	call("GET", detailPath, token, "", httpx.CodeOK, nil)
 	call(
 		"PUT",
 		review,
@@ -165,7 +167,7 @@ func TestMixedExamReview(t *testing.T) {
 		httpx.CodeInvalidParam,
 		nil,
 	)
-	call("PUT", review, setup.graderToken, score(0, 0, false, essays[0].ID), httpx.CodeOK, nil)
+	call("PUT", review, token, score(0, 0, false, essays[0].ID), httpx.CodeOK, nil)
 	call("PUT", review, setup.graderToken, score(0, 6, true, essays[0].ID), httpx.CodeConflict, nil)
 	saved, err := services.ExamService.AttemptDetail(setup.grader, id, active.ID)
 	must(err)
