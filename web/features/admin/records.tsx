@@ -358,20 +358,25 @@ export function OrganizationDialog({
                 <span className="grid size-9 place-items-center rounded-md bg-primary/10 text-primary">
                   <Building2 className="size-5" />
                 </span>
-                <h2 className="text-lg font-semibold wrap-anywhere">
+                <h2
+                  className={
+                    o.enabled
+                      ? "text-lg font-semibold wrap-anywhere"
+                      : "text-lg font-semibold wrap-anywhere text-muted-foreground"
+                  }
+                >
                   {o.name}
                 </h2>
-                <State enabled={o.enabled} />
                 <div className="flex items-center gap-1">
                   <Button
-                    variant="outline"
+                    // variant="outline"
                     size="sm"
                     onClick={() => props.edit({ kind: "rename", org: o })}
                   >
                     编辑
                   </Button>
                   <Button
-                    variant="ghost"
+                    variant={o.enabled ? "destructive" : "default"}
                     size="sm"
                     onClick={() => props.edit({ kind: "orgStatus", org: o })}
                   >
