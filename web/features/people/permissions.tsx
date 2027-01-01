@@ -121,8 +121,8 @@ export function Permissions({ user }: { user: CurrentUser }) {
               <div className="flex flex-col gap-1 pr-2">
                 {entries.map((role) => (
                   <Button
-                    className="h-auto min-h-[54px] w-full shrink-0 justify-start px-2.5 py-2 text-left text-[13px] leading-normal hover:bg-muted"
-                    variant="ghost"
+                    className="h-auto min-h-[54px] w-full shrink-0 justify-start px-2.5 py-2 text-left text-[13px] leading-normal"
+                    variant="secondary"
                     aria-pressed={role.id === selected?.id}
                     disabled={saving}
                     key={role.id}
