@@ -19,16 +19,18 @@ type CreateUserRequest struct {
 }
 
 type UserEditSnapshot struct {
-	DepartmentID uint64 `json:"departmentId"`
-	Email        string `json:"email"`
-	Phone        string `json:"phone"`
-	DisplayName  string `json:"displayName"`
+	Username     *string `json:"username"`
+	DepartmentID uint64  `json:"departmentId"`
+	Email        string  `json:"email"`
+	Phone        string  `json:"phone"`
+	DisplayName  string  `json:"displayName"`
 }
 
 type UpdateUserRequest struct {
 	Expected     *UserEditSnapshot `json:"expected"`
 	DepartmentID *uint64           `json:"departmentId"`
-	Email        string            `json:"email"`
+	Email        *string           `json:"email"`
+	Username     *string           `json:"username"`
 	Phone        string            `json:"phone"`
 	DisplayName  string            `json:"displayName"`
 }

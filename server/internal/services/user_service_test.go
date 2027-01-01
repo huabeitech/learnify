@@ -125,7 +125,7 @@ func TestUpdateUserUpdatesProfileWithoutUsername(t *testing.T) {
 	if err := db.Model(&user).Update("email", email).Error; err != nil {
 		t.Fatal(err)
 	}
-	if _, err := UserService.Update(user.ID, user.ID, dto.UpdateUserRequest{DisplayName: "changed", Email: "other@example.com"}); err == nil {
+	if err := UserService.UpdateProfile(user.ID, dto.UpdateProfileRequest{DisplayName: "changed", Email: "other@example.com"}); err == nil {
 		t.Fatal("accepted email change")
 	}
 	original := &dto.UserEditSnapshot{DisplayName: user.DisplayName, Phone: user.Phone}
@@ -160,6 +160,52 @@ func TestUpdateUserUpdatesProfileWithoutUsername(t *testing.T) {
 		stored.Email == nil || *stored.Email != "admin@example.com" ||
 		stored.Phone != "13800000000" {
 		t.Fatalf("stored user = %+v", stored)
+	}
+}
+
+func TestUpdateUserLoginIdentifiers(t *testing.T) {
+	setAuthTestConfig(t)
+	db := openAuthTestDB(t)
+	sqls.SetDB(db)
+	actor := createAuthTestUser(t, db, "admin", constant.UserStatusEnabled)
+	member := createAuthTestUser(t, db, "member", constant.UserStatusEnabled)
+	email := "admin@example.com"
+	if err := db.Model(&actor).Update("email", email).Error; err != nil {
+		t.Fatal(err)
+	}
+	input := dto.UpdateUserRequest{
+		DisplayName: member.DisplayName,
+		Username:    new(" New-Member "),
+		Email:       new("ADMIN@example.com"),
+		Expected: &dto.UserEditSnapshot{
+			DisplayName: member.DisplayName,
+			Username:    member.Username,
+		},
+	}
+	if _, err := UserService.Update(actor.ID, member.ID, input); err == nil {
+		t.Fatal("accepted a duplicate email")
+	}
+	input.Email = new("member@example.com")
+	updated, err := UserService.Update(actor.ID, member.ID, input)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if updated.Username != "new-member" || stringValue(updated.Email) != "member@example.com" {
+		t.Fatalf("updated login identifiers = %q, %v", updated.Username, updated.Email)
+	}
+	if _, err := UserService.Update(actor.ID, member.ID, input); err == nil {
+		t.Fatal("accepted an edit based on a stale login account")
+	}
+	input.Expected = nil
+	input.Username = new("")
+	input.Email = new("")
+	if _, err := UserService.Update(actor.ID, member.ID, input); err == nil {
+		t.Fatal("cleared both login identifiers")
+	}
+	input.Email = nil
+	updated, err = UserService.Update(actor.ID, member.ID, input)
+	if err != nil || updated.Username != "" || stringValue(updated.Email) != "member@example.com" {
+		t.Fatalf("clearing username: updated = %+v, err = %v", updated, err)
 	}
 }
 

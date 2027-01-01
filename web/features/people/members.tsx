@@ -103,19 +103,21 @@ function MemberAvatar({ member }: { member: Member }) {
   )
 }
 
-const memberSchema = z.object({
+const memberFields = z.object({
   displayName: requiredText("请输入显示名称"),
+  email: optionalEmail,
+  username: z.union([z.literal(""), loginUsername]),
 })
-const createMemberSchema = memberSchema
-  .extend({
-    email: optionalEmail,
-    username: z.union([z.literal(""), loginUsername]),
-    ...passwordFields,
-  })
-  .refine(({ username, email }) => !!username || !!email, {
-    path: ["username"],
-    message: "登录账号和邮箱至少填写一项",
-  })
+const requireLogin = ({ username, email }: z.infer<typeof memberFields>) =>
+  !!username || !!email
+const missingLogin = {
+  path: ["username"],
+  message: "登录账号和邮箱至少填写一项",
+}
+const memberSchema = memberFields.refine(requireLogin, missingLogin)
+const createMemberSchema = memberFields
+  .extend(passwordFields)
+  .refine(requireLogin, missingLogin)
   .refine(passwordMatch, mismatch)
 
 export function MemberList({
@@ -385,6 +387,7 @@ export function MemberList({
       />
       {(dialog?.kind === "create" || dialog?.kind === "edit") && (
         <MemberEditor
+          canEditEmail={canReset}
           member={"member" in dialog ? dialog.member : undefined}
           departmentId={departmentId}
           departments={departments}
@@ -435,6 +438,7 @@ export function MemberList({
 }
 
 function MemberEditor({
+  canEditEmail,
   member,
   departmentId,
   departments,
@@ -442,6 +446,7 @@ function MemberEditor({
   saved,
   reload,
 }: {
+  canEditEmail: boolean
   reload: () => void
   member?: Member
   departmentId: number
@@ -467,66 +472,55 @@ function MemberEditor({
           displayName: formText(form, "displayName").trim(),
           phone: formText(form, "phone"),
           departmentId: department,
+          username: formText(form, "username").trim(),
         }
 
         if (member) {
-          const { departmentId, displayName, email, phone } = member
+          const { departmentId, displayName, email, phone, username } = member
           await write(`/users/${member.id}`, "PATCH", {
             ...data,
-            expected: { departmentId, displayName, email, phone },
+            ...(canEditEmail ? { email: formText(form, "email") } : {}),
+            expected: { departmentId, displayName, email, phone, username },
           })
         } else {
-          const username = formText(form, "username").trim()
-
           await write("/users", "POST", {
             ...data,
             email: formText(form, "email"),
-            username,
             password: formText(form, "password"),
           })
         }
         saved(Boolean(member))
       }}
     >
-      {member ? (
-        <Field>
-          <FieldLabel>登录账号</FieldLabel>
-          <div className="wrap-anywhere">{member.username || "未设置"}</div>
-        </Field>
-      ) : (
-        <div className="grid gap-2">
-          <TextField
-            label="登录账号"
-            name="username"
-            autoComplete="username"
-            maxLength={32}
-            placeholder="填写邮箱后可留空"
-          />
-          <FieldDescription>{usernameHint}</FieldDescription>
-        </div>
-      )}
+      <div className="grid gap-2">
+        <TextField
+          label="登录账号"
+          name="username"
+          defaultValue={member?.username}
+          autoComplete="username"
+          maxLength={32}
+          placeholder="填写邮箱后可留空"
+        />
+        <FieldDescription>{usernameHint}</FieldDescription>
+      </div>
       <TextField
         label="显示名称"
         name="displayName"
         defaultValue={member?.displayName}
         required
       />
-      {member ? (
-        <Field>
-          <FieldLabel>邮箱</FieldLabel>
-          <div className="break-all">{member.email || "未绑定"}</div>
-          <FieldDescription>
-            邮箱由成员本人在个人中心验证后修改。
-          </FieldDescription>
-        </Field>
-      ) : (
-        <TextField
-          label="邮箱"
-          name="email"
-          revalidate={["username"]}
-          type="email"
-          autoComplete="email"
-        />
+      <TextField
+        label="邮箱"
+        name="email"
+        revalidate={["username"]}
+        type="email"
+        autoComplete="email"
+        defaultValue={member?.email ?? ""}
+        maxLength={128}
+        readOnly={!!member && !canEditEmail}
+      />
+      {member && !canEditEmail && (
+        <FieldDescription>修改邮箱需要重置用户密码的权限。</FieldDescription>
       )}
       <Field>
         <FieldLabel htmlFor="member-department">所属部门</FieldLabel>

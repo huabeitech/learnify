@@ -236,21 +236,32 @@ func (s *userService) Update(
 				return err
 			}
 			var updateErr error
-			result, updateErr = scoped.updateUser(userID, input)
+			// 邮箱可用于找回密码，换绑需具备同等管理权限。
+			result, updateErr = scoped.updateUser(
+				userID,
+				input,
+				actor.HasPermission(constant.PermissionUserPasswordReset),
+			)
 			return updateErr
 		},
 	)
-	return result, s.userWriteError(err, userID, "", httpx.CodeConflict)
+	return result, s.userWriteError(
+		err,
+		userID,
+		normalizeUsername(stringValue(input.Username)),
+		httpx.CodeConflict,
+	)
 }
 
 func (s *userService) updateUser(
 	userID string,
 	input dto.UpdateUserRequest,
+	canEditEmail bool,
 ) (dto.UserResponse, error) {
-	input.Email = strings.TrimSpace(input.Email)
+	email := strings.TrimSpace(stringValue(input.Email))
 	input.Phone = strings.TrimSpace(input.Phone)
 	input.DisplayName = strings.TrimSpace(input.DisplayName)
-	if err := validateProfileFields(input.DisplayName, input.Email, input.Phone); err != nil {
+	if err := validateProfileFields(input.DisplayName, email, input.Phone); err != nil {
 		return dto.UserResponse{}, err
 	}
 	q := s.query()
@@ -263,10 +274,6 @@ func (s *userService) updateUser(
 	if user.Status == constant.UserStatusPendingActivation {
 		return dto.UserResponse{}, permissionDenied()
 	}
-	// 邮箱只能通过独立的验证流程修改。
-	if input.Email != "" && (user.Email == nil || input.Email != *user.Email) {
-		return dto.UserResponse{}, invalid("请在个人中心验证新邮箱")
-	}
 	// Login and password changes also update UpdatedAt. Only compare editable fields.
 	if input.Expected != nil {
 		current := dto.UserEditSnapshot{DisplayName: user.DisplayName, Phone: user.Phone}
@@ -276,13 +283,62 @@ func (s *userService) updateUser(
 		if user.Email != nil {
 			current.Email = *user.Email
 		}
-		if current != *input.Expected {
+		expected := *input.Expected
+		expected.Username = nil
+		if current != expected ||
+			(input.Expected.Username != nil && *input.Expected.Username != user.UsernameText()) {
 			return dto.UserResponse{}, httpx.NewError(httpx.CodeConflict, "用户资料已更新，请重新打开编辑")
 		}
 	}
 	assignments := []field.AssignExpr{
 		q.User.DisplayName.Value(input.DisplayName),
 		q.User.Phone.Value(input.Phone),
+	}
+	username := user.UsernameText()
+	currentEmail := stringValue(user.Email)
+	if input.Username != nil {
+		username = normalizeUsername(*input.Username)
+	}
+	emailChanged := input.Email != nil && email != currentEmail
+	if user.UserType == enums.UserTypeAdmin && (username != user.UsernameText() || emailChanged) {
+		return dto.UserResponse{}, permissionDenied()
+	}
+	if emailChanged && !canEditEmail {
+		return dto.UserResponse{}, invalid("请在个人中心验证新邮箱")
+	}
+	if input.Email == nil {
+		email = currentEmail
+	}
+	if (input.Username != nil || input.Email != nil) && username == "" && email == "" {
+		return dto.UserResponse{}, invalid("登录账号和邮箱至少填写一项")
+	}
+	if username != user.UsernameText() {
+		if username == "" {
+			assignments = append(assignments, q.User.Username.Null())
+		} else {
+			if err := s.checkUsername(userID, username); err != nil {
+				return dto.UserResponse{}, err
+			}
+			assignments = append(assignments, q.User.Username.Value(username))
+		}
+		user.Username = optionalUsername(username)
+	}
+	if emailChanged {
+		if email == "" {
+			assignments = append(assignments, q.User.Email.Null())
+			user.Email = nil
+		} else {
+			global := s.db().WithContext(tenant.WithOrganization(s.db().Statement.Context, 0))
+			account, err := emailLoginAccount(global, email)
+			if err != nil {
+				return dto.UserResponse{}, err
+			}
+			if account != nil && account.ID != userID {
+				return dto.UserResponse{}, invalid("该邮箱已被使用")
+			}
+			assignments = append(assignments, q.User.Email.Value(email))
+			user.Email = &email
+		}
 	}
 	if input.DepartmentID != nil {
 		if *input.DepartmentID == 0 {
@@ -460,6 +516,13 @@ var usernamePattern = regexp.MustCompile(`^[a-z0-9_-]{4,32}$`)
 
 func normalizeUsername(raw string) string { return strings.ToLower(strings.TrimSpace(raw)) }
 
+func stringValue(value *string) string {
+	if value == nil {
+		return ""
+	}
+	return *value
+}
+
 func optionalUsername(name string) *string {
 	if name == "" {
 		return nil
@@ -484,8 +547,11 @@ func (s *userService) UsernameAvailable(userID, username string) (bool, error) {
 
 func (s *userService) UpdateProfile(userID string, input dto.UpdateProfileRequest) error {
 	return s.db().Transaction(func(tx *gorm.DB) error {
-		_, err := s.WithDB(tx).
-			updateUser(userID, dto.UpdateUserRequest{DisplayName: input.DisplayName, Email: input.Email, Phone: input.Phone})
+		request := dto.UpdateUserRequest{DisplayName: input.DisplayName, Phone: input.Phone}
+		if strings.TrimSpace(input.Email) != "" {
+			request.Email = &input.Email
+		}
+		_, err := s.WithDB(tx).updateUser(userID, request, false)
 		return err
 	})
 }

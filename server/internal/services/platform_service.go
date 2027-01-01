@@ -241,35 +241,22 @@ func (s *platformService) EditMember(
 	ctx context.Context,
 	org uint64,
 	id string,
-	input dto.AdminUpdateUserRequest,
+	input dto.UpdateUserRequest,
 ) error {
 	scoped := s.organizationUsers(ctx, org)
-	username := normalizeUsername(input.Username)
+	input.DepartmentID = nil
+	input.Expected = nil
+	username := normalizeUsername(stringValue(input.Username))
 	err := scoped.db().Transaction(func(tx *gorm.DB) error {
 		svc := scoped.WithDB(tx)
 		u := svc.query().User
-		user, err := u.Clauses(lock).
+		_, err := u.Clauses(lock).
 			Where(u.ID.Eq(id), u.OrganizationID.Eq(org), u.UserType.Eq(string(enums.UserTypeUser))).
 			First()
 		if err != nil {
 			return err
 		}
-		if username != user.UsernameText() {
-			if err := svc.checkUsername(id, username); err != nil {
-				return err
-			}
-			if err := sqls.Affected(u.Where(u.ID.Eq(id)).UpdateSimple(u.Username.Value(username))); err != nil {
-				return err
-			}
-		}
-		_, err = svc.updateUser(
-			id,
-			dto.UpdateUserRequest{
-				DisplayName: input.DisplayName,
-				Phone:       input.Phone,
-				Email:       input.Email,
-			},
-		)
+		_, err = svc.updateUser(id, input, true)
 		return err
 	})
 	return scoped.userWriteError(err, id, username, httpx.CodeInvalidParam)

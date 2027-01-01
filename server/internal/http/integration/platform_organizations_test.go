@@ -216,16 +216,7 @@ func (f *platformFixture) editMember(t *testing.T, otherTenantLogin dto.LoginRes
 		otherTenantLogin.User.ID,
 	)
 	t.Run("edit organization user from platform", func(t *testing.T) {
-		f.call(
-			t,
-			"PUT",
-			memberPath,
-			f.root.AccessToken,
-			`{"username":"new-member","displayName":"王华","email":"hua@example.test"}`,
-			400,
-			httpx.CodeInvalidParam,
-		)
-		const edit = `{"username":"new-member","displayName":"王华","phone":"13800138001"}`
+		const edit = `{"username":"new-member","displayName":"王华","email":"hua@example.test","phone":"13800138001"}`
 		token := f.root.AccessToken
 		f.call(t, "PUT", memberPath, "", edit, 401, httpx.CodeUnauthorized)
 		f.call(t, "PUT", memberPath, otherTenantLogin.AccessToken, edit, 403, httpx.CodeForbidden)
@@ -241,7 +232,7 @@ func (f *platformFixture) editMember(t *testing.T, otherTenantLogin dto.LoginRes
 		f.call(t, "PUT", memberPath, token, edit, 200, 0)
 		for _, invalid := range []string{
 			`{"username":"renamed-admin","displayName":"冲突"}`,
-			`{"username":"another","displayName":"冲突","email":"new@example.test"}`,
+			`{"username":"","displayName":"缺少登录标识","email":""}`,
 			`{"username":"another","displayName":"无效","email":"bad"}`,
 			`{"username":"another","displayName":" "}`,
 		} {
@@ -252,9 +243,17 @@ func (f *platformFixture) editMember(t *testing.T, otherTenantLogin dto.LoginRes
 			t.Fatal(err)
 		}
 		if got.Username != "new-member" || got.DisplayName != "王华" || got.Phone != "13800138001" ||
-			got.Email != nil ||
+			(got.Email == nil || *got.Email != "hua@example.test") ||
 			!got.IsOrgAdmin {
 			t.Fatal("user profile or permissions changed unexpectedly")
+		}
+		for _, account := range []string{got.Username, *got.Email} {
+			login, err := services.AuthService.Login(
+				t.Context(), account, "Updated-456!", dto.RequestMeta{}, enums.UserTypeUser,
+			)
+			if err != nil || login.User.ID != got.ID {
+				t.Fatalf("login with updated identifier %q: %v", account, err)
+			}
 		}
 		f.call(
 			t,

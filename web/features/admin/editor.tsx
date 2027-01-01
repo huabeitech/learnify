@@ -219,6 +219,8 @@ export function Editor({
         new TextEncoder().encode(v.password).length > 72)
     )
       return setError("密码需包含字母和数字且不超过 72 字节")
+    if (kind === "memberEdit" && !v.username.trim() && !v.email.trim())
+      return setError("登录账号和邮箱至少填写一项")
     busy(true)
     setError("")
     try {
@@ -231,9 +233,16 @@ export function Editor({
             creating ? "POST" : "PUT",
             {
               displayName: v.displayName,
-              ...(kind === "memberEdit" ? {} : { email: v.email }),
+              email:
+                kind === "memberEdit" && v.email === (user?.email ?? "")
+                  ? undefined
+                  : v.email,
               phone: v.phone,
-              username: v.username.trim(),
+              username:
+                kind === "memberEdit" &&
+                v.username.trim() === (user?.username ?? "")
+                  ? undefined
+                  : v.username.trim(),
               ...(creating ? { password: v.password } : {}),
             }
           )
@@ -506,29 +515,19 @@ export function Editor({
             <div className="grid gap-4 sm:grid-cols-2 sm:gap-x-5">
               {field(
                 "username",
-                "用户名",
-                kind !== "memberEdit" || !!user?.username,
+                kind === "memberEdit" ? "登录账号" : "用户名",
+                kind !== "memberEdit",
                 user?.username,
                 "text",
                 32
               )}
-              {kind === "memberEdit" ? (
-                <div className="grid gap-2">
-                  <span>邮箱</span>
-                  <span className="break-all">{user?.email || "未绑定"}</span>
-                  <span className="text-xs text-muted-foreground">
-                    邮箱由成员本人在个人中心验证后修改。
-                  </span>
-                </div>
-              ) : (
-                field(
-                  "email",
-                  "登录邮箱",
-                  platform,
-                  user?.email ?? "",
-                  "email",
-                  128
-                )
+              {field(
+                "email",
+                kind === "memberEdit" ? "邮箱" : "登录邮箱",
+                kind !== "memberEdit",
+                user?.email ?? "",
+                "email",
+                128
               )}
               {field("displayName", "姓名", true, user?.displayName)}
               {field("phone", "手机号", false, user?.phone, "tel", 32)}

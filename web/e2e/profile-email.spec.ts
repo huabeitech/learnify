@@ -81,7 +81,7 @@ test("个人资料独立绑定和换绑邮箱", async ({ page }) => {
 
 for (const platform of [false, true]) {
   test(
-    (platform ? "平台" : "组织") + "编辑成员时邮箱只读",
+    (platform ? "平台" : "组织") + "编辑成员时可保存登录账号和邮箱",
     async ({ page }) => {
       await page.addInitScript(() =>
         localStorage.setItem("learnify.access-token", "test")
@@ -100,9 +100,19 @@ for (const platform of [false, true]) {
         roleNames: [],
         roleIds: [],
       }
+      const writes: unknown[] = []
       await page.route(
         platform ? "**/admin/api/**" : "**/api/v1/org/**",
         (route) => {
+          if (["PATCH", "PUT"].includes(route.request().method())) {
+            const data = route.request().postDataJSON()
+            writes.push(data)
+            Object.assign(member, {
+              username: data.username,
+              email: data.email,
+            })
+            return route.fulfill({ json: { code: 0, data: member } })
+          }
           const path = new URL(route.request().url()).pathname
           let data: unknown = { items: [], total: 0 }
           if (path.endsWith("/auth/me"))
@@ -140,11 +150,19 @@ for (const platform of [false, true]) {
           await edit.click()
         } else await edit.press("Enter")
         const dialog = page.getByRole("dialog", { name: "编辑用户" })
-        await expect(dialog.getByText("chen@example.com")).toBeVisible()
-        await expect(dialog.locator("input[type=email]")).toHaveCount(0)
-
-        await page.keyboard.press("Escape")
+        const username = dialog.getByRole("textbox", { name: "登录账号" })
+        const email = dialog.getByRole("textbox", { name: "邮箱" })
+        await expect(username).toHaveValue(member.username)
+        await expect(email).toHaveValue(member.email)
+        const updates = {
+          username: `chen-${width}`,
+          email: `chen-${width}@example.com`,
+        }
+        await username.fill(updates.username)
+        await email.fill(updates.email)
+        await dialog.getByRole("button", { name: /^保存/ }).click()
         await expect(dialog).toBeHidden()
+        expect(writes.at(-1)).toMatchObject(updates)
       }
     }
   )

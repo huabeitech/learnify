@@ -104,7 +104,7 @@ func EditMember(c *gin.Context) error {
 	if err != nil {
 		return err
 	}
-	var in dto.AdminUpdateUserRequest
+	var in dto.UpdateUserRequest
 	if err = params.ReadBody(c, &in); err != nil {
 		return err
 	}
